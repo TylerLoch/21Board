@@ -105,3 +105,32 @@ you like. The words files stay the source. Edits come back to them on request.
 **For IT.** `node tools/words.js --sheet timer` prints the Timer's tab. `node tools/words.js --apply edits.tsv`
 brings a tab's edits back, and names any word changed in both places. tests/words.js has cases for the Clock's Time in
 words, the Calculator's problems read aloud, Weather's sentences, and the Calendar's sentences. If your edit breaks one, change it to match.
+
+## Adding a language
+
+For developers. A new language is mostly words: about 1,500 strings for the windows, some 4,200 words. One agent
+drafts each, a second checks it, then people review it in the Sheet. The board's own words show in English for now,
+so they can wait.
+
+1. **The SDK.** In the Words region of `sdk/board21.js`, add the code to `LANGS`, with an entry in `LOCALES`, `NAMES`,
+   `IN_ENGLISH`, and `FORMS`. `FORMS` takes the forms `new Intl.PluralRules(locale).resolvedOptions().pluralCategories`
+   gives.
+2. **Every other copy.** Run `node tests/words.js`. Its check, one list of languages, names each copy of the list, its
+   maps, and its counts by file and line. They're in the board, the app host, the emoji picker, the dev window, the
+   tools, the registry, the widgets' manifests, and the docs.
+3. **The words.** Give the language a column in every words table, the common words, `sdk/app-words.js`, the School
+   words, and the Calendar's CCSD21 days off. `node tools/words.js` names each row without it. Give it a column in
+   GLOSSARY.md, and a `look.lang.<code>` row in `board-words.js` for Settings. `node tools/emoji.js <folder>` builds
+   the emoji names from emojibase-data, if it has the language.
+4. **Its rules.** Add a section to this page: who reads it, and how to say "you" to each. Then teach
+   `tools/words.js` its rules: the letters it never uses, and the words never to use. Decide whether the
+   Calculator's comma key means a decimal point, and how dates say the time of day.
+5. **Fonts.** Inter draws Latin, Greek, and Cyrillic letters. tests/words.js names any letter a table needs that Inter
+   lacks. Check the Calculator's italic *of* and the Notes fonts too. Any other script needs a new font.
+6. **The Sheet.** Bring back its pending edits first. Then add the language's column and its OK column, and export every
+   tab again with `--sheet`. Each row's Hash covers every language.
+7. **Layout.** Check the welcome's row of languages. The dev window's every-language command opens four windows, two
+   by two, so it needs room for one more. Check every widget at many sizes.
+8. **Docs.** CLAUDE.md's Languages, README.md, WIDGET-SDK.md, and AI-PROMPT.md name the four languages.
+
+Right-to-left languages, such as Arabic and Urdu, aren't supported yet. See [ROADMAP.md](ROADMAP.md).

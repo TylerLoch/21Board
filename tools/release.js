@@ -10,7 +10,7 @@
  * has changed. So files that changed without a new stamp never reach devices in pieces, and the tests fail
  * until the stamp is made again.
  *
- * What it writes (nothing else is touched):
+ * What it writes:
  *   sw.js        BUILD   one fingerprint for sw.js and every file of the offline copy
  *                FILES   each file of the offline copy (the list sw.js builds: PRECACHE) with its own fingerprint
  *   board.js     BOARD_VERSION (VERSION in sw.js, the release's name, which is changed by hand) and BOARD_BUILD:
@@ -18,6 +18,9 @@
  *   index.html   data-build on <html>, so board.js can tell that the page it runs in is the same build
  *   board-words.js  BOARD21_WORDS_BUILD, so board.js can tell its words are the same build too
  *   sdk/app.js   APP_VERSION and APP_BUILD, the same two for 21Board apps (a widget in a window of its own)
+ * Then it runs each guide's build.js, which writes its dist/ and its index.html, the copy GitHub Pages serves
+ * (docs/static-page.js). The Teacher Guide and the Calculator manual show the version, and the manual holds the
+ * Calculator and the SDK, so a release changes them. --check leaves the guides to tests/docs.js.
  * sdk/dev/board-shell.js is one of the files, so tools/build-sdk.js is run first. An app's folder comes from the
  * registry, so node tools/apps.js --check runs first too, and nothing is stamped while one is stale.
  *
@@ -159,5 +162,15 @@ if (require.main === module) {
   } else {
     for (const f of stale) fs.writeFileSync(path.join(ROOT, f), r.out[f]);
     console.log(stale.length ? `stamped ${r.version} (${r.build}): wrote ${stale.join(', ')}` : `already stamped: ${r.version} (${r.build})`);
+    const built = [];
+    for (const g of ['docs/teacher-guide', 'docs/whats-new', 'docs/calculator-manual']) {
+      if (!fs.existsSync(path.join(ROOT, g, 'build.js'))) continue;
+      const index = path.join(ROOT, g, 'index.html'), was = fs.existsSync(index) ? fs.readFileSync(index, 'utf8') : null;
+      const b = require('child_process').spawnSync(process.execPath, [path.join(ROOT, g, 'build.js')], { encoding: 'utf8' });
+      const said = String(b.stderr || b.stdout).trim(), why = (/^\w*Error\b.*$/m.exec(said) || [said.split('\n')[0]])[0];
+      if (b.status !== 0) { console.error(`${g}/build.js failed, so its index.html is stale: ${why}`); process.exitCode = 1; }
+      else if (fs.readFileSync(index, 'utf8') !== was) built.push(`${g}/index.html`);
+    }
+    if (built.length) console.log(`built again: ${built.join(', ')}. Commit them with the release.`);
   }
 }

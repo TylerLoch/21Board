@@ -87,8 +87,9 @@ node tools/build-sdk.js && node tools/release.js
 node tools/build-sdk.js --check && node tools/release.js --check
 ```
 
-The stamp keeps a device from ever running half of one version and half of another. The Teacher Guide reads its
-version from `sw.js`.
+The stamp keeps a device from ever running half of one version and half of another. The Teacher Guide and the
+Calculator manual show the version from `sw.js`, so the stamp builds each guide's `index.html` again, the copy GitHub
+Pages serves. Commit them with the release. `node tests/docs.js` fails when one is stale.
 
 An app's folder comes from the registry. After a change to an `app` entry, or to its widget's name, description, color,
 or icon, run `node tools/apps.js` before the stamp.
@@ -134,7 +135,8 @@ git merge --no-ff --no-commit <key>
 Resolve each conflict hunk by hunk. Never take a whole file from one side.
 
 If the main branch moved since the branch was made, the stamp's lines in `sw.js`, `index.html`, `board-words.js`,
-and `sdk/app.js` conflict. Never fix them by hand. Stamp again instead. Then commit with the spec's trailers.
+and `sdk/app.js` conflict, and so do the guides' `index.html` files. Never fix them by hand. Stamp again instead. Then
+commit with the spec's trailers.
 
 tools/words-left.json stays empty. If the merge brings a new word into board.js, give it a row in board-words.js, in
 all four languages, before you push.

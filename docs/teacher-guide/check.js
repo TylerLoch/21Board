@@ -33,6 +33,10 @@ const problems = [];
 const fail = (where, msg) => { problems.push(`${where}: ${msg}`); console.log(`  FAIL ${msg}`); };
 const ok = msg => console.log(`  ok   ${msg}`);
 
+// The page of its own for GitHub Pages (../static-page.js): built from the same sources, and committed.
+const staleWhy = require('../static-page').stale(__dirname);
+if (staleWhy) fail('index.html', staleWhy); else ok('index.html is up to date');
+
 (async () => {
   const server = http.createServer((req, res) => {
     const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);

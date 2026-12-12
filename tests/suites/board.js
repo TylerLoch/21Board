@@ -5,9 +5,16 @@ module.exports = T => {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, renamePage, fillNote, DEV_WIDGET, DRIVE_PICK,
     readFolder, setUpSync, linkFolder, syncDev, hear, eventually, stamped, STAMPED, SITES, marked, parts, boardUp,
     VID2, YT_TITLES, D1, RK, V1, VH, VIMEO_TITLES, S1, VMSG, stubVideos, ytWin, ytLook, ytShow, picLook, picOpen,
-    picFile, PMSG, BASE, addWin, keepMenu
+    picFile, PMSG, BASE, addWin, keepMenu, TESTS_DIR
   } = T;
   return [
+  ['Docs: the Node check of the docs that follow the code (tests/docs.js)', async () => {
+    const r = require('child_process').spawnSync(process.execPath, [path.join(TESTS_DIR, 'docs.js')], { encoding: 'utf8', timeout: 60e3 });
+    const m = /(\d+) passed, (\d+) failed/.exec(r.stdout || '');
+    for (const line of String(r.stdout || '').split('\n').filter(l => /^FAIL /.test(l)).slice(0, 20)) console.log('   ' + line.trim());
+    ok(r.status === 0 && m && +m[2] === 0 && +m[1] > 0, `tests/docs.js: ${m ? `${m[1]} passed, ${m[2]} failed` : 'no result'}${!m ? ': ' + String(r.stderr || '').split('\n').slice(0, 4).join(' ') : ''}`);
+  }],
+
   ['Windows, data and multi-tab sync', async (browser) => {
   const wins = page => page.evaluate(() => Object.fromEntries(Array.from(window.__board21.state.wins.values()).sort((a,b)=>a.ikey<b.ikey?-1:1).map(w => [w.ikey, Object.assign({}, w.disp)])));
   const inst = (page, ik) => page.evaluate(ik => window.__board21.state.insts.get(ik), ik);

@@ -2,6 +2,8 @@
 // Builds What's New in 21Board?: page-src.html with its fonts inlined and the widget icons filled in, into
 // dist/page.html. It shares the Teacher Guide's fonts, icons (docs/teacher-guide/tiles.json), and screenshots
 // (docs/teacher-guide/shots). dist/files.json maps each screenshot the page uses to its file, for publishing.
+// index.html is the same page with a doctype, for GitHub Pages (../static-page.js), its screenshots from the Teacher
+// Guide's folder. Commit it.
 //   node docs/whats-new/build.js
 'use strict';
 const fs = require('fs');
@@ -10,7 +12,8 @@ const path = require('path');
 const HERE = __dirname;
 const ROOT = path.resolve(HERE, '..', '..');
 const GUIDE = path.join(ROOT, 'docs', 'teacher-guide');
-const DIST = path.join(HERE, 'dist');
+const STATIC = require('../static-page');
+const DIST = STATIC.out(HERE).dist;
 const b64 = f => fs.readFileSync(path.join(ROOT, f)).toString('base64');
 
 let t = fs.readFileSync(path.join(HERE, 'page-src.html'), 'utf8');
@@ -37,6 +40,7 @@ if (left) throw new Error('Unfilled placeholder: ' + left[0]);
 
 fs.mkdirSync(DIST, { recursive: true });
 fs.writeFileSync(path.join(DIST, 'page.html'), t);
+STATIC.write(HERE, t, { fix: html => html.replace(/(\ssrc=")shots\//g, '$1../teacher-guide/shots/') });
 const used = [...new Set([...t.matchAll(/src="(shots\/[^"]+)"/g)].map(m => m[1]))].sort();
 const files = Object.fromEntries(used.map(u => [u, path.join(GUIDE, u)]));
 for (const [u, f] of Object.entries(files)) if (!fs.existsSync(f)) throw new Error('Missing screenshot: ' + u);
