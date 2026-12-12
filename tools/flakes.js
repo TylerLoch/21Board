@@ -4,7 +4,8 @@
  * three runs or more needs fixing, flake or not.
  *
  *   node tools/flakes.js                 the last 30 days
- *   node tools/flakes.js "<words>"       only the suites whose title has those words
+ *   node tools/flakes.js "<words>"       only the suites whose title has those words. A typed ' matches ’, as in
+ *                                        tests/run.js.
  *   node tools/flakes.js --days <n>      the last n days
  *
  * Each suite with the number of runs it failed in, most first. Then each of those runs: the day, the branch, the part,
@@ -18,6 +19,7 @@
 'use strict';
 const { spawn, spawnSync } = require('child_process');
 const path = require('path');
+const { norm } = require('../tests/titles.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -103,7 +105,7 @@ async function history(repo, { days = 30, skip } = {}) {
 async function main() {
   const args = process.argv.slice(2), at = args.indexOf('--days');
   const days = at >= 0 ? +args[at + 1] : 30;
-  const words = args.filter((a, i) => !a.startsWith('--') && !(at >= 0 && i === at + 1)).join(' ').toLowerCase();
+  const words = args.filter((a, i) => !a.startsWith('--') && !(at >= 0 && i === at + 1)).join(' ');
   if (!(days > 0) || args.some(a => a.startsWith('--') && a !== '--days')) {
     console.error('Usage: node tools/flakes.js ["<words>"] [--days <n>]');
     process.exit(2);
@@ -112,7 +114,7 @@ async function main() {
   const repo = process.env.GITHUB_REPOSITORY || (/([^/:]+)\/([^/]+?)(?:\.git)?\/?$/.exec((r.stdout || '').trim()) || []).slice(1).join('/');
   if (!repo) { console.error('flakes: can’t tell the GitHub repository from the origin remote.'); process.exit(2); }
   const found = await history(repo, { days });
-  const rows = [...found].filter(([k]) => k.toLowerCase().includes(words)).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  const rows = [...found].filter(([k]) => norm(k).includes(norm(words))).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
   console.log(`${found.runs} failed test run${found.runs === 1 ? '' : 's'} since ${day(found.since + 'T12:00:00Z')}.`);
   if (!rows.length) console.log(words ? `No suite with “${words}” in its title failed.` : 'Nothing failed.');
   for (const [key, list] of rows) {

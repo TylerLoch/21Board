@@ -21,12 +21,15 @@ const ghEscape = (x, prop) => {
 };
 // Only failures print, unless --verbose: a suite's checks pass by the hundred, and someone has to read the output.
 const VERBOSE = process.argv.includes('--verbose');
-// tests/run.js runs each suite in a store of its own. Once a suite ends, or is stopped for running too long, its late
-// checks don't count against the suites after it.
+// tests/run.js runs each suite in a store of its own. A check that comes after its suite ended was left waiting. If it
+// fails, it fails in the suite running then, and names its own. A suite stopped for running too long has failed
+// already, so its late checks don't count.
 const RUNNING = new (require('async_hooks').AsyncLocalStorage)();
-const ended = () => { const s = RUNNING.getStore(); return !!(s && s.done); };
+const lateFrom = () => { const s = RUNNING.getStore(); return s && s.done ? s : null; };
 const ok = (cond, msg) => {
-  if (ended()) return;
+  const late = lateFrom();
+  if (late && (late.stopped || cond)) return;
+  if (late) msg = `late, after “${late.title}” ended: ${msg}`;
   if (cond) passes++; else fails++;
   if (!cond || VERBOSE) console.log((cond ? '  ✓ ' : '  ✗ FAIL ') + msg);
   if (!cond && process.env.GITHUB_ACTIONS) console.log(`::error title=${ghEscape(SUITE, true)}::${ghEscape(msg)}`);
@@ -34,8 +37,10 @@ const ok = (cond, msg) => {
 // A check that can't run on this machine, such as one that needs Xvfb. It's counted apart. GitHub has all a suite
 // needs, so there a skip fails.
 const skip = why => {
-  if (ended()) return;
+  const late = lateFrom();
+  if (late && late.stopped) return;
   if (process.env.GITHUB_ACTIONS) return ok(false, 'skipped: ' + why);
+  if (late) why = `late, after “${late.title}” ended: ${why}`;
   skips++;
   console.log('  - skipped: ' + why);
 };

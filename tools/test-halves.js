@@ -7,8 +7,8 @@
  *
  * At most 16 test runs share the machine (docs/RELEASING.md, step 4). So it won't start while 15 or more run.
  * Each half's log is tests/output/half-1.log and half-2.log. Failures print as they happen.
- * Exits 1 if a test fails or no check runs. Exits 2 if 15 or more test runs are going, or if tests/run.js stops at the
- * start, as it does for a title that matches no suite.
+ * Exits 1 if a test fails or no check runs. Exits 2 for --help or an unknown option, if 15 or more test runs are going,
+ * or if tests/run.js stops at the start, as it does for a title that matches no suite.
  */
 'use strict';
 const { spawn, spawnSync } = require('child_process');
@@ -18,6 +18,11 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.join(ROOT, 'tests', 'output');
 const args = process.argv.slice(2);
+const USAGE = `node tools/test-halves.js             every suite, in two halves at once
+node tools/test-halves.js "<words>"   only the suites whose title has those words
+node tools/test-halves.js --verbose   every check, not only the failures`;
+const option = args.find(a => (a.startsWith('--') && a !== '--verbose') || a === '-h');
+if (option) { console.error((['--help', '-h'].includes(option) ? '' : `tools/test-halves.js has no ${option}.\n`) + USAGE); process.exit(2); }
 
 // Counts node processes running tests/run.js, with any node options and from any folder. pgrep -f would also count
 // a shell that only mentions it.

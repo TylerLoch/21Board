@@ -260,6 +260,7 @@ tests/words.js          The Node test of the words tables and the SDK's words en
 tests/calendar-engine.js  The Node test of the Calendar's dates, .ics reader, and links
 tests/suites/<area>.js  The browser tests, one file per area, such as calculator.js or board-sync.js
 tests/lib.js            What the suites share: ok(), page helpers, fixtures, and stand-in sites
+tests/titles.js         How typed words match a suite's title, for tests/run.js and tools/flakes.js
 tests/timings.json      How long each suite takes, to split the tests evenly
 .github/workflows/tests.yml  Runs the tests on GitHub for every push. See Tests.
 .github/workflows/vendor.yml  Asks npm each month for newer third-party versions. See Third-party files.
@@ -1053,7 +1054,8 @@ compares two runs.
 A typed ' matches a title's ’, and " matches “ and ”. Words that match no title stop the run and show the closest
 titles. Each suite may run three times its time in `tests/timings.json`, and at least 10 minutes. Then it fails, its
 windows close, and the next suite starts. `TEST_LIMIT=<minutes>` sets one limit for every suite, and `TEST_LIMIT=0`
-turns it off.
+turns it off. A check that fails after its suite ended still fails, and names its suite. A stopped suite's late
+checks don't count. The *Test runner* suite checks these rules on the suites in `tests/fixtures/runner/`.
 
 The *District apps* suite uses stand-ins for 21Sketch and 21DocCam. The *Video Player* and *Player* suites use
 stand-ins for YouTube, Google Drive, Google Slides, and Vimeo. The *Weather* suites answer for Open-Meteo and the

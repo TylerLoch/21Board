@@ -10,8 +10,11 @@
  *
  * A title's ’ matches a typed ', and “ ” match ". Words that match no title stop the run before the browser starts.
  * Each suite may run three times its time in tests/timings.json, and at least 10 minutes. Then it fails and stops, and
- * the next suite starts. TEST_LIMIT=<minutes> sets one limit for every suite, and TEST_LIMIT=0 turns it off.
- * Exits 1 if a check fails, and 2 if the words match no title or an option is unknown.
+ * the next suite starts. TEST_LIMIT=<minutes> sets one limit for every suite, and TEST_LIMIT=0 turns it off. A check
+ * that fails after its suite ended still fails. A stopped suite's late checks don't count.
+ * TEST_SUITES=<folder> runs the suites in another folder, such as tests/fixtures/runner/ for the Test runner suite.
+ * Exits 1 if a check fails, and 2 for --help, an unknown option, words that match no title, or a TEST_LIMIT that isn't
+ * minutes.
  *
  * The suites are in tests/suites/, one file per area. What they share is in tests/lib.js.
  *
@@ -27,18 +30,22 @@ const path = require('path');
 const lib = require('./lib');
 const recorder = require('./recorder');
 const { ok, ROOT, TYPES, DEV_ROUTES, SITES, WX_HOSTS, VERBOSE, RUNNING, setBase, setSuite, counts } = lib;
+const { norm } = require('./titles');
 
 const USAGE = `node tests/run.js                 every suite
 node tests/run.js "<words>"       only the suites whose title has those words
 node tests/run.js --verbose       every check, not only the failures
 PART=k/n node tests/run.js        the k-th of n parts`;
 const ARGS = process.argv.slice(2);
-const option = ARGS.find(a => a.startsWith('--') && a !== '--verbose');
-if (option) { console.error((option === '--help' ? '' : `tests/run.js has no ${option}.\n`) + USAGE); process.exit(2); }
+const option = ARGS.find(a => (a.startsWith('--') && a !== '--verbose') || a === '-h');
+if (option) { console.error((['--help', '-h'].includes(option) ? '' : `tests/run.js has no ${option}.\n`) + USAGE); process.exit(2); }
 const only = ARGS.find(a => !a.startsWith('--'));
+const LIMIT = process.env.TEST_LIMIT;
+if (LIMIT && !(Number.isFinite(+LIMIT) && +LIMIT >= 0)) { console.error('TEST_LIMIT is minutes, such as 15. 0 turns it off.'); process.exit(2); }
 
-// The suites: every file in tests/suites/, one per area, in alphabetical order.
-const FILES = fs.readdirSync(path.join(__dirname, 'suites')).filter(f => f.endsWith('.js')).sort();
+// The suites: every file in tests/suites/, one per area, in alphabetical order, or in the TEST_SUITES folder.
+const DIR = process.env.TEST_SUITES ? path.resolve(process.env.TEST_SUITES) : path.join(__dirname, 'suites');
+const FILES = fs.readdirSync(DIR).filter(f => f.endsWith('.js')).sort();
 
 // Each suite's seconds on GitHub, which node tools/ci-wait.js --save-timings writes.
 let SAVED = {};
@@ -60,10 +67,6 @@ function partOf(suites, k, n) {
   return new Set([...suites.keys()].filter(i => owner[i] === k - 1));
 }
 
-// Titles use ’, “ ”, …, ×, and dashes. People type ', ", ..., x, and -. Each matches the other.
-const norm = s => s.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/…/g, '...').replace(/×/g, 'x')
-  .replace(/[–—−]/g, '-');
-
 // The suites the words pick: the one whose whole title they are, or else every one whose title has them.
 function pick(suites, words) {
   const all = [...suites.keys()];
@@ -72,8 +75,8 @@ function pick(suites, words) {
   return new Set(whole.length ? whole : all.filter(i => norm(suites[i][0]).includes(q)));
 }
 
-// Up to three titles that share the most words with the ones typed, of three letters or more. A word one letter off
-// still counts.
+// Up to three titles that share the most words with the ones typed, of three letters or more, and at least half of
+// them. A word one letter off still counts.
 function closest(titles, words) {
   const split = s => norm(s).match(/[\p{L}\p{N}]+/gu) || [];
   const near = (a, b) => {
@@ -86,24 +89,30 @@ function closest(titles, words) {
   };
   const typed = [...new Set(split(words))].filter(w => w.length > 2);
   return titles.map(t => { const w = split(t); return [t, typed.filter(a => w.some(b => near(a, b))).length]; })
-    .filter(([, n]) => n).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t]) => t);
+    .filter(([, n]) => n && n * 2 >= typed.length).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t]) => t);
 }
 
 // Waits for p, or ms at most.
 const within = (p, ms) => { let t; return Promise.race([p, new Promise(r => { t = setTimeout(r, ms); })]).finally(() => clearTimeout(t)); };
 
 // How long a suite may run: three times its saved time, and at least 10 minutes. A spawnSync can't be cut short, so
-// each suite that runs a Node test that way gives it a timeout of its own.
-const LIMIT = process.env.TEST_LIMIT;
-const limitOf = t => LIMIT !== undefined && LIMIT !== '' ? Math.max(0, +LIMIT || 0) * 60e3 : Math.max(10 * 60e3, 3e3 * (savedOf(t) || 0));
+// each suite that runs a Node test that way gives it a timeout of its own. (A timer waits 24 days at most.)
+const limitOf = t => Math.min(2 ** 31 - 1, LIMIT ? +LIMIT * 60e3 : Math.max(10 * 60e3, 3e3 * (savedOf(t) || 0)));
 const OVER = Symbol('over');
 const spell = ms => { const [n, unit] = ms >= 60e3 ? [Math.round(ms / 60e3), 'minute'] : [Math.round(ms / 1e3), 'second']; return `${n} ${unit}${n === 1 ? '' : 's'}`; };
 
-// Once a suite is stopped and its windows closed, a call it left waiting fails with nothing to catch it. Its suite has
-// already failed, so that error is dropped. Any other one still stops the run, as it would without this.
+// When a suite ends or is stopped, the windows it left open close, with this reason. A call it left waiting there fails
+// with nothing to catch it, so that error is dropped. So is one from a stopped suite's later calls. Any other error
+// still stops the run, as it would without this, such as one from a window a suite closed itself too soon.
+const CLOSED = 'tests/run.js closed the windows a suite left open';
+const closeAll = s => within(Promise.allSettled([...s.contexts].map(c => c.close({ reason: CLOSED }))), 30e3);
 const closedError = e => !!e && (e.name === 'TargetClosedError' ||
   /Target page, context or browser has been closed|Page has been closed/.test(String(e.message)));
-process.on('unhandledRejection', e => { if (!closedError(e)) throw e; });
+process.on('unhandledRejection', e => {
+  const s = RUNNING.getStore();
+  if (String(e && e.message).includes(CLOSED) || (closedError(e) && s && s.stopped)) return;
+  throw e;
+});
 
 (async () => {
   // PART=k/n runs the k-th of n parts. tools/test-halves.js runs PART=1/2 and 2/2 at once, and GitHub runs 15 parts.
@@ -132,7 +141,7 @@ process.on('unhandledRejection', e => { if (!closedError(e)) throw e; });
   const BASE = `http://127.0.0.1:${server.address().port}/`;
   setBase(BASE);
   // Each file gives its suites once the board's address is known.
-  const SUITES = FILES.flatMap(f => require(`./suites/${f}`)(Object.assign({}, lib, { BASE })));
+  const SUITES = FILES.flatMap(f => require(path.join(DIR, f))(Object.assign({}, lib, { BASE })));
   const mine = part ? partOf(SUITES, +part[1], +part[2]) : new Set(SUITES.keys());
   // Words are checked against every suite, not only this part's, so each half of tools/test-halves.js agrees.
   const chosen = pick(SUITES, only);
@@ -150,7 +159,7 @@ process.on('unhandledRejection', e => { if (!closedError(e)) throw e; });
     if (!s) return c;
     s.contexts.add(c);
     c.on('close', () => s.contexts.delete(c));
-    if (s.done) await c.close().catch(() => {});   // (a suite that has ended gets no new windows)
+    if (s.done) await c.close({ reason: CLOSED }).catch(() => {});   // (a suite that has ended gets no new windows)
     return c;
   };
   // Headless Chromium can't answer a native Save dialog, so contexts use the download fallback by default.
@@ -176,22 +185,22 @@ process.on('unhandledRejection', e => { if (!closedError(e)) throw e; });
     setSuite(title);
     recorder.start(title);
     const t0 = Date.now(), c0 = counts(), limit = limitOf(title);
-    // done: the suite has ended or was stopped. Its late checks don't count, as lib.js's ok() says.
-    const store = { done: false, contexts: new Set() };
+    // done: the suite has ended. stopped: it ran over. lib.js's ok() reads both for a late check.
+    const store = { title, done: false, stopped: false, contexts: new Set() };
     const run = RUNNING.run(store, async () => fn(browser));
     let timer;
     const over = new Promise(r => { if (limit) timer = setTimeout(r, limit, OVER); });
     try {
       if (await Promise.race([run, over]) === OVER) {
         ok(false, `ran over ${spell(limit)}`);
-        store.done = true;
-        await within(Promise.allSettled([...store.contexts].map(c => c.close())), 30e3);   // (its waiting calls fail)
+        store.done = store.stopped = true;
+        await closeAll(store);   // (its waiting calls fail)
         await within(run.catch(() => {}), 30e3);
       }
     } catch (err) { ok(false, 'suite crashed: ' + (err && err.stack || err)); }
     clearTimeout(timer);
     store.done = true;
-    await within(Promise.allSettled([...store.contexts].map(c => c.close())), 30e3);
+    await closeAll(store);
     await recorder.end(title);
     times[title] = Math.round((Date.now() - t0) / 1000);
     const c = counts();
