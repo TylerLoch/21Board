@@ -23,6 +23,8 @@
  *   15. Weather's sentences, against typed cases, and the English dates Intl gives.
  *   16. The Calendar's sentences: "Yesterday was …" for each day of the week in Russian and Ukrainian, whose verb
  *      follows the weekday, against typed cases.
+ *   17. One list of languages: every copy of the SDK's list, and each count that follows it, in the shipped code, the
+ *      tools, and the docs, agrees with it. A fifth language in a copy of the SDK names every other place to change.
  * The rule checks, the Sheet, and the engine's plurals run on a widget of the tests' own (FIXTURE below), so a
  * reviewer's edit to a real widget's words never breaks them, but for 13 to 15. It writes no file: every broken copy and
  * round trip stays in memory.
@@ -85,11 +87,27 @@ Board21.words({
       uk: 'Відняти хвилину' }
   },
   board: {
-    'title.done': { note: 'Title bar when the time is up.', en: 'Done!' },
+    'title.done': { note: 'Title bar when the time is up.',
+      en: 'Done!',
+      es: '¡Listo!',
+      ru: 'Готово!',
+      uk: 'Готово!' },
 
-    'sound.beep': { en: 'Beep' },
-    'sound.chime': { en: 'Chime' },
-    warn: { note: 'Menu heading over the warning choices.', en: 'Warning' }
+    'sound.beep': {
+      en: 'Beep',
+      es: 'Pitido',
+      ru: 'Писк',
+      uk: 'Писк' },
+    'sound.chime': {
+      en: 'Chime',
+      es: 'Campanita',
+      ru: 'Звон',
+      uk: 'Дзвін' },
+    warn: { note: 'Menu heading over the warning choices.',
+      en: 'Warning',
+      es: 'Aviso',
+      ru: 'Предупреждение',
+      uk: 'Попередження' }
   },
   dynamic: ['sound.']
 });
@@ -182,8 +200,8 @@ const BITES = [
   ['a field a row doesn’t take', FIX, t => swap(t, 'max: 6,', 'mx: 6,'), t => `${FIX} line ${lineOf(t, "'chip.min'")}: chip.min has “mx”. A row takes note, max, fill, to, and its languages.`],
   ['a missing language', FIX, t => swap(t, "      ru: '{n} мин',\n", ''), t => `${FIX} line ${lineOf(t, "'chip.min'")}: chip.min has no Russian.`],
   ['an empty language', FIX, t => swap(t, "es: '{n} min',", "es: '',"), t => `${FIX} line ${lineOf(t, "es: '',")}: chip.min’s Spanish is empty.`],
-  ['a board row with Russian', FIX, t => swap(t, "en: 'Done!' }", "en: 'Done!', ru: 'Готово!' }"), t => `${FIX} line ${lineOf(t, "'title.done'")}: title.done is a menu or title bar row. It takes English only for now.`],
-  ['a board row without braces', FIX, t => swap(t, "'sound.chime': { en: 'Chime' }", "'sound.chime': 'Chime'"), t => `${FIX} line ${lineOf(t, "'sound.chime'")}: sound.chime needs braces: { en: … }.`],
+  ['a board row with no Russian', FIX, t => swap(t, "      ru: 'Готово!',\n", ''), t => `${FIX} line ${lineOf(t, "'title.done'")}: title.done has no Russian.`],
+  ['a board row without braces', FIX, t => swap(t, "'sound.chime': {\n      en: 'Chime',\n      es: 'Campanita',\n      ru: 'Звон',\n      uk: 'Дзвін' }", "'sound.chime': 'Chime'"), t => `${FIX} line ${lineOf(t, "'sound.chime'")}: sound.chime needs braces: { en: …, es: …, ru: …, uk: … }.`],
   ['a window row without braces', FIX, t => swap(t, '    minus: {', "    'chip.more': 'More',\n    minus: {"), t => `${FIX} line ${lineOf(t, "'chip.more'")}: chip.more needs braces: { en: …, es: …, ru: …, uk: … }.`],
   ['plural forms missing', FIX, t => swap(t, "ru: { one: '{n} минута', few: '{n} минуты', ", "ru: { one: '{n} минута', "), t => `${FIX} line ${lineOf(t, "ru: { one: '{n} минута'")}: chip.label in Russian needs one, few, many, and other.`],
   ['a plural form too many', FIX, t => swap(t, "en: { one: '{n} minute', other", "en: { one: '{n} minute', few: '{n} minutes', other"), t => `${FIX} line ${lineOf(t, "few: '{n} minutes'")}: chip.label in English has few. English uses one and other.`],
@@ -238,14 +256,14 @@ test('never words: only at a word’s start, in their own language', () => {
   const hit = r.problems.filter(p => /Never use it/.test(p));
   yes(!hit.length, hit.join('\n'));
 });
-// The apps' words (sdk/app-words.js) are a table too: a board row there takes English only, as a widget's does.
-test('the apps’ words: a board row with Spanish is turned away, with its file and line', () => {
+// The apps' words (sdk/app-words.js) are a table too: a board row there takes all four languages, as a widget's does.
+test('the apps’ words: a board row with no Spanish is turned away, with its file and line', () => {
   need();
-  const file = 'sdk/app-words.js', text = read(file), at = text.indexOf("en: 'Window menu'");
-  yes(at > 0, `${file} has its menu row`);
-  const broken = text.slice(0, at) + "es: 'Menú de la ventana', " + text.slice(at);
+  const file = 'sdk/app-words.js', text = read(file), at = text.indexOf("en: 'Window menu',"), es = text.indexOf('\n      es: ', at);
+  yes(at > 0 && es > at, `${file} has its menu row, in Spanish`);
+  const broken = text.slice(0, es) + text.slice(text.indexOf('\n', es + 1));
   const r = W.check({ files: { [file]: broken } });
-  const want = `${file} line ${lineOf(broken, "es: 'Menú de la ventana'")}: menu is a menu or title bar row. It takes English only for now.`;
+  const want = `${file} line ${lineOf(broken, "menu: { note: 'Tooltip")}: menu has no Spanish.`;
   yes(r.problems.includes(want), `want “${want}” in:\n${r.problems.join('\n') || '(no problems)'}`);
 });
 // The picture cards (widgets/cards.js) are a table too, checked once for every widget that loads them.
@@ -364,24 +382,69 @@ self.BOARD21_WORDS = {
   board: {
     // ---- The Widget Picker.
     'picker.title': { note: 'Heading over the Widget Picker.',
-      en: 'Widgets' },
+      en: 'Widgets',
+      es: 'Widgets',
+      ru: 'Виджеты',
+      uk: 'Віджети' },
     'picker.count': { note: 'How many widgets the board has.',
-      en: { one: '{n} widget', other: '{n} widgets' } },
-    'picker.help': { en: 'Tap a widget to add it. <b>Hold</b> to pin it.' },
-    'picker.lock': { en: 'Lock' },
+      en: { one: '{n} widget', other: '{n} widgets' },
+      es: { one: '{n} widget', other: '{n} widgets' },
+      ru: { one: '{n} виджет', few: '{n} виджета', many: '{n} виджетов', other: '{n} виджета' },
+      uk: { one: '{n} віджет', few: '{n} віджети', many: '{n} віджетів', other: '{n} віджета' } },
+    'picker.help': {
+      en: 'Tap a widget to add it. <b>Hold</b> to pin it.',
+      es: 'Toca un widget para agregarlo. <b>Mantén presionado</b> para fijarlo.',
+      ru: 'Нажмите на виджет, чтобы добавить его. <b>Удерживайте</b>, чтобы закрепить.',
+      uk: 'Торкніться віджета, щоб додати його. <b>Утримуйте</b>, щоб закріпити.' },
+    'picker.lock': {
+      en: 'Lock',
+      es: 'Bloquear',
+      ru: 'Заблокировать',
+      uk: 'Заблокувати' },
 
     // ---- The empty board.
-    'desk.tap': { en: 'Tap {icon} in either bottom corner to open a widget.' },
-    'desk.rescue': { en: 'Windows gone? {go}' },
-    'desk.rescueGo': { en: 'Go back to an earlier version' },
-    'look.dark': { en: 'Dark' },
-    'look.light': { en: 'Light' },
+    'desk.tap': {
+      en: 'Tap {icon} in either bottom corner to open a widget.',
+      es: 'Toca {icon} en cualquier esquina de abajo para abrir un widget.',
+      ru: 'Нажмите {icon} в любом нижнем углу, чтобы открыть виджет.',
+      uk: 'Торкніться {icon} у будь-якому нижньому куті, щоб відкрити віджет.' },
+    'desk.rescue': {
+      en: 'Windows gone? {go}',
+      es: '¿No ves las ventanas? {go}',
+      ru: 'Окна пропали? {go}',
+      uk: 'Вікна зникли? {go}' },
+    'desk.rescueGo': {
+      en: 'Go back to an earlier version',
+      es: 'Volver a una versión anterior',
+      ru: 'Вернуться к прежней версии',
+      uk: 'Повернутися до попередньої версії' },
+    'look.dark': {
+      en: 'Dark',
+      es: 'Oscuro',
+      ru: 'Тёмный',
+      uk: 'Темний' },
+    'look.light': {
+      en: 'Light',
+      es: 'Claro',
+      ru: 'Светлый',
+      uk: 'Світлий' },
 
     // ---- Messages.
     'startup.fail': { note: 'Shown when the board can’t start.',
-      en: 'Something went wrong.' },
-    'toast.saved': { en: 'Saved {name}.' },
-    'offline.notYet': { en: 'Not available offline yet' }
+      en: 'Something went wrong.',
+      es: 'Algo salió mal.',
+      ru: 'Что-то пошло не так.',
+      uk: 'Щось пішло не так.' },
+    'toast.saved': {
+      en: 'Saved {name}.',
+      es: 'Se guardó {name}.',
+      ru: 'Сохранено: {name}.',
+      uk: 'Збережено: {name}.' },
+    'offline.notYet': {
+      en: 'Not available offline yet',
+      es: 'Aún no funciona sin conexión',
+      ru: 'Пока не работает офлайн',
+      uk: 'Поки не працює офлайн' }
   },
   dynamic: ['look.']
 };
@@ -442,12 +505,12 @@ test('the board fixture alone has no problems', () => {
 const twin = key => { const text = read('sdk/app-words.js'); return swap(text, "The board\\'s windows say the same.", `Same as the board’s ${key}.`); };
 const BOARD_BITES = [
   ['ui() with no row', 'board.js', t => swap(t, "ui('picker.title')", "ui('picker.nope')"), t => `board.js line ${lineOf(t, 'picker.nope')}: no row for picker.nope.`],
-  ['a row nobody uses', BW, t => swap(t, "    'picker.lock': { en: 'Lock' },\n", "    'picker.lock': { en: 'Lock' },\n    'picker.extra': { en: 'More' },\n"), t => `${BW} line ${lineOf(t, "'picker.extra'")}: picker.extra isn’t used. Remove it, or add its prefix to dynamic.`],
-  ['a window section', BW, t => swap(t, '  board: {\n', "  window: {\n    'picker.more': { en: 'More' }\n  },\n  board: {\n"), t => `${BW} line ${lineOf(t, 'window:')}: the board’s words are English for now. Put them in board, not window.`],
-  ['a row with Spanish', BW, t => swap(t, "'picker.lock': { en: 'Lock' }", "'picker.lock': { en: 'Lock', es: 'Bloquear' }"), t => `${BW} line ${lineOf(t, "es: 'Bloquear'")}: picker.lock has Spanish. The board’s words are English for now.`],
+  ['a row nobody uses', BW, t => swap(t, "      uk: 'Заблокувати' },\n", "      uk: 'Заблокувати' },\n    'picker.extra': {\n      en: 'More',\n      es: 'Más',\n      ru: 'Ещё',\n      uk: 'Ще' },\n"), t => `${BW} line ${lineOf(t, "'picker.extra'")}: picker.extra isn’t used. Remove it, or add its prefix to dynamic.`],
+  ['a window section', BW, t => swap(t, '  board: {\n', "  window: {\n    'picker.more': { en: 'More' }\n  },\n  board: {\n"), t => `${BW} line ${lineOf(t, 'window:')}: the board’s own words are board rows. Put them in board, not window.`],
+  ['a row with no Spanish', BW, t => swap(t, "      es: 'Bloquear',\n", ''), t => `${BW} line ${lineOf(t, "'picker.lock'")}: picker.lock has no Spanish.`],
   ['a key with an unknown area', BW, t => swap(t, "'toast.saved':", "'note.saved':"), t => `${BW} line ${lineOf(t, "'note.saved'")}: note.saved needs one of the board’s areas first, such as common or picker. BOARD_AREAS in tools/words.js lists them.`],
   ['a plural row with no other', BW, t => swap(t, "en: { one: '{n} widget', other: '{n} widgets' }", "en: { one: '{n} widget' }"), t => `${BW} line ${lineOf(t, "en: { one: '{n} widget' }")}: picker.count in English needs one and other.`],
-  ['a board table not laid out', BW, t => swap(t, "'look.dark': { en: 'Dark' },", "'look.dark': {en: 'Dark'},"), () => `${BW} isn’t laid out. Run node tools/words.js --format.`],
+  ['a board table not laid out', BW, t => swap(t, "'look.dark': {\n      en: 'Dark',", "'look.dark': {en: 'Dark',"), () => `${BW} isn’t laid out. Run node tools/words.js --format.`],
   ['an HTML row shown with ui()', 'board.js', t => swap(t, "ui.html('picker.help')", "ui('picker.help')"), t => `board.js line ${lineOf(t, "ui('picker.help')")}: picker.help holds HTML. Show it with ui.html().`],
   ['ui.boot whose English doesn’t match', 'board.js', t => swap(t, "'Something went wrong.'", "'Something broke.'"), t => `board.js line ${lineOf(t, 'Something broke.')}: “Something broke.” doesn’t match startup.fail in English, “Something went wrong.”`],
   ['ui.boot whose English isn’t in quotes', 'board.js', t => swap(t, "'Something went wrong.')", 'msg)'), t => `board.js line ${lineOf(t, 'ui.boot(')}: ui.boot('startup.fail', …) needs its English in quotes.`],
@@ -462,8 +525,8 @@ const BOARD_BITES = [
   ['an sw.js copy with no row', 'sw.js', t => swap(t, 'offline.notYet', 'offline.gone'), t => `sw.js line ${lineOf(t, 'offline.gone')}: no row for offline.gone.`],
   ['an app row the same as a board row with no row', 'sdk/app-words.js', () => twin('picker.gone'), t => `sdk/app-words.js line ${lineOf(t, 'picker.gone')}: menu’s note names the board’s picker.gone, which has no row.`],
   ['an app row the same as a board row whose English differs', 'sdk/app-words.js', () => twin('picker.lock'), t => `sdk/app-words.js line ${lineOf(t, 'picker.lock')}: “Window menu” doesn’t match the board’s picker.lock in English, “Lock”.`],
-  ['noList that isn’t true', BW, t => swap(t, "'picker.lock': { en: 'Lock' }", "'picker.lock': { noList: 1,\n      en: 'Lock' }"), t => `${BW} line ${lineOf(t, 'noList: 1')}: picker.lock’s noList can only be true.`],
-  ['noList on English with no list', BW, t => swap(t, "'picker.lock': { en: 'Lock' }", "'picker.lock': { noList: true,\n      en: 'Lock' }"), t => `${BW} line ${lineOf(t, 'noList: true')}: picker.lock doesn’t need noList. Take it out.`],
+  ['noList that isn’t true', BW, t => swap(t, "'picker.lock': {\n", "'picker.lock': { noList: 1,\n"), t => `${BW} line ${lineOf(t, 'noList: 1')}: picker.lock’s noList can only be true.`],
+  ['noList on English with no list', BW, t => swap(t, "'picker.lock': {\n", "'picker.lock': { noList: true,\n"), t => `${BW} line ${lineOf(t, 'noList: true')}: picker.lock doesn’t need noList. Take it out.`],
   ['a new word in board.js', 'board.js', t => swap(t, "  t('done');\n", "  t('done');\n  toast('Copied.');\n"), t => `board.js line ${lineOf(t, 'Copied.')}: “Copied.” has no row. Add it to board-words.js and show it with ui().`],
   ['a word in a label attribute', 'board.js', t => swap(t, "  t('done');\n", "  t('done');\n  const b = n => `<span class=\"badge\" aria-label=\"${n} open\">${n}</span>`;\n"), t => `board.js line ${lineOf(t, 'aria-label')}: “{} open” has no row. Add it to board-words.js and show it with ui().`],
   ['a word the list holds that board.js no longer has', 'board.js', t => swap(t, "{ name: 'Board 1' }", '{ name }'), () => `${LEFT} lists 1 text board.js no longer has, such as “Board 1”. Run node tools/words.js --left --write.`],
@@ -496,11 +559,11 @@ test('the Oxford comma check: a phrase after a comma, or a count, isn’t a list
 });
 test('the Oxford comma check: a board row whose English only looks like a list passes with noList, and only with it', () => {
   need();
-  const row = english => swap(BOARD_TABLE, "    'picker.lock': { en: 'Lock' },\n", `    'picker.lock': { en: 'Lock' },\n    'quit.cantClose': {${english}\n      en: 'To leave, restart the device or ask your school’s IT.' },\n`);
+  const row = english => swap(BOARD_TABLE, "      uk: 'Заблокувати' },\n", `      uk: 'Заблокувати' },\n    'quit.cantClose': {${english}\n      en: 'To leave, restart the device or ask your school’s IT.',\n      es: 'Para salir, reinicia el dispositivo o pide ayuda al equipo de IT de tu escuela.',\n      ru: 'Чтобы выйти, перезагрузите устройство или обратитесь в IT-отдел школы.',\n      uk: 'Щоб вийти, перезавантажте пристрій або зверніться до IT-відділу школи.' },\n`);
   const js = swap(BOARD_JS, "  t('done');\n", "  t('done');\n  const quit = () => ui('quit.cantClose');\n");
   let r = W.check({ files: boardFixture({ [BW]: row(''), 'board.js': js }) });
   const at = lineOf(row(''), 'To leave');
-  eq(r.problems, [`${BW} line ${at}: quit.cantClose in English needs a comma before “or”.`, `${BW} isn’t laid out. Run node tools/words.js --format.`], 'without noList');
+  eq(r.problems, [`${BW} line ${at}: quit.cantClose in English needs a comma before “or”.`], 'without noList');
   r = W.check({ files: boardFixture({ [BW]: row(' noList: true,'), 'board.js': js }) });
   eq(r.problems, [], 'with noList');
   // noList lets only the first through. A list after it still needs its comma.
@@ -551,6 +614,10 @@ test('the ratchet: --left counts what’s left by board.js’s numbered sections
   const js = `(() => {\n  // ====================\n  // 1. Constants\n  // ====================\n  toast('One.');\n  // ====================\n  // 2. Widget Picker: the panel\n  // --------------------\n  toast('Two.');\n  // --------------------\n  // 2a. Its pages\n  toast('Three.');\n  // ---- (end of section 2a)\n  toast('Four.');\n})();\n`;
   const l = W.left({ files: boardFixture({ 'board.js': js, [LEFT]: null }) });
   eq([l.counts, l.added.length, l.gone], [[['1. Constants', 1], ['2. Widget Picker', 2], ['2a. Its pages', 1]], 4, []], 'by section');
+});
+test('board.js has no words left outside the table', () => {
+  need();
+  eq(W.left().runs.map(x => `line ${x.line}: ${x.text}`), [], 'what node tools/words.js --left counts');
 });
 
 // ---- The ratchet's scan, tools/wordy.js: what reads as words, and what doesn't. [name, source, the texts it finds]
@@ -683,8 +750,8 @@ test('--format leaves the board’s words as they are: the real file with its bu
   yes(/^self\.BOARD21_WORDS = \{$/m.test(real) && /\nself\.BOARD21_WORDS_BUILD = '[0-9a-f]*';\n$/.test(real), 'the real file: its table, then its build line');
   eq(W.layout(BW, real) === real, true, 'the real file');
   const scrambled = BOARD_TABLE
-    .replace("'picker.title': { note: 'Heading over the Widget Picker.',\n      en: 'Widgets' },", "'picker.title': { en: 'Widgets', note: 'Heading over the Widget Picker.' },")
-    .replace("'picker.lock': { en: 'Lock' }", '"picker.lock":{en:\'Lock\'}')
+    .replace("'picker.title': { note: 'Heading over the Widget Picker.',\n      en: 'Widgets',", "'picker.title': { en: 'Widgets', note: 'Heading over the Widget Picker.',")
+    .replace("'picker.lock': {\n      en: 'Lock',", '"picker.lock":{en:\'Lock\',')
     .replace('\n\n    // ---- Messages.', '\n\n\n    // ---- Messages.');
   yes(scrambled !== BOARD_TABLE, 'scrambled');
   const once = W.layout(BW, scrambled, { files: boardFixture() });
@@ -904,7 +971,7 @@ test('format: numbers in English form, the time of day in words, weekdays, lists
 // ---- 9. Frame names and addresses.
 test('the language from a frame’s name, from the address, and the board’s, and the board’s locale', () => {
   need();
-  const N = { 'b21-board:timer:1;es': 'es', 'b21-board:dev-my-widget:2;uk': 'uk', 'b21-board:timer:1;qps': 'qps', 'b21-board:timer:1': 'en', 'b21-board:timer:1;fr': 'en', 'b21-board:timer:1;ES': 'en', 'b21-board:timer:1;': 'en', 'b21-board:timer:1;es;ru': 'en', 'b21-bare': 'en', '': 'en' };
+  const N = { 'b21-board:timer:1;es': 'es', 'b21-board:dev-my-widget:2;uk': 'uk', 'b21-board:timer:1;qps': 'qps', 'b21-board:timer:1': 'en', 'b21-board:timer:1;fr': 'en', 'b21-board:timer:1;ES': 'en', 'b21-board:timer:1;': 'en', 'b21-board:timer:1;es;ru': 'en', 'b21-board:dev-my-widget:2;uk;calm': 'uk', 'b21-board:dev-my-widget:2;calm': 'en', 'b21-bare': 'en', '': 'en' };
   eq(Object.keys(N).map(Words.langFromName), Object.values(N), 'names');
   const H = { '#b21-bare&b21-lang=ru': 'ru', '#b21-lang=ru&b21-bare': 'ru', '#x&b21-lang=es': 'es', '#b21-lang=xx': 'en', '#b21-language=es': 'en', '': 'en' };
   eq(Object.keys(H).map(Words.langFromHash), Object.values(H), 'addresses');
@@ -1024,6 +1091,8 @@ const TIME_IN_WORDS = {
   '24-hour': {
     '17:27': ['seventeen twenty-seven', 'las diecisiete veintisiete', 'семнадцать двадцать семь', 'сімнадцята двадцять сім'],
     '17:00': ['seventeen hundred', 'las diecisiete en punto', 'семнадцать часов', 'сімнадцята година'],
+    '9:00': ['oh nine hundred', 'las nueve en punto', 'девять часов', 'дев’ята година'],
+    '1:00': ['oh one hundred', null, null, null],
     '0:05': ['zero oh five', 'las cero y cinco', 'ноль ноль пять', 'нуль нуль п’ять'],
     '12:00': ['noon', null, null, null],
     '0:00': ['midnight', null, null, null],
@@ -1270,6 +1339,136 @@ test('the Calendar’s “Yesterday was …” in Russian and Ukrainian, for eac
     if (w.said.length) off.push(`${lang}: ${w.said.slice(0, 3).map(s => s.join(' ')).join(' | ')}`);
   }
   eq(off, [], 'the Calendar’s sentences');
+});
+
+// ---- 17. One list of languages. The SDK's Words region holds it: LANGS, LOCALES, NAMES, IN_ENGLISH, and FORMS. The
+// board, the app host, the emoji picker, and the tools can't load that region, so they keep copies. Every copy must
+// agree with it: each list of codes, such as ['en', 'es', 'ru', 'uk'], in the shipped code, the tools, and the docs,
+// each other run of codes, and each map and count below. Adding a language changes the SDK first. Then this names
+// every other place (docs/TRANSLATING.md, "Adding a language").
+const LANG_FILES = (() => {
+  const out = ['board.js', 'index.html', 'sw.js', 'README.md'];
+  const walk = dir => { for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+    const rel = dir + '/' + e.name;
+    if (e.isDirectory()) { if (rel !== 'sdk/pdfjs') walk(rel); } else if (/\.(js|mjs|html|json)$/.test(e.name)) out.push(rel);
+  } };
+  ['sdk', 'widgets', 'tools'].forEach(walk);
+  return out.concat(fs.readdirSync(path.join(ROOT, 'docs')).filter(f => f.endsWith('.md')).map(f => 'docs/' + f));
+})();
+const CODE_LIST = /\[\s*(['"])en\1(?:\s*,\s*(['"])[a-z]{2,3}\2)+\s*\]/g;
+// The maps beside the list: [file, what, its literal (group 1), what it must be]. A new copy joins this list.
+const LANG_MAPS = [
+  ['board.js', 'LANG_NAMES', /const LANG_NAMES = (\{[^}]*\})/, 'names'],
+  ['board.js', 'LANG_LOCALES', /const LANG_LOCALES = (\{[^}]*\})/, 'locales'],
+  ['sdk/app.js', 'NAMES', /var NAMES = (\{[^}]*\})/, 'names'],
+  ['sdk/app.js', 'LOCALES', /var LOCALES = (\{[^}]*\})/, 'locales, no qps'],
+  ['sdk/emoji/picker.js', 'LOCALES', /const LOCALES = (\{[^}]*\})/, 'locales, no qps'],
+  ['sdk/emoji/picker.js', 'the dialog’s lang', /lang: (\{ en: '[^}]*\})\[/, 'codes'],   // (shorter tags than LOCALES: ru, uk)
+  ['tools/words.js', 'LANG_COLS', /const LANG_COLS = (\{[^}]*\})/, 'names'],
+  ['tools/emoji.js', 'SOURCE', /const SOURCE = (\{[^}]*\})/, 'codes']
+];
+// Any other run of three codes or more, in code, strings, comments, and the docs: every code but English, such as the
+// pseudo language's ['es', 'ru', 'uk'], a run in a pattern, such as en|es|ru|uk, a list in words, such as 'en', 'es',
+// 'ru', or 'uk', and keys with an empty or … value, such as { en: [], es: [], ru: [], uk: [] }. Each must be every
+// language, or every one but English. (Fewer than three, such as ru|uk|qps, is a choice, not a copy.)
+const CODE_TOKEN = String.raw`['"\x60]?[a-z]{2,3}['"\x60]?(?:\s*:\s*(?:\[\]|\{\}|…|''|""))?`;
+const CODE_SEP = String.raw`\s*[,|]\s*(?:(?:and|or)\s+)?`;
+const CODE_RUN = new RegExp(String.raw`(?<![\w-])${CODE_TOKEN}(?:${CODE_SEP}${CODE_TOKEN}){2,}(?![\w-])`, 'g');
+// Counts that follow the number of languages: [file, what, the count (group 1), the count for n languages].
+const LANG_COUNTS = [
+  ['tools/words.js', 'a School row’s length', /row\.length !== (\d+)\)/, n => n + 1],   // (its emoji, then each language)
+  ['tools/words.js', 'the School names’ count', /parts\.length !== (\d+) \|\|/, n => n],
+  ['tools/words.js', 'the School names’ count when read', /if \(parts\.length === (\d+)\) add\(/, n => n],
+  ['tools/words.js', 'the Sheet’s mixes', /mix < (\d+)/, n => 2 ** n],   // (each language from the file or the Sheet)
+  ['sdk/emoji/picker.js', 'the search’s languages', /i < (\d+); i\+\+\) \{\s*const \[nw, tg, full, kw\] = IDX/, n => n],
+  ['sdk/emoji/picker.js', 'the best match’s languages', /i < (\d+); i\+\+\) \{\s*const \[nw, , , kw\] = IDX/, n => n]
+];
+function langProblems(readText) {
+  const sdkText = readText('sdk/board21.js'), S = W.loadRegion(sdkText), out = [];
+  const L = S.LANGS, show = v => JSON.stringify(v).replace(/"/g, '\'').replace(/,/g, ', ').replace(/:/g, ': ');
+  const at = (text, i) => text.slice(0, i).split('\n').length;
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const only = (o, keys) => Object.fromEntries(keys.filter(k => o[k] !== undefined).map(k => [k, o[k]]));
+  // The SDK's own record is whole: a name, a locale, and plural forms for each code.
+  for (const [what, o, extra] of [['LOCALES', S.LOCALES, [S.PSEUDO]], ['NAMES', S.NAMES, []], ['IN_ENGLISH', S.IN_ENGLISH, [S.PSEUDO]], ['FORMS', S.FORMS, []]])
+    if (!same(Object.keys(o).filter(k => !extra.includes(k)).sort(), L.slice().sort())) out.push(`sdk/board21.js: ${what} must have a row for each of ${show(L)}, and no other.`);
+  const want = {
+    names: only(S.NAMES, L),
+    locales: Object.assign(only(S.LOCALES, L), S.LOCALES[S.PSEUDO] ? { [S.PSEUDO]: S.LOCALES[S.PSEUDO] } : {}),
+    'locales, no qps': only(S.LOCALES, L)
+  };
+  const known = new Set(L.concat(S.PSEUDO || [])), rest = L.filter(l => l !== 'en');
+  for (const f of LANG_FILES) {
+    const text = readText(f), spans = [];
+    for (const m of text.matchAll(CODE_LIST)) {
+      spans.push([m.index, m.index + m[0].length]);
+      const got = JSON.parse(m[0].replace(/'/g, '"'));
+      if (!same(got, L)) out.push(`${f} line ${at(text, m.index)}: ${show(got)} isn’t the SDK’s list, ${show(L)}.`);
+    }
+    for (const m of text.matchAll(CODE_RUN)) {
+      if (spans.some(([a, b]) => m.index < b && m.index + m[0].length > a)) continue;
+      // (the longest stretch of codes the SDK knows, so a word such as "or" beside them is left out)
+      let got = [], now = [];
+      for (const t of m[0].split(new RegExp(CODE_SEP)).map(t => t.replace(/\s*:.*$/, '').replace(/['"\x60]/g, ''))) {
+        now = known.has(t) ? now.concat(t) : [];
+        if (now.length > got.length) got = now;
+      }
+      got = got.filter(c => c !== S.PSEUDO);
+      if (got.length >= 3 && !same(got, L) && !same(got, rest)) out.push(`${f} line ${at(text, m.index)}: ${show(got)} isn’t ${got.includes('en') ? 'the SDK’s list, ' + show(L) : 'every language but English, ' + show(rest)}.`);
+    }
+  }
+  for (const [f, what, re, count] of LANG_COUNTS) {
+    const text = readText(f), m = re.exec(text);
+    if (!m) { out.push(`${f}: ${what} isn’t there. Update tests/words.js’s LANG_COUNTS.`); continue; }
+    if (+m[1] !== count(L.length)) out.push(`${f} line ${at(text, m.index)}: ${what} must be ${count(L.length)}, for ${L.length} languages.`);
+  }
+  for (const [f, what, re, kind] of LANG_MAPS) {
+    const text = readText(f), m = re.exec(text);
+    if (!m) { out.push(`${f}: ${what} isn’t there. Update tests/words.js’s LANG_MAPS.`); continue; }
+    const got = vm.runInNewContext('(' + m[1] + ')'), line = at(text, m.index);
+    if (kind === 'codes' ? !same(Object.keys(got), L) : !same(got, want[kind])) out.push(`${f} line ${line}: ${what} must be ${kind === 'codes' ? 'a row for each of ' + show(L) : show(want[kind])}.`);
+  }
+  // The Sheet's columns: each language's name, then an OK column for each but English.
+  const words = readText('tools/words.js'), cols = /const COLUMNS = (\[[^\]]*\])/.exec(words);
+  const colsGot = cols ? vm.runInNewContext(cols[1]).filter(c => Object.values(S.NAMES).includes(c) || /^OK /.test(c)) : null;
+  const colsWant = L.map(l => S.NAMES[l]).concat(L.filter(l => l !== 'en').map(l => 'OK ' + l));
+  if (!same(colsGot, colsWant)) out.push(`tools/words.js${cols ? ' line ' + at(words, cols.index) : ''}: COLUMNS must have ${show(colsWant)}.`);
+  // The board's merge reads a saved language with normLang: every code but English, and nothing else.
+  const board = readText('board.js'), nl = /const normLang = (v => \(.*\));/.exec(board);
+  const fn = nl ? vm.runInNewContext('(' + nl[1] + ')') : null;
+  const takes = fn ? L.concat(['en', 'xx', '', undefined]).filter(c => fn(c) === c && c !== undefined) : null;
+  if (!same(takes, L.filter(l => l !== 'en'))) out.push(`board.js${nl ? ' line ' + at(board, nl.index) : ''}: normLang must take ${show(L.filter(l => l !== 'en'))}, and nothing else.`);
+  return out;
+}
+test('one list of languages: every copy agrees with the SDK’s', () => {
+  need();
+  eq(langProblems(read), [], 'problems');
+});
+test('one list of languages: a fifth language in the SDK names every other place to change', () => {
+  need();
+  const SDK_FIX = read('sdk/board21.js');
+  const five = SDK_FIX.replace("var LANGS = ['en', 'es', 'ru', 'uk'];", "var LANGS = ['en', 'es', 'ru', 'uk', 'pl'];")
+    .replace("uk: 'uk-UA', qps: 'ru-RU' };", "uk: 'uk-UA', pl: 'pl-PL', qps: 'ru-RU' };")
+    .replace("uk: 'Українська' };", "uk: 'Українська', pl: 'Polski' };")
+    .replace("uk: 'Ukrainian', qps:", "uk: 'Ukrainian', pl: 'Polish', qps:")
+    .replace("uk: ['one', 'few', 'many', 'other'] };", "uk: ['one', 'few', 'many', 'other'], pl: ['one', 'few', 'many', 'other'] };");
+  const problems = langProblems(f => (f === 'sdk/board21.js' ? five : read(f)));
+  const named = new Set(problems.map(p => p.split(/[: ]/)[0])), namedLines = new Set(problems.map(p => (/^(\S+ line \d+):/.exec(p) || [])[1]));
+  const lists = LANG_FILES.filter(f => f !== 'sdk/board21.js' && [...read(f).matchAll(CODE_LIST)].length);
+  const missing = lists.concat(LANG_MAPS.map(m => m[0]), ['board.js', 'tools/words.js']).filter(f => !named.has(f));
+  eq([...new Set(missing)], [], 'places not named');
+  // A net apart from the check's own patterns: every line where es, ru, and uk stand side by side, in any quotes,
+  // with commas or bars, is named by its file and line. (The SDK's own LANGS line holds the fifth.)
+  const NET = /\bes\b\W{1,6}\bru\b\W{1,6}\buk\b/;
+  const unnamed = [];
+  for (const f of LANG_FILES) read(f).split('\n').forEach((line, i) => {
+    if (NET.test(line) && !(f === 'sdk/board21.js' && /var LANGS = /.test(line)) && !namedLines.has(`${f} line ${i + 1}`)) unnamed.push(`${f} line ${i + 1}`);
+  });
+  eq(unnamed, [], 'lines with es, ru, and uk not named');
+  eq(LANG_COUNTS.filter(([f, what]) => !problems.some(p => p.startsWith(f + ' line ') && p.includes(`: ${what} must be `))).map(c => c[1]), [], 'counts not named');
+  yes(!problems.some(p => p.startsWith('sdk/board21.js:')), 'a whole SDK record has no problem of its own');
+  const half = five.replace("uk: 'Українська', pl: 'Polski' };", "uk: 'Українська' };");
+  yes(langProblems(f => (f === 'sdk/board21.js' ? half : read(f))).includes('sdk/board21.js: NAMES must have a row for each of [\'en\', \'es\', \'ru\', \'uk\', \'pl\'], and no other.'), 'a code with no name in NAMES');
 });
 
 // ---- Results ----------------------------------------------------------------------------------------------------------

@@ -817,14 +817,17 @@
     };
     // The warning sound: one soft tone (Warning sound in the menu).
     const TONE = { notes: [[0, 784, 1.2, 'sine', 0.16]], slowAttack: true };
-    const RING_S = 30, LATE_MS = 60000, BANNER_MS = 10000;   // (how long it rings; a sound this late doesn't ring; how long Time's up! shows)
+    // (How long it may ring, Rings for: once (0), 10, or 30 seconds, and the longest, how long another window's ring
+    // may go on (rang); a sound this late doesn't ring; how long Time's up! shows.)
+    const RINGS = [0, 10, 30], RING_WORDS = { 0: 'ring.once', 10: 'ring.ten', 30: 'ring.thirty' }, RING_MAX_S = 30, LATE_MS = 60000, BANNER_MS = 10000;
 
-    // Config (Board21.saveConfig): { sound, warn, warnSound, autoNext }. sound: 'chime', 'beep', 'bell', 'marimba', 'gentle',
-    // 'alarm', or 'off', and Chime when none is saved. warn: the warning in minutes, 0 (Off), 1, 2, or 5, and 2 when none is
-    // saved. warnSound: true for a soft tone as the warning starts, off at first. autoNext: Keep going, which starts the
-    // next activity by itself at time's up, on unless it's saved false. It's saved true as the window opens, if it isn't
-    // saved yet, because an older 21Board on another device reads none as off. The menu's row and the editor's checkbox
-    // both change it. A Task Timer from before has no config: each reads its default.
+    // Config (Board21.saveConfig): { sound, warn, warnSound, autoNext, ring }. sound: 'chime', 'beep', 'bell',
+    // 'marimba', 'gentle', 'alarm', or 'off', and Chime when none is saved. warn: the warning in minutes, 0 (Off), 1,
+    // 2, or 5, and 2 when none is saved. warnSound: true for a soft tone as the warning starts, off at first. ring: how
+    // long the sound rings (Rings for), 0 for once, 10, or 30 seconds, and 10 when none is saved. autoNext: Keep going,
+    // which starts the next activity by itself at time's up, on unless it's saved false. It's saved true as the window
+    // opens, if it isn't saved yet, because an older 21Board on another device reads none as off. The menu's row and
+    // the editor's checkbox both change it. A Task Timer from before has no config: each reads its default.
     // Every key is kept, and each is checked when it is read. (board.js reads warn the same way for the Traffic Light, in
     // Timers.taskWarnMin, and autoNext in Timers.keepGoing: keep them in step.)
     const WARNS = [0, 1, 2, 5];
@@ -833,6 +836,7 @@
     const warnMin = () => (WARNS.includes(config.warn) ? config.warn : 2);
     const warnSoundOn = () => config.warnSound === true;
     const autoNext = () => config.autoNext !== false;
+    const ringS = () => (RINGS.includes(config.ring) ? config.ring : 10);
 
     // Puts a sound's notes on `ctx`, to start at its time `when`, out through `to` (the speakers, by default). Answers
     // { at, end, out }: `out` carries the notes on (disconnect it to call the sound off).
@@ -851,14 +855,14 @@
       out.connect(to || ctx.destination);
       return { at: when, end: when + end, out };
     }
-    // The end sound: the sound, then again and again until RING_S seconds after its start. The first time and the rest go
-    // out through two nodes, so the rest can be called off alone (once: a newer end rings) or both (a tap).
-    function addRing(ctx, name, when) {
+    // The end sound: the sound, then again and again until secs seconds after its start (0: once). The first time and
+    // the rest go out through two nodes, so the rest can be called off alone (once: a newer end rings) or both (a tap).
+    function addRing(ctx, name, when, secs) {
       const snd = SOUNDS[name], first = addNotes(ctx, snd, when), more = ctx.createGain(), len = first.end - when;
       more.connect(ctx.destination);
       let end = first.end;
-      for (let t = when + len + 0.6; t + len <= when + RING_S; t += len + 0.6) end = addNotes(ctx, snd, t, more).end;
-      return { name, at: when, end, firstEnd: first.end, first: first.out, more };
+      for (let t = when + len + 0.6; t + len <= when + secs; t += len + 0.6) end = addNotes(ctx, snd, t, more).end;
+      return { name, secs, at: when, end, firstEnd: first.end, first: first.out, more };
     }
     // Plays a sound once now (picking one in the menu, the warning sound in a copy that didn't set it ahead).
     function playSound(snd) {
@@ -873,14 +877,15 @@
     // ---- The end sound.
     // Browsers only let a page make sound once it has been tapped, and run its clock late while it is behind another tab
     // or window. So the tap on Start gets the sound ready and sets it ahead, on the sound's own clock (alarm): it rings on
-    // time even while 21Board isn't the tab or window on screen, for 30 seconds (ring), until a tap. A sound that can't be
-    // heard yet (the page was loaded again and hasn't been tapped since) rings as soon as 21Board is tapped.
+    // time even while 21Board isn't the tab or window on screen, for as long as Rings for says (ring), until a tap. A
+    // sound that can't be heard yet (the page was loaded again and hasn't been tapped since) rings as soon as 21Board is
+    // tapped.
     // Several copies of 21Board can be open, and only one should ring: the copy with the sound set holds a lock (shared by
     // the copies) while it runs and while time's up shows, and another copy rings at the end only if nobody holds it.
     // With Keep going, the next activity's sound is set ahead while the last one's still rings: alarm, then ring.
     const LOCK = () => '21Board task timer alarm ' + (Board21.context ? (Board21.context.pin || Board21.context.instance) : '');
     let audio = null;    // the sound, from the tap on Start until nothing is set or ringing
-    let alarm = null;    // the sound set ahead for the current activity's end: { name, at, end, firstEnd, first, more }
+    let alarm = null;    // the sound set ahead for the current activity's end: { name, secs, at, end, firstEnd, first, more }
     let ring = null;     // the sound ringing now, the same kind of thing
     let tone = null;     // the warning sound that is set: { at, out }
     let unlock = null;   // lets go of the lock
@@ -913,7 +918,7 @@
     function rang(end) {
       ringEnd = end;
       if (RING) RING.postMessage({ kind: 'ring', at: end, id: ME });
-      if (newer && later(newer.at, newer.id, end, ME) && Date.now() - newer.heard < RING_S * 1000) once();
+      if (newer && later(newer.at, newer.id, end, ME) && Date.now() - newer.heard < RING_MAX_S * 1000) once();
     }
     function once() { if (ring && ring.more) { ring.more.disconnect(); ring.more = null; ring.end = ring.firstEnd; } }
     const cut = snd => { if (snd) { snd.first.disconnect(); if (snd.more) snd.more.disconnect(); } return null; };   // (calls a sound off)
@@ -943,7 +948,7 @@
       } catch (e) { audio = null; /* audio unavailable */ }
       return !!audio;
     }
-    function setAlarm(name, at) { cut(alarm); alarm = name && SOUNDS[name] && audio ? addRing(audio, name, at) : null; }
+    function setAlarm(name, at) { cut(alarm); alarm = name && SOUNDS[name] && audio ? addRing(audio, name, at, ringS()) : null; }
     function setTone(at) {
       if (tone) tone.out.disconnect();
       tone = at !== null && audio ? { at, out: addNotes(audio, TONE, at).out } : null;
@@ -970,7 +975,7 @@
         if (ring && now > ring.end) ring = null;   // (it has rung)
         if (state.running && left > 0) {
           if (!mine) alarm = cut(alarm);
-          else if (!alarm || alarm.name !== name || Math.abs(alarm.at - now - left) > 0.5) setAlarm(name, now + left);
+          else if (!alarm || alarm.name !== name || alarm.secs !== ringS() || Math.abs(alarm.at - now - left) > 0.5) setAlarm(name, now + left);
           const W = warnMin() * 60, at = mine && warnSoundOn() && warnable(cur()) && left > W ? now + left - W : null;
           if (at === null ? tone : !tone || Math.abs(tone.at - at) > 0.5) setTone(at);
         } else if (!state.running) {
@@ -1016,7 +1021,7 @@
       if (alarm && audio && alarm.at <= audio.currentTime + 1) { cut(ring); ring = alarm; alarm = null; rang(end); return; }   // set ahead at Start: ringing already, or within a second
       // The sound wasn't set ahead here (Start was tapped in another copy of 21Board, or before the page was loaded again),
       // or the sound's clock fell behind: ring now, unless another copy is the one to ring.
-      const go = () => { if (!showing(end) || !openAudio()) return false; alarm = cut(alarm); cut(ring); ring = addRing(audio, soundName(), audio.currentTime + 0.05); rang(end); return true; };
+      const go = () => { if (!showing(end) || !openAudio()) return false; alarm = cut(alarm); cut(ring); ring = addRing(audio, soundName(), audio.currentTime + 0.05, ringS()); rang(end); return true; };
       const ask = () => navigator.locks.request(LOCK(), { ifAvailable: true }, lock => lock && go() ? new Promise(r => { unlock = r; }) : null).catch(() => {});
       if (audio || unlock || !navigator.locks) go();
       else if (tapped()) ask();
@@ -1201,10 +1206,10 @@
       return n ? text(n) : `${end} · ${emoji}`;
     }
 
-    // --- 21Board Window Menu ---
-    // Nothing a button on the face does: Undo, Start over, Reset activity, and Edit schedule…, then Keep going, Sound (a
-    // flyout of the end sounds, picking one plays it), and the warning, with Warning sound while a warning and a sound
-    // are picked, as the Timer's. In the editor, Done. Sent only when it changes.
+    // --- 21Board Window Menu --- Nothing a button on the face does: Undo, Start over, Reset activity, and Edit
+    // schedule…, then Keep going, Sound (a flyout of the end sounds, picking one plays it, then Rings for, greyed under
+    // No sound), and the warning, with Warning sound while a warning and a sound are picked, as the Timer's. In the
+    // editor, Done. Sent only when it changes.
     const SOUND_KEYS = ['chime', 'beep', 'bell', 'marimba', 'gentle', 'alarm'];
     const ICON_RESET = '<svg viewBox="0 0 24 24"><path d="M4.87 11.48A7.5 7.5 0 1 0 13.19 6.4"/><path d="M7.2 6.3L12 2.3L12 10.3Z" fill="currentColor" stroke-width="1.5"/></svg>';
     const ICON_PENCIL = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
@@ -1214,7 +1219,8 @@
       else {
         const n = state.tasks.length, left = secsLeft(), snd = soundName(), w = warnMin();
         const atStart = !n || (state.activeIndex === 0 && !state.running && !state.alarm && left === fullOf(state.tasks[0]));
-        const sounds = SOUND_KEYS.concat('off').map(k => ({ id: 'sound:' + k, label: Board21.ui('sound.' + k), checked: snd === k }));
+        const sounds = SOUND_KEYS.concat('off').map(k => ({ id: 'sound:' + k, label: Board21.ui('sound.' + k), checked: snd === k }))
+          .concat({ separator: true }, { heading: true, label: Board21.ui('ring') }, RINGS.map(n => ({ id: 'ring:' + n, label: Board21.ui(RING_WORDS[n]), checked: ringS() === n, disabled: snd === 'off' })));
         items = [
           { id: 'undo', label: Board21.ui('menu.undo'), disabled: !state.undo.length },
           { id: 'start_over', label: Board21.ui('controls.startOver'), icon: ICON_RESET, disabled: atStart },
@@ -1250,6 +1256,7 @@
       }
       else if (id === 'warnsound') { config.warnSound = !warnSoundOn(); keep(); }
       else if (/^warn:\d$/.test(id) && WARNS.includes(+id.slice(5))) { config.warn = +id.slice(5); keep(); }
+      else if (/^ring:\d+$/.test(id) && RINGS.includes(+id.slice(5))) { config.ring = +id.slice(5); keep(); }   // (a sound set ahead is set again: plan)
     }
 
     // --- Timer Engine ---

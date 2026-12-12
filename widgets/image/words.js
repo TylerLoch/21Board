@@ -1,6 +1,6 @@
 // Picture: every word it shows, in English, Spanish, Russian, and Ukrainian.
 // window: inside the window. It follows the window's language.
-// board: menu rows. English for now.
+// board: menu rows. All four languages, shown in English for now.
 // Change any text in quotes. Rules: docs/TRANSLATING.md.
 Board21.words({
   window: {
@@ -84,8 +84,20 @@ Board21.words({
       uk: 'Картинка' }
   },
   board: {
-    'fit.whole': { note: 'Menu row with a check. All of the picture shows, as large as fits. The default.', en: 'Whole picture' },
-    'fit.fill': { note: 'Menu row with a check. The picture covers the window, so its edges may be cut off.', en: 'Crop to fill' },
-    'menu.remove': { note: 'Menu row. Takes the picture out, and the window is empty again.', en: 'Remove picture' }
+    'fit.whole': { note: 'Menu row with a check. All of the picture shows, as large as fits. The default.',
+      en: 'Whole picture',
+      es: 'Imagen completa',
+      ru: 'Вся картинка',
+      uk: 'Уся картинка' },
+    'fit.fill': { note: 'Menu row with a check. The picture covers the window, so its edges may be cut off.',
+      en: 'Crop to fill',
+      es: 'Recortar para llenar',
+      ru: 'Обрезать по размеру окна',
+      uk: 'Обрізати за розміром вікна' },
+    'menu.remove': { note: 'Menu row. Takes the picture out, and the window is empty again.',
+      en: 'Remove picture',
+      es: 'Quitar imagen',
+      ru: 'Убрать картинку',
+      uk: 'Прибрати картинку' }
   }
 });

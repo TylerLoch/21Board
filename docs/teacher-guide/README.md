@@ -2,7 +2,8 @@ The Teacher Guide: 21Board for K-8 teachers, with every widget.
 
 It's published at https://claude.ai/artifact/2vXnMT4JJAkm5y6dnjC8YG.
 
-Teachers open it from Help in the Widget Picker, at https://static.ccsd21.org/21boardguide.
+Teachers open it from Help in the Widget Picker, at https://static.ccsd21.org/21boardguide. GitHub Pages serves a
+copy at https://tylerloch.github.io/21Board/docs/teacher-guide/.
 
 ## Update it
 
@@ -16,14 +17,16 @@ Teachers open it from Help in the Widget Picker, at https://static.ccsd21.org/21
    all. The scenes are in `work/scenes.js`.
 3. Build it: `node docs/teacher-guide/build.js`.
 4. Check it: `node docs/teacher-guide/check.js`.
-5. Publish `dist/page.html` to the link above, with the screenshots in `dist/files.json` as its files.
+5. Commit `index.html` with the change. The build writes it for GitHub Pages, and the check fails when it's stale.
+6. Publish `dist/page.html` to the link above, with the screenshots in `dist/files.json` as its files.
 
 ## Bold
 
 Words a teacher finds on screen are bold, exactly as the screen shows them: buttons, menus with their ⌄, menu rows,
 Settings and its rows, tabs, presets, values, and messages. Bold replaces the quote marks around a message. A path keeps
-its › plain: `<b>Settings</b> › <b>Appearance</b>`. Feature names that are also labels, such as Board Sync and Board
-history, are bold every time. A widget's name is bold only when it's the thing to tap.
+its › plain: `<b>Settings</b> › <b>Appearance</b>`. A window menu is its name and ⌄, then the word menu:
+`the <b>Clock ⌄</b> menu`. Feature names that are also labels, such as Board Sync and Board history, are bold every
+time. A widget's name is bold only when it's the thing to tap.
 
 Leave plain: headings, the questions, tiles, table cells, captions, alt text, keys such as Ctrl+V, signs on their own
 (▶, ‹, ›, ⌄, +), and things with no printed label, such as the Widget Picker, a window, or the title bar. Bold text is a

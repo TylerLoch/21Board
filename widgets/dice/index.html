@@ -33,11 +33,11 @@
   .die.landed circle { animation: pips .22s ease-out; }
   @keyframes land { 0% { transform: scale(1.1); } 55% { transform: scale(.95); } 100% { transform: none; } }
   @keyframes pips { from { opacity: 0; } to { opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) {
-    .die.rolling { animation: wobble var(--t, 600ms) ease-in-out both; }
-    @keyframes wobble { 0%, 100% { transform: none; } 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
-    .die.landed { animation: none; }
-  }
+  /* Reduce motion (see the SDK): a gentle wobble while the dice are blank (important: over the SDK's own rule, which ends
+     every animation at once), and no bounce as they land. */
+  :root[data-b21-motion="less"] .die.rolling { animation: wobble var(--t, 600ms) ease-in-out both !important; }
+  @keyframes wobble { 0%, 100% { transform: none; } 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
+  :root[data-b21-motion="less"] .die.landed { animation: none; }
   #total.hide { visibility: hidden; }
   /* (In a tall, thin window a longer word on the button puts the total on a line of its own.) */
   footer { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; padding: 0 12px clamp(8px, 3vh, 16px); }
@@ -66,7 +66,6 @@
   // set after it is drawn (render), so words from the table never become markup.
   const pips = v => PIPS[face(v)].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9"/>`).join('');
   const die = (v, cls, style) => `<svg class="die ${cls || ''}" viewBox="0 0 100 100" role="img"${face(v) ? ` aria-label="${face(v)}"` : ''}${style ? ` style="${style}"` : ''}><rect x="4" y="4" width="92" height="92" rx="18"/>${pips(v)}</svg>`;
-  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let rollTimers = [];
   const rolling = () => rollTimers.length > 0;
 
@@ -95,7 +94,7 @@
       return;
     }
     // Blank dice tumble; each lands a little after the one before, then shows its value.
-    const base = reduceMotion.matches ? 550 : 850;
+    const base = Board21.lessMotion ? 550 : 850;   // (Reduce motion, or the device asks for less)
     const times = vals.map((_, i) => Math.round(base + i * 110 + Math.random() * 120));
     tray.innerHTML = vals.map((v, i) => die(0, 'rolling', `--t:${times[i]}ms;--dir:${Math.random() < 0.5 ? -1 : 1}`)).join('');
     total.classList.add('hide');

@@ -88,8 +88,8 @@ The template also has a words table, so its window comes in four languages. See 
    events) can come from a `.21board` file someone imported. Check types and ranges before you use
    them. Put them on the page as text (`textContent`, `setAttribute`), never as HTML (`innerHTML`).
 10. **Four languages.** Every word a window shows comes from your words table, in English, Spanish, Russian, and
-    Ukrainian. Menu rows and title bar words are English for now. Numbers always use English rules. Save keys in
-    data and config, never the words shown. Never use a translation service.
+    Ukrainian. Menu rows and title bar words too, though they show English for now. Numbers always use English
+    rules. Save keys in data and config, never the words shown. Never use a translation service.
 
 ---
 
@@ -105,6 +105,7 @@ All methods are safe to call before `ready()` resolves; they wait for it.
 | `Board21.context` | The context object (or `null` before ready). |
 | `Board21.embedded` | `true` inside 21Board (or the dev window), `false` in [standalone mode](#testing-a-widget). |
 | `Board21.theme` | `'light'` or `'dark'`. |
+| `Board21.lessMotion` | `true` while Reduce motion is on in Settings, or the device asks for less motion. See [Reduce motion](#reduce-motion). |
 | `Board21.version` | SDK version string. |
 
 The **context**:
@@ -120,7 +121,7 @@ The **context**:
   config: { ... } | null,    // saved config for this instance, or its pin's
   theme: 'light' | 'dark',
   palette: { bg, text, accent, ... },   // same values as the --b21-* CSS variables
-  window: { width, height, x, y, maximized, focused, zoom, board, corners },  // content size in CSS px; focused = selected; zoom, board, corners below
+  window: { width, height, x, y, maximized, focused, zoom, board, corners, tab },  // content size in CSS px; focused = selected; zoom, board, corners, tab below
   locale: 'en-US',           // the window's locale for dates, such as 'es-US', when your widget lists languages; else the device's
   language: 'en',            // this window's language: 'en', 'es', 'ru', or 'uk'
   uiLanguage: 'en',          // the board's own, for menu rows and the title bar
@@ -131,6 +132,7 @@ The **context**:
   host: 'board',             // 'board', 'dev' (the dev window's test board), 'app' (an app of its own), or 'standalone'
   kiosk: false,              // ChromeOS kiosk mode (?kiosk=yes): links can't open new windows
   locked: false,             // the board is locked (Lock in the Widget Picker): hold back editing
+  lessMotion: false,         // Reduce motion is on, or the device asks for less motion (see Reduce motion)
   emojiSheet: true,          // the board draws Board21.pickEmoji()'s picker beside the window (see Emoji)
   timers: [ ... ],           // the built-in Traffic Light and Clock only (see Events); [] standalone
   ring: { device, smartboard } | null,   // the built-in Timer and Task Timer only (see Events)
@@ -156,7 +158,7 @@ Sizes are the **content area**, the iframe, without the 40px title bar.
 
 | Call | Description |
 | --- | --- |
-| `Board21.window.setSize(w, h)` | Resize the window, within its minimum and maximum size, shape lock, and the board. Its top-left corner stays put where it can, and the window stays on screen and clear of other windows where it can. A window that fills the board stops filling it. The size is saved with the board, like a teacher's resize: kept after a reload, the same in every tab. |
+| `Board21.window.setSize(w, h, { inPlace })` | Resize the window, within its minimum and maximum size, shape lock, and the board. Its top-left corner stays put where it can, and the window stays on screen and clear of other windows where it can. A window that fills the board stops filling it. With `{ inPlace: true }`, the top-left corner never moves, the window may cover another, and the size stops at the board's right and bottom edges. A window that fills the board stays as it is. To Do grows down this way as items are added. An older 21Board leaves `inPlace` out. The size is saved with the board, like a teacher's resize: kept after a reload, the same in every tab. |
 | `Board21.window.setAspectRatio(ratio, { extra })` | Lock the content to `width / height` (e.g. `16/9`). `null` unlocks. `extra` adds a fixed height under the shape, up to 200 CSS px. A 36 px toolbar under a 16:9 picture is `setAspectRatio(16 / 9, { extra: 36 })`. An older 21Board leaves `extra` out. |
 | `Board21.window.setBottomBar(height)` | The bottom `height` px of the content are a bar of your own buttons, such as a toolbar. The board keeps its resize handles off them. Near the board's bottom edge, they sit just above the bar. `0` or `null` ends it. An older 21Board ignores it. |
 | `Board21.window.setMinSize(w, h)` | Minimum content size. `null` goes back to the registry's. A window smaller than the minimum is drawn bigger, without changing its saved size (see below). |
@@ -164,13 +166,13 @@ Sizes are the **content area**, the iframe, without the 40px title bar.
 | `Board21.window.setResizable(bool)` | Show or hide the resize grips. |
 | `Board21.window.setDragFromContent(bool)` | Whether the window can be dragged from anywhere inside it right now (see [Moving windows from inside](#moving-windows-from-inside)). |
 | `Board21.window.setTitle(text)` | Short status shown after the widget name in the title bar, e.g. `"Running"`. Hidden in narrow windows. An app's title bar shows its name only. Screen readers still hear it. |
-| `Board21.window.requestAttention()` | Pulse the title bar, such as when a timer ends. |
+| `Board21.window.requestAttention()` | Pulse the title bar, such as when a timer ends. With Reduce motion, the title bar turns the accent color for 5 seconds. |
 | `Board21.window.focus()` | Select the window and bring it to the front. |
 | `Board21.window.maximize()` / `restore()` | *Zoom to fill* / *Zoom back out*. |
 | `Board21.window.close()` | Close the window. Its data is kept. |
-| `Board21.window.getInfo()` | Promise of `{ width, height, x, y, maximized, focused, zoom, board, corners }`. `zoom` is how much bigger the board draws the window than its CSS size. On the 16:9 board it is the board's Size times how much the screen enlarges the board: 0.57 at Size 80% on a 1366×768 Chromebook, 1.5 at Size 150% on a 1920×1080 panel. On the *Fill* board shape it is the Size. For sharp lines and letters, a canvas uses `devicePixelRatio × zoom` pixels per CSS px, capped at about 3. An older 21Board doesn't send `zoom`: treat a missing one as 1. `board` is the board's own size in the window's CSS px, `{ width, height }`, the same on every screen that shows the board. Text sized as a share of `board.width` reads the same from across the room on any screen. An older 21Board doesn't send `board`. To Do then works out the board's width from the screen's size and `zoom`. `corners` is sent while the window fills the board, and to any other window the board's own buttons sit over: `{ left, right, height }`, how far ▦ and the clock beside one reach in from the window's left and right edges and up from its bottom, in its CSS px. The clock shows only in full screen by default, so `corners` changes as 21Board enters and leaves full screen. Keep buttons and text out of those corners. An older 21Board doesn't send `corners`. A 21Board before 2026.11.24-4 sends it only while the window fills the board. `corners.top` does the same for the padlocks in the top corners while the board is locked, measured down from the top of the content. Unlocked, it's all 0. A 21Board before 2026.11.18-18 doesn't send it. |
+| `Board21.window.getInfo()` | Promise of `{ width, height, x, y, maximized, focused, zoom, board, corners, tab }`. `zoom` is how much bigger the board draws the window than its CSS size. On the 16:9 board it is the board's Size times how much the screen enlarges the board: 0.57 at Size 80% on a 1366×768 Chromebook, 1.5 at Size 150% on a 1920×1080 panel. On the *Fill* board shape it is the Size. For sharp lines and letters, a canvas uses `devicePixelRatio × zoom` pixels per CSS px, capped at about 3. An older 21Board doesn't send `zoom`: treat a missing one as 1. `board` is the board's own size in the window's CSS px, `{ width, height }`, the same on every screen that shows the board. Text sized as a share of `board.width` reads the same from across the room on any screen. An older 21Board doesn't send `board`. To Do then works out the board's width from the screen's size and `zoom`. `corners` is sent while the window fills the board, and to any other window the board's own buttons sit over: `{ left, right, height }`, how far ▦ and the clock beside one reach in from the window's left and right edges and up from its bottom, in its CSS px. The clock shows only in full screen by default, so `corners` changes as 21Board enters and leaves full screen. Keep buttons and text out of those corners. An older 21Board doesn't send `corners`. A 21Board before 2026.11.24-4 sends it only while the window fills the board. `corners.top` does the same for the padlocks in the top corners while the board is locked, measured down from the top of the content. Unlocked, it's all 0. A 21Board before 2026.11.18-18 doesn't send it. `tab` comes only in an app of its own. |
 
-While the board is locked (*Lock* in the Widget Picker), `maximize()`, `restore()`, and `close()` do nothing. `setSize()` on a window that fills the board only sets the size it returns to when restored. Other calls work as usual. A widget's own menu rows stay. Use `context.locked` to hold back editing, as the Calendar does.
+While the board is locked (*Lock* in the Widget Picker), `maximize()`, `restore()`, and `close()` do nothing. `setSize()` on a window that fills the board only sets the size it returns to when restored. Other calls work as usual. A widget's own menu rows stay. Use `context.locked` to hold back editing, as the Calendar does. Hold back links that open a tab too, as Notes does.
 
 Defaults for size, minimum size, and aspect ratio come from the [registry](#registering-a-widget),
 so the window has the right shape before your page loads. Calls at run time override them
@@ -257,8 +259,9 @@ an item in it sends its id. The menu stays open or closes by the rule below. Ent
 submenu with the keyboard on its checked item, and the left arrow or Escape goes back. An older 21Board shows a
 submenu row as a plain row that sends its id.
 
-Call `menu.set()` again whenever an item's state changes. Icons must be inline `<svg>`; scripts
-and links are stripped. Up to 24 items. A row of swatches or choices counts as one and holds up to 12.
+Call `menu.set()` again whenever an item's state changes. Icons must be inline `<svg>` drawn with paths, shapes,
+groups, gradients, and clip paths. Styles, scripts, links, and anything else are stripped. Up to 24 items. A row of
+swatches or choices counts as one and holds up to 12.
 
 **Some choices keep the menu open.** By default, a tap on an on/off row, a choice, a number, or a swatch leaves the
 menu open, so the teacher can make another. Send the items again and the menu shows the new state in place. A submenu
@@ -294,12 +297,13 @@ closes the menu after every tap.
 | `data` | `(data, { reason })` | This instance's content changed outside this page: another 21Board tab, an import, or a reset. `reason` is `'window'` when another window of the same pin saved it, or showed the change first. |
 | `config` | `(config, { reason })` | Same, for config. |
 | `theme` | `(theme, palette)` | The theme or accent color changed. The CSS variables are already updated. |
-| `resize` | `(info)` | The window's content size, maximized or focused state, `zoom`, or `corners` changed. Also fires again once the board's font has loaded, so text can be fitted again. Native `resize` events fire too when the size changes. On the 16:9 board, `zoom` changes at almost every step while the browser window is resized, so keep this handler light, or wait about 150 ms for it to stop. |
+| `resize` | `(info)` | The window's content size, maximized or focused state, `zoom`, `corners`, or `tab` changed. Also fires again once the board's font has loaded, so text can be fitted again. Native `resize` events fire too when the size changes. On the 16:9 board, `zoom` changes at almost every step while the browser window is resized, so keep this handler light, or wait about 150 ms for it to stop. |
 | `resizestart` / `resizeend` | — | The teacher started or stopped dragging a corner or edge of the window. `resize` still fires at each step in between. Save heavy layout work for the end, so the drag stays smooth. *Zoom to fill* and other changes of size fire neither. An older 21Board doesn't send them. |
 | `focus` / `blur` | — | The window was selected or deselected. Selecting a window brings it to the front. **`blur` also fires when the teacher taps the empty board to deselect everything, and the window stays in front and visible.** So `blur` doesn't mean the window is covered. Don't pause a timer on blur. |
 | `menu` | `(id, item)` | One of your menu items was tapped. |
 | `beforeclose` | — | The window is about to close. Save anything pending *synchronously* (call `save()`). |
 | `lock` | `(locked)` | The board was locked or unlocked. `context.locked` has it from the start. An older 21Board doesn't send it. |
+| `motion` | `(lessMotion)` | `Board21.lessMotion` changed: Reduce motion was turned on or off, or the device's own setting changed. |
 | `file` | `(file, { reason })` | A picture or a link to a video or slides pasted or dropped on the board, for the window the board opened for it. An empty Player that's selected, or whose title bar a picture is dropped on, gets the picture too. A link comes as a `text/uri-list` file. `reason` is `'paste'` or `'drop'`. Only the built-in Player gets it. |
 | `timers` | `(timers)` | The Timers on the page shown that are running, paused, or done, each Task Timer there by its current activity, the Timers running on other pages, and the Task Timers there that are running or done, each `{ id, endsAt, remaining, warnMs, endedAt }`. With Keep going, a Task Timer on another page gives the activity running now. After its last end, it's done, with `endedAt` that end. `endsAt` is the end while running, else `null`. `remaining` is the time left while paused, `0` when done, else `null`. `warnMs` is the warning, or `0`. `endedAt` is when a done one's time ran out, else `null`. A 21Board before 2026.12.01-26 doesn't send it. Times are in ms. A time's up from before today isn't listed. Fires when the list changes. `context.timers` has it from the start. Only the built-in Traffic Light and Clock get it. |
 | `ring` | `(ring)` | Board Sync's ring device: `{ device, smartboard }`, this device's key and the smartboard's in the folder, or `null` without Board Sync. One device rings a Timer or a Task Timer: the smartboard, else the one where Start was tapped. Fires when it changes. `context.ring` has it from the start. Only the built-in Timer and Task Timer get it. |
@@ -316,7 +320,9 @@ Tapping anywhere in your widget brings its window to the front.
 the board. So does a dropped file. A picture, video link, or Google Slides link opens in a new Player, and a `.21board`
 file imports. In a widget uploaded in Developer mode, they do nothing. A dropped file never
 opens in place of your widget. To take them yourself, call `preventDefault()` in a `paste` or `drop` listener on the
-document or an element.
+document or an element. Other text pasted on the board while your window is selected comes to your page as a `paste`
+event on its body, as if pasted there. To Do makes an item of each line. If you don't take it, nothing happens. An older
+21Board doesn't send it.
 
 **Right-click.** The SDK turns off the browser's menu in your widget, except on links, in text boxes, in Developer
 mode, and in the dev window. To show a menu of your own, listen for `contextmenu` and call `preventDefault()`.
@@ -486,6 +492,24 @@ proportional, so give numbers that tick `font-variant-numeric: tabular-nums`.
 
 Use `[data-b21-theme="dark"] .thing { … }` for anything else that should change in dark mode.
 
+### Reduce motion
+
+Some students find motion distracting. *Reduce motion* in Settings › Advanced turns it off on the board and in every
+widget. With Board Sync, it's on all the teacher's devices. When the device asks for less motion, it's on too.
+
+While it's on, the SDK puts `data-b21-motion="less"` on your `<html>`. Every animation ends at once, and no transition
+runs, so don't wait for `transitionend`. Your widget calms down without a line of code. To do better than that, style
+a calm version, and give it `!important` when it should still play:
+
+```css
+:root[data-b21-motion="less"] .card { transition: none; }
+:root[data-b21-motion="less"] .done { animation: fade 1s forwards !important; }   /* a fade in place, not a bounce */
+```
+
+Before moving anything from script, check `Board21.lessMotion`. `Board21.on('motion', less => …)` tells you when it
+changes. On its own, outside 21Board, a widget follows the device. To try it, turn on Reduce motion in 21Board, or
+emulate reduced motion in Chrome's DevTools (Rendering).
+
 ---
 
 ## Languages
@@ -520,13 +544,17 @@ Board21.words({
       uk: 'Додати хвилину' }
   },
   board: {
-    'title.timesUp': { note: 'Title bar when the time is up. The title bar pulses then.', en: 'Time’s up' }
+    'title.timesUp': { note: 'Title bar when the time is up. The title bar pulses then.',
+      en: 'Time’s up',
+      es: 'Se acabó el tiempo',
+      ru: 'Время вышло',
+      uk: 'Час сплив' }
   }
 });
 ```
 
 - `window` rows are the words inside the window. Each needs all four languages.
-- `board` rows are menu rows and title bar words. They need only `en`, and stay English for now.
+- `board` rows are menu rows and title bar words. Each needs all four languages too. They show English for now.
 - `note` tells a translator where the words show and who reads them. `max` is the most characters the spot holds, in
   every language. `fill` gives each placeholder's longest value, for `max`. `to: 'teacher'` marks words only the
   teacher sees.
@@ -585,6 +613,25 @@ never larger. When a file can't be used, it fails with an Error whose `why` is `
 Save a picture in a top-level field of your content, or one field down. One of 32,768 characters or more is kept once
 in Board history and in Board Sync's `Photos/` folder (DATA-FORMAT.md). The board keeps `pictures.js` for offline use,
 as it does `cards.js`.
+
+### School years
+
+CCSD21's school years are one file every widget can share: `widgets/ccsd21.js`. The Calendar and Weather read it. Load
+it with a relative path:
+
+```html
+<script src="../ccsd21.js"></script>
+```
+
+It adds `B21CCSD21`, one block per school year, oldest first:
+`{ year, firstDay, lastDay, off, staffDays?, halfDays?, eLearning? }`. Each date is `YYYY-MM-DD`.
+
+- `off` lists each day off as `{ day, name }` and each break as `{ from, to, name }`. A `name` is a key, such as
+  `laborDay`.
+- `staffDays` are Institute Days before the first day. Students stay home.
+- `halfDays` are mornings only. On `eLearning` days, students learn from home.
+
+The board keeps `ccsd21.js` for offline use, as it does `cards.js`. `node tools/ccsd21.js` checks it.
 
 ### PDFs from a file
 
@@ -797,6 +844,8 @@ folder by hand. `node tools/apps.js --check` finds a stale one, and `node tools/
   in the app's own database.
 - The window is always `maximized`, with every corner 0. `setSize`, `setMaxSize`, `setResizable`,
   `setDragFromContent`, `setBottomBar`, `maximize`, and `restore` do nothing. The teacher owns the window.
+- `tab` is how far the app's name tab reaches down over the widget, in its CSS px. Keep buttons and text below it.
+  With the title bar or the strip, and in a mini window, it's 0. An older 21Board doesn't send it.
 - `setMinSize` and `setAspectRatio` lay the widget out, without `extra`. A window smaller than its minimum draws it
   smaller to fit.
 - `setTitle` reaches screen readers only. `requestAttention` turns Settings back over and flashes the title bar.
@@ -804,10 +853,12 @@ folder by hand. `node tools/apps.js --check` finds a stale one, and `node tools/
   shows over its group, an action shows its icon, an on/off row or a choice shows a check, and a number row shows its
   circles. Lines fall between groups. After a tap, the list stays open or closes as the window menu does. Every other
   row goes on Settings, drawn by its kind, with its heading if any of its group is left.
-  Colors and submenus always go there. Settings is one column. A row there that ends in "…" turns the window back
-  over first. Any other row acts in place, and Settings stays. With no first rows and no Mini window, the name ⌄ opens
-  Settings.
-- `paste` and `drop` do nothing. The app never sends `lock`, `pin`, `timers`, `ring`, or `file`.
+  Colors and submenus always go there. A submenu shows as a row of choices under its name. A heading in it starts
+  another row, under the heading's words, as 21Timer's Rings for. Settings is one column. A row there that ends in "…"
+  turns the window back over first. Any other row acts in place, and Settings stays. With no first rows and no Mini
+  window, the name ⌄ opens Settings.
+- `paste` and `drop` do nothing. The app never sends `lock`, `pin`, `motion`, `timers`, `ring`, or `file`.
+  `Board21.lessMotion` follows the device.
 
 ---
 
@@ -932,8 +983,8 @@ storage, so it can't read this site's real boards. *Edit code* goes back to the 
     anymore. A board that still lists one opens without it, and Settings shows its window as *Widget not
     installed*, where you can delete it.
 - **Changing a registered widget:** 21Board runs from its offline copy, which only changes as a whole
-  release. To see your change inside 21Board, run `node tools/release.js`, reload, and tap *Update* when
-  it's offered a few seconds later. Ctrl+Shift+R shows the page from the server at once, but an open widget
+  release. To see your change inside 21Board, run `node tools/release.js`, reload, then reload again a few
+  seconds later. Ctrl+Shift+R shows the page from the server at once, but an open widget
   window still comes from the saved copy. Reload once more, or close and open the widget.
 - **SDK Playground:** with Developer mode on, open *SDK Playground* from the Widget Picker. Run any call
   with your own values and copy its code. Watch the window's state, the palette, and every event.

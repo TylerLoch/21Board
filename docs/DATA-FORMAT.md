@@ -74,6 +74,10 @@ Outside the database, `localStorage["21board-last-release"]` notes the last rele
 `{"version":"2026.11.12-1","build":"3fa9c1d2"}`. When another one opens, the board says "Updated to …" once. This
 device only. Never synced or exported, and not in Board history.
 
+`localStorage["21board-dark"]` is `"1"` while the board shows dark, and empty otherwise. The starting screen reads it
+before the settings load, so a dark board starts dark. This device only. Never synced or exported, and not in Board
+history.
+
 The emoji picker keeps two things in `localStorage` too, shared by every widget, window, and 21Board app on this
 device. `21board-emoji-recent` holds the last 24 emoji picked, newest first, such as `["🌈","📚"]`. `21board-emoji-tone`
 holds the skin tone, from `0` for yellow to `5`. This device only. Never in a board, Board Sync, a file, or Board
@@ -106,12 +110,14 @@ history. A widget saves the emoji itself in its own content, never its name. See
   lettersAt: 1794460420000,//   the later wins on every device (accentColorAt from 2026.11.18-2, widgetLanguageAt from
   accentColorAt: 1794460410000,     // 2026.11.28-1). lettersAt: the text style's, kept for releases up to 2026.11.28-1
   widgetLanguageAt: 1794460430000,
+  motionAt: 1794460440000, //   (Reduce motion's, from 2026.12.11-8)
   locked: false,           // Lock in the Widget Picker: false | "all" (Lock everything) | "widgets" (Widgets still work)
   awake: "off",            // Settings → Classroom → Stay awake: "off" | "on" (the screen is kept on while 21Board is showing)
   clock: "auto",           // Settings → Advanced → Clock in the corner: "on" | "off" | "auto" (the default: only in full screen)
   welcome: "open",         // the welcome on a brand-new board: "open" | "synced" | "done"; missing on a device from before 2026.11.29-4
   letters: "standard",     // the text style, shown and chosen only by releases up to 2026.11.28-1: "standard" | "legible" | "early". Later releases never choose one. They keep it, and take a later one from an older device through Board Sync.
   widgetLanguage: "en",    // Settings → Classroom → Default widget language: "en" | "es" | "ru" | "uk", the language new windows start in
+  motion: "auto",          // Settings → Advanced → Reduce motion: "auto" (off, the default: the device decides) | "less" (on)
   lastBackupAt: null,      // ms of the last full backup (an export of every page, or Board Sync writing this device's
                            //   file), for backup reminders and the amber dot on Settings → Advanced (only when overdue)
   devMode: false,          // Settings → Advanced → Developer mode
@@ -135,6 +141,10 @@ board's welcome takes them the same way, with no Undo. A default widget language
 then chosen again. The other ways to import, and going back in Board history, never change them. `locked`, `awake`,
 `clock`, and `welcome` belong to this device. They are never in exports, Board history, or the Google Drive folder,
 and an import leaves them as they are.
+
+`motion`, Reduce motion, is new in 2026.12.11-8. With Board Sync it's on every device, like `theme`. It's never in an
+export or Board history, and an import leaves it as it is. While the device asks for less motion, Reduce motion is on
+whatever `motion` says, and `motion` stays as saved. An older release ignores it.
 
 Before 2026.11.18-18, `locked` was a switch in Settings, `true` or `false`, that kept windows in place. A device
 locked then now reads as `"widgets"`, which does the same. So does any other truthy value but `"all"`. An older
@@ -250,7 +260,7 @@ fingerprints and versions of the board's parts, never the board's values:
   peers: { "<dev>": { seq, seen, changedAt, name, file, at, left, missingSince, folder } },   // every device seen in the folder; changedAt and missingSince are this device's clock
   last: { dev, name, at }, gcAt, left: null,       // the last merge that changed something here; Unlink or Erase's last write
   dropped: { "<page uid>" | "<page uid> <wid>": { vv, at } },   // deletions collected here (gc) in the last 30 days
-  style: { theme: { h, v: [by, {dev: n}, t] }, accent: { h, v }, letters: { h, v }, accentColor: { h, v }, widgetLanguage: { h, v } },   // the board's theme, accent, text style, and default widget language: their parts (below)
+  style: { theme: { h, v: [by, {dev: n}, t] }, accent: { h, v }, letters: { h, v }, accentColor: { h, v }, widgetLanguage: { h, v }, motion: { h, v } },   // the board's theme, accent, text style, default widget language, and Reduce motion: their parts (below)
   want: null | "live-keep" | "live-first", take: null | true }   // Live sync's first meeting (below): keep this board, or wait for the other device's; take: this device had a board, or picked the other on Two boards
 
 // link:mine-<page uid>: the page's parts and its windows' parts, each { h: fingerprint, v: [by, {dev: n}, t], rev }
@@ -285,7 +295,8 @@ a window tombstone that `keepW` names is kept as long as the page's. Neither is 
 tombstone's `seq` is the first write of this device's file that carried it, and `seen` when this device first held
 it.
 
-The parts, versions, and rules belong to the merge (`board.js` section 13d, the region `Board Sync merge`). A lost
+The parts, versions, and rules belong to the merge (`board.js` section 13d, the region `Board Sync merge`).
+[BOARD-SYNC.md](BOARD-SYNC.md) explains them, with the section numbers the code cites. A lost
 ledger (the browser threw the database away) is rebuilt from this device's own file in the folder; with no file
 there, the folder's board is joined as on a first set-up.
 
@@ -327,13 +338,15 @@ A **take** (a switch to another folder's board, or set-up picking a folder with 
 the new ledger: every pin here joins that board, even one it unpinned, since the device's counters carry over. The
 old folder keeps its own copy. From then on the two are separate.
 
-**The theme, accent, text style, and default widget language** (`settings.theme`, `settings.accent` and
-`settings.accentColor`, `settings.letters`, `settings.widgetLanguage`) are five more parts, of the board as a whole,
-in `link:sync.style` (the text style from 2026.11.17-2, `accentColor` from 2026.11.18-2, `widgetLanguage` from
-2026.11.28-1): `h` is the fingerprint of the value this device has, `v` its version.
+**The theme, accent, text style, default widget language, and Reduce motion** (`settings.theme`, `settings.accent`
+and `settings.accentColor`, `settings.letters`, `settings.widgetLanguage`, `settings.motion`) are six more parts, of the
+board as a whole, in `link:sync.style` (the text style from 2026.11.17-2, `accentColor` from 2026.11.18-2,
+`widgetLanguage` from 2026.11.28-1, `motion` from 2026.12.11-8): `h` is the fingerprint of the value this device has,
+`v` its version.
 They take the later change, as a page's name does, with no copy and no Board history version. A change made here is a
-version whose counter is when it was chosen (`themeAt`, `accentAt`, `lettersAt`, `accentColorAt`), not the newest
-change stamped with it, so that two made apart (one while unlinked, say) resolve to the later on every device. An
+version whose counter is when it was chosen (`themeAt`, `accentAt`, `lettersAt`, `accentColorAt`, `widgetLanguageAt`,
+`motionAt`), not the newest change stamped with it, so that two made apart (one while unlinked, say) resolve to the
+later on every device. An
 entry with no `v` is a value this device had before it synced with this folder: joining it or switching to it (the
 folder's then applies), or a ledger from before 2026.11.16-4, or from before 2026.11.17-2 for the text style (each
 device keeps its own until one is chosen on any device, and takes the folder's if one was). It is no change, and
@@ -352,6 +365,12 @@ switching to the folder. Linking the same folder again (`carry`) keeps the entri
 counts. A choice made after linking while Google Drive is still bringing the folder (`wait`) is this device's own
 when the files arrive: joining or switching to the folder, the folder's applies. A value this release doesn't know (a
 text style a newer 21Board added, say) is skipped in a file, as any part is.
+
+Reduce motion is a quiet part. It gets a version only once someone turns it on or off. Linking an empty folder gives
+it none. Until then no file names it, so a board where nobody has is written byte for byte as before. A choice made
+before joining or switching to a folder counts too, at its `motionAt`, when no file there names it. When one does, the
+folder's applies. A device on an earlier release reads past `motion` and `sync.style.motion`. Updated, it takes the
+choice made elsewhere.
 
 A device on a release before 2026.11.18-2 doesn't know `accentColor`. It reads and writes `accent` alone, always a
 value it knows. So it shows Blue for a custom color, and never takes the accent for a change of its own, even in a tab
@@ -447,7 +466,7 @@ it since the last round goes in the file with no version.
           "merged": { "<dev>": <seq> },                                        // the newest seq of each other device this file includes
           "gone": { "pages": [{ "uid", "exists", "cover" }], "windows": [{ "page", "wid", "exists", "cover" }] },   // deletions
           "left": null | { "at": … } | { "at": …, "erased": true },              // Unlink, Erase everything
-          "style": { "theme": [by, {dev: n}, t], "accent": [ … ], "letters": [ … ], "accentColor": [ … ], "widgetLanguage": [ … ] },   // the versions of the top-level theme, accent, text style, and default widget language (one with none says nothing about it)
+          "style": { "theme": [by, {dev: n}, t], "accent": [ … ], "letters": [ … ], "accentColor": [ … ], "widgetLanguage": [ … ], "motion": [ … ] },   // the versions of the top-level theme, accent, text style, default widget language, and Reduce motion (one with none says nothing about it)
           "sum": "9be0c3…" }                                                   // the first 32 hex digits of SHA-256 of the file with "sum": ""
 ```
 
@@ -791,11 +810,13 @@ the teacher changes something. Time's up! shows for 10 seconds from it. At time'
 red from it. With Keep going, the light follows the next activity. `startedOn` is the Board Sync device where Start was
 tapped, while it runs and at time's up, as the Timer's.
 
-Its config is `{ sound, warn, warnSound, autoNext }`. `sound` is `chime`, `beep`, `bell`, `marimba`, `gentle`, `alarm`,
-or `off`, and Chime when none is saved. `warn` is the warning in minutes, 0, 1, 2, or 5, and 2 when none is saved.
-`warnSound` is the warning's soft tone, off at first. `autoNext` is Keep going. It's on unless it's saved `false`.
-board.js reads it the same way for a Task Timer on another page. An older 21Board reads none as off, so a Task Timer
-saves `true` when it opens with none. A Task Timer from before has no config, and reads each default.
+Its config is `{ sound, warn, warnSound, autoNext, ring }`. `sound` is `chime`, `beep`, `bell`, `marimba`, `gentle`,
+`alarm`, or `off`, and Chime when none is saved. `warn` is the warning in minutes, 0, 1, 2, or 5, and 2 when none is
+saved. `warnSound` is the warning's soft tone, off at first. `ring` is how long the sound rings, *Rings for*: `0` for
+once, `10`, or `30` seconds. Missing or anything else reads as `10`. An older release keeps it and rings for 30 seconds.
+`autoNext` is Keep going. It's on unless it's saved `false`. board.js reads it the same way for a Task Timer on another
+page. An older 21Board reads none as off, so a Task Timer saves `true` when it opens with none. A Task Timer from before
+has no config, and reads each default.
 
 `undo` is the content before each of the last 20 changes, oldest first, `[]` when empty. A step has `activeIndex`,
 `secondsLeft`, `running`, `endsAt`, and `alarm`, plus `endedAt` when it was set, and `tasks`, `totalMode`, and
@@ -816,27 +837,30 @@ up to 60. `id` is the item's own, up to 24 letters, digits, `-`, or `_`, so a ch
 item on another. `name` is as typed, up to 120 characters, and `""` when empty. `emoji` is any one the emoji picker
 gives, and `""` for none. `done` is `true` when checked. `title` is the title row's words, `""` for none. A new window
 starts empty and saves nothing until the teacher adds an item. A list saved in 2026.12.01-45 can hold its three samples,
-with the ids `s-unpack`, `s-morning`, and `s-cleanUp`. Its config is `{ title, emoji }`. `title` is the Title row, off unless it's saved `true`. `emoji` is Emoji
-symbols, on unless it's saved `false`. Off hides the emoji and keeps them in the content. Any other key is ignored, such
+with the ids `s-unpack`, `s-morning`, and `s-cleanUp`. Its config is `{ title, numbers, emoji }`. `title` is the Title row, off unless it's saved `true`. `numbers` is the
+Numbers row, from 2026.12.08-1, off unless it's saved `true`. The numbers come from the list's order and aren't saved.
+An older release ignores `numbers`. `emoji` is Emoji symbols, on unless it's saved `false`. Off hides the emoji and keeps them in the content. Any other key is ignored, such
 as `checked`, `box`, or `cheer` from the mockup. When two devices change the same list at once, Board Sync keeps the
 later change (`clash: 'later'`), and Board history keeps the other. Board history lists the items' names, or the title
 when no item has one.
 
 The Player (`youtube-player`) saves a video or a Google Slides deck: `{ source, videoId, hash?, resourceKey?,
 published?, kind?, videoUrl, start?, slide?, history }`. `source` is `"youtube"`, `"drive"`, `"vimeo"`, `"slides"`, or
-`"forms"`. Content
-with no `source` is YouTube's. `videoId` is the video's or the deck's id. `hash` is an unlisted Vimeo video's key, and
-`resourceKey` the key an older Drive file needs. A video may have `start`, in seconds. A deck has `published: true` when
-it's published to the web, and `slide`, its start slide, such as `"id.p3"`. `videoUrl` is the link as pasted.
-`{ videoId: null, videoUrl: "", history }` is none. `history` is the last 5 videos and decks shown, newest first,
-each with the same fields and a `title` when YouTube or Vimeo gave one. It never lists a picture or a video file. Its
-config is `{ lock16x9, toolbar, advance, loop, seconds, fit, loopVideo, toolbarChosen }`, for decks: `true`, `true`,
-`false`, `false`, and `5` at first. `seconds` is 3, 5, 10, or 15. `toolbarChosen` is `true` once a teacher turns *Show
-slide toolbar* off or on in 2026.12.01-37 or later. Without it, `toolbar` reads as `true`, since an older config may hold
-`false` only as the old default. Once this release saves it, `toolbar` is what shows, so an older release shows the same
-toolbar, with black bars beside the slide. An older release that changes a deck's settings drops `toolbarChosen`, so this
-release shows the toolbar again. `loopVideo` is a video file's *Loop video*, saved once chosen. An older release reads a deck as no video. It shows the empty box, and its History leaves
-decks out.
+`"forms"`. Content with no `source` is YouTube's. `videoId` is the video's or the deck's id. `hash` is an unlisted Vimeo
+video's key, and `resourceKey` the key an older Drive file needs. A video may have `start`, in seconds. A deck has
+`published: true` when it's published to the web, and `slide`, its start slide, such as `"id.p3"`. `videoUrl` is the
+link as pasted. `{ videoId: null, videoUrl: "", history }` is none. `history` is the last 5 videos and decks shown,
+newest first, each with the same fields and a `title` when YouTube or Vimeo gave one. It never lists a picture or a
+video file. Its config is `{ lock16x9, toolbar, advance, loop, seconds, fit, loopVideo, toolbarChosen, captions }`, for
+decks: `true`, `true`, `false`, `false`, and `5` at first. `seconds` is 3, 5, 10, or 15. `toolbarChosen` is `true` once
+a teacher turns *Show slide toolbar* off or on in 2026.12.01-37 or later. Without it, `toolbar` reads as `true`, since
+an older config may hold `false` only as the old default. Once this release saves it, `toolbar` is what shows, so an
+older release shows the same toolbar, with black bars beside the slide. An older release that changes a deck's settings
+drops `toolbarChosen`, so this release shows the toolbar again. `loopVideo` is a video file's *Loop video*, saved once
+chosen. `captions` is *Show captions* for a YouTube or Vimeo video: `false` for off, and on when it's `true` or missing.
+A new Player starts with the `captions` of the Player on its page whose config changed last, among those that saved
+one. An older release drops `captions` when it saves the config, so captions come back on. An older release reads a
+deck as no video. It shows the empty box, and its History leaves decks out.
 
 A Player showing a picture saves `{ videoId: null, videoUrl: "", picture: { src, w, h, name, bytes }, history }`.
 `picture` is what the Picture widget saved, before the Player took its work in 2026.12.01-12. `src` is a PNG, JPEG,
@@ -899,6 +923,25 @@ The Zones Check-In (`zones-check-in`) saves `{ day, counts: { blue, green, yello
 the last change, `YYYY-MM-DD`. `undo` is up to 20 earlier counts, each `[blue, green, yellow, red]`. Its config is
 `{ classSize, showCounts, daily, sound }`. `sound` is on unless it's `false`.
 
+This or That (`this-or-that`) saves `{ a, b, setup, undo }`. `a` and `b` are each card's votes, whole numbers from 0 to
+9999. `setup` is the question, words, and emoji they were cast for, `{ idea, question, a, b }`, as below. Saved with
+the votes, it keeps Board Sync from showing one device's votes under another's words. A change on both devices is one
+clash, and each window Board Sync keeps has its own words and votes. A visit to Edit that only picks colors is a change
+too, since Undo keeps it. Content saved without `setup` shows the config's. `undo` is up to 20 earlier steps, oldest
+first: `{ a, b }` for a vote or Start over, and `{ a, b, setup, pair }` for a whole visit to Edit. `pair` is the colors
+Edit opened with. Steps from 2026.12.08-6 have none. A step with no known `pair` leaves the colors alone. Its config is
+`{ idea, question, a, b, pair, paused, showVotes, showPercent, sound }`.
+`idea`, `question`, `a`, and `b` are a copy of the setup, for templates, which carry config only. A window shows them
+until its content has a setup, as one made from a template does at first. Whenever the copy differs from the content's,
+the window saves it again at its next change. `idea` is the key of the ready-made pair the words come from, such as
+`pets` or `truefalse`. `question` is `null` for the idea's question in the window's language, `""` for none, or the question
+as typed, 120 characters at most. `a` and `b` are each card's `{ word, emoji, picked }`. `word` is `null` for the idea's
+word, `""` for none, which shows This or That, or the word as typed, 40 characters at most. `emoji` is `null` for the
+idea's. `picked: true` means the teacher chose the emoji, so a typed word no longer suggests one. `pair` is `"bo"`,
+`"pg"`, `"pt"`, or `"rb"`, for Blue and orange, Purple and green, Pink and teal, and Red and blue. `showVotes` and
+`sound` are on unless they're `false`. `paused` and `showPercent` are on only when `true`. Anything else reads as the
+first idea, the first pair, and 0 votes.
+
 The Timer (`timer`) saves `{ duration, remaining, endsAt, endedAt, startedOn, undo }`, in ms. `endsAt` is when it ends while
 running, else `null`. `endedAt` is when its time ran out, at time's up. `startedOn` is the device where Start was tapped,
 its Board Sync key, while it runs or shows Time's up with Board Sync on. A time's up from before today, by `endedAt` or an `endsAt` that
@@ -909,11 +952,12 @@ then }` and never with `undo` inside. A step's `remaining` is its time left when
 step's time left less the time that ran since, so time that has passed never comes back. After a Reset that stopped it,
 all the time since `at` has passed. Each step is checked when read, and one
 that doesn't fit is dropped. An older release ignores `endedAt`, `startedOn`, and `undo` and drops them when it saves.
-Its config is `{ sound, warn, warnSound, endTime }`. `warn` is how many minutes before
+Its config is `{ sound, warn, warnSound, endTime, ring }`. `warn` is how many minutes before
 the end it turns amber. It's `0` for Off, `1`, `2`, or `5`, and a missing or unknown one reads as `1`. `warnSound` is
 `true` for a soft tone as the warning starts, and off when missing. `endTime` is `true` while End time is on, and off
-when missing. Whether it is amber is never saved. A new Timer
-starts with the `sound`, `warn`, and `warnSound` of the Timer on its page whose config changed last.
+when missing. `ring` is how long the sound rings at time's up, *Rings for*: `0` for once, `10`, or `30` seconds. Missing
+or anything else reads as `10`. An older release keeps it and rings for 30 seconds. Whether it is amber is never saved.
+A new Timer starts with the `sound`, `warn`, `warnSound`, and `ring` of the Timer on its page whose config changed last.
 
 The Stopwatch (`stopwatch`) saves `{ v, startedAt, banked, laps, undo, records, earlier, beat, race }`, with times in
 ms. `v` is `1`. `startedAt` is when the run last started while it runs, else `null`. `banked` is the time before that.
@@ -989,19 +1033,19 @@ month's own. A Calendar with no config and no marks or imports saved, such as a 
 it opens. Any other with no `background` reads as `"off"`. The defaults are the Month, CCSD21 dates on, Dim previous
 days on, Count school days only, and the rest off. Each key is checked when read. A bad one takes its default. A config
 with no `v` is from before 2026.11.30-3: its `weekStart` is ignored and never written again, and it reads as the
-defaults. CCSD21's dates come from `widgets/calendar/ccsd21.js` and are never saved, and neither is the Google Calendar
+defaults. CCSD21's dates come from `widgets/ccsd21.js` and are never saved, and neither is the Google Calendar
 key. An older 21Board shows the plain month with Sunday first, and leaves the marks and imports as they are. A setting
 changed there drops `background` and `colors`, so the Calendar reads as Off.
 
 The Name Picker (`name-picker`) saves
-`{ names, left, picked, pickId, current, versusLook, groups, groupId, bracket, bracketId }`. `names` is the list, once
+`{ names, left, picked, pickId, current, versusLook, groups, groupId, bracket, bracketId, absent }`. `names` is the list, once
 for each student. `left` is who is still to go in a round of No repeats, or `null` for everyone. `picked` is the last
 pick, 1 to 6 names, and `pickId` changes with every pick. `current` is `picked[0]`, for releases before several winners.
 `versusLook` is the look of a Versus pick: `"lightning"`, `"forged"`, `"crest"`, `"comic"`, `"flame"`, or `null` for
 other picks. An unknown look gets one at random. `groups` is each group's names in deal order, 11 groups at most.
 `groupId` changes with every draw. It ends with the Groups number and how many groups that made, side by side, such as
 `-43` for Groups 4 with 3 names, or `-1110` for Groups 11 with 10 names. Names in `left`, `picked`, and `groups` that
-aren't in `names` are dropped when read, and a name in no group joins the smallest group. `bracket` is the bracket on
+aren't in `names` are dropped when read, and a name in no group joins the smallest group, unless it's absent today. `bracket` is the bracket on
 the stage, or `null`: `{ seeds, picks, before }`.
 `seeds` is its 2 to 64 names, seed 1 first, as they were drawn. Editing `names` doesn't change them. `picks` is each tap
 in order, as the number of the spot whose name moved on. Spot 1 is the champion's, and spots `2k` and `2k + 1` play for
@@ -1012,7 +1056,13 @@ those two stay empty. `before` is the bracket the last Shuffle again replaced, a
 `id` is that bracket's `bracketId`, and Undo brings both back. `bracketId` changes with every draw, and is kept only
 with a bracket. When read, seeds that aren't text or are blank are dropped, and the rest are trimmed. A bracket with
 more than 64 seeds, or fewer than 2 left, is dropped. Its taps stop at the first one that can't be made. `before` is
-read the same way, with no `before` of its own. Its config is `{ noRepeats, style, winners, groups, quick, sound }`.
+read the same way, with no `before` of its own. `absent` is who's out today, from Absent…: `{ day, names }`. `day` is
+the date the marks were made, on this device, such as `"2026-12-11"`. `names` lists each absent student once, as `left`
+does, so two absent Emmas are `["Emma", "Emma"]`. Nobody absent is `{ day: null, names: [] }`. When read, a `day` that
+isn't today on this device reads as nobody absent, so the next save writes it empty. Names that aren't in `names` are
+dropped one for one, and anything else malformed reads as nobody absent. Like the names, it's content: kept with Board
+Sync, in every window of a pin, in exports, and in Board history, never in a template. An older 21Board drops `absent`
+when it saves the window. Its config is `{ noRepeats, style, winners, groups, quick, sound }`.
 `style` is `"name"`, `"wheel"`, `"spotlight"`, `"lotto"`, `"versus"`, `"groups"`, or `"bracket"`. `winners` is 1 to 6
 and `groups` is 2 to 11. A bad one takes its default, 1 or 4. `sound` is on unless it's `false`. An older 21Board
 shows 7 or more groups as 6, and Groups 7 to 11 as 4. A change there saves them that way.
@@ -1072,7 +1122,7 @@ that widget. Every window that shows it (`inst.pin`, on any page) shows its cont
 batch with the window's `inst` (now with `pin`) and deletes the window's own `data:` and `conf:`. Unpin from a window
 gives that window the pin's content and deletes the pin. If that window has content of its own and Board history can't
 keep it, nothing changes. Rename writes `name` and drops `copyOf`. Typing in a copy pin's window drops `copyOf` too.
-At most 18 pins can be made here. Board Sync, an import, or Bring back may bring more.
+There is no limit on pins.
 
 ### `unpinned:<wid>:<at>` (this device only)
 

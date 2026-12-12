@@ -2,7 +2,7 @@
 // The helpers and stand-ins are kept here, not in tests/lib.js.
 'use strict';
 module.exports = T => {
-  const { fs, path, ROOT, ok, eventually, stubWeather, deploy, updateCheck, stamped, STAMPED, boardUp, contrast, wordsOf, BASE } = T;
+  const { fs, path, ROOT, ok, eventually, stubWeather, deploy, updateCheck, UPDATE_WAITS, stamped, STAMPED, boardUp, contrast, wordsOf, BASE } = T;
   const vm = require('vm'), child = require('child_process');
   const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
@@ -226,6 +226,14 @@ module.exports = T => {
   const listen = p => p.evaluate(() => { window.__said = []; const t = document.getElementById('toast'); new MutationObserver(() => { const s = t.querySelector('span').textContent; if (t.classList.contains('on') && window.__said[window.__said.length - 1] !== s) window.__said.push(s); }).observe(t, { subtree: true, childList: true, characterData: true, attributes: true }); });
   // Starts the Timer in its frame (its own Start button).
   const startTimer = async p => { await wframe(p).locator('#go').click(); await p.waitForTimeout(400); };
+  // Out of sight: document.visibilityState as the test sets it, with window.__sight('hidden') or ('visible').
+  const SIGHT = () => {
+    if (window.top !== window) return;
+    let seen = 'visible';
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => seen });
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => seen !== 'visible' });
+    window.__sight = v => { seen = v; document.dispatchEvent(new Event('visibilitychange')); };
+  };
 
   return [
   // ======================================================================================================================
@@ -415,10 +423,18 @@ module.exports = T => {
       const fr = await rect(p, '#frame'), tap = await rect(p, '#tabbtn'), pill = await rect(p, '#tabbtn .pill');
       ok(fr && near(fr.x, 0) && near(fr.y, 0) && near(fr.w, 500) && near(fr.h, 400), `with the tab, the widget gets the whole window (${JSON.stringify(fr)})`);
       ok(tap && pill && near(tap.y, 0) && near(tap.h, 44) && near(pill.h, 32) && near(tap.x + tap.w / 2, 250), `the tab: top center, 44 px to tap and 32 drawn (${JSON.stringify({ tap, pill })})`);
+      const reach = () => wframe(p).evaluate(() => Board21.context.window.tab);
+      // (the Timer's keypad: the top of its first key, in the widget's px)
+      const keyTop = async () => { await wframe(p).locator('#typeChip').click(); await p.waitForTimeout(400); return wframe(p).evaluate(() => { const b = document.querySelector('#keys button'); return b ? Math.round(b.getBoundingClientRect().top) : null; }); };
+      const t1 = await reach(), k1 = await keyTop();
+      ok(near(t1, 44), `the widget is told the tab reaches 44 px into its window (${t1})`);
       await p.close();
       p = await openApp(ctx, 'timer', '?menu=strip');
       const fr2 = await rect(p, '#frame'), bar = await rect(p, '#bar'), btn = await rect(p, '#barbtn');
       ok(fr2 && near(fr2.y, 44) && near(fr2.w, 500) && near(fr2.b, 400) && bar && near(bar.h, 44) && btn && near(btn.x + btn.w / 2, 250), `with the strip, the widget starts below its 44 px, its button centered (${JSON.stringify({ fr2, bar, btn })})`);
+      const t2 = await reach(), k2 = await keyTop();
+      ok(t2 === 0, `with the strip, nothing reaches into the widget’s window (${t2})`);
+      ok(k1 >= 50 && k2 < k1, `the Timer’s keypad starts below the tab, and higher with the strip (${k1} and ${k2} px)`);
       await ctx.close();
     }
     // 5. Safe areas: every control and the widget inside them, and the widget's color to the edges.
@@ -452,6 +468,8 @@ module.exports = T => {
       const ctx = await appContext(browser, { dev: 'panel' });
       let p = await openApp(ctx, 'timer', '?menu=tab');
       const tap = await rect(p, '#tabbtn'), pill = await rect(p, '#tabbtn .pill');
+      const big = await wframe(p).evaluate(() => [Board21.context.window.tab, Board21.context.window.zoom]);
+      ok(big && near(big[0] * big[1], 66), `on the panel the tab reaches 66 px of the screen into the widget (${big && big.join(' at zoom ')})`);
       await p.close();
       p = await openApp(ctx, 'timer', '?menu=strip');
       const bar = await rect(p, '#bar');
@@ -593,6 +611,7 @@ module.exports = T => {
         const nctx = await appContext(browser, dev === 'ipad' ? { dev, home: true, pip: false } : { dev, bar: true, pip: false });
         await nctx.route(new RegExp('/widgets/' + bare.id + '/index\\.html'), r => r.fulfill({ contentType: 'text/html', body: `<!DOCTYPE html><html><head><script src="../../sdk/board21.js"></script></head><body>Stand-in<script>
           Board21.ready().then(() => Board21.menu.set([{ id: 'not-first', label: 'Not first' }]));</script></body></html>` }));
+        if (dev === 'chromebook') await nctx.route(/\/sdk\/app-words\.js/, r => r.fulfill({ contentType: 'text/javascript; charset=utf-8', body: read('sdk/app-words.js').replace("en: '{name} Settings'", "en: 'Settings for {name}'") }));
         const q = await openApp(nctx, bare.id, '', { ins: DEV[dev].ins });
         const b = '#' + await label(q);
         const said = await q.evaluate(b => { const e = document.querySelector(b); return { pop: e.getAttribute('aria-haspopup'), name: e.getAttribute('aria-label') || e.innerText.trim() }; }, b);
@@ -601,6 +620,12 @@ module.exports = T => {
         await q.keyboard.press('Escape');
         const back = await eventually(async () => !await isFlipped(q), 3000);
         ok(over && !list && back && !said.pop && said.name.includes(aw('settings')), `with nothing up front and no mini window on ${dev}: one tap on the name ⌄ turns the window over to Settings, and Escape turns it back (${JSON.stringify({ over, list, back, said })})`);
+        // Screen readers hear the name ⌄ in the app's word for its Settings, with its name. (A stand-in word here, in
+        // another order, so the check sees where it comes from.)
+        if (dev === 'chromebook') {
+          const name = await q.title();
+          ok(said.name === 'Settings for ' + name, `screen readers hear the name ⌄ in the app’s word for its Settings, with its name (“${said.name}”)`);
+        }
         await nctx.close();
       }
       // Before its widget sends its menu, an app with first rows still opens its list, and the rows come in when it does.
@@ -628,11 +653,13 @@ module.exports = T => {
         : { [e.getAttribute('role') === 'switch' ? 'sw' : 'row']: (e.querySelector('.lab') || e).innerText.trim() }));
       const sounds = ['beep', 'chime', 'bell', 'marimba', 'gentle', 'alarm', 'off'].map(k => tm.ui('sound.' + k));
       const iS = items.findIndex(x => x.radio !== undefined && JSON.stringify(x.chips) === JSON.stringify(sounds) && x.on.length === 1);
+      const rings = ['ring.once', 'ring.ten', 'ring.thirty'].map(k => tm.ui(k)), r = items[iS + 1] || {};
       const iL = items.findIndex(x => x.row === aw('language')), play = items.some(x => x.row === 'Play sound');
       const heads = await p.$$eval('#rows h2', hs => hs.map(h => h.innerText.trim())), labs = await p.$$eval('#rows .rowlab', ls => ls.map(l => l.innerText.trim()));
       const twice = items.some(x => x.radio === tm.ui('warn') || x.row === tm.ui('menu.minus'));
-      ok(iS >= 0 && labs.join() === tm.ui('sound') && !play && (items[iS + 1] || {}).sw === tm.ui('warn.sound') && heads.join() === tm.ui('warn') && iL === iS + 2 && (items[iL + 1] || {}).row === aw('theme') && !twice,
-        '21Timer’s Settings: its sounds as one row of choices under Sound, no Play sound, Warning sound under Warning, then Language and Theme, and not the rows its first menu shows: ' + JSON.stringify({ items, labs, heads }));
+      ok(iS >= 0 && r.radio === tm.ui('ring') && JSON.stringify(r.chips) === JSON.stringify(rings) && r.on.join() === tm.ui('ring.ten') && labs.join() === [tm.ui('sound'), tm.ui('ring')].join() && !play &&
+        (items[iS + 2] || {}).sw === tm.ui('warn.sound') && heads.join() === tm.ui('warn') && iL === iS + 3 && (items[iL + 1] || {}).row === aw('theme') && !twice,
+        '21Timer’s Settings: its sounds as one row of choices under Sound, then Rings for as another with 10 seconds on, no Play sound, Warning sound under Warning, then Language and Theme, and not the rows its first menu shows: ' + JSON.stringify({ items, labs, heads }));
       // Settings is one column, centered where the window is wider, with Done over its right edge, and Reset… last, below
       // every other group, as wide as the column, 18 px apart on a window 880 px tall or less and 24 px on a taller one.
       const column = () => p.evaluate(() => {
@@ -849,14 +876,14 @@ module.exports = T => {
       await mctx.route(new RegExp('/widgets/' + host.id + '/index\\.html'), r => r.fulfill({ contentType: 'text/html', body: `<!DOCTYPE html><html><head><script src="../../sdk/board21.js"></script></head><body>Stand-in<script>
         Board21.ready().then(() => Board21.menu.set([
           { id: '${f1}', label: 'Frame', icon: '<svg viewBox="0 0 24 24"><foreignObject width="24" height="24"><iframe src="about:blank" onload="parent.parent.__pwned = 1"></iframe></foreignObject><path d="M2 2h20"/></svg>' },
-          { id: '${f2}', label: 'Load', icon: '<svg viewBox="0 0 24 24" onload="parent.parent.__pwned = 2"><path d="M2 2h20"/></svg>' }
+          { id: '${f2}', label: 'Load', icon: '<svg viewBox="0 0 24 24" onload="parent.parent.__pwned = 2" style="position:fixed;inset:0"><?x ><style>body{display:none}</style>?><style>body{display:none}</style><p/><![CDATA[><style>body{display:none}</style>]]><path style="fill:url(nothing.svg#a)" fill="url(nothing.svg#b)" d="M2 2h20"/></svg>' }
         ]));</script></body></html>` }));
       const p = await openApp(mctx, host.id);
       await p.waitForTimeout(400);
       await openList(p);
       await p.waitForTimeout(300);
-      const bad = await p.evaluate(() => ({ count: document.querySelectorAll('#pop svg').length, bad: document.querySelectorAll('foreignObject, #pop iframe, [onload]').length, pwned: window.__pwned || 0 }));
-      ok(bad.count >= 2 && bad.bad === 0 && !bad.pwned, `a widget’s menu icons with a foreignObject, an iframe, or an onload reach the page cleaned (${JSON.stringify(bad)})`);
+      const bad = await p.evaluate(() => ({ count: document.querySelectorAll('#pop svg path').length, bad: document.querySelectorAll('foreignObject, #pop iframe, [onload], #pop style, #pop svg[style], #pop svg [style], #pop [fill*="url("]').length, pwned: window.__pwned || 0, body: getComputedStyle(document.body).display }));
+      ok(bad.count >= 2 && bad.bad === 0 && !bad.pwned && bad.body !== 'none', `a widget’s menu icons with a foreignObject, an iframe, an onload, a style, a style attribute, a fill with url(, or a style after a processing instruction or CDATA reach the page cleaned (${JSON.stringify(bad)})`);
       // The list follows the widget's menu: the keyboard stays in it when its row goes or turns grey.
       await p.keyboard.press('Escape'); await p.waitForTimeout(150);
       const set = rows => wframe(p).evaluate(rows => Board21.menu.set(rows), rows).then(() => p.waitForTimeout(250));
@@ -938,6 +965,9 @@ module.exports = T => {
       ok(!(reset['conf:timer:1'] || {}).sound && !(reset['data:timer:1'] || {}).late && !(reset['conf:timer:1'] || {}).late && !fresh.config && JSON.stringify(reset['data:timer:1'] || null) !== JSON.stringify(before['data:timer:1']) && (reset['app:timer:1'] || {}).look === 'dark' && fresh.theme === 'dark',
         `Reset clears the window’s content and settings, keeps its language and theme, and nothing the old widget sends lands (${JSON.stringify(reset)})`);
       ok(msg[0] && msg[1] === aw('reset.done', nameOf('timer')) && msg[2] === aw('undo') && msg[3] === 'status', 'and says so, with Undo: ' + msg.join(' / '));
+      // A message with a button never catches a tap meant for the window under it, such as on the Timer's Start.
+      const taps = await p.evaluate(() => { const t = document.getElementById('toast'), at = e => { const r = e.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); }, s = at(t.querySelector('span')); return [s ? s.id || s.tagName : null, !!(s && s.closest('#toast')), at(t.querySelector('button')) === t.querySelector('button')]; });
+      ok(!taps[1] && taps[2], 'A tap on the message’s words goes through to what’s under it. Undo still takes its tap: ' + JSON.stringify(taps));
       await p.click('#toast button');
       await connected(p); await p.waitForTimeout(800);
       const undone = await records(p), back = await ctxOf(p);
@@ -979,16 +1009,18 @@ module.exports = T => {
       ok(await isConnected(p) && (shownNow.includes(aw('notStored')) || said.includes(aw('notStored'))) && !said.slice(1).includes(aw('notStored')), `storage blocked: the app works and says “${aw('notStored')}” once (${shownNow}; ${said.join(' | ')})`);
       await ctx.close();
       const ctx2 = await appContext(browser, { bar: true });
+      await ctx2.clock.install();   // (a failed write is tried again every 5 s: runFor moves the app's clock on)
       await ctx2.addInitScript(() => { if (window.top !== window) return; window.__tx = { rw: 0 }; const tx = IDBDatabase.prototype.transaction; IDBDatabase.prototype.transaction = function (s, mode) { if (this.name === '21Board-apps' && mode === 'readwrite') { window.__tx.rw++; if (window.__failTx) throw new DOMException('The transaction was aborted.', 'AbortError'); } return tx.apply(this, arguments); }; });
       const q = await openApp(ctx2, 'timer');
       await q.evaluate(() => { window.__failTx = true; });
       const rw0 = await q.evaluate(() => window.__tx.rw);
       await startTimer(q); await q.waitForTimeout(500);
       const said2 = await q.evaluate(() => document.getElementById('toast').innerText.trim());
-      await q.waitForTimeout(5600);
+      await q.clock.runFor(5600);   // the next try, 5 s on
       const tries = await q.evaluate(() => window.__tx.rw);
       await q.evaluate(() => { window.__failTx = false; });
       const want = (await ctxOf(q)).data;
+      await q.clock.runFor(5000);   // and the one after, which works
       const landed = await eventually(async () => JSON.stringify((await records(q))['data:timer:1']) === JSON.stringify(want), 8000);
       ok(said2.includes(aw('notSaved')) && tries >= rw0 + 2 && landed, `a write that throws says “${aw('notSaved')}”, tries the database again, and the value lands once writes work (${said2}; ${tries - rw0} tries; ${landed})`);
       // Reset while writes fail: the old work goes once they work again, so a reload never brings it back.
@@ -997,6 +1029,7 @@ module.exports = T => {
       await askReset(q); await q.click('#ask .yes');
       await connected(q); await q.waitForTimeout(600);
       await q.evaluate(() => { window.__failTx = false; });
+      await q.clock.runFor(5000);   // the next try
       const gone = await eventually(async () => !(await records(q))['data:timer:1'], 8000);
       await q.reload(); await connected(q); await q.waitForTimeout(400);
       const after = (await ctxOf(q)).data;
@@ -1072,29 +1105,127 @@ module.exports = T => {
       ok(await p.locator('.picker-btn.left').isVisible(), 'offline, the board’s address still opens the board');
       await ctx.close();
     }
-    // 3. Update in the app: the message and the list's Update; Update starts it again, page and widget new.
-    const v2 = { 'sdk/app.js': t => t + "\nwindow.__appRel = 'v2';\n", 'widgets/timer/index.html': t => t.replace('<head>', '<head><meta name="rel" content="v2">') };
-    const v3 = { 'sdk/app.js': t => t + "\nwindow.__appRel = 'v3';\n", 'widgets/timer/index.html': t => t.replace('<head>', '<head><meta name="rel" content="v3">') };
+    // 3. Updates by the board's rules (board.js section 15). A new version that downloads waits without a word, with
+    // Update in Settings, which starts the app again on it. It takes over when the app next starts with no other 21Board
+    // tab or app open, or when the app is seen again after an hour out of sight with nothing going on. A window open 3
+    // days or more says so. The hour is 1 second here (window.__board21.updateWaits), and out of sight is the page's
+    // visibilityState, set by the test (SIGHT).
+    const vn = n => ({ 'sdk/app.js': t => t + `\nwindow.__appRel = 'v${n}';\n`, 'widgets/timer/index.html': t => t.replace('<head>', `<head><meta name="rel" content="v${n}">`) });
+    const v2 = vn(2), v3 = vn(3);
     const rel = async p => [await p.evaluate(() => window.__appRel || 'v1'), await wframe(p).evaluate(() => (document.querySelector('meta[name="rel"]') || { content: 'v1' }).content)].join(' ');
+    const waiting = p => eventually(() => p.evaluate(() => navigator.serviceWorker.getRegistration().then(r => !!r && !!r.waiting && !r.installing)), 20000);
+    const away = async (p, ms) => { await p.evaluate(() => { window.__same = 1; window.__sight('hidden'); }); await p.waitForTimeout(ms); await p.evaluate(() => window.__sight('visible')); };
     {
       deploy('appup', { version: 'TEST-1' });
       const base = BASE + '__site/appup/';
       const ctx = await browser.newContext({ viewport: { width: 500, height: 400 } });
       await ctx.addInitScript(TITLE_BAR, true);
+      await ctx.addInitScript(SIGHT);
+      await ctx.addInitScript(UPDATE_WAITS, { away: 1000 });
       const p = watch(await ctx.newPage());
       await p.goto(appUrl('timer', '', base)); await connected(p); await controlled(p);
+      await listen(p);
       deploy('appup', { version: 'TEST-2', change: v2 });
       await updateCheck(p);
-      const offered = await eventually(() => p.evaluate(() => document.getElementById('toast').classList.contains('on') && document.querySelector('#toast span').innerText.trim()), 20000);
-      const said = await p.evaluate(() => document.querySelector('#toast span').innerText.trim());
       await p.evaluate(() => { const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = () => Promise.resolve(); dispatchEvent(e); });
       await settings(p);
-      const rows = await backLabels(p), want = [aw('language'), aw('theme'), aw('install'), aw('update'), aw('reset')];
-      ok(offered && said === aw('update.ready', nameOf('timer')) && JSON.stringify(rows.slice(-5)) === JSON.stringify(want), `a new version waiting: “${said}”, and Settings ends with Language, Theme, Install, Update, and Reset… (${rows.join(' | ')})`);
+      const want = JSON.stringify([aw('language'), aw('theme'), aw('install'), aw('update'), aw('reset')]);
+      const offered = await eventually(async () => JSON.stringify((await backLabels(p)).slice(-5)) === want, 20000);
+      const said = await p.evaluate(() => window.__said.slice());
+      ok(offered && !said.length, `a new version that downloads while the app is open says nothing, and Settings ends with Language, Theme, Install, Update, and Reset… (${JSON.stringify({ said, rows: await backLabels(p) })})`);
       const nav = p.waitForEvent('framenavigated', { timeout: 15000 }).catch(() => null);
       if (await backRow(p, aw('update')).count()) await backRow(p, aw('update')).click();
       await nav; await p.waitForLoadState(); await connected(p); await p.waitForTimeout(500);
       ok(await rel(p) === 'v2 v2', 'Update starts the app again: its page and its widget are both the new version (' + await rel(p) + ')');
+      const now = () => rel(p).catch(() => 'starting');
+      // At launch, with no other 21Board tab or app open, it starts on the new version; with a board tab open, on its own.
+      deploy('appup', { version: 'TEST-3', change: v3 });
+      await updateCheck(p);
+      const got3 = await waiting(p);
+      await p.reload();
+      ok(got3 && await eventually(async () => await isConnected(p) && await now() === 'v3 v3', 15000), `at launch, with no other tab or app open, the app starts on the new version (${await now()})`);
+      const board = watch(await ctx.newPage());
+      await board.goto(base); await boardUp(board);
+      deploy('appup', { version: 'TEST-4', change: vn(4) });
+      await updateCheck(p);
+      const got4 = await waiting(p);
+      await p.reload(); await connected(p); await p.waitForTimeout(1000);
+      ok(got4 && await now() === 'v3 v3', `with a board tab open, it starts on the version it has (${await now()})`);
+      await board.close();
+      // An hour out of sight, then seen again: with the Timer running, nothing restarts; then, stopped, the app starts
+      // again on the new version.
+      await startTimer(p);
+      await away(p, 1500); await p.waitForTimeout(1500);   // (a restart would start by now: there must be none)
+      ok(await p.evaluate(() => window.__same === 1).catch(() => false) && await now() === 'v3 v3', `an hour away with the Timer running: nothing restarts (${await now()})`);
+      await startTimer(p);   // (paused)
+      await away(p, 1500);   // (the hour away)
+      ok(await eventually(async () => await isConnected(p) && await now() === 'v4 v4', 15000), `once it has stopped, the next hour away starts the app again on the new version (${await now()})`);
+      // A window open 3 days or more says so, with Update.
+      await p.evaluate(() => Object.assign(window.__board21.updateWaits, { old: 0 }));
+      deploy('appup', { version: 'TEST-5', change: vn(5) });
+      await updateCheck(p);
+      const msg = () => p.evaluate(() => document.getElementById('toast').classList.contains('on') ? document.querySelector('#toast span').innerText.trim() + ' | ' + document.querySelector('#toast button').innerText.trim() : '');
+      const want5 = aw('update.ready', nameOf('timer')) + ' | ' + aw('update');
+      ok(await eventually(async () => await msg() === want5, 20000), `a window open 3 days or more says “${aw('update.ready', nameOf('timer'))}” with ${aw('update')} (${await msg()})`);
+      await ctx.close();
+    }
+    // An urgent copy (sw.js URGENT_BELOW) installs itself once the app has gone 10 minutes with no touch, click, key, or
+    // wheel, with nothing going on, as on the board. An app already on the marked release keeps the rules above. The 10
+    // minutes are 6 seconds here, checked every quarter second.
+    {
+      const urgent = (n, below) => Object.assign(vn(n), { 'sw.js': t => t.replace(/const URGENT_BELOW = '[^']*'/, `const URGENT_BELOW = '${below}'`) });
+      deploy('appurgent', { version: '2026.12.11-9' });
+      const base = BASE + '__site/appurgent/';
+      const ctx = await browser.newContext({ viewport: { width: 500, height: 400 } });
+      await ctx.addInitScript(SIGHT);
+      await ctx.addInitScript(UPDATE_WAITS, { idle: 6000, tick: 250 });
+      const p = watch(await ctx.newPage());
+      await p.goto(appUrl('timer', '', base)); await connected(p); await controlled(p);
+      const now = () => rel(p).catch(() => 'starting');
+      const waits = () => p.evaluate(() => window.__same === 1 && navigator.serviceWorker.getRegistration().then(r => !!r && !!r.waiting)).catch(() => false);
+      await startTimer(p);
+      deploy('appurgent', { version: '2026.12.11-16', change: urgent(2, '2026.12.11-16') });
+      await updateCheck(p);
+      ok(await waiting(p), '(2026.12.11-16 downloaded, marked urgent)');
+      // The 10 minutes gone at once (idle 0) for 2 s of checks every quarter second: nothing installs while the Timer runs.
+      await p.evaluate(() => { window.__same = 1; window.__board21.updateWaits.idle = 0; });
+      await p.waitForTimeout(2000);   // (an install would start by now: there must be none)
+      await p.evaluate(() => { window.__board21.updateWaits.idle = 6000; });
+      ok(await waits() && await now() === 'v1 v1', `an urgent copy waits, 10 minutes untouched or not, while the Timer runs (${await now()})`);
+      await startTimer(p);   // (paused)
+      await p.waitForTimeout(3000);   // (half the 10 minutes, untouched)
+      await wframe(p).locator('#display').click();
+      await p.waitForTimeout(3000);   // (the 10 minutes since the pause: the tap must have started them again)
+      const d = await p.locator('iframe[name^="b21-board:app-"]').boundingBox();
+      await p.mouse.move(d.x + d.width / 2, d.y + d.height / 2); await p.mouse.wheel(0, 120);
+      await p.waitForTimeout(4500);   // (past the 10 minutes since the tap: the wheel must have started them again)
+      ok(await waits(), 'once it stops, a tap and the wheel each start the 10 minutes again');
+      ok(await eventually(async () => await isConnected(p) && await now() === 'v2 v2', 15000), `then the urgent copy installs itself (${await now()})`);
+      deploy('appurgent', { version: '2026.12.11-17', change: urgent(3, '2026.12.11-16') });
+      await updateCheck(p);
+      ok(await waiting(p), '(2026.12.11-17 downloaded, its mark still 2026.12.11-16)');
+      await p.evaluate(() => { window.__same = 1; window.__board21.updateWaits.idle = 0; });   // (the 10 minutes gone at once)
+      await p.waitForTimeout(2000);   // (an install would start by now: there must be none)
+      ok(await waits(), 'an app already on the marked release ignores the mark: 10 minutes untouched installs nothing');
+      await ctx.close();
+    }
+    // With its storage blocked, the app keeps its work only in memory: an hour away doesn't start it again.
+    {
+      deploy('appmem', { version: 'TEST-1' });
+      const base = BASE + '__site/appmem/';
+      const ctx = await browser.newContext({ viewport: { width: 500, height: 400 } });
+      await ctx.addInitScript(SIGHT);
+      await ctx.addInitScript(UPDATE_WAITS, { away: 1000 });
+      await ctx.addInitScript(() => { if (window.top !== window) return; const open = IDBFactory.prototype.open; IDBFactory.prototype.open = function (name) { if (name === '21Board-apps') throw new DOMException('The operation is insecure.', 'SecurityError'); return open.apply(this, arguments); }; });
+      const p = watch(await ctx.newPage());
+      await p.goto(appUrl('timer', '', base)); await connected(p); await controlled(p);
+      await startTimer(p); await startTimer(p);   // (started, then paused)
+      deploy('appmem', { version: 'TEST-2', change: v2 });
+      await updateCheck(p);
+      const got = await waiting(p);
+      await away(p, 1500); await p.waitForTimeout(1500);   // (a restart would start by now: there must be none)
+      const s = { same: await p.evaluate(() => window.__same === 1).catch(() => false), on: await rel(p).catch(() => 'starting') };
+      ok(got && s.same && s.on === 'v1 v1', `with its storage blocked, an hour away doesn’t start the app again (${JSON.stringify(s)})`);
       await ctx.close();
     }
     // 4. Update in the board starts the app again too; with a write failing, the app offers Update instead.
@@ -1102,6 +1233,7 @@ module.exports = T => {
       deploy('both', { version: 'TEST-1' });
       const base = BASE + '__site/both/';
       const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+      await ctx.addInitScript(UPDATE_WAITS, { old: 0 });   // (the board's tab open 3 days or more: Update is on its message, as before)
       await ctx.addInitScript(() => { if (window.top !== window) return; const tx = IDBDatabase.prototype.transaction; IDBDatabase.prototype.transaction = function (s, mode) { if (this.name === '21Board-apps' && mode === 'readwrite' && window.__failTx) throw new DOMException('The transaction was aborted.', 'AbortError'); return tx.apply(this, arguments); }; });
       const board = watch(await ctx.newPage());
       await board.goto(base); await boardUp(board); await controlled(board);
@@ -1124,6 +1256,30 @@ module.exports = T => {
       await boardUp(board);
       const offered = await eventually(() => app.evaluate(() => document.querySelector('#toast span').innerText.trim()).then(t => t === aw('update.ready', nameOf('timer'))), 15000);
       ok(offered && await app.evaluate(() => window.__stay === 1), 'with a write failing, the app offers Update instead of starting again');
+      await ctx.close();
+    }
+    // 5. With its storage blocked, the app keeps its work only in memory: Update in the board makes it offer Update
+    // instead of starting again, as the board does.
+    {
+      deploy('bothmem', { version: 'TEST-1' });
+      const base = BASE + '__site/bothmem/';
+      const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+      await ctx.addInitScript(UPDATE_WAITS, { old: 0 });
+      await ctx.addInitScript(() => { if (window.top !== window) return; const open = IDBFactory.prototype.open; IDBFactory.prototype.open = function (name) { if (name === '21Board-apps') throw new DOMException('The operation is insecure.', 'SecurityError'); return open.apply(this, arguments); }; });
+      const board = watch(await ctx.newPage());
+      await board.goto(base); await boardUp(board); await controlled(board);
+      const app = watch(await ctx.newPage());
+      await app.goto(appUrl('timer', '', base)); await connected(app); await controlled(app);
+      await app.evaluate(() => { window.__stay = 1; });
+      deploy('bothmem', { version: 'TEST-2', change: v2 });
+      await updateCheck(board);
+      await board.waitForSelector('#toasts .toast button:has-text("Update")', { timeout: 20000 }).catch(() => {});
+      const anew = board.waitForEvent('domcontentloaded', { timeout: 15000 }).catch(() => {});
+      await board.locator('#toasts .toast button', { hasText: 'Update' }).first().click().catch(() => {});
+      await anew; await boardUp(board);
+      const offered = await eventually(() => app.evaluate(() => document.querySelector('#toast span').innerText.trim()).then(t => t === aw('update.ready', nameOf('timer'))), 15000);
+      const s = { stay: await app.evaluate(() => window.__stay === 1).catch(() => false), on: await rel(app).catch(() => 'starting') };
+      ok(offered && s.stay && s.on === 'v1 v1', `with its storage blocked, Update in the board makes the app offer Update instead of starting again (${JSON.stringify(s)})`);
       await ctx.close();
     }
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));

@@ -82,6 +82,8 @@ add(C, 'team', 'equipo', 'команда', 'команда', ['HB-ES p38', 'HB-R
     '"Deportes de equipo", "командных видах спорта".')
 add(C, 'turn', 'turno', 'ход; очередь', 'хід; черга', [],
     '"Your turn": "Es tu turno", "Твой ход", "Твій хід". "Take turns": "Tomar turnos", "По очереди", "По черзі".')
+add(C, 'absent (out today)', 'ausente', 'отсутствует; отсутствующие', 'немає; відсутні', [],
+    'In Name Picker\'s Absent…, a word under one student\'s name must fit anyone: es "Ausente", ru the verb "Отсутствует", uk "Немає", as at roll call ("відсутній" and "відсутня" have a gender). Plurals have none: "Ausentes…", "Отсутствующие…", "Відсутні…". "2 absent": "2 ausentes", "Отсутствуют: 2", "Відсутніх: 2". "Tap who\'s absent", to the teacher: "Toca a los ausentes", "Отметьте отсутствующих", "Позначте відсутніх".')
 add(C, 'winner', 'ganador; ganadora', 'победитель; победительница', 'переможець; переможниця', [],
     'Gendered in all three, and the board does not know a name\'s gender. Prefer a verb: "{name} wins" as "¡Gana {name}!", "Побеждает {name}!", "Перемагає {name}!". Ukrainian puts names in the vocative when you speak to someone ("Аню"); a name the teacher typed cannot be inflected, so avoid direct address with a name.')
 add(C, 'name / names', 'nombre; nombres', 'имя; имени; имён', 'ім’я; імені; імен', [],
@@ -566,6 +568,8 @@ add(C, 'list of videos; playlist', 'lista de videos', 'список видео',
     'A YouTube playlist or channel, a Vimeo showcase. Plain words, not "lista de reproducción" or "плейлист".')
 add(C, 'video player', 'reproductor de video', 'видеоплеер', 'відеоплеєр', [],
     'A screen reader name. ru and uk write it as one word, uk with є. The brand comes after it and never declines: "Reproductor de video de YouTube", "Видеоплеер YouTube", "Відеоплеєр YouTube".')
+add(C, 'captions (on a video)', 'subtítulos', 'субтитры', 'субтитри', [],
+    'The words a video says, shown on it. Plural in all three, as YouTube and Chrome have it. "Show captions": "Mostrar subtítulos", "Показывать субтитры", "Показувати субтитри". A row with a check takes the ongoing verb in ru and uk, as "Show seconds" does.')
 add(C, 'PDF', 'PDF', 'PDF', 'PDF', [],
     'A kind of file: keep the Latin letters in every language. es "el PDF", ru and uk "этот PDF", "цей PDF", each masculine, as "archivo", "файл", "файл". The plural stays "PDF" in es, ru, and uk, so the icon "PDFs" is "PDF": "Couldn’t open that PDF. Try another one.": "No se pudo abrir ese PDF. Prueba con otro.", "Не удалось открыть этот PDF. Попробуйте другой.", "Не вдалося відкрити цей PDF. Спробуйте інший."')
 add(C, 'page (of a PDF)', 'página', 'страница', 'сторінка', [],

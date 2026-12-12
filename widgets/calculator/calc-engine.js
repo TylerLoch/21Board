@@ -2145,6 +2145,7 @@
 .ce-hole .ce-cursor { height: .7em; vertical-align: top; }
 @keyframes ce-blink { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ce-cursor { animation: none; } }
+:root[data-b21-motion="less"] .ce-cursor { animation: none; }
 .ce-ansref { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; line-height: 1; padding: .1em .22em .04em; margin: 0 .08em; border: .06em solid var(--b21-accent, #2563eb); border-radius: .22em; color: var(--b21-accent, #2563eb); }
 .ce-anslabel { font-size: .45em; margin-top: .1em; }
 .ce-mark { color: var(--b21-accent, #2563eb); background: var(--b21-accent-soft, #eff6ff); border-radius: .25em; box-shadow: 0 0 0 .12em var(--b21-accent-soft, #eff6ff); }

@@ -258,11 +258,10 @@
   @keyframes rise { from { opacity: 0; transform: translateY(.35em); } to { opacity: 1; transform: none; } }
   @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
   @keyframes pop { 0% { opacity: 0; transform: scale(.6); } 100% { opacity: 1; transform: none; } }
-  @media (prefers-reduced-motion: reduce) {
-    .ln.on.in, .lw.on.in, .shown .ce-ans, #big.shown { animation: none; }
-    .key, .track, .knob, .rules b { transition: none; }
-    .key:active, .key.hit { transform: none; }
-  }
+  /* Reduce motion: see the SDK. */
+  :root[data-b21-motion="less"] :is(.ln.on.in, .lw.on.in, .shown .ce-ans, #big.shown) { animation: none; }
+  :root[data-b21-motion="less"] :is(.key, .track, .knob, .rules b) { transition: none; }
+  :root[data-b21-motion="less"] :is(.key:active, .key.hit) { transform: none; }
 </style>
 </head>
 <body>

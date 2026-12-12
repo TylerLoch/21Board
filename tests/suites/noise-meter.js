@@ -1,7 +1,7 @@
 // The Noise Meter, with a stand-in microphone.
 'use strict';
 module.exports = T => {
-  const { ok, BASE, boardUp, freeBoard, eventually, frameNamed, setLanguage, setTheme, lockBoard, unlockBoard, syncDev, linkFolder, deliver, exchange, shownBoard, wordsOf } = T;
+  const { ok, BASE, boardUp, freeBoard, eventually, frameNamed, setLanguage, setTheme, lockBoard, unlockBoard, syncDev, linkFolder, deliver, exchange, shownBoard, wordsOf, openSettings } = T;
   const IK = 'noise-meter:1';
 
   // The stand-in microphone, in every frame: getUserMedia gives a Web Audio tone as loud as top.__mic.db (dBFS), or
@@ -214,7 +214,7 @@ module.exports = T => {
     await ctx.close();
   }],
 
-  ['Noise Meter: each state and its button, Pause stops the microphone, a hidden tab, the track ending with and without a microphone left, and a locked board', async (browser) => {
+  ['Noise Meter: each state and its button, Pause stops the microphone, a hidden tab, the track ending with and without a microphone left, a locked board, and the board starting again', async (browser) => {
     const { ctx, p, errors } = await board(browser);
     await open(p, { w: 480, h: 400 });
     const W = words();
@@ -303,6 +303,18 @@ module.exports = T => {
     L = await look(p);
     ok(L.state === 'busy' && L.card.includes(W.t('busy.title')) && L.card.includes(W.t('busy.hint')) && !L.button, `a problem on a locked board keeps its words, without Try again (${JSON.stringify(L)})`);
     await unlockBoard(p);
+
+    // ---- The board starts again while it listens, as an update does: it listens again, since the browser still allows
+    // the microphone. Closed while listening and opened again: Paused.
+    await micSet(p, { fail: null });
+    await startIt(p);
+    await ctx.addInitScript(() => { if (window.__mic) window.__mic.perm = 'granted'; });   // (the browser remembers)
+    await p.reload(); await boardUp(p);
+    await eventually(() => p.evaluate(ik => { const w = window.__board21.state.wins.get(ik); return !!w && w.connected; }, IK), 10000);
+    ok(await stateIs(p, 'listening') && await eventually(async () => await live(p) === 1, 3000), `the board starting again while it listens: it listens again (${(await look(p)).state})`);
+    await p.evaluate(ik => window.__board21.closeWin(ik), IK); await p.waitForTimeout(400);
+    await open(p);
+    ok((await look(p)).state === 'paused' && await live(p) === 0, 'closed while it listens, and opened again: Paused');
     ok(!errors.length, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
@@ -413,10 +425,16 @@ module.exports = T => {
     await ctx.close();
   }],
 
-  ['Noise Meter: its tile follows the microphone (none, one connected, an iPad), one window even from its pin, and Board Sync to a device with no microphone', async (browser) => {
-    // ---- No microphone: no tile. One connected: the tile.
-    let { ctx, p } = await board(browser, { start: { devices: 0 } });
+  ['Noise Meter: in Developer mode only for now; there, its tile follows the microphone (none, one connected, an iPad), one window even from its pin, and Board Sync to a device with no microphone', async (browser) => {
+    // ---- Not ready for teachers yet: no tile until Developer mode is on, even with a microphone.
+    let { ctx, p } = await board(browser, { start: { devices: 1 } });
     const tile = async () => { await p.click('.picker-btn.left'); await p.waitForSelector('#panel.open'); await p.waitForTimeout(300); const n = await p.locator('#panel [data-widget="noise-meter"]').count(); await p.keyboard.press('Escape'); await p.waitForTimeout(250); return n; };
+    const devMode = async () => { await openSettings(p, ['advanced']); await p.click('#settings [data-act="devmode"]'); await p.waitForTimeout(200); await p.keyboard.press('Escape'); await p.waitForTimeout(300); };
+    ok(await tile() === 0, 'with Developer mode off, a device with a microphone has no Noise Meter tile');
+    await devMode();
+    ok(await tile() === 1, 'Developer mode on: the tile shows');
+    // ---- No microphone: no tile. One connected: the tile.
+    await micSet(p, { devices: 0 });
     ok(await tile() === 0, 'a device with no microphone has no Noise Meter tile');
     await micSet(p, { devices: 1 }); await p.evaluate(() => navigator.mediaDevices.dispatchEvent(new Event('devicechange'))); await p.waitForTimeout(300);
     ok(await tile() === 1, 'one connected: the tile shows');
@@ -426,7 +444,7 @@ module.exports = T => {
     ok(await tile() === 1, 'and back');
     await p.click('.picker-btn.left'); await p.waitForSelector('#panel.open');
     const t = p.locator('#panel [data-widget="noise-meter"]');
-    ok((await t.innerText()).trim() === 'Noise Meter' && (await t.getAttribute('title')) === 'Noise Meter\nShow how loud the room is.', `its tile and tooltip (${await t.getAttribute('title')})`);
+    ok((await t.locator('.widget-name').innerText()).trim() === 'Noise Meter' && await t.locator('.devtag').count() === 1 && (await t.getAttribute('title')) === 'Noise Meter\nShow how loud the room is.', `its tile, with the DEV tag, and tooltip (${await t.getAttribute('title')})`);
     await t.click(); await p.waitForTimeout(800);
     await p.evaluate(() => window.__board21.openWidget('noise-meter')); await p.waitForTimeout(600);
     const windows = () => p.evaluate(() => [...window.__board21.state.insts.values()].filter(i => i.widgetId === 'noise-meter' && i.open).length);
@@ -446,6 +464,7 @@ module.exports = T => {
     await ipad.addInitScript(MIC);
     await ipad.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'platform', { get: () => 'MacIntel' }); Object.defineProperty(Navigator.prototype, 'maxTouchPoints', { get: () => 5 }); });
     p = await ipad.newPage(); await p.goto(BASE); await boardUp(p);
+    await devMode();
     ok(await tile() === 1, 'an iPad always shows the tile');
     await ipad.close();
 

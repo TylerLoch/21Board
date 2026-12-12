@@ -1,0 +1,27 @@
+# Asks npm on the 1st of each month whether PDF.js or emojibase-data is newer than the version 21Board ships. It fails
+# when one is, so GitHub sends an email. The run's page says what changed and what to do. docs/RELEASING.md,
+# "Third-party files", has the steps. Start it by hand any time. It needs no secrets.
+name: Third-party versions
+
+on:
+  schedule:
+    - cron: '37 15 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  outdated:
+    name: Newer versions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Ask npm
+        run: node tools/vendor.js --outdated

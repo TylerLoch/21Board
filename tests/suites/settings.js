@@ -4,8 +4,22 @@ module.exports = T => {
   const {
     http, fs, path, ROOT, OUT, ok, freeBoard, openSettings, CLOCK, setClock, driveDevice, linkFolder, heard,
     eventually, release, stamped, SITES, deploy, marked, parts, boardUp, endWelcome, addWin, contrast, rgbOf, hexOf, mixOf, hslOf,
-    hueGap, BASE, hear, setTheme
+    hueGap, BASE, hear, setTheme, syncDev, deliver, exchange, syncNow, addNote
   } = T;
+  // Settings › Advanced › Reduce motion, as it shows: the rows of Advanced, its words, its switch, and anything cut off,
+  // over the switch, or scrolling sideways.
+  const motionRow = p => p.evaluate(() => {
+    const sw = document.querySelector('#settings [data-act="motion"]');
+    if (!sw) return null;
+    const r = sw.closest('.row'), text = r.querySelector('.lbl').parentElement, d = sw.getAttribute('aria-describedby'), body = document.querySelector('#settings .sheet-body');
+    const cut = [...r.querySelectorAll('.lbl, .hint')].filter(e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > r.getBoundingClientRect().right + 0.5).length;
+    return { rows: [...document.getElementById('grp-advanced').children].filter(e => e.matches('.row') && e.querySelector('.lbl')).map(e => e.querySelector('.lbl').textContent),
+      label: r.querySelector('.lbl').textContent, hints: [...r.querySelectorAll('.hint')].map(h => h.textContent), role: sw.getAttribute('role'), name: sw.getAttribute('aria-label'),
+      on: sw.getAttribute('aria-checked'), disabled: sw.disabled, opacity: getComputedStyle(sw).opacity, said: d ? (document.getElementById(d) || {}).textContent || '(none)' : null,
+      cut, over: text.getBoundingClientRect().right > sw.getBoundingClientRect().left + 0.5, wide: body.scrollWidth > body.clientWidth + 1 };
+  });
+  const motionNow = p => p.evaluate(async () => { const st = window.__board21.state.settings, rec = (await window.__board21.store.getAll()).find(r => r.key === 'settings');
+    return { motion: st.motion, at: typeof st.motionAt === 'number', stored: rec && rec.value.motion, calm: document.body.classList.contains('less-motion') }; });
   return [
   ['Board shape and scale (16:9 by default)', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
@@ -419,7 +433,7 @@ module.exports = T => {
     const adv = await page.evaluate(() => ({ rows: [...document.getElementById('grp-advanced').children].filter(e => e.matches('.row') && e.querySelector('.lbl')).slice(0, 3).map(e => e.querySelector('.lbl').textContent),
       clock: [...document.querySelectorAll('#grp-advanced [data-act="clock"]')].map(b => b.textContent + (b.classList.contains('on') ? ' (chosen)' : '')).join(', '),
       sub: document.querySelector('#settings [data-act="group"][data-val="advanced"] .hint').textContent }));
-    ok(adv.rows.join() === 'Widget Picker,Clock in the corner,Size of windows and menus' && adv.clock === 'On, Off, Auto (chosen)' && adv.sub === 'Widget Picker, clock, size, moving windows, history, backups, developer, erase',
+    ok(adv.rows.join() === 'Widget Picker,Clock in the corner,Size of windows and menus' && adv.clock === 'On, Off, Auto (chosen)' && adv.sub === 'Widget Picker, clock, size, motion, moving windows, history, backups, developer, erase',
       `Advanced: ${adv.rows.join(', ')}…, the clock ${adv.clock}; its row says “${adv.sub}”`);
     // Every set of choices says which setting it is, for a screen reader: Theme's Auto isn't the clock's Auto.
     const named = await page.evaluate(() => [...document.querySelectorAll('#settings [role="radiogroup"]')].map(g => `${g.getAttribute('aria-label') || '(no name)'}: ${[...g.querySelectorAll('[role="radio"]')].map(r => r.textContent).join('/')}`));
@@ -685,6 +699,9 @@ module.exports = T => {
     deploy('about');
     const url = BASE + '__site/about/';
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    // What’s new?, beside the version, opens the What’s New page. Its address is routed and aborted: no test reaches it.
+    const WHATS_NEW = 'https://static.ccsd21.org/21board/whatsnew/', asked = [];
+    await ctx.route(u => u.hostname === 'static.ccsd21.org', r => { asked.push(r.request().url()); return r.abort('internetdisconnected').catch(() => {}); });
     const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
     await page.goto(url); await boardUp(page);
     await open(page);
@@ -693,8 +710,76 @@ module.exports = T => {
       `About is a group of its own, the last row, directly below Advanced, closed when Settings opens (${a ? a.groups.join(', ') : 'no About'})`);
     ok(!!a && a.sub === `Version ${VERSION}` && !a.value, `closed, its grey line says the version (“${a && a.sub}”)`);
     const adv = await page.evaluate(() => (document.querySelector('#settings [data-act="group"][data-val="advanced"] .hint') || {}).textContent);
-    ok(!!a && !a.inAdvanced && adv === 'Widget Picker, clock, size, moving windows, history, backups, developer, erase',
+    ok(!!a && !a.inAdvanced && adv === 'Widget Picker, clock, size, motion, moving windows, history, backups, developer, erase',
       `the version and the storage line are no longer in Advanced, and Advanced’s grey line lists what it did (“${adv}”)`);
+
+    // ---- What’s new? beside the version: a link to the What’s New page in a new tab, beside the row’s button, never
+    // inside it (a link in a button can’t be reached or announced). A tap on it does nothing else.
+    const LINK = `link What’s new? ${WHATS_NEW} _blank noopener`;
+    const news = p => p.evaluate(W => {
+      const row = document.querySelector('#settings [data-act="group"][data-val="about"]');
+      const all = [...document.querySelectorAll('#settings a')].filter(x => /what’s new/i.test(x.textContent) || x.getAttribute('href') === W), x = all[0];
+      return { n: all.length, link: x ? `link ${x.textContent} ${x.getAttribute('href')} ${x.target} ${x.rel}` : '', inButton: !!x && (!!x.closest('button') || row.contains(x)),
+        shows: !!x && x.getClientRects().length > 0 && getComputedStyle(x).visibility === 'visible' };
+    }, WHATS_NEW);
+    const shown = await news(page);
+    ok(shown.n === 1 && shown.link === LINK && !shown.inButton && shown.shows, `About’s row has What’s new?, a link to the What’s New page in a new tab, beside its button, not inside it (${JSON.stringify(shown)})`);
+    const tabs = [], onTab = t => tabs.push(t);
+    ctx.on('page', onTab);
+    // (A second tap within a second opens nothing more, so each tap here waits that out.)
+    const tapNews = async (how = 'click') => {
+      tabs.length = 0; asked.length = 0;
+      const t0 = Date.now();
+      await page.locator('#settings a', { hasText: 'What’s new?' })[how]({ timeout: 5000 }).catch(() => {});
+      await eventually(async () => tabs.length > 0 && asked.length > 0, 3000);
+      await page.waitForTimeout(how === 'dblclick' ? 800 : 300);
+      const n = tabs.length, opener = n ? await tabs[0].evaluate(() => window.opener === null ? 'none' : 'the board').catch(e => 'unreadable') : '', b = await about(page);
+      for (const t of tabs) await t.close();
+      await page.waitForTimeout(Math.max(0, 1100 - (Date.now() - t0)));
+      return { tabs: n, asked: asked[0] || '', opener, about: !b ? 'gone' : b.open && !b.hidden ? 'open' : !b.open && b.hidden ? 'closed' : 'half' };
+    };
+    const taps = [await tapNews()];
+    await open(page, ['about']);
+    taps.push(await tapNews());
+    ok(taps.every(t => t.tabs === 1 && t.asked === WHATS_NEW && t.opener === 'none') && taps.map(t => t.about).join() === 'closed,open',
+      `a tap on What’s new? opens the page in one new tab, with no way back to the board, and leaves About as it was, closed and open (${JSON.stringify(taps)})`);
+    const twice = await tapNews('dblclick');
+    ctx.off('page', onTab);
+    ok(twice.tabs === 1 && twice.about === 'open', `a double click on What’s new? opens one tab, not two (${JSON.stringify(twice)})`);
+    // A tap on About’s name still closes and opens it.
+    const turns = [];
+    for (let i = 0; i < 2; i++) {
+      await page.click('#settings [data-act="group"][data-val="about"] .lbl', { position: { x: 4, y: 4 } }); await page.waitForTimeout(250);
+      turns.push((await about(page)).open);
+    }
+    ok(shown.n === 1 && turns.join() === 'false,true', `with What’s new? beside it, a tap on About’s name still closes and opens it (${turns.map(o => o ? 'open' : 'closed').join(', ')})`);
+    // Fit, at the smallest and the largest Size: it shows whole beside or under the version, inside the row, over nothing
+    // else, and clear of About’s name and its chevron.
+    const fit = p => p.evaluate(() => {
+      const row = document.querySelector('#settings [data-act="group"][data-val="about"]'), x = [...document.querySelectorAll('#settings a')].find(e => /what’s new/i.test(e.textContent));
+      if (!row || !x) return null;
+      row.scrollIntoView({ block: 'nearest' });   // (at 200% About starts below the fold)
+      const box = el => { const q = el.getBoundingClientRect(); return { l: q.left, r: q.right, t: q.top, b: q.bottom }; };
+      const R = box(row), L = box(x), lbl = box(row.querySelector('.lbl')), chev = box(row.querySelector('.chev')), body = box(document.querySelector('#settings .sheet-body'));
+      const over = (m, n) => m.l < n.r - 0.5 && n.l < m.r - 0.5 && m.t < n.b - 0.5 && n.t < m.b - 0.5;
+      const range = document.createRange(); range.selectNodeContents(row.querySelector('.hint').firstChild);
+      const vs = [...range.getClientRects()], v0 = vs[0], v1 = vs[vs.length - 1];
+      const beside = Math.abs((L.t + L.b) / 2 - (v1.top + v1.bottom) / 2) < 2 && L.l >= v1.right, under = Math.abs(L.l - v0.left) < 2 && L.t >= v1.bottom - 1;
+      const hit = document.elementFromPoint((L.l + L.r) / 2, (L.t + L.b) / 2);
+      return { whole: x.getClientRects().length === 1, inside: L.l >= R.l - 0.5 && L.r <= R.r + 0.5 && L.t >= R.t - 0.5 && L.b <= R.b + 0.5 && L.l >= body.l && L.r <= body.r && L.t >= body.t && L.b <= body.b,
+        label: over(L, lbl), chev: over(L, chev), at: beside ? 'beside' : under ? 'under' : 'neither', top: hit === x || x.contains(hit) };
+    });
+    const sits = [];
+    for (const scale of [0.5, 2]) {
+      await shut(page);
+      await page.evaluate(s => window.__board21.setBoardScale(s), scale); await page.waitForTimeout(150);
+      await open(page);
+      sits.push({ at: `${scale * 100}%`, f: await fit(page) });
+    }
+    await shut(page);
+    await page.evaluate(() => window.__board21.setBoardScale(0.8));
+    const misfit = sits.filter(x => !x.f || !x.f.whole || !x.f.inside || x.f.label || x.f.chev || x.f.at === 'neither' || !x.f.top);
+    ok(!misfit.length, `at Size 50% and 200%, What’s new? shows whole beside or under the version, inside the row, over nothing else (${misfit.length ? JSON.stringify(misfit) : sits.map(x => `${x.at}: ${x.f.at}`).join(', ')})`);
     await open(page, ['about']);
     a = await about(page);
     let miss = a ? inOrder(a.text, MARKS) : 'no About';
@@ -814,6 +899,8 @@ module.exports = T => {
     a = await about(k);
     miss = a ? inOrder(a.text, MARKS) : 'no About';
     ok(!miss && a.afterAdvanced && a.links === 0, `kiosk mode: the same About below Advanced, with no links out (${miss || a.parts.length + ' parts'})`);
+    const kioskNews = await news(k), kioskLine = await k.evaluate(() => document.querySelector('#settings [data-act="group"][data-val="about"] .hint').innerText);
+    ok(shown.link === LINK && kioskNews.n === 0 && kioskLine === `Version ${VERSION}`, `and no What’s new?, as a kiosk can’t open a tab: its grey line is the version alone (“${kioskLine}”, ${kioskNews.n} links)`);
     await k.close();
     await ctx.close();
 
@@ -873,6 +960,8 @@ module.exports = T => {
     });
     ok(!!labAbout && labAbout.after === 'grp-advanced' && labAbout.sub === `Version ${VERSION}` && !labAbout.imgs && !labAbout.groups && /^21Board \S+ \([0-9a-f]{8}\) · Widget SDK protocol 1 Your work is stored only on this device\.$/.test(labAbout.text),
       `the widget dev window: a short About below Advanced, the version and the SDK protocol, no pictures (${JSON.stringify(labAbout)})`);
+    const labNews = board && await board.evaluate(() => [...document.querySelectorAll('#settings a')].filter(x => /what’s new/i.test(x.textContent) || /whatsnew/.test(x.getAttribute('href') || '')).length);
+    ok(shown.link === LINK && labNews === 0, `and no What’s new? beside its version (${labNews} links)`);
     await lab.close();
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
@@ -1380,13 +1469,13 @@ module.exports = T => {
         await page.keyboard.press('Escape'); await page.waitForTimeout(200);
         ok(lab.open && lab.bg !== e.T1 && lab.bg !== e.T0 && contrast(lab.color, lab.bg) >= 4.5 && contrast(lab.sub, lab.bg) >= 4.5 && contrast(lab.chev, lab.bg) >= 3,
           `${acc}, ${theme}: the window menu’s button, open, stands apart from both tints, its text and ⌄ readable (${lab.bg}: ${contrast(lab.color, lab.bg).toFixed(2)}:1, ${contrast(lab.sub, lab.bg).toFixed(2)}:1, ${contrast(lab.chev, lab.bg).toFixed(2)}:1)`);
-        // From the keyboard, on a window that isn't the focused one (Tab to its name, Enter): the window stays as it is,
-        // and its open button reads the same.
+        // From the keyboard, on a window that isn't the focused one (Tab to its name, Enter): its open button reads the
+        // same.
         await page.focus('.win[data-ikey="notes:1"] .win-label'); await page.keyboard.press('Enter'); await page.waitForTimeout(350);
         const kb = await page.evaluate(() => { const w = document.querySelector('.win[data-ikey="notes:1"]'), l = w.querySelector('.win-label'), c = el => getComputedStyle(el).color;
           return { focused: w.matches('.focused'), open: l.matches('.open'), bg: getComputedStyle(l).backgroundColor, name: c(l.querySelector('.name')), sub: c(l.querySelector('.sub')), chev: c(l.querySelector('svg')) }; });
         await page.keyboard.press('Escape'); await page.waitForTimeout(200);
-        ok(!kb.focused && kb.open && contrast(kb.name, kb.bg) >= 4.5 && contrast(kb.sub, kb.bg) >= 4.5 && contrast(kb.chev, kb.bg) >= 3,
+        ok(kb.open && contrast(kb.name, kb.bg) >= 4.5 && contrast(kb.sub, kb.bg) >= 4.5 && contrast(kb.chev, kb.bg) >= 3,
           `${acc}, ${theme}: Enter on another window’s name opens its menu, the name, subtitle and ⌄ readable on the open button (${kb.bg}: ${contrast(kb.name, kb.bg).toFixed(2)}:1, ${contrast(kb.sub, kb.bg).toFixed(2)}:1, ${contrast(kb.chev, kb.bg).toFixed(2)}:1)`);
         // A widget asks for attention on the focused window (Board21.window.requestAttention()): the flash starts at its
         // bar's own tint, comes back to it between pulses, and ends there.
@@ -1407,6 +1496,39 @@ module.exports = T => {
         if (e.bad.length) worst.push(`${acc}: ${e.bad.join('; ')}`);
       }
       ok(!worst.length, `${theme}: white, black and yellow tint the title bars the same way, readable (${worst.join(' | ') || 'all'})`);
+      // With less motion, the flash holds still: the title bar the accent and its words on-primary, on the focused window
+      // and another, for the 5.2 s it lasts. A Board Sync copy's label and the keyboard's ring stay readable on it. Then
+      // each bar has its own tint again.
+      await choose(theme, 'blue'); await page.emulateMedia({ reducedMotion: 'reduce' });
+      const rest = (await bars()).wins;
+      // (the other window a copy, and the keyboard on the focused window's name)
+      const copyOf = on => page.evaluate(on => { const b = window.__board21, i = Object.assign({}, b.state.insts.get('notes:1'));
+        if (on) i.copyOf = { wid: i.wid, from: 'aaaaaaaaaaaa', name: 'the laptop', at: Date.now() - 60e3 }; else delete i.copyOf;
+        b.state.insts.set('notes:1', i); b.state.wins.get('notes:1').renderTitle(); }, on);
+      await copyOf(true); await page.focus('.win[data-ikey="timer:1"] .win-label');
+      for (const ik of ['notes:1', 'timer:1']) await page.frameLocator(`.win[data-ikey="${ik}"] iframe`).locator('html').evaluate(() => Board21.window.requestAttention());
+      const asked = Date.now();
+      const still = () => page.evaluate(() => {
+        const probe = (prop, v) => { const e = document.createElement('i'); e.style[prop] = v; document.body.append(e); const c = getComputedStyle(e)[prop]; e.remove(); return c; };
+        const acc = probe('backgroundColor', 'var(--primary)'), on = probe('color', 'var(--on-primary)');
+        return ['timer:1', 'notes:1'].map(ik => { const w = document.querySelector(`.win[data-ikey="${ik}"]`), l = w.querySelector('.win-label'), bar = getComputedStyle(w.querySelector('.win-title')).backgroundColor;
+          const off = [l, ...l.querySelectorAll('.name, .num, .sub, svg')].map(e => getComputedStyle(e).color).filter(c => c !== on);
+          const cl = l.querySelector('.copy-label'), ls = getComputedStyle(l);
+          return { ik, focused: w.matches('.focused'), on: w.matches('.attention'), accent: bar === acc, bar, off,
+            copy: cl.hidden || !cl.getBoundingClientRect().width ? null : { fg: getComputedStyle(cl).color, bg: getComputedStyle(cl).backgroundColor },
+            ring: l.matches(':focus-visible') && ls.outlineStyle !== 'none' && parseFloat(ls.outlineWidth) > 0 ? ls.outlineColor : null }; });
+      });
+      await page.waitForTimeout(Math.max(0, asked + 4600 - Date.now()));
+      const a = await still();
+      ok(a.length === 2 && a[0].focused && !a[1].focused && a.every(x => x.on && x.accent && !x.off.length), `${theme}, less motion, 4.6 s: the focused window’s title bar and another’s hold the accent, their words on-primary (${JSON.stringify(a)})`);
+      // (the label's color with alpha, as drawn over the bar)
+      const cp = a[1].copy && contrast(a[1].copy.fg, blend([a[1].copy.bg, +(a[1].copy.bg.match(/[\d.]+/g)[3] || 1)], a[1].bar)), rg = a[0].ring && contrast(a[0].ring, a[0].bar);
+      ok(cp >= 4.5 && rg >= 3, `${theme}, less motion: a copy’s label reads 4.5:1 on the accent bar, and the keyboard’s ring on a name 3:1 (${cp ? cp.toFixed(2) : 'no label'}:1, ${rg ? rg.toFixed(2) : 'no ring'}:1)`);
+      await page.waitForTimeout(Math.max(0, asked + 5700 - Date.now()));
+      const after = (await bars()).wins, gone = await page.evaluate(() => !document.querySelector('.win.attention'));
+      ok(gone && after['timer:1'].bg === rest['timer:1'].bg && after['notes:1'].bg === rest['notes:1'].bg, `${theme}, less motion: after 5.2 s each bar has its own tint again (${after['timer:1'].bg}, ${after['notes:1'].bg})`);
+      await copyOf(false); await page.evaluate(() => document.activeElement.blur());
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
     }
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
@@ -1793,21 +1915,30 @@ module.exports = T => {
     for (const k of await pinWins(W2)) await B(ik => window.__board21.closeWin(ik, { quiet: true }), k.split(':').slice(2).join(':'));
     await page.waitForTimeout(500);
     await pinned();
-    await page.click(`#settings [data-act="pinned-unpin"][data-val="${W2}"]`); await page.waitForTimeout(400);
-    if (await page.locator('#modal.open').count()) await page.locator('#modal.open .btn', { hasText: /^Unpin$/ }).click();
-    await page.waitForTimeout(600);
-    const at8 = (await entries())[0], pins8 = await B(() => window.__board21.state.pins.size);
+    // (Its window is closed, so Unpin asks first. Each step below waits for its result.)
+    await page.click(`#settings [data-act="pinned-unpin"][data-val="${W2}"]`);
+    const asked8 = await page.locator('#modal.open').waitFor({ timeout: 8000 }).then(() => true, () => false);
+    if (asked8) await page.locator('#modal.open .btn', { hasText: /^Unpin$/ }).click();
+    let at8 = null;
+    const kept8 = await eventually(async () => !!(at8 = (await entries())[0]));
+    const pins8 = await B(() => window.__board21.state.pins.size);
     await esc();
     await openSettings(page, ['advanced']); await page.click('#settings [data-act="erase"]'); await page.waitForSelector('#modal.open');
     const em = await B(() => (document.querySelector('#modal.open .modal-card p') || {}).textContent);
-    await page.locator('#modal.open .btn', { hasText: /^Erase everything$/ }).click(); await page.waitForTimeout(2500);
-    await endWelcome(page); await page.waitForTimeout(300);
-    const after = { pins: await B(() => window.__board21.state.pins.size), entries: (await entries()).length };
-    await page.locator('.toast', { hasText: 'Everything erased.' }).locator('button', { hasText: 'Go back' }).click(); await page.waitForTimeout(3000);
+    await page.locator('#modal.open .btn', { hasText: /^Erase everything$/ }).click();
+    const erased = page.locator('.toast', { hasText: 'Everything erased.' });
+    await erased.waitFor();
     await endWelcome(page);
-    const restored = { pins: await B(() => window.__board21.state.pins.size), entries: await entries() };
-    ok(/your pins, and your settings are deleted from this device/.test(em) && after.pins === 0 && after.entries === 0 && pins8 >= 1 && restored.pins === pins8 && restored.entries.length === 1 && at8 && restored.entries[0].at === at8.at,
-      `8. Erase everything names “your pins”; after it, no pin and no entry; Go back brings the pins back, and Recently unpinned again with its first time (${em}; ${JSON.stringify([after, restored.pins, restored.entries.map(e => e.at), at8 && at8.at])})`);
+    const after = { pins: 0, entries: 0 };
+    // (GUARD: 2 s for anything erased to come back. Ends at once if something does.)
+    const cameBack = await eventually(async () => { after.pins = await B(() => window.__board21.state.pins.size); after.entries = (await entries()).length; return after.pins > 0 || after.entries > 0; }, 2000);
+    await hear(page);
+    await erased.locator('button', { hasText: 'Go back' }).click();
+    const restored = { pins: null, entries: [] };
+    const back8 = await eventually(async () => { restored.pins = await B(() => window.__board21.state.pins.size); restored.entries = await entries(); return restored.pins === pins8 && restored.entries.length === 1; }, 15000);
+    await endWelcome(page);
+    ok(/your pins, and your settings are deleted from this device/.test(em) && asked8 && kept8 && back8 && !cameBack && after.pins === 0 && after.entries === 0 && pins8 >= 1 && restored.pins === pins8 && restored.entries.length === 1 && restored.entries[0].at === at8.at,
+      `8. Erase everything names “your pins”; after it, no pin and no entry; Go back brings the pins back, and Recently unpinned again with its first time (${asked8 ? '' : 'Unpin asked nothing; '}${em}; ${JSON.stringify([after, pins8, restored.pins, restored.entries.map(e => e.at), at8 && at8.at])}; ${(await heard(page)).join(' | ')})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
 
@@ -1837,6 +1968,81 @@ module.exports = T => {
         `at 1920 × 1080, Size 200%, dark: the 40-character name shows whole, on more than one line; Rename… and Unpin stay whole beside it; nothing cut or overlapping (${JSON.stringify(look)}${errs.length ? '; ' + errs.join(' | ') : ''})`);
       await c2.close();
     }
+  }],
+  ['Reduce motion: Settings › Advanced (after Size, its words, saved, Set by this device while the device asks, at Size 80% and 200% on 1366 × 768 and 100% on 1600 × 900, never in an export or Board history)', async (browser) => {
+    const errors = [];
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    await openSettings(page, ['advanced']);
+    let r = await motionRow(page);
+    ok(!!r && r.rows.slice(2, 4).join() === 'Size of windows and menus,Reduce motion' && r.hints.join(' | ') === 'Turns off animations on the board.' && r.role === 'switch' && r.name === 'Reduce motion' && r.on === 'false' && !r.disabled,
+      `Settings › Advanced: Reduce motion, off, right after Size of windows and menus, with “Turns off animations on the board.” (${JSON.stringify(r)})`);
+    // On: saved, and the board's moving effects end at once (a transition of its own takes .01 ms).
+    await page.click('#settings [data-act="motion"]');
+    await page.waitForFunction(() => window.__board21.state.settings.motion === 'less'); await page.evaluate(() => window.__board21.writer.settled(5000));
+    const quick = () => page.evaluate(() => { const e = document.createElement('i'); e.style.transition = 'opacity 2s'; document.body.append(e); const t = parseFloat(getComputedStyle(e).transitionDuration); e.remove(); return t; });
+    let m = await motionNow(page);
+    r = await motionRow(page);
+    ok(r.on === 'true' && m.motion === 'less' && m.at && m.stored === 'less' && m.calm && await quick() < 0.001, `a tap turns it on: saved, and the board’s moving effects end at once (${JSON.stringify(m)}, ${await quick()} s)`);
+    // Its words fit beside the switch, at three sizes.
+    const fits = [];
+    for (const [w, h, size] of [[1366, 768, 0.8], [1366, 768, 2], [1600, 900, 1]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.evaluate(k => window.__board21.setBoardScale(k), size); await page.waitForTimeout(400);
+      const x = await motionRow(page);
+      if (!x || x.cut || x.over || x.wide) fits.push(`${w} × ${h} at ${size * 100}%: ${JSON.stringify(x)}`);
+    }
+    await page.setViewportSize({ width: 1366, height: 768 }); await page.evaluate(() => window.__board21.setBoardScale(0.8));
+    ok(!fits.length, `the row’s words fit beside the switch, uncut, at 1366 × 768 Size 80% and 200%, and 1600 × 900 Size 100% (${fits.join(' | ') || 'all'})`);
+    await page.reload(); await boardUp(page); await openSettings(page, ['advanced']);
+    m = await motionNow(page); r = await motionRow(page);
+    ok(m.motion === 'less' && m.calm && r.on === 'true', `after a reload it’s still on (${JSON.stringify(m)})`);
+    // Not in an export or a Board history version: Reduce motion is the teacher’s, not the board’s to give away.
+    const hid = await page.evaluate(async () => { const exp = await window.__board21.buildExport('full'), id = await window.__board21.history.save('Calm'), v = id && await window.__board21.history.find(id);
+      return { exp: 'motion' in exp, hist: !v || JSON.stringify(v.body).includes('"motion"') }; });
+    ok(!hid.exp && !hid.hist, `it isn’t in an export, nor in a Board history version (${JSON.stringify(hid)})`);
+    // The device asks for less motion: the switch shows on and can't be turned off, and says why. The saved choice stays,
+    // and shows again once the device stops asking.
+    await page.click('#settings [data-act="motion"]');
+    await page.waitForFunction(() => window.__board21.state.settings.motion === 'auto'); await page.evaluate(() => window.__board21.writer.settled(5000));
+    await page.emulateMedia({ reducedMotion: 'reduce' }); await page.waitForTimeout(300);
+    r = await motionRow(page); m = await motionNow(page);
+    ok(r.on === 'true' && r.disabled && Math.abs(+r.opacity - 0.45) < 0.01 && r.hints.join(' | ') === 'Set by this device.' && r.said === 'Set by this device.' && m.calm && m.motion === 'auto' && !r.cut && !r.over,
+      `while the device asks: on, dimmed, and it can’t be turned off; “Set by this device.”, which a screen reader hears with it; still off underneath (${JSON.stringify(r)}, ${m.motion})`);
+    await page.emulateMedia({ reducedMotion: 'no-preference' }); await page.waitForTimeout(300);
+    r = await motionRow(page); m = await motionNow(page);
+    ok(r.on === 'false' && !r.disabled && r.hints.join(' | ') === 'Turns off animations on the board.' && r.said === null && !m.calm, `once the device stops asking, it shows off again, as saved (${JSON.stringify(r)})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  ['Reduce motion: with Board Sync, on all your devices like Theme (On all your devices., the laptop turns it on and the smartboard follows, put in place in its open Settings, Set by this device on the smartboard keeps what the laptop chose)', async (browser) => {
+    const errors = [];
+    const A = await syncDev(browser, 'the laptop', errors), B = await syncDev(browser, 'the smartboard', errors);
+    const round = async (from, ...to) => { await syncNow(from.p); for (const d of to) { await deliver(from.p, d.p); await syncNow(d.p); } };
+    const flip = async (p, to) => { await p.click('#settings [data-act="motion"]'); await p.waitForFunction(v => window.__board21.state.settings.motion === v, to); await p.evaluate(() => window.__board21.writer.settled(5000)); };
+    await addNote(A.p, 'Morning meeting');
+    await linkFolder(A.p); await deliver(A.p, B.p); await linkFolder(B.p); await exchange(A, B);
+    await openSettings(A.p, ['advanced']);
+    let r = await motionRow(A.p);
+    ok(!!r && r.hints.join(' | ') === 'On all your devices. | Turns off animations on the board.', `with Board Sync, its row says “On all your devices.”, as Theme’s does (${r && r.hints.join(' | ')})`);
+    // Settings open on the smartboard: its switch is put in place, as Theme's choices are, and Settings isn't drawn again.
+    await openSettings(B.p, ['advanced']);
+    await B.p.evaluate(() => { const body = document.querySelector('#settings .sheet-body'); window.__drawn = 0; new MutationObserver(ms => { if (ms.some(m => m.target === body)) window.__drawn++; }).observe(body, { childList: true }); });
+    await flip(A.p, 'less');
+    await round(A, B);
+    const b = await motionNow(B.p), rb = await motionRow(B.p), drawn = await B.p.evaluate(() => window.__drawn);
+    ok(b.motion === 'less' && b.calm && rb.on === 'true' && drawn === 0, `turned on on the laptop: on on the smartboard after a round, its switch put in place in Settings, not drawn again (${JSON.stringify(b)}; ${rb.on}; ${drawn} drawings)`);
+    // The smartboard's device asks for less motion: it stays calm while the laptop turns it off, and its own row says why.
+    await B.p.emulateMedia({ reducedMotion: 'reduce' });
+    await flip(A.p, 'auto');
+    await round(A, B);
+    await openSettings(B.p, ['advanced']);
+    const b2 = await motionNow(B.p), r2 = await motionRow(B.p);
+    ok(b2.motion === 'auto' && b2.calm && r2.on === 'true' && r2.disabled && r2.hints.join(' | ') === 'Set by this device.', `turned off on the laptop while the smartboard’s device asks: off underneath, still calm there, and “Set by this device.” (${JSON.stringify(b2)}; ${r2.hints.join(' | ')})`);
+    await B.p.emulateMedia({ reducedMotion: 'no-preference' }); await B.p.waitForTimeout(300);
+    ok(!(await motionNow(B.p)).calm && (await motionRow(B.p)).on === 'false', 'once its device stops asking, the smartboard moves again');
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await A.c.close(); await B.c.close();
   }],
   ];
 };

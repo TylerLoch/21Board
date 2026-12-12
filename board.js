@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.07-6';
-  const BOARD_BUILD = 'a7e91da5';
+  const BOARD_VERSION = '2026.12.12-4';
+  const BOARD_BUILD = '7039194b';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -128,13 +128,16 @@
     // brand-new board, this device only: see Welcome.
 
     // The whole board's, like the theme and accent color: exported, and with Board Sync on every device.
-    widgetLanguage: 'en'     // Default widget language: 'en' | 'es' | 'ru' | 'uk', for windows opened from now on
+    widgetLanguage: 'en',    // Default widget language: 'en' | 'es' | 'ru' | 'uk', for windows opened from now on
+
+    // With Board Sync on every device, like the theme, but never exported: the teacher's, not the board's to give away.
+    motion: 'auto'           // Reduce motion: 'auto' (follows the device) | 'less' (on: see lessMotion)
   };
   // #region Not words: saved names
   // These are saved in the board and synced. Changing one breaks Board Sync between devices. They stay English.
   // page1: a new board's first page. pageN: a new page, by its place. copy: a duplicated page. anotherDevice: a copy's
-  // device name when that device has none. (Merge.read compares "Page 1" itself, in the merge region.) dataName()
-  // fills each {name} from vars.
+  // device name when that device has none. (The merge region can’t reach these: it keeps its own page1 and photo, in
+  // MERGE_NAMES.) dataName() fills each {name} from vars.
   // test: a widget uploaded in Developer mode (its record stays on this device), and testLabel its name when its file
   // gives none.
   const DATA_NAMES = { test: '{label} (test)', testLabel: 'Test widget', page1: 'Page 1', pageN: 'Page {n}', anotherDevice: 'another device', copy: '{name} (copy)', photo: 'Photo' };   // (photo: a background photo saved with no name)
@@ -309,15 +312,28 @@
   // still keeps its background.pattern: it is read, checked, saved, exported and imported as before, so turning
   // them back on brings back each board's choice, and an older 21Board keeps showing it. They just aren't drawn.
   // Handwriting and Graph paper came later: an older 21Board shows no pattern for them (and an import there makes it "none").
-  const PATTERNS = [['none', 'None'], ['dots', 'Dots'], ['grid', 'Grid'], ['lines', 'Lines'], ['handwriting', 'Handwriting'], ['graph', 'Graph paper']];
+  // Each saved id, with its name's row.
+  const PATTERNS = [['none', 'look.pattern.none'], ['dots', 'look.pattern.dots'], ['grid', 'look.pattern.grid'], ['lines', 'look.pattern.lines'], ['handwriting', 'look.pattern.handwriting'], ['graph', 'look.pattern.graph']];
   const PATTERN_IDS = PATTERNS.map(p => p[0]);
   const bgColorName = c => { const s = c && BG_SWATCHES.find(([h]) => h === c); return !c ? ui('look.bg.matchThemeName') : s ? ui('look.bg.' + s[1]) : ui('look.customColor'); };
-  // The hint's text and the shaded margins, in shades that suit the board color (light, dark, or the theme's), and
-  // the pattern lines (pattern, strong: for the patterns, not drawn for now).
+  // The empty page's words, the windows' edge, and the shaded margins, in shades that suit the board color (light, dark,
+  // or the theme's), and the pattern lines (pattern, strong: for the patterns, not drawn for now).
   function bgInk(color) {
-    const dark = color ? luminance(color) < 0.3 : resolvedTheme() === 'dark';
-    return dark ? { dark, pattern: 'rgba(255,255,255,0.11)', strong: 'rgba(255,255,255,0.24)', hint: 'rgba(255,255,255,0.7)', margin: 'rgba(255,255,255,0.05)' }
-      : { dark, pattern: 'rgba(0,0,0,0.09)', strong: 'rgba(0,0,0,0.2)', hint: 'rgba(0,0,0,0.55)', margin: 'rgba(0,0,0,0.05)' };
+    const theme = resolvedTheme(), dark = color ? luminance(color) < 0.3 : theme === 'dark';
+    const board = color || (theme === 'dark' ? '#121212' : '#f3f4f6');   // (index.html's --board-bg)
+    // The words at 6:1. The edge: the theme's gray (index.html's --win-edge) where it reads at 3:1 on the board, as on
+    // the theme's own board, or else the board's own shade, as on Slate in dark: at 3.1:1, so it's 3:1 still where a
+    // window's side ends between screen pixels and the screen draws it a shade off.
+    const hint = boardInk(board, 6), gray = theme === 'dark' ? '#6b6b6b' : '#858a93', edge = contrast(gray, board) >= 3 ? gray : boardInk(board, 3.1);
+    return dark ? { dark, pattern: 'rgba(255,255,255,0.11)', strong: 'rgba(255,255,255,0.24)', hint, edge, margin: 'rgba(255,255,255,0.05)' }
+      : { dark, pattern: 'rgba(0,0,0,0.09)', strong: 'rgba(0,0,0,0.2)', hint, edge, margin: 'rgba(0,0,0,0.05)' };
+  }
+  // An ink for board color bg: that color moved toward black or white, whichever reads more, until it reads at ratio on
+  // it. A light board gets a gray in its own hue. Where no shade gets there, as 6:1 on a mid blue, black or white itself.
+  function boardInk(bg, ratio) {
+    const end = contrast(bg, '#000000') >= contrast(bg, '#ffffff') ? '#000000' : '#ffffff';
+    for (let i = 1; i < 100; i++) { const c = mixHex(bg, end, i / 100); if (contrast(c, bg) >= ratio) return c; }
+    return end;
   }
 
   const ICONS = {
@@ -375,7 +391,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // #region Board words lookup
-  // The board's words: rows in board-words.js, English for now. ui('key', vars) gives a row's text with each {name}
+  // The board's words: board-words.js, shown in English for now. ui('key', vars) gives a row's text with each {name}
   // filled from vars, and vars.n picks one or other, as Board21.ui() does in a widget. ui.html() is for HTML: the row may
   // hold tags, and each value is escaped unless it's ui.raw(html). A row that's missing shows its key and says so once,
   // as does a {name} with no value. A row is read only where it's shown, never as this file loads.
@@ -421,7 +437,8 @@
     ui.raw = html => ({ [RAW]: true, html: String(html) });
     ui.has = key => own(rows(), key);
     ui.list = items => andList(items);   // (the English rule, "a, b, and c")
-    ui.boot = (key, en) => (ui.has(key) ? ui(key) : en);   // words shown at start-up, when board-words.js may be missing
+    // Words shown at start-up, when board-words.js may be missing: its row, else its English, each {name} filled from vars.
+    ui.boot = (key, en, vars) => (ui.has(key) ? ui(key, vars) : en.replace(/\{([A-Za-z0-9]+)\}/g, (m, k) => (own(vars, k) ? String(vars[k]) : m)));
     ui.pseudo = on => { pseudo = !!on; };
     ui.en = fn => { const was = pseudo; pseudo = false; try { return fn(); } finally { pseudo = was; } };   // (words that are saved: never in the pseudo language)
     ui.report = () => missed.slice();   // every row missing and every {name} left empty, once each
@@ -521,12 +538,17 @@
     if (typeof markup !== 'string' || !/^\s*<svg[\s>]/i.test(markup) || markup.length > 8000) return '';
     try {
       const doc = new DOMParser().parseFromString(markup, 'image/svg+xml');
-      const root = doc.documentElement;
-      if (!root || root.nodeName.toLowerCase() !== 'svg' || doc.querySelector('parsererror')) return '';
-      root.querySelectorAll('script, foreignObject, iframe, image, use').forEach(n => n.remove());
+      const root = doc.documentElement, svg = n => n.namespaceURI === 'http://www.w3.org/2000/svg' || n.namespaceURI === null;
+      if (!root || !svg(root) || root.localName !== 'svg' || doc.querySelector('parsererror')) return '';
+      // Only paths, shapes, groups, gradients, and clip paths, with no style, link, or url( to another file. (The menu reads
+      // the icon again as HTML, so no processing instruction, comment, or CDATA stays either.)
+      const KEEP = /^(svg|g|path|circle|ellipse|line|polyline|polygon|rect|defs|lineargradient|radialgradient|stop|clippath|symbol)$/i;
+      const drop = [], walk = doc.createTreeWalker(root, NodeFilter.SHOW_ALL);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.nodeType === 1 ? !svg(n) || !KEEP.test(n.localName) : n.nodeType !== 3) drop.push(n);
+      drop.forEach(n => n.remove());
       [root, ...root.querySelectorAll('*')].forEach(node => {
         for (const a of Array.from(node.attributes)) {
-          if (/^on/i.test(a.name) || /javascript:/i.test(a.value) || /href$/i.test(a.name)) node.removeAttribute(a.name);
+          if (/^on/i.test(a.name) || /href$/i.test(a.name) || /^style$/i.test(a.name) || /javascript:|\\/i.test(a.value) || /(url|image(-set)?)\s*\((?!\s*['"]?#)/i.test(a.value)) node.removeAttribute(a.name);
         }
       });
       root.setAttribute('aria-hidden', 'true');
@@ -785,7 +807,7 @@
       else S.devFiles.delete(id);
       updateCatalog();
       const widget = getWidget(id);
-      for (const w of open) if (widget && S.wins.get(w.ikey) === w) { w.widget = widget; w.el.setAttribute('aria-label', widget.name); w.reload(); }
+      for (const w of open) if (widget && S.wins.get(w.ikey) === w) { w.widget = widget; w.reload(); }
       Picker.render();
       if (Settings.isOpen) Settings.render();
     }
@@ -908,7 +930,7 @@
       for (const wait of [0, 300, 1200]) {
         if (wait) await sleep(wait);
         try {
-          return await Promise.race([this.open(), sleep(10000).then(() => { throw Object.assign(new Error('Storage didn’t answer'), { name: 'TimeoutError' }); })]);
+          return await Promise.race([this.open(), sleep(10000).then(() => { throw Object.assign(new Error(ui.boot('error.storageTimeout', 'Storage didn’t answer')), { name: 'TimeoutError' }); })]);
         } catch (err) { last = err; if (isBlocked(err) || (err && err.name === 'TimeoutError')) break; }
       }
       throw last;
@@ -1279,7 +1301,8 @@
     focused: null,
     deselected: false,  // true after tapping the empty board: no window is focused (and no grips show)
     appliedTheme: null,
-    sw: { state: 'checking', version: null, build: null, updateReady: null }   // the offline copy in charge of this tab (section 15)
+    appliedMotion: null,   // what the windows were last told of Reduce motion (applySettings)
+    sw: { state: 'checking', version: null, build: null, updateReady: null, quiet: false }   // the offline copy in charge of this tab (section 15)
   };
 
   // Counts rebuildAll(): what was being read when the whole board was read afresh is left to that read.
@@ -1555,6 +1578,11 @@
 
   const mqDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : { matches: false, addEventListener() {} };
   const resolvedTheme = () => S.settings.theme === 'system' ? (mqDark.matches ? 'dark' : 'light') : (S.settings.theme === 'dark' ? 'dark' : 'light');
+  // Reduce motion (Settings › Advanced): on, or the device asks for less motion. The board's moving effects then end at
+  // once (body.less-motion, index.html), and every window hears it (lessMotion at init, then the motion message).
+  const mqMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false, addEventListener() {} };
+  const deviceMotion = () => !!mqMotion.matches;
+  const lessMotion = () => S.settings.motion === 'less' || deviceMotion();
 
   let lastCatalogSig = '';
   // The catalog follows the test widgets uploaded as files (DevFiles).
@@ -1565,12 +1593,18 @@
     rebuildCatalog();
     for (const ikey of S.insts.keys()) reconcileWin(ikey);
   }
+  let darkHint = null;   // (what this tab last kept for Startup.cover)
   function applySettings() {
     const theme = resolvedTheme();
     document.body.classList.toggle('dark', theme === 'dark');
+    // Kept on this device for its next start, which shows before the settings are read (Startup.cover).
+    if (!LAB && Store.loaded && darkHint !== theme) { darkHint = theme; try { localStorage.setItem('21board-dark', theme === 'dark' ? '1' : ''); } catch (e) { /* ignore */ } }
     applyAccent(theme);
-    const palette = paletteFor(theme);
-    window.__board21Host = { theme, palette, version: BOARD_VERSION };
+    const palette = paletteFor(theme), less = lessMotion();
+    document.body.classList.toggle('less-motion', less);
+    // (a widget's frame reads it as its page starts, so it starts in the right theme and calm: sdk/board21.js)
+    window.__board21Host = { theme, palette, version: BOARD_VERSION, lessMotion: less };
+    if (less !== S.appliedMotion) { S.appliedMotion = less; for (const w of S.wins.values()) w.post('motion', { lessMotion: less }); }
     const themeSig = theme + '|' + accentNow();
     if (themeSig !== S.appliedTheme) {
       const themeChanged = !S.appliedTheme || S.appliedTheme.split('|')[0] !== theme;
@@ -1603,6 +1637,7 @@
     // desk.style.setProperty('--pattern', ink.pattern);
     // desk.style.setProperty('--pattern-strong', ink.strong);
     desk.style.setProperty('--hint', ink.hint);
+    desk.style.setProperty('--win-edge', ink.edge);
     desk.style.setProperty('--margin-shade', ink.margin);
     const meta = $('meta[name="theme-color"]');
     if (meta) meta.content = bg.color || (resolvedTheme() === 'dark' ? '#121212' : '#f3f4f6');
@@ -1743,6 +1778,19 @@
     }
   };
 
+  // The empty page's line, "Tap ▦ to open a widget.", is a button: it opens the Widget Picker on the side the teacher used
+  // last, or the only side there is (Settings › Advanced › Widget Picker). Before any, the right, as Get started does.
+  // (A page from an earlier build has no button: nothing to do.)
+  const EmptyHint = {
+    init() {
+      const b = $('#empty-hint .tap');
+      if (b) b.addEventListener('click', () => this.open());
+    },
+    open() {
+      const { left, right } = Picker.btns, last = Picker.last;
+      Picker.toggle(right.hidden ? 'left' : left.hidden ? 'right' : last === 'left' ? 'left' : 'right');
+    }
+  };
   function updateHint() {
     let open = 0;
     for (const w of S.wins.values()) if (w) open++;
@@ -1839,6 +1887,10 @@
     // Resize handles and the focus ring stay at the board's scale even when the board is drawn
     // smaller (CSS uses --zi), so they stay touchable on a small screen.
     d.style.setProperty('--zi', String(gripZoom()));
+    // A window's edge is one screen pixel at every size: thinner, it blurs to a lighter gray (index.html, --win-edge). On
+    // a screen with more pixels to each of the page's (display scaling, devicePixelRatio), as many as make one: 2 at 200%.
+    const dpr = window.devicePixelRatio || 1;
+    d.style.setProperty('--win-edge-w', Math.max(1, Math.round(dpr)) / dpr / Zoom.s + 'px');
     // Lightly shade the screen outside the 16:9 board, so it's clear why windows stop at its edge.
     const fr = document.getElementById('layout-frame');
     if (fr) {
@@ -2303,7 +2355,6 @@
       const el = document.createElement('section');
       el.className = 'win opening';
       el.dataset.ikey = this.ikey;
-      el.setAttribute('aria-label', this.widget.name);
       el.innerHTML =
         `<div class="win-title"><button class="win-label" aria-haspopup="menu"><span class="pin-icon" aria-hidden="true" hidden>${svg('pin')}</span><span class="name"></span><span class="num"></span><span class="copy-label" translate="no" hidden></span><span class="sub" translate="no"></span>${svg('chevron')}</button></div>` +
         `<div class="win-body"><div class="win-loading"></div>${this.widget.external ? '<div class="win-shield" hidden></div>' : ''}</div>` +
@@ -2316,6 +2367,8 @@
       this.shieldEl = $('.win-shield', el);   // (district apps: see coverApps)
       el.addEventListener('animationend', e => { if (e.target === el) el.classList.remove('opening'); });
       this.labelEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); Menu.toggle(this); } });
+      // Tab to the window's name brings the window to the front, as a tap does.
+      this.labelEl.addEventListener('focus', () => { if (this.labelEl.matches(':focus-visible')) focusWin(this.ikey); });
       this.renderTitle();
       this.createFrame();
       desk().appendChild(el);
@@ -2326,7 +2379,7 @@
       if (this.iframe) this.iframe.remove();
       const f = document.createElement('iframe');
       const sealed = this.widget.sealed;
-      f.title = this.widget.name;
+      f.title = this.spokenName();
       f.setAttribute('sandbox', sealed ? SEALED_SANDBOX : SANDBOX);
       f.setAttribute('allow', (sealed ? ['fullscreen', 'clipboard-write', 'autoplay'] : ['fullscreen', 'clipboard-read', 'clipboard-write', 'autoplay', ...this.widget.permissions]).join('; '));
       f.addEventListener('load', () => this.onFrameLoad());
@@ -2338,7 +2391,8 @@
       // in its menu afterwards ends it (Menu.act).
       if (this.pseudo === undefined) this.pseudo = labPseudo;
       this.frameLang = Lang.want(this);
-      if (!this.widget.external) f.name = 'b21-board:' + this.ikey + (this.frameLang === 'en' ? '' : ';' + this.frameLang);
+      // An uploaded file's frame can't read __board21Host: ';calm' at the end tells it Reduce motion is on as it starts.
+      if (!this.widget.external) f.name = 'b21-board:' + this.ikey + (this.frameLang === 'en' ? '' : ';' + this.frameLang) + (sealed && lessMotion() ? ';calm' : '');
       if (sealed) {
         // An uploaded file: its page is put together first (DevFiles.start), then the frame goes in.
         this.iframe = f; this.loads = 0; this.helloed = false;
@@ -2401,14 +2455,21 @@
       cl.textContent = c ? ui('common.copyLabel', { time: copyWhen(c.at, false) }) : '';
       if (c) cl.title = copyVersion(c, true); else cl.removeAttribute('title');
       const version = c && copyVersion(c);
+      const name = this.spokenName();
+      if (this.el.getAttribute('aria-label') !== name) this.el.setAttribute('aria-label', name);
+      if (this.iframe && this.iframe.title !== name) this.iframe.title = name;
       if (pin) {
         this.labelEl.setAttribute('aria-label', c ? ui('window.menuLabelPinnedCopy', { name: pin.inst.name, version, widget: this.widget.name }) : ui('window.menuLabelPinned', { name: pin.inst.name, widget: this.widget.name }));
-        this.el.setAttribute('aria-label', `${pin.inst.name}, ${this.widget.name}`);
         return;
       }
-      this.el.setAttribute('aria-label', this.widget.name);
-      const named = this.widget.name + (this.inst && n > 1 && n < PIN_N ? ' ' + n : '');
-      this.labelEl.setAttribute('aria-label', c ? ui('window.menuLabelCopy', { name: named, version }) : ui('window.menuLabel', { name: named }));
+      this.labelEl.setAttribute('aria-label', c ? ui('window.menuLabelCopy', { name, version }) : ui('window.menuLabel', { name }));
+    }
+
+    // The window's name for a screen reader, on the window and its frame: "Timer 2", as its name button shows it, or a
+    // pin's "Recess, Timer".
+    spokenName() {
+      const pin = Pins.ofWin(this.ikey), n = this.inst ? this.inst.n : 1;
+      return pin ? `${pin.inst.name}, ${this.widget.name}` : this.widget.name + (this.inst && n > 1 && n < PIN_N ? ' ' + n : '');
     }
 
     // One finger / mouse anywhere inside: only for click-only widgets (registry or SDK), never when maximized.
@@ -2464,10 +2525,18 @@
       cl.toggle('bottom-bar', !!bar);
       if (s.getPropertyValue('--bar') !== bar + 'px') s.setProperty('--bar', bar + 'px');
       cl.toggle('bar-in', !!bar && (this.barHeld !== undefined ? this.barHeld : v.y + v.h - (r.y + r.h) < GRIP_OUT * gripZoom()));
-      const X = Zoom.ox + r.x * Zoom.s, Y = Zoom.oy + r.y * Zoom.s;
-      s.transform = `translate(${Math.round(X)}px, ${Math.round(Y)}px)` + (Zoom.s !== 1 ? ` scale(${Zoom.s})` : '');
-      s.width = Math.round(r.w) + 'px';
-      s.height = Math.round(r.h) + 'px';
+      // On whole screen pixels (devicePixelRatio: display scaling too), so its left and top edges are crisp.
+      const dpr = window.devicePixelRatio || 1, X = Math.round((Zoom.ox + r.x * Zoom.s) * dpr) / dpr, Y = Math.round((Zoom.oy + r.y * Zoom.s) * dpr) / dpr;
+      const w = Math.round(r.w), h = Math.round(r.h);
+      s.transform = `translate(${X}px, ${Y}px)` + (Zoom.s !== 1 ? ` scale(${Zoom.s})` : '');
+      s.width = w + 'px';
+      s.height = h + 'px';
+      // Its right and bottom sides, drawn at the board's Size, can end between screen pixels. Its edge there reaches on to
+      // the next whole one (index.html, .win), so it's one full pixel, not two faint ones. (In its own CSS px.)
+      const past = n => { const e = n * Zoom.s * dpr; return String(+(Math.max(0, Math.ceil(e - 0.01) - e) / dpr / Zoom.s).toFixed(4)) + 'px'; };
+      const er = past(w), eb = past(h);
+      if (s.getPropertyValue('--edge-r') !== er) s.setProperty('--edge-r', er);
+      if (s.getPropertyValue('--edge-b') !== eb) s.setProperty('--edge-b', eb);
       this.notifyInfo();
       coverApps();   // (what overlaps a district app may have changed)
       if (Menu.win === this) Menu.follow(animate);   // (its menu, open, goes with its title bar)
@@ -2548,6 +2617,7 @@
             host: LAB ? 'dev' : 'board',  // 'dev': the widget dev window (the SDK then reports errors to it)
             kiosk: KIOSK,                 // ChromeOS kiosk: links can't open new windows, no file access by default
             locked: !!Lock.mode(),        // the board is locked (section 12b): a widget can hold back its own editing
+            lessMotion: lessMotion(),     // Reduce motion is on, or the device asks for less motion (the motion message keeps it current)
             emojiSheet: !LAB              // Board21.pickEmoji() asks the board for its sheet (section 11a), an uploaded file's too
           };
           if (Timers.follows(this)) context.timers = Timers.forInit(this);   // (the Traffic Light and the Clock only)
@@ -2557,11 +2627,11 @@
           Pictures.deliver(this);   // (a picture pasted or dropped on the board, for this new window: section 15c)
           break;
         }
-        case 'activate': focusWin(this.ikey); closePopups(); if (!Timers.rings(this)) Timers.tapped(); break;   // (a Timer or a Task Timer stops a ring itself)
+        case 'activate': touched(); focusWin(this.ikey); closePopups(); if (!Timers.rings(this)) Timers.tapped(); break;   // (a Timer or a Task Timer stops a ring itself)
         // A paste or drop the widget didn't take, as if on the board (section 15c). Not from a widget uploaded in
         // Developer mode: it is sealed off, and opens nothing.
         case 'paste': case 'drop': if (!this.widget.sealed && Array.isArray(m.files)) Pictures.fromWin(this, m.files, m.type, m.text); break;
-        case 'key': if (m.key === 'Escape') closePopups(); break;
+        case 'key': touched(); if (m.key === 'Escape') closePopups(); break;   // (a key or the wheel: someone is there)
         case 'save': this.saveContent('data', m.data, m.reqId); break;
         case 'saveConfig': this.saveContent('conf', m.config, m.reqId); break;
         case 'getInfo': this.ack(m.reqId, true, this.info()); break;
@@ -2645,6 +2715,19 @@
           const cw = posOrNull(args[0]), ch = posOrNull(args[1]);
           if (!cw || !ch) return;
           const view = boundsRect();
+          // { inPlace: true }: the top-left corner stays exactly where it shows, even over another window, and the size
+          // stops at the board's right and bottom edges. No snap, and no move. A window that fills the board stays as it
+          // is. (To Do grows down as items are added.)
+          if (args[2] && typeof args[2] === 'object' && args[2].inPlace === true) {
+            if (inst.maximized) break;
+            const d = this.disp || inst.rect;
+            const s = fitSize(cw, ch + TITLE_H, this.constraints(), { w: view.x + view.w - d.x, h: view.y + view.h - d.y });
+            // (A width asked as it shows, rounded, keeps the width exactly as it shows.)
+            saveInst(this.ikey, Object.assign({}, inst, { rect: { x: d.x, y: d.y, w: Math.round(cw) === Math.round(d.w) ? d.w : s.w, h: s.h } }));
+            Pins.setSize(this.ikey);
+            this.layout();
+            break;
+          }
           const s = fitSize(cw, ch + TITLE_H, this.constraints(), view);
           // (A window opened for a picture pasted or dropped on the board keeps its middle there: section 15c.)
           const at = this.keepAt; this.keepAt = null;
@@ -2728,7 +2811,7 @@
   // comes from its content and config, which sync already. So nothing new is saved, and every tab and device works out
   // the same colors.
   // Timers also ring (TM2-9 to TM2-11): a tap anywhere stops a Timer's or a Task Timer's ringing (tapped), a Timer at
-  // time's up comes to the front (front), a new Timer takes the sound and warning of the last one changed (seed), one
+  // time's up comes to the front (front), a new Timer takes the sound settings of the last one changed (seedConf), one
   // closed at time's up opens ready (fresh), Board Sync's one ring device goes to each Timer and Task Timer window (ring),
   // and a Timer or Task Timer on a page that isn't shown still ends here (away).
   // ---------------------------------------------------------------------
@@ -2743,7 +2826,7 @@
     gentle:  { notes: [[0, 392, 1.4, 'sine', 0.22], [0.6, 523.25, 1.6, 'sine', 0.22]], slowAttack: true },
     alarm:   { notes: [0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75].map((t, i) => [t, i % 2 ? 660 : 880, 0.22, 'square', 0.12]) }
   };
-  const TIMER_LATE_MS = 60000, TIMER_RING_MS = 30000;   // (a sound this late doesn't ring; how long a Timer rings)
+  const TIMER_LATE_MS = 60000, TIMER_RING_MS = 30000;   // (a sound this late doesn't ring; the longest a Timer rings, its Rings for)
   const Timers = {
     t: 0,
     follows: w => TIMER_FOLLOWERS.has(w.widget.id) && !w.widget.sealed,
@@ -2851,20 +2934,6 @@
       if (typing(a)) return;
       if (a && a.tagName === 'IFRAME' && a !== w.iframe) { try { if (typing(a.contentDocument && a.contentDocument.activeElement)) return; } catch (e) { return; } }
       focusWin(w.ikey);
-    },
-
-    // ---- A new Timer starts with the sound and warning of the Timer whose settings changed last on this page.
-    seed() {
-      let best = null, rev = -1;
-      for (const [ik, i] of S.insts) {
-        if (i.widgetId !== 'timer') continue;
-        const pin = Pins.ofWin(ik), c = winConf(ik), r = Known.get(pin ? Keys.pconf(pin.ik) : Keys.conf(S.boardId, ik)) || 0;
-        if (c && typeof c === 'object' && r > rev) { rev = r; best = c; }
-      }
-      if (!best) return null;
-      const out = {};
-      for (const k of ['sound', 'warn', 'warnSound']) if (best[k] !== undefined) out[k] = best[k];
-      return Object.keys(out).length ? out : null;
     },
 
     // ---- A Timer closed at time's up opens ready from the Widget Picker (its tile, or its pin's while no window of the
@@ -3166,8 +3235,8 @@
       // Settings › Classroom › Default widget language, where the widget has it. (A window opened again keeps its own.)
       const d = S.settings.widgetLanguage;
       if (d && d !== 'en' && widget.languages.includes(d)) inst.language = d;
-      // (a new Timer: the sound and warning of the Timer changed last here)
-      const seed = widgetId === 'timer' ? Timers.seed() : null;
+      // (a new Timer or Player: some settings of the one changed last here)
+      const seed = seedConf(widgetId);
       if (seed) { S.conf.set(ikey, seed); Writer.put(Keys.conf(S.boardId, ikey), 'conf', seed); }
     }
     S.deselected = false;
@@ -3178,6 +3247,26 @@
     updateHint();
     if (Settings.isOpen) Settings.render();
     return ikey;
+  }
+
+  // A new window starts with some settings (SEED_KEYS) of the window of its kind, among those with any of them saved,
+  // whose settings changed last on this page: a Timer's sound, warning, Warning sound, and Rings for, and a Player's
+  // Show captions. (So a PDF's page turns, saved in its config too, don't hide another Player's captions.) null: none
+  // to copy.
+  const SEED_KEYS = { timer: ['sound', 'warn', 'warnSound', 'ring'], 'youtube-player': ['captions'] };
+  function seedConf(widgetId) {
+    const keys = SEED_KEYS[widgetId];
+    let best = null, rev = -1;
+    if (!keys) return null;
+    for (const [ik, i] of S.insts) {
+      if (i.widgetId !== widgetId) continue;
+      const pin = Pins.ofWin(ik), c = winConf(ik), r = Known.get(pin ? Keys.pconf(pin.ik) : Keys.conf(S.boardId, ik)) || 0;
+      if (c && typeof c === 'object' && keys.some(k => c[k] !== undefined) && r > rev) { rev = r; best = c; }
+    }
+    if (!best) return null;
+    const out = {};
+    for (const k of keys) if (best[k] !== undefined) out[k] = best[k];
+    return Object.keys(out).length ? out : null;
   }
 
   function constraintsFor(widget) {
@@ -3257,7 +3346,7 @@
   function winConf(ikey) { const p = Pins.ofWin(ikey); return p ? p.conf : S.conf.get(ikey); }
   function winName(ikey) { const p = Pins.ofWin(ikey), i = S.insts.get(ikey); return p ? p.inst.name : i ? instName(i.widgetId, i.n) : ''; }
   const Pins = {
-    MAX: 18, N: PIN_N,
+    N: PIN_N,
     shownList: null,   // the pins the Widget Picker drew when it opened: it never redraws them while open (decision 19)
     q: name => `“${name}”`,
     entry(ik) { const e = S.pins.get(ik); return e && e.inst ? { ik, inst: e.inst, data: e.data === undefined ? null : e.data, conf: e.conf === undefined ? null : e.conf } : null; },
@@ -3266,7 +3355,6 @@
     // Every pin here, in the order pinned; the ones whose widget is installed (the Pinned section's).
     all() { return Array.from(S.pins.keys()).map(ik => this.entry(ik)).filter(Boolean).sort((a, b) => (a.inst.createdAt - b.inst.createdAt) || (a.inst.wid < b.inst.wid ? -1 : a.inst.wid > b.inst.wid ? 1 : 0)); },
     shown() { return this.all().filter(p => getWidget(p.inst.widgetId)); },
-    full() { return this.shown().length >= this.MAX; },
     // The windows of a pin on the page shown (ikeys), and on every page this tab holds ({b, ikey, inst}).
     wins(wid) { return wid ? Array.from(S.insts.entries()).filter(([, i]) => i.pin === wid).map(([k]) => k) : []; },
     allWins(wid) {
@@ -3341,7 +3429,7 @@
     // ---- Pin…
     async ask(ikey) {
       const i = S.insts.get(ikey);
-      if (!i || this.ofWin(ikey) || Lock.on() || this.full()) return;
+      if (!i || this.ofWin(ikey) || Lock.on()) return;
       const message = !this.leavesOut(ikey) ? ui('pin.add.where') : BoardHistory.enabled() ? ui('pin.add.whereNoCardsKept') : ui('pin.add.whereNoCards');
       const box = dialog({ title: ui('pin.add.ask'), message, input: { label: ui('common.name'), maxlength: 40, html: '<div class="modal-note" id="pin-note" aria-live="polite" hidden></div>' },
         actions: [{ label: ui('pin.add.yes'), value: true, kind: 'primary' }, { label: ui('common.cancel'), value: null }] });
@@ -3375,7 +3463,7 @@
     async pin(ikey, name) {
       name = Merge.normName(name);
       const can = () => { const i = S.insts.get(ikey), widget = i && getWidget(i.widgetId);
-        return !(!i || !widget || widget.external || widget.sealed || LAB || this.ofWin(ikey) || !name || this.taken(name) || this.full() || Lock.on() || !S.wins.has(ikey)); };
+        return !(!i || !widget || widget.external || widget.sealed || LAB || this.ofWin(ikey) || !name || this.taken(name) || Lock.on() || !S.wins.has(ikey)); };
       if (!can()) return null;
       // (content a pin leaves out, as First/Then's own cards: Board history keeps it first, as it does for a pin's Close)
       if (this.leavesOut(ikey)) {
@@ -4251,8 +4339,12 @@
   // Help, first in the row of buttons, opens the Teacher Guide in a new tab. Not in kiosk mode (a kiosk can't open a tab),
   // and never while the board is locked: ▦ doesn't open, and no control works (control).
   const GUIDE_URL = 'https://static.ccsd21.org/21boardguide';
+  // What's new?, a link on both update messages (section 15) and beside the version in Settings › About (aboutSettings),
+  // opens this page in a new tab. Not in kiosk mode, and not while the board is locked (toast).
+  const WHATS_NEW_URL = 'https://static.ccsd21.org/21board/whatsnew/';
   const Picker = {
     side: null,
+    last: null,   // (the side it last opened on, for the empty page's line: EmptyHint)
     btns: {},
     el: null,
 
@@ -4279,11 +4371,12 @@
         this.close();
         openWidget(t.dataset.widget, { side });
       });
-      // Pinned: a tap on a pinned tile opens a window of it on the page shown; Edit opens Settings at Pinned; the "6 more"
-      // pill scrolls down. (A page from another build has no pill: null-safe.)
+      // Pinned: a tap on a pinned tile opens a window of it on the page shown; Edit opens Settings at Pinned; a "6 more"
+      // pill scrolls its list down, the pins' or the widgets'. (A page from another build has no pill: null-safe.)
       this.el.addEventListener('click', e => {
         if (e.target.closest('[data-pin-edit]')) { const side = this.side || 'left'; this.close(); Settings.open(side, { group: 'pinned' }); return; }
-        if (e.target.closest('[data-pin-below]')) { this.below(); return; }
+        const more = e.target.closest('[data-pin-below]');
+        if (more) { this.below(more.dataset.pinBelow === 'pins'); return; }
         const t = e.target.closest('[data-pin]');
         if (!t) return;
         const side = this.side, wid = t.dataset.pin, was = (this.pinned || []).find(p => p.wid === wid);
@@ -4291,7 +4384,7 @@
         if (!Pins.byWid(wid)) { if (was) toast(ui('picker.unpinned', { name: was.name }), { noTranslate: true }); return; }   // (unpinned while the picker was open)
         Pins.open(wid, { side });
       });
-      $('.panel-widgets', this.el).addEventListener('scroll', () => this.fitMore(), { passive: true });
+      $('.panel-widgets', this.el).addEventListener('scroll', () => this.fitMore(true), { passive: true, capture: true });   // (and the pins' and the widgets' own)
       // Inter can arrive after the first paint, and change where names wrap and the row's width: measure again.
       if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { this.fitRow(); this.fitNames(); });
     },
@@ -4302,7 +4395,7 @@
     open(side) {
       if (Lock.on()) return;
       closePopups();
-      this.side = side;
+      this.side = this.last = side;
       this.pinned = null;   // (drawn afresh now, then held while open: decision 19)
       this.el.classList.add('open');   // (drawn as open, so the pins are held from here)
       this.render();
@@ -4314,8 +4407,8 @@
       this.fitNames();
       this.fitCols();
       this.fitMore();
-      const g = $('.panel-widgets', this.el); if (g) g.scrollTop = 0;
-      this.fitMore();
+      for (const l of this.lists()) l.scrollTop = 0;   // (the tiles, and with pins, the pins and the widgets: all at the top)
+      this.fitMore(true);
       Mic.check();   // (a microphone plugged in or out since: the tile follows)
       for (const s of ['left', 'right']) {
         this.btns[s].classList.toggle('active', s === side);
@@ -4346,7 +4439,7 @@
       // The pins, in the order pinned: while the picker is open, those it opened with (one added, renamed, or removed
       // meanwhile shows at the next open). Badges still update.
       if (!open || !this.pinned) this.pinned = Pins.shown().map(p => ({ wid: p.inst.wid, name: p.inst.name, widgetId: p.inst.widgetId, copyOf: p.inst.copyOf || null }));
-      const pins = this.pinned, modern = !!$('[data-pin-below]', this.el);
+      const pins = this.pinned, modern = !!this.pills().widgets;
       // The panel is drawn at Zoom.ui. Five columns where the screen has room for them, else four or three, with
       // ‹ Page › on a row of its own above the controls (narrow). With five, ‹ Page › ends the controls' row where that
       // row clears the other corner's ▦ button (fitRow). Six where five rows wouldn't all fit and six do (fitCols).
@@ -4368,18 +4461,21 @@
       }).join('') || `<div class="empty-note" style="grid-column:1/-1;padding:16px">${ui.html('picker.none')}</div>`;
       const pinTiles = pins.map(p => this.pinTile(p, pinCounts.get(p.wid) || 0)).join('');
       // With pins: the Pinned section (its header with Edit, then its rows on the accent band), then the widgets, both
-      // in .panel-widgets, which scrolls as one list. Without pins, or on a page from another build (none of the new CSS),
-      // the tiles straight in .panel-widgets, pinned ones first.
-      const sec = !!pinTiles && modern;
+      // in .panel-widgets. The pins and the widgets each scroll on their own where they don't both fit (fitSplit). Without
+      // pins, or on a page from another build (none of the new CSS), the tiles straight in .panel-widgets, pinned ones
+      // first. Drawn again while open (a badge), the pins and the widgets keep their place. Each list's id gives its pill
+      // a description, the list's name, so a screen reader can tell the two pills apart (index.html, aria-describedby).
+      const sec = !!pinTiles && modern, kept = open ? this.lists().map(l => l.scrollTop) : null;
       this.el.classList.toggle('has-pins', sec);
       if (sec) {
         g.removeAttribute('role');
         g.innerHTML = `<div class="pin-sec"><div class="pin-head"><span class="pin-title" aria-hidden="true">${svg('pin')}${ui.html('picker.pinned')}</span><button class="pin-edit" data-pin-edit aria-label="${esc(ui('picker.editPinsLabel'))}">${ui.html('picker.editPins')}</button></div>` +
-          `<div class="tile-grid pin-rows" role="list" aria-label="${esc(ui('picker.pinned'))}">${pinTiles}</div></div><div class="tile-grid" role="list" aria-label="${esc(ui('picker.widgets'))}">${tiles}</div>`;
+          `<div class="tile-grid pin-rows" id="picker-pins" role="list" aria-label="${esc(ui('picker.pinned'))}">${pinTiles}</div></div><div class="tile-grid" id="picker-widgets" role="list" aria-label="${esc(ui('picker.widgets'))}">${tiles}</div>`;
       } else { g.setAttribute('role', 'list'); g.innerHTML = pinTiles + tiles; }
       this.fitNames();
       this.fitCols();
       this.fitMore();
+      if (kept) { this.lists().forEach((l, i) => { if (kept[i]) l.scrollTop = kept[i]; }); this.fitMore(true); }
     },
     // A pinned tile: the widget's icon and color, and the pin's name, cut to two lines (one, on a copy pin, whose second
     // line says whose copy it is). Its badge: its windows open on the page shown.
@@ -4392,45 +4488,80 @@
         `<span class="widget-icon" style="--c:${esc(w.color)}">${w.icon}</span><span class="widget-name" translate="no">${esc(p.name)}</span>` +
         (copy ? `<span class="pin-copy" translate="no">${esc(copy)}</span>` : '') + (count ? `<span class="badge" aria-label="${esc(ui('picker.openCount', { n: count }))}">${count}</span>` : '') + '</button>';
     },
-    // While open, after drawing: the even space under the last pinned row (one-line names: .end-one), and on any picker
-    // that scrolls, the fades and the "6 more" pill: the tiles whose icons are under the bottom fade or below.
-    fitMore() {
-      const P = this.el, g = P && $('.panel-widgets', P), pill = P && $('.pin-below', P);
-      if (!P || !g || !P.classList.contains('open')) return;
-      const sec = $('.pin-sec', P);
-      if (sec) {
-        const ts = $$('.pin-rows .pin-tile', sec), last = ts.length ? Math.max(...ts.map(t => t.offsetTop)) : 0;
-        sec.classList.toggle('end-one', ts.length > 0 && ts.filter(t => t.offsetTop === last).every(t => !t.classList.contains('copy') && $('.widget-name', t).offsetHeight < 20));
+    // The lists that can scroll: the tiles area, and with pins, the pins and the widgets.
+    lists() { return [$('.panel-widgets', this.el), $('.pin-rows', this.el), $('.pin-sec + .tile-grid', this.el)].filter(Boolean); },
+    // The "6 more" pills: the widgets' (the tiles', without pins) and the pins'. A page from another build may have neither,
+    // or only the widgets'.
+    pills() { return { widgets: $('.pin-below:not(.pins)', this.el), pins: $('.pin-below.pins', this.el) }; },
+    // While open, after drawing: the even space under the last pinned row (one-line names: .end-one) and how the pins
+    // and the widgets share the room (fitSplit). Then, and at each scroll, the fades and the pills (fitPills).
+    fitMore(scrolled) {
+      const P = this.el, sec = P && $('.pin-sec', P);
+      if (!P || !$('.panel-widgets', P) || !P.classList.contains('open')) return;
+      if (!scrolled) {
+        if (sec) {
+          const ts = $$('.pin-rows .pin-tile', sec), last = ts.length ? Math.max(...ts.map(t => t.offsetTop)) : 0;
+          sec.classList.toggle('end-one', ts.length > 0 && ts.filter(t => t.offsetTop === last).every(t => !t.classList.contains('copy') && $('.widget-name', t).offsetHeight < 20));
+        }
+        this.fitSplit();
       }
-      const scrolls = g.scrollHeight > g.clientHeight + 1, below = scrolls && g.scrollTop + g.clientHeight < g.scrollHeight - 2;
-      g.classList.toggle('more-below', below);
-      g.classList.toggle('more-above', scrolls && g.scrollTop > 2);
-      if (!pill) return;
-      const bottom = g.scrollTop + g.clientHeight - 44;
-      const n = below ? $$('.widget-tile', g).filter(t => { let y = t.offsetTop; for (let o = t.offsetParent; o && o !== g; o = o.offsetParent) y += o.offsetTop; return y + 60 > bottom; }).length : 0;   // (an icon, 10 to 64 px down its tile, more than a few px under the fade)
-      pill.hidden = !n;
-      if (!n) return;
-      $('.n', pill).textContent = ui('picker.more', { n });
-      pill.setAttribute('aria-label', ui('picker.showMore', { n }));
-      const sep = $('.panel-sep', P);
-      if (sep) pill.style.top = (sep.offsetTop + sep.offsetHeight / 2 - pill.offsetHeight / 2) + 'px';
+      this.fitPills();
     },
-    // The pill: down by what shows less one row (a row at least).
-    below() {
-      const g = $('.panel-widgets', this.el);
-      if (g) g.scrollBy({ top: Math.max(104, g.clientHeight - 104), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    // With pins, where the pins and the widgets don't both fit (index.html, .has-pins): the widgets give way first, down
+    // to two rows, then the pins, down to one, and each scrolls on its own. Where even that doesn't fit, the widgets go
+    // down to one row (.tight), and below that the tiles scroll as one list, as without pins (.one).
+    fitSplit() {
+      const P = this.el, g = $('.panel-widgets', P), over = () => g.scrollHeight > g.clientHeight + 1;
+      P.classList.remove('tight', 'one');
+      if (!$('.pin-sec', P) || !over()) return;
+      P.classList.add('tight');
+      if (over()) P.classList.replace('tight', 'one');
+    },
+    // Each list that scrolls: its foot fades while more is below, its top once scrolled, and its pill says how many tiles
+    // are under the fade or below. The widgets' pill (the tiles', without pins or as one list) sits on the line above the
+    // buttons; the pins' on the band's line, centered, with its ring just clear of the widgets' icons under it.
+    fitPills() {
+      const P = this.el, g = $('.panel-widgets', P), rows = $('.pin-rows', P), ws = $('.pin-sec + .tile-grid', P), pills = this.pills();
+      const more = el => {
+        if (!el) return 0;
+        const scrolls = el.scrollHeight > el.clientHeight + 1, below = scrolls && el.scrollTop + el.clientHeight < el.scrollHeight - 2;
+        el.classList.toggle('more-below', below);
+        el.classList.toggle('more-above', scrolls && el.scrollTop > 2);
+        if (!below) return 0;
+        const bottom = el.scrollTop + el.clientHeight - 44;
+        return $$('.widget-tile', el).filter(t => { let y = t.offsetTop; for (let o = t.offsetParent; o && o !== el; o = o.offsetParent) y += o.offsetTop; return y + 60 > bottom; }).length;   // (an icon, 10 to 64 px down its tile, more than a few px under the fade)
+      };
+      const show = (pill, n, mid) => {
+        if (!pill) return;
+        pill.hidden = !n;
+        if (!n) return;
+        $('.n', pill).textContent = ui('picker.more', { n });
+        pill.setAttribute('aria-label', ui('picker.showMore', { n }));
+        const y = mid();
+        if (y !== null) pill.style.top = (y - pill.offsetHeight / 2) + 'px';
+      };
+      const all = more(g), pins = more(rows), widgets = more(ws), sep = $('.panel-sep', P), sec = $('.pin-sec', P);
+      show(pills.widgets, all || widgets, () => sep ? sep.offsetTop + sep.offsetHeight / 2 : null);
+      show(pills.pins, pins, () => g.offsetTop + sec.offsetTop + sec.offsetHeight - 2.5 - g.scrollTop);   // (2px above the middle of the band's 1px line)
+    },
+    // A pill: its list down by what shows less one row (a row at least). The widgets' scrolls the tiles where they
+    // scroll as one list.
+    below(pins) {
+      const ws = $('.pin-sec + .tile-grid', this.el), l = pins ? $('.pin-rows', this.el) : ws && ws.scrollHeight > ws.clientHeight + 1 ? ws : $('.panel-widgets', this.el);
+      if (l) l.scrollBy({ top: Math.max(104, l.clientHeight - 104), behavior: lessMotion() ? 'auto' : 'smooth' });
     },
 
-    // Five columns whose rows don't all fit the screen's height (a large size on a short screen): six, a little closer
-    // together (index.html, .panel.six), where all of their rows fit. Else five, and the tiles scroll. Measured as
-    // drawn, so only while the panel is open.
+    // Five columns where something scrolls (a large size on a short screen): six, a little closer together (index.html,
+    // .panel.six), where nothing scrolls then: not the tiles, the pins, or the widgets. Else five, and they scroll.
+    // Measured as drawn, so only while the panel is open.
     fitCols() {
       const P = this.el;
       if (!P || !P.classList.contains('open') || P.style.getPropertyValue('--cols') !== '5') return;
-      const g = $('.panel-widgets', P), fits = () => g.scrollHeight <= g.clientHeight + 1 && g.scrollWidth <= g.clientWidth + 1 && P.scrollWidth <= P.clientWidth + 1;
+      const g = $('.panel-widgets', P);
+      const fits = () => this.lists().every(l => l.scrollHeight <= l.clientHeight + 1) && g.scrollWidth <= g.clientWidth + 1 && P.scrollWidth <= P.clientWidth + 1;
       const six = on => { P.style.setProperty('--cols', on ? '6' : '5'); P.classList.toggle('six', on); this.fitRow(); };
-      // (With pins: six with 16 to 18 of them, so they take three rows at most, and six wherever five don't fit, even
-      // where six still scroll: fewer rows to scroll past.)
+      // (With pins: six with more than 15 of them, so they take fewer rows, and six wherever five don't fit, even where
+      // six still scroll: fewer rows to scroll past.)
       const pins = $$('.pin-rows .pin-tile', P).length;
       if (pins > 15) { six(true); return; }
       if (fits()) return;
@@ -4475,8 +4606,9 @@
       set('lock', 'lock', ui('picker.lock')).hidden = !!LAB;   // (section 12b; never on in the widget dev window. Dark mode is in Settings › Appearance › Theme)
       const fs = set('fullscreen', fsOn ? 'fullscreenExit' : 'fullscreen', fsOn ? ui('picker.fullScreenExit') : ui('picker.fullScreen'));
       fs.hidden = KIOSK || !(document.fullscreenEnabled || document.webkitFullscreenEnabled);
-      // A new version is waiting (section 15): a dot on the ▦ buttons and on Settings, where "Update now" is.
-      const update = !!S.sw.updateReady;
+      // A new version is waiting and the board says so (section 15): a dot on the ▦ buttons and on Settings, where
+      // "Update now" is. (Not while it waits quietly, to install itself.)
+      const update = !!S.sw.updateReady && !S.sw.quiet;
       const gear = set('settings', 'gear', update ? ui('picker.settingsReady') : ui('common.settings'));
       for (const b of [this.btns.left, this.btns.right, gear]) {
         let dot = $('.dot', b);
@@ -4719,17 +4851,16 @@
       }
       if (w.widget.external) {
         // A district app keeps its own work: there is none here to reset or to go back to. Refresh: a window that
-        // opened while the site couldn't be reached stays on the browser's error page. (A kiosk can't open tabs.)
+        // opened while the site couldn't be reached stays on the browser's error page. A kiosk can't open tabs. A locked
+        // board doesn't, so students stay on it.
         html += item('reload', svg('reload'), ui('menu.refresh', { name: w.widget.name }));
-        if (!KIOSK) html += item('own', svg('external'), ui('menu.openTab'));
+        if (!KIOSK && !locked) html += item('own', svg('external'), ui('menu.openTab'));
       } else if (!locked) {
-        // Pin… on a window that isn't pinned (greyed at 18 pins, with why under it); Rename… and Unpin on a pinned one.
+        // Pin… on a window that isn't pinned, however many pins there are; Rename… and Unpin on a pinned one.
         // Not in the widget dev window, nor on a widget uploaded in Developer mode (it lives on one device only).
         const pin = Pins.ofWin(w.ikey);
         if (pin) html += item('pin-rename', svg('pencil'), ui('menu.rename')) + item('unpin', svg('unpin'), ui('common.unpin'));
-        else if (!LAB && !w.widget.sealed) html += !Pins.full() ? item('pin', svg('pin'), ui('menu.pin'))
-          : `<button class="menu-item pin-full" role="menuitem" aria-disabled="true" aria-label="${esc(ui('menu.pin'))}" aria-describedby="pin-full-why"><span class="icon-slot">${svg('pin')}</span>` +
-            `<span class="label"><span class="t">${ui.html('menu.pin')}</span><span class="why" id="pin-full-why">${ui.html('menu.pinFull')}</span></span></button>`;
+        else if (!LAB && !w.widget.sealed) html += item('pin', svg('pin'), ui('menu.pin'));
         if (BoardHistory.hasWindow(w.ikey)) html += item('history', svg('history'), ui('menu.goBack'));
         html += item('reset', svg('reset'), ui('menu.reset'));
         if (w.inst.copyOf || (pin && pin.inst.copyOf)) html += item('delete-copy', svg('trash'), ui('menu.deleteCopy'), '', 'danger');   // (Board Sync: a copy kept from a clash, or a copy pin)
@@ -4985,7 +5116,7 @@
           break;
         }
         case 'history': this.close(); HistorySheet.open(Settings.side || 'left', { ikey: w.ikey, back: () => w.labelEl }); break;
-        case 'own': this.close(); if (w.widget.external) window.open(w.widget.entry, '_blank', 'noopener'); break;
+        case 'own': this.close(); if (w.widget.external && !KIOSK && !Lock.on()) window.open(w.widget.entry, '_blank', 'noopener'); break;
         case 'reload': this.close(); if (w.widget.external) { w.reload(); focusWin(w.ikey); } break;
         case 'reset-no': this.close(); break;   // (Cancel closes it; it opens again on the window's rows)
         case 'close': this.close(); closeWin(w.ikey); break;
@@ -5076,7 +5207,7 @@
       this.handle = E.open({
         mount: box, kind: 'board', lang, locale: LANG_LOCALES[lang], words: this.words(m.words), keyboard: m.keyboard === true,
         value: typeof m.value === 'string' ? m.value.slice(0, 32) : null, title: String(m.title || '').slice(0, 80),
-        search: typeof m.search === 'string' ? m.search.slice(0, 80) : '', done: (ch, how) => this.done(req, ch, how)
+        search: typeof m.search === 'string' ? m.search.slice(0, 80) : '', calm: lessMotion(), done: (ch, how) => this.done(req, ch, how)
       });
       this.place();
       document.addEventListener('pointerdown', this.away, true);
@@ -5798,7 +5929,7 @@
       for (const type of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(type, () => {
         if (LockNotice.open && !(document.fullscreenElement || document.webkitFullscreenElement)) LockNotice.kbd = false;
       });
-      // A locked empty page says so, in place of "Tap ▦ … to open a widget" (and of "Go back to an earlier version").
+      // A locked empty page says so, in place of "Tap ▦ to open a widget." (and of "Go back to an earlier version").
       const hint = $('#empty-hint .small');
       if (hint) hint.insertAdjacentHTML('afterend', '<div class="small lock-hint"></div>');
       this.label();
@@ -5889,9 +6020,8 @@
     draw(h) {
       if (this.hold !== h || h.state !== 'holding') return;
       const t = Math.min(1, (performance.now() - h.at) / LOCK_HOLD_MS);
-      // (None for a quick tap. With less motion: in four steps.)
-      const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (t > 0.1) this.ring(h, calm ? Math.floor(t * 4) / 4 : t);
+      // (None for a quick tap. With Reduce motion: in four steps.)
+      if (t > 0.1) this.ring(h, lessMotion() ? Math.floor(t * 4) / 4 : t);
       h.raf = requestAnimationFrame(() => this.draw(h));
     },
     ring(h, t) {
@@ -5938,7 +6068,7 @@
     kbd: false,        // the Lock was chosen without a press: the countdown may wait (held)
     mode: null,
     side: 'left',      // the ▦ it was locked from
-    calm() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); },
+    calm() { return lessMotion(); },
     pads() { return ['left', 'right'].map(s => Lock.pads[s]).filter(b => b && !b.hidden); },
     // The card's size: the Size of windows and menus, or Size 75% if that's bigger, each as it fits this screen.
     ui() { return uiAt(Math.max(boardScale(), 0.75)); },
@@ -6423,6 +6553,16 @@
       ${seg('clock', clockMode(), [['on', ui.html('clock.on')], ['off', ui.html('clock.off')], ['auto', ui.html('clock.auto')]], false, ui('clock.title'))}</div>`;
   }
 
+  // Settings → Advanced, after Size of windows and menus: Reduce motion. While the device asks for less motion, it shows on
+  // and can't be turned off, and says why. Its saved choice stays, and shows again once the device stops asking. With
+  // Board Sync, the whole board's, like the theme. Not in the widget dev window, which follows the device.
+  function motionSettings(sw) {
+    if (LAB) return '';
+    const forced = deviceMotion(), scope = !forced && allDevices() ? `<div class="hint">${allDevices()}</div>` : '';
+    return `<div class="row"><div><div class="lbl">${ui.html('settings.motion.title')}</div>${scope}<div class="hint"${forced ? ' id="set-motion-device"' : ''}>${forced ? ui.html('settings.motion.device') : ui.html('settings.motion.hint')}</div></div>
+      ${sw('motion', forced || S.settings.motion === 'less', ui('settings.motion.title'), forced, forced ? 'set-motion-device' : '')}</div>`;
+  }
+
   function clockAct(act, val) {
     if (act !== 'clock') return false;
     if (['on', 'off', 'auto'].includes(val)) updateSettings({ clock: val });
@@ -6471,13 +6611,18 @@
   // closed group is still in the page, hidden.
   // opts: sub (a grey line under the name), preview (HTML before the value), valueId, warn (an amber dot, shown while
   // true: something inside needs a look; warnLabel, what a screen reader says for it), inset (drawn indented, with a
-  // line beside it).
+  // line beside it), link ({ label, href }: a link at the end of the grey line, opened in a new tab).
+  // A link can't go in the row's button, where it couldn't be reached or announced. It sits in a layer over the row
+  // (.row-link), laid out as the row is, with all but the link hidden, and only the link takes taps. The grey line
+  // keeps the link's room (.hint-link), so the two wrap alike. A tap anywhere else is the row's.
   function settingsGroup(key, label, value, content, opts = {}) {
-    const open = Settings.groups.has(key), id = 'grp-' + key;
+    const open = Settings.groups.has(key), id = 'grp-' + key, link = opts.sub && opts.link;
     return `<button class="row disc" data-act="group" data-val="${key}" aria-expanded="${open}" aria-controls="${id}">` +
-      `<span class="txt"><span class="lbl">${label}</span>${opts.sub ? `<span class="hint">${opts.sub}</span>` : ''}</span>` +
+      `<span class="txt"><span class="lbl">${label}</span>${opts.sub ? `<span class="hint">${opts.sub}${link ? `<span class="hint-link" data-link="${esc(link.label)}" aria-hidden="true"></span>` : ''}</span>` : ''}</span>` +
       `<span class="val">${'warn' in opts ? `<span class="status-dot warn" id="${id}-warn" role="img" aria-label="${opts.warnLabel || ui.html('settings.needsLook')}"${opts.warn ? '' : ' hidden'}></span>` : ''}${opts.preview || ''}` +
       `${value ? `<span class="v"${opts.valueId ? ` id="${opts.valueId}"` : ''}>${value}</span>` : ''}<span class="chev" aria-hidden="true">${svg('chevRight')}</span></span></button>` +
+      (link ? `<div class="row-link"><div><span class="rl-txt"><span class="rl-lbl">${label}</span><span class="rl-hint">${opts.sub} ` +
+        `<a href="${esc(link.href)}" target="_blank" rel="noopener" data-act="new-tab" data-val="${key}">${esc(link.label)}</a></span></span><span class="rl-chev"></span></div></div>` : '') +
       `<div class="drawer${opts.inset ? ' inset' : ''}" id="${id}" role="group" aria-label="${label}"${open ? '' : ' hidden'}>${content}</div>`;
   }
 
@@ -6513,11 +6658,11 @@
     return settingsGroup('bg', ui.html('look.bg.title'), esc(photoShown ? ui('look.bg.photo') : bgColorName(color)), content, { preview, valueId: 'bg-color-name' });
   }
   /* Patterns (removed 2026-11-16; uncomment to bring them back): their tiles in the Background group, after the
-     swatches, with a "pattern" case in Settings.act. (PATTERNS still names them; their CSS is in index.html.)
+     swatches, with a "pattern" case in Settings.act. (PATTERNS still names them, by their rows; their CSS is in index.html.)
     const pattern = PATTERN_IDS.includes(bg.pattern) ? bg.pattern : 'none';
     const ink = bgInk(color), look = `background-color:${color || 'var(--board-bg)'};--pattern:${ink.pattern};--pattern-strong:${ink.strong}`;
     `<div class="pat-tiles${photoShown ? ' disabled' : ''}" role="radiogroup" aria-label="Pattern">${PATTERNS.map(([p, n]) => { const on = p === pattern;
-      return `<button class="pat-tile${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-act="pattern" data-val="${p}"${photoShown ? ' disabled' : ''}><span class="pv${p === 'none' ? '' : ' pattern-' + p}" style="${look}"></span>${n}${tick(on)}</button>`; }).join('')}</div>`
+      return `<button class="pat-tile${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-act="pattern" data-val="${p}"${photoShown ? ' disabled' : ''}><span class="pv${p === 'none' ? '' : ' pattern-' + p}" style="${look}"></span>${ui.html(n)}${tick(on)}</button>`; }).join('')}</div>`
   */
   // An accent's name, from its key in ACCENTS. Board Sync's message names it too (style, section 13d).
   const accentName = k => ui('look.accent.' + k);
@@ -6567,7 +6712,8 @@
   // bottom: the 21 gear, the team's line, the release (name and build, to read out to IT) and where the work is stored,
   // License (each license's full text opens in place: LicenseText), Credits, and the goat. The two pictures are the
   // district's files exactly as given, in light and dark alike; they and the license texts are part of the offline
-  // copy (sw.js). Nothing in it leaves 21Board (no links: a kiosk can't open them).
+  // copy (sw.js). Nothing in it leaves 21Board. One link beside the version, What's new?, opens the What's New page in
+  // a new tab. Not in kiosk mode, where a tab can't open, nor in the widget dev window.
   // The widget dev window shows only the release and the storage line: in an AI tool's preview it runs on the tool's
   // site, and the pictures and texts would have to come from 21Board's (see FONT_HERE).
   // note: the board isn't being saved (SaveNote), so the storage line is left out.
@@ -6596,7 +6742,8 @@
       <ul class="about-credits">${ABOUT_FONTS.map(([font, maker, license]) => `<li><b>${aboutText(font)}</b> ${aboutText(maker)} <span>${aboutText(license)}</span></li>`).join('')}
         <li>${ui.html('about.trademarks')}</li></ul>
       <img class="about-goat" src="icons/goat.png" alt="${esc(ui('about.goatAlt'))}">`;
-    return settingsGroup('about', ui.html('about.title'), '', content, { sub: ui.html('about.version', { version: BOARD_VERSION }), inset: true });
+    return settingsGroup('about', ui.html('about.title'), '', content, { sub: ui.html('about.version', { version: BOARD_VERSION }), inset: true,
+      link: LAB || KIOSK ? null : { label: ui('update.whatsNew'), href: WHATS_NEW_URL } });
   }
   // About's license texts, read from the offline copy the first time their group opens, then kept for this tab. They
   // are shown as paragraphs that flow to the width of Settings (the files break their lines for a text editor), except
@@ -6685,7 +6832,8 @@
   const backupLine = late => `<div class="hint${late ? ' warn-line' : ''}" id="st-backup">${late ? '<span class="status-dot warn"></span>' : ''}${esc(backupAgo())}</div>`;
   // ... and without which theme, accent color and default widget language are chosen (the swatches' shades, which
   // follow the theme, and the check; Custom…'s dot and its input's color; the language's card ticked, and the name on
-  // its row): put in place when only they changed, chosen on another device or in another tab (putLook).
+  // its row), nor whether Reduce motion is on (while the device doesn't ask): put in place when only they changed,
+  // chosen on another device or in another tab (putLook).
   const noLook = h => h.replace(/<button role="radio" aria-checked="\w+" data-act="theme"([^>]*) class="\w*">/g, '<button data-act="theme"$1>')
     .replace(/<button class="swatch[^"]*" style="[^"]*" role="radio" aria-checked="\w+" data-act="accent"/g, '<button data-act="accent"')
     .replace(/(data-act="accent"[^>]*>)<span class="tick" aria-hidden="true"><svg[^>]*>[\s\S]*?<\/svg><\/span>/g, '$1')
@@ -6694,7 +6842,8 @@
     .replace(/(id="set-accent-custom" value=")[^"]*/, '$1')
     .replace(/<button class="lang-opt[^"]*" role="radio" aria-checked="\w+" data-act="widget-language"/g, '<button data-act="widget-language"')
     .replace(/(data-act="widget-language"[^>]*><span class="txt">[\s\S]*?<\/span>)<span class="tick" aria-hidden="true"><svg[^>]*>[\s\S]*?<\/svg><\/span>/g, '$1')
-    .replace(/(data-val="widget-language"[^>]*>[\s\S]*?<span class="v">)<span lang="\w+">[^<]*<\/span>/, '$1');
+    .replace(/(data-val="widget-language"[^>]*>[\s\S]*?<span class="v">)<span lang="\w+">[^<]*<\/span>/, '$1')
+    .replace(/<button class="switch(?: on)?" role="switch" aria-checked="\w+"( aria-label="[^"]*" data-act="motion">)/, '<button$1');
 
   const Settings = {
     el: null,
@@ -6721,14 +6870,15 @@
     // the status line put in place otherwise. (Each merge drew it two or three times: a screen reader read the control
     // it was on again, and a tap whose press and release straddled a drawing was lost.)
     refresh() { this.render(false, true); },
-    // The theme's, accent color's and default widget language's choices as html has them, put in place: Settings isn't
-    // drawn again for a choice made elsewhere (the keyboard, a tap and a screen reader stay where they were, and nothing
-    // moves).
+    // The theme's, accent color's and default widget language's choices, and Reduce motion's switch, as html has them,
+    // put in place: Settings isn't drawn again for a choice made elsewhere (the keyboard, a tap and a screen reader stay
+    // where they were, and nothing moves).
     putLook(html) {
       const t = document.createElement('template');
       t.innerHTML = html;
-      for (const b of t.content.querySelectorAll('[data-act="theme"], [data-act="accent"], [data-act="accent-custom"], [data-act="widget-language"], [data-act="accent-custom"] > .dot')) {
-        const el = b.matches('.dot') ? $('[data-act="accent-custom"] > .dot', this.body) : $(`[data-act="${b.dataset.act}"][data-val="${CSS.escape(b.dataset.val)}"]`, this.body);
+      for (const b of t.content.querySelectorAll('[data-act="theme"], [data-act="accent"], [data-act="accent-custom"], [data-act="widget-language"], [data-act="accent-custom"] > .dot, [data-act="motion"]')) {
+        const el = b.matches('.dot') ? $('[data-act="accent-custom"] > .dot', this.body) : b.dataset.val === undefined ? $(`[data-act="${b.dataset.act}"]`, this.body)
+          : $(`[data-act="${b.dataset.act}"][data-val="${CSS.escape(b.dataset.val)}"]`, this.body);
         if (!el) continue;
         for (const a of ['class', 'style', 'aria-checked']) if (el.getAttribute(a) !== b.getAttribute(a)) { if (b.hasAttribute(a)) el.setAttribute(a, b.getAttribute(a)); else el.removeAttribute(a); }
         const tick = $(':scope > .tick', b), had = $(':scope > .tick', el);   // (the color or language that is ticked)
@@ -6775,9 +6925,18 @@
       const closeBtn = $('[data-close]', this.el);
       closeBtn.innerHTML = svg('close');
       closeBtn.addEventListener('click', () => this.close(true));
+      // A group's link (settingsGroup) opens in a new tab, and nothing else happens. One tab at a time: a second tap,
+      // middle click, or Enter within a second opens nothing more, as after a hurried double tap.
+      let tabAt = -Infinity;
+      const newTab = e => {
+        if (e.type === 'auxclick' && e.button !== 1) return;
+        if (performance.now() - tabAt < 1000) e.preventDefault(); else tabAt = performance.now();
+      };
+      this.body.addEventListener('auxclick', e => { if (e.target.closest('a[data-act="new-tab"]')) newTab(e); });
       this.body.addEventListener('click', e => {
         const b = e.target.closest('[data-act]');
         if (!b || b.disabled) return;
+        if (b.dataset.act === 'new-tab') return newTab(e);
         // (Where it was before anything changed: Size changes the page before Settings is drawn again.)
         this.tapped = this.spot(b);
         try { this.act(b.dataset.act, b.dataset.val, b); } finally { this.tapped = null; }
@@ -6944,6 +7103,7 @@
         <div class="row"><div class="lbl">${ui.html('common.widgetPicker')}</div>${seg('corners', st.pickerCorners, [['both', ui.html('settings.corners.both')], ['left', ui.html('settings.corners.left')], ['right', ui.html('settings.corners.right')]], false, ui('common.widgetPicker'))}</div>
         ${clockSettings(sw, seg)}
         ${scaleSettingsRow()}
+        ${motionSettings(sw)}
         <h4>${ui.html('settings.moving.title')}</h4>
         <div class="row stack"><div class="lbl">${ui.html('settings.snap.title')}</div>${seg('snap', snap, [['off', ui.html('settings.snap.off')], ['light', ui.html('settings.snap.light')], ['medium', ui.html('settings.snap.medium')], ['firm', ui.html('settings.snap.firm')]], false, ui('settings.snap.title'))}</div>
         <div class="row"><div><div class="lbl">${ui.html('settings.dragInside.title')}</div><div class="hint">${ui.html('settings.dragInside.hint')}</div></div>${sw('dragcontent', st.dragFromContent !== false, ui('settings.dragInside.title'))}</div>
@@ -6966,7 +7126,7 @@
       // The keyboard stays on the control it was on (a group's row, a choice): Settings is drawn afresh below.
       const was = this.body.contains(document.activeElement) && document.activeElement.dataset.act ? document.activeElement : null;
       const link = this.linkShown = Link.supported ? linkSettings(sw, seg) : !LAB && !KIOSK ? noSyncSettings() : '';   // (see linkChanged)
-      const inside = [ui.html('common.widgetPicker')].concat(LAB ? [] : [ui.html('settings.advanced.clock')], [ui.html('settings.advanced.size'), ui.html('settings.advanced.movingWindows')],
+      const inside = [ui.html('common.widgetPicker')].concat(LAB ? [] : [ui.html('settings.advanced.clock')], [ui.html('settings.advanced.size')], LAB ? [] : [ui.html('settings.advanced.motion')], [ui.html('settings.advanced.movingWindows')],
         !LAB && BoardHistory.enabled() ? [ui.html('settings.advanced.history')] : [], LAB ? [] : [ui.html('settings.advanced.backups')], dev ? [ui.html('settings.advanced.developer')] : [], [ui.html('settings.advanced.erase')]);   // (the Widget Picker's name first: its row has its own capital)
 
       const html = `
@@ -7121,6 +7281,7 @@
           break;
         }
         case 'dragcontent': updateSettings({ dragFromContent: S.settings.dragFromContent === false }); break;
+        case 'motion': if (!deviceMotion()) updateSettings({ motion: S.settings.motion === 'less' ? 'auto' : 'less' }); break;   // (Reduce motion)
         case 'scale-down': case 'scale-up': scaleStep(act === 'scale-up' ? 1 : -1); this.render(); break;
         case 'shape': setBoardShape(val); this.render(); break;
         case 'corners': updateSettings({ pickerCorners: val }); if (val !== 'both' && val !== this.side) this.open(val, { again: true }); break;
@@ -7343,8 +7504,11 @@
   // for long, for the same reason.
   async function readForExport() {
     let recs = [], unread = null;
+    // #region Not words: a timeout no one sees
+    // Only the console says it: the catch below logs it, and the export goes on with what this tab holds.
     try { ({ recs, skipped: unread } = await Promise.race([Store.readAll(), sleep(8000).then(() => { throw new Error('Storage didn’t answer'); })])); }
     catch (err) { console.warn('21Board: the stored board can’t be read; exporting what this window holds', err); }
+    // #endregion
     return { recs, unread };
   }
   // opts.allPins: pinned lists every pin (a backup of the whole board); opts.history: a version saved before an
@@ -7473,7 +7637,8 @@
     const d = new Date();
     const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
     const safeName = (S.board.name || '21Board').replace(/[\\/:*?"<>|]+/g, '').trim() || '21Board';
-    const filename = kind === 'all' ? `21Board ${pages} pages ${stamp}.21board` : `${safeName} ${stamp}${kind === 'template' ? ' template' : ''}.21board`;
+    // (A file name is saved: never in the pseudo language. Its extension is code.)
+    const filename = ui.en(() => (kind === 'all' ? ui('export.fileAll', { n: pages, date: stamp }) : kind === 'template' ? ui('export.fileTemplate', { name: safeName, date: stamp }) : `${safeName} ${stamp}`)) + '.21board';
     // Where the browser has a native Save dialog (Chrome/Edge on desktop and ChromeOS), use it: the teacher
     // chooses where the file goes (e.g. Google Drive), and a backup is only recorded once it's really written.
     // Elsewhere, fall back to a normal download (which can't confirm the file was kept).
@@ -7526,7 +7691,7 @@
 
 
   // The style parts this release shows and changes: Import's.
-  const lookParts = () => Merge.STYLE_PARTS.filter(k => k !== 'letters');   // 'letters', the text style, is chosen only by releases up to 2026.11.28-1. Board Sync carries it for them.
+  const lookParts = () => Merge.STYLE_PARTS.filter(k => k !== 'letters' && k !== 'motion');   // 'letters', the text style, is chosen only by releases up to 2026.11.28-1. Board Sync carries it for them. Reduce motion is never exported.
 
   // A widget never pinned: a district app, or a widget file uploaded in Developer mode. A file or a merge that pins one
   // brings its windows as regular ones (§4.16).
@@ -8035,7 +8200,10 @@
   const LINK_FILE_RE = /^21Board \((.{0,60})\) \[([0-9a-z]{4,8})\]( \(\d+\))?\.21board$/i;
   const SMARTBOARD_NATIVE_W = 3000, SMARTBOARD_SHAPE_TOL = 0.05;   // the first name: a 16:9 screen 3,000 device pixels wide or more, as CCSD21's smartboards are, is the smartboard
   // A promise that gives up (rejects with a TimeoutError) after ms.
+  // #region Not words: a timeout no one sees
+  // Each caller checks its name, TimeoutError, and drops or logs it.
   const within = (p, ms) => Promise.race([p, sleep(ms).then(() => { throw Object.assign(new Error('Google Drive didn’t answer'), { name: 'TimeoutError' }); })]);
+  // #endregion
   const randomId = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => '0123456789abcdefghijklmnopqrstuvwxyz'[b % 36]).join('');
   // "The smartboard" at the start of a sentence.
   const cap = s => String(s || '').replace(/^./, c => c.toUpperCase());
@@ -9497,12 +9665,15 @@
         const chrome = this.altDoor();
         const refs = chrome ? {} : await this.putPhotos(r, ledger, reput), names = chrome ? new Map() : await this.putPics(want, reput);
         if (chrome) for (const s of want) { const e = await this.picName(s).catch(() => null); if (e) names.set(s, e.file); }
+        // #region Not words: errors no one sees
+        // The catch below logs each one, and codeOf turns it into a code for Board Sync’s own words ('big' for the second).
         const pic = s => { if (!this.picKind(s)) return ''; const f = names.get(s); if (!f) throw new Error('A picture isn’t in Photos'); return f; };
         const { obj, partsH, pics } = Merge.encode(ledger, local, Object.assign(meta, { seq, write, at: Date.now(), refs: this.byPhoto(refs), pic }));
         obj.sync.sum = '';
         obj.sync.sum = await this.digest(new TextEncoder().encode(Merge.sumText(obj)));
         const text = JSON.stringify(obj);
         if (text.length > this.waits.maxFile) throw Object.assign(new Error('The board is too big to sync'), { code: 'big' });
+        // #endregion
         this.big = text.length > this.waits.bigFile ? text.length : 0;
         this.writing = true;
         const door = this.door();
@@ -10151,21 +10322,25 @@
     // A folder question's picture, in a tall Google Drive window: the folder picked, and the one to use outlined. Plain
     // words beside the folders, not buttons.
     artQ(q) {
+      // #region Not words: the rows' CSS classes
+      // A folder to use (good) or not (bad) that isn't made yet (new): .fq-row's classes in index.html.
+      const GOOD_NEW = 'good new', BAD_NEW = 'bad new';
+      // #endregion
       const tag = w => `<span class="fq-tag">${w}</span>`, ok = tag(ui.html('setup.art.thisOne')), you = tag(ui.html('setup.art.youPicked'));
       const row = (name, cls, chip, kid, icon = SS_FOLD) => `<div class="fq-row ${cls}${kid ? ' kid' : ''}">${icon}<span class="fq-t"><span class="fq-n">${esc(name)}</span>${chip || ''}</span></div>`;
       const fnew = SS_FOLD_NEW.replace('<svg', '<svg class="pk-f"'), n = q.folder;
       let rows = '';
       if (q.kind === 'history' || q.kind === 'photos') rows = row('21Board', 'good', ok) + row(n, 'bad', you, true);
       else if (q.kind === 'inside') rows = row(n, 'bad', you) + row(q.sub, 'good', ok, true);
-      else if (q.kind === 'other') rows = row(n, 'bad', you) + row('21Board', 'good new', tag(ui.html('setup.art.new')), true, fnew);
+      else if (q.kind === 'other') rows = row(n, 'bad', you) + row('21Board', GOOD_NEW, tag(ui.html('setup.art.new')), true, fnew);
       else if (q.kind === 'two') {
         const marked = (q.marks || []).filter(Boolean).length === 1;   // (only when exactly one has a device file)
         rows = row(n, 'plain', '') + q.names.map((x, i) => row(x, i === 0 ? 'good' : 'bad', marked && q.marks[i] ? tag(ui.html('setup.art.hasBoard')) : '', true)).join('');
       }
       else if (q.kind === 'view') rows = row(n, 'bad', tag(ui.html('setup.art.viewOnly'))) + row(ui('setup.google.myDrive'), 'plain', '') + row('21Board', 'good', ok, true);
-      else if (q.kind === 'full') rows = row(n, 'plain', '') + row('21Board', 'bad new', tag(ui.html('setup.art.noRoom')), true, fnew) +
+      else if (q.kind === 'full') rows = row(n, 'plain', '') + row('21Board', BAD_NEW, tag(ui.html('setup.art.noRoom')), true, fnew) +
         `<div class="fq-meter"><div class="fq-mt"><span>${ui.html('setup.google.drive')}</span><span>${ui.html('setup.google.full')}</span></div><div class="fq-bar"><i></i></div></div>`;
-      else rows = row(n, 'plain', '') + row('21Board', 'bad new', tag(ui.html('setup.art.didntWork')), true, fnew);
+      else rows = row(n, 'plain', '') + row('21Board', BAD_NEW, tag(ui.html('setup.art.didntWork')), true, fnew);
       return `<div class="ss-pk tall fqw" aria-hidden="true"><div class="pk-top"><span class="pk-c">${ui.html('setup.google.drive')}</span></div><div class="ss-fq">${rows}</div></div>`;
     },
     art(s) {
@@ -10349,6 +10524,10 @@
   // √16 × 2, 6 ÷ (3/4), 5 − (−3) or 25% of 80. A power reads 2^3, where the Calculator shows 2³, and an earlier answer
   // reads Ans. It reads the tokens calc-engine.js saves (tokenOut) as its parse() does, and adds the × and parentheses
   // its draw() adds in plain text. A token it doesn't know throws.
+  // #region Not words: the Calculator's Ans, and errors no one sees
+  // Ans is math, the same in every language, and the Calculator reads it as typed. excerptOf catches each error.
+  const CALC_ANS = 'Ans', CALC_NO_TOKEN = 'Not a Calculator token', CALC_NO_PROBLEM = 'Not a Calculator problem';
+  // #endregion
   function calcLine(t) {
     let i = 0;
     const at = (...a) => a.includes(t[i]);
@@ -10375,7 +10554,7 @@
     const part = () => {
       const x = t[i++];
       if (x && typeof x === 'object') {
-        if (typeof x.n !== 'string') { if ('ans' in x) return { k: 'ans' }; throw new Error('Not a Calculator token'); }
+        if (typeof x.n !== 'string') { if ('ans' in x) return { k: 'ans' }; throw new Error(CALC_NO_TOKEN); }
         if (whole(x) && t[i] === 'frac' && whole(t[i + 1]) && t[i + 2] === 'sep' && whole(t[i + 3]) && (i + 4 === t.length || t[i + 4] === 'end')) {
           const s = `${x.n} ${t[i + 1].n}/${t[i + 3].n}`;   // a whole number, then a fraction of whole numbers: 1 1/2
           i += t[i + 4] ? 5 : 4;
@@ -10395,7 +10574,7 @@
       return { k: '' };   // nothing there yet, as after 3 +
     };
     const tree = sum();
-    if (i < t.length) throw new Error('Not a Calculator problem');
+    if (i < t.length) throw new Error(CALC_NO_PROBLEM);
     // The tree as text. c is where a part sits: right after a sign ('right'), after ÷ ('divisor'), as a power's base
     // ('base'), after a minus sign ('neg'), alone in a power or root ('box'), or as a root's index ('index').
     const NEG = { right: 1, divisor: 1, base: 1, neg: 1, box: 1, index: 1 }, FRAC = { divisor: 1, base: 1, index: 1 };
@@ -10409,7 +10588,7 @@
       switch (n.k) {
         case 'num': return p(n.s, n.neg && NEG[c]);
         case 'mixed': return p(n.s, FRAC[c] || c === 'box');
-        case 'ans': return 'Ans';
+        case 'ans': return CALC_ANS;
         case 'pi': return 'π';
         case '': return '';
         case '(': return '(' + draw(n.a, '') + (n.closed ? ')' : '');
@@ -10646,11 +10825,29 @@
         return [['blue', 'history.line.zoneBlue'], ['green', 'history.line.zoneGreen'], ['yellow', 'history.line.zoneYellow'], ['red', 'history.line.zoneRed']]
           .filter(([k]) => Object.prototype.hasOwnProperty.call(n, k) && Number.isInteger(n[k]) && n[k] >= 1).map(([k, key]) => ui(key, { count: Math.min(n[k], 9999) })).join(', ');
       },
+      // Both cards' words and votes ("Dogs 14, Cats 11"), as the window showed them: whole numbers, 9999 at most. The
+      // words are the content's setup, or the config's when the content has none. A word from one of its Ideas is in
+      // English here. An empty word is This or That. No votes, no line.
+      'this-or-that': (d, c) => {
+        const n = v => (Number.isInteger(v) ? Math.min(9999, Math.max(0, v)) : 0), a = n(d && d.a), b = n(d && d.b);
+        if (!a && !b) return '';
+        const IDEAS = ['pets', 'seasons', 'lunch', 'story', 'fact', 'truefalse', 'agree', 'yesno', 'oddeven', 'living', 'solid', 'fiction'];
+        const set = d.setup && typeof d.setup === 'object' && !Array.isArray(d.setup) ? d.setup : c;
+        const idea = set && IDEAS.includes(set.idea) ? set.idea : 'pets';
+        const word = s => {
+          const w = set && set[s] && typeof set[s] === 'object' && typeof set[s].word === 'string' ? strOf(set[s].word) : null;
+          return w === null ? ui(`history.line.tot.${idea}.${s}`) : w || ui(`history.line.tot.${s}`);
+        };
+        return [['a', a], ['b', b]].map(([s, count]) => ui('history.line.tot', { word: word(s), count })).join(', ');
+      },
       image: d => typeof d.src === 'string' && d.src ? strOf(d.name) || ui('history.line.pastedPicture') : '',   // (Old Picture's, and the Player's picture)
       // The place and the day its forecast arrived ("Wheeling forecast, Nov 23"), not the forecast's numbers. A window
       // with no settings saved is on Wheeling. A saved forecast for another place than the window's says nothing.
       weather: (d, c) => {
+        // #region Not words: the Weather widget's first place
+        // A copy of the place the widget saves (WHEELING in its page), whose name shows as it's saved, in every language.
         const s = d && d.saved, p = c && c.place && typeof c.place === 'object' ? c.place : { id: 4916311, name: 'Wheeling', tz: 'America/Chicago' };
+        // #endregion
         if (!s || typeof s !== 'object' || typeof s.at !== 'number' || !isFinite(s.at) || s.place !== p.id) return '';
         const name = strOf(p.name);
         let day = '';
@@ -11843,6 +12040,11 @@
   // =====================================================================
   // #region Board Sync merge
   const Merge = (() => {
+    // #region Not words: saved names, and what a file leaves out
+    // Every device saves and compares the names (page1 and photo copy DATA_NAMES'), and LEFT_OUT only reaches the console.
+    const MERGE_NAMES = { page1: 'Page 1', photo: 'Photo', pinned: 'Pinned' };
+    const LEFT_OUT = { win: wid => `window ${wid}`, page: uid => `page ${uid}`, pin: wid => `pin ${wid}`, deletedPage: 'deleted page', deletedWindow: 'deleted window' };
+    // #endregion
     const PAGE_PARTS = ['name', 'look', 'size', 'pos', 'photo', 'photoLook'];
     const PAGE_BACK = ['name', 'look', 'size', 'photo', 'photoLook'];   // an unseen edit to one brings a deleted page back (moving it doesn't)
     // language: the window's language (inst.language, from 2026.11.28-1), the later change winning, as for its name. A
@@ -11874,16 +12076,18 @@
     // The ledger's record of a page: the pins' page is link:pinned (an older tab would read a link:mine-* it can't match
     // to a page as a page deleted here).
     const mineKey = uid => (uid === PIN_UID ? 'link:pinned' : `link:mine-${uid}`);
-    // The board's theme, accent color, text style and default widget language (settings.theme, settings.accent and
-    // settings.accentColor, settings.letters, settings.widgetLanguage): on every device linked to the folder, the later
-    // change winning, as for a page's name. (The device's other settings, and the page shown, stay its own.) Everything
-    // below that handles them goes through STYLE_PARTS. (tests/merge.js stands in for the releases before
+    // The board's theme, accent color, text style, default widget language and Reduce motion (settings.theme,
+    // settings.accent and settings.accentColor, settings.letters, settings.widgetLanguage, settings.motion): on every
+    // device linked to the folder, the later change winning, as for a page's name. (The device's other settings, and the
+    // page shown, stay its own.) Everything below that handles them goes through STYLE_PARTS. (tests/merge.js stands in for the releases before
     // 2026.11.18-2 and 2026.11.17-2 with 2026.11.27-1's region, tests/fixtures, without 'accentColor', and 'letters' too.)
     // accentColor: the accent chosen from 2026.11.18-2 ('' before any), see accentShown.
-    const STYLE_PARTS = ['theme', 'accent', 'letters', 'accentColor', 'widgetLanguage'], THEMES = ['light', 'dark', 'system'], LETTER_KEYS = ['standard', 'legible', 'early'];
-    const STYLE_DEF = { theme: 'system', accent: 'blue', letters: 'standard', accentColor: '', widgetLanguage: 'en' };
+    // motion: Reduce motion, from 2026.12.11-8. A quiet part: a file names it only once someone has turned it on (it has a
+    // version) or it isn't the default, so a board where nobody has is written byte for byte as before (encode).
+    const STYLE_PARTS = ['theme', 'accent', 'letters', 'accentColor', 'widgetLanguage', 'motion'], THEMES = ['light', 'dark', 'system'], LETTER_KEYS = ['standard', 'legible', 'early'];
+    const STYLE_DEF = { theme: 'system', accent: 'blue', letters: 'standard', accentColor: '', widgetLanguage: 'en', motion: 'auto' }, QUIET_STYLE = ['motion'];
     const styleOk = (k, v, H) => (k === 'theme' ? THEMES.includes(v) : k === 'accent' ? H.accentOk(v) : k === 'accentColor' ? v === '' || H.accentColorOk(v)
-      : k === 'letters' ? LETTER_KEYS.includes(v) : k === 'widgetLanguage' ? LANGS.includes(v) : false);
+      : k === 'letters' ? LETTER_KEYS.includes(v) : k === 'widgetLanguage' ? LANGS.includes(v) : k === 'motion' ? v === 'auto' || v === 'less' : false);
     const WID_RE = /^[\w.@~-]{1,120}$/, DEV_RE = /^[0-9a-z]{12}$/, KEY_RE = /^[0-9a-z]{1,40}$/, WIDGET_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
     const DAY = 864e5;
     // (remadeMs: a record a merge deleted, made again this long after it, is a change made after seeing that, see stamp)
@@ -11966,7 +12170,7 @@
     function pageVals(v, H) {
       const bg = (v && v.background) || {}, scale = vscale(v && v.scale) || H.scale;
       return {
-        name: v && typeof v.name === 'string' ? v.name.slice(0, 60) : 'Page 1',
+        name: v && typeof v.name === 'string' ? v.name.slice(0, 60) : MERGE_NAMES.page1,
         look: { color: H.bgColor(bg.color), pattern: typeof bg.pattern === 'string' && /^[a-z-]{1,24}$/.test(bg.pattern) ? bg.pattern : 'none' },
         size: { scale, shape: v && v.shape === 'free' ? 'free' : '16:9' },
         pos: fin(v && v.pos, null)
@@ -12273,7 +12477,7 @@
         const P = { uid: PIN_UID, b: PIN_B, key: null, rec: { rev: 0 }, value: {}, scale: 1, held: false, gone: false, pins: true, parts: {}, wins: new Map(), all: [] };
         const K = (val, h, x) => lp(null, val, h, null, Object.assign({ skipped: true }, x));
         const look = { color: null, pattern: 'none' }, size = { scale: 1, shape: '16:9' };
-        P.parts = { name: K('Pinned', hj('Pinned')), look: K(look, hj(look)), size: K(size, hj(size)), pos: K(0, hj(0)), photo: K(null, '-', { media: null }), photoLook: K(null, NULL_H) };
+        P.parts = { name: K(MERGE_NAMES.pinned, hj(MERGE_NAMES.pinned)), look: K(look, hj(look)), size: K(size, hj(size)), pos: K(0, hj(0)), photo: K(null, '-', { media: null }), photoLook: K(null, NULL_H) };
         for (const [ik, ir] of Array.from(pinSlot.inst).sort((a, c) => (a[0] < c[0] ? -1 : 1))) P.all.push(winOf(P, ik, ir, pinSlot.data.get(ik), pinSlot.conf.get(ik)));
         P.placeholder = !P.all.length;
         index(P);
@@ -12297,7 +12501,7 @@
         // The untouched first page of a new or erased device: never synced (it would be added to every board that joins).
         // "Page 1", or "My Board" on a device set up before 2026.11.18-12. While its welcome is open, or a folder was linked
         // from it, a Size, shape, or background chosen there doesn't count: the folder's board still comes in whole.
-        P.placeholder = (pv.name === 'Page 1' || pv.name === 'My Board') && (blankAny || (pv.look.color === null && pv.look.pattern === 'none' && pv.size.scale === H.scale && pv.size.shape === '16:9')) && !pkey &&
+        P.placeholder = (pv.name === MERGE_NAMES.page1 || pv.name === 'My Board') && (blankAny || (pv.look.color === null && pv.look.pattern === 'none' && pv.size.scale === H.scale && pv.size.shape === '16:9')) && !pkey &&
           !P.all.some(W => W.parts.open.val || W.parts.data.val !== null || W.parts.conf.val !== null || W.parts.data.skipped || W.parts.conf.skipped);
         index(P);
         // (Import › Replace all pages puts new pages in place of the old ones with their uids, and the old ones wait for
@@ -12555,10 +12759,15 @@
       const style = Object.assign({}, L.sync.style), fresh = o.mode === 'join' || o.mode === 'take';
       let sn = 0, styled = 0;
       for (const k of only ? [] : STYLE_PARTS) {
-        const lp = local.style && local.style[k], E = style[k];
-        if (!lp || (E && E.h === lp.h)) continue;
-        if (o.mode !== 'seed' && (!lp.chosen || (!E && fresh))) { style[k] = { h: lp.h }; continue; }
-        const low = !E && !lp.chosen, n = low ? 1 : !E ? Math.max(1, fin(lp.at, now)) : Math.max(fin(lp.at, now), fin(o.ctr, 0) + 1, fin(o.maxSeen, 0) + 1);
+        const lp = local.style && local.style[k], E = style[k], quiet = QUIET_STYLE.includes(k);
+        // (a quiet part chosen here that no file names: chosen before joining or switching to a folder that didn't name it,
+        // say, whose value the merge then left as it was. It's a change, as old as the choice.)
+        const unnamed = quiet && lp && lp.chosen && E && !E.v;
+        if (!lp || (E && E.h === lp.h && !unnamed)) continue;
+        // (a quiet part never chosen here gets no version, not even in an empty folder: no file names it until someone
+        // chooses it, and that choice wins everywhere)
+        if ((o.mode !== 'seed' || quiet) && (!lp.chosen || (!E && fresh))) { style[k] = { h: lp.h }; continue; }
+        const low = !E && !lp.chosen, n = low ? 1 : !E || unnamed ? Math.max(1, fin(lp.at, now)) : Math.max(fin(lp.at, now), fin(o.ctr, 0) + 1, fin(o.maxSeen, 0) + 1);
         style[k] = { h: lp.h, v: arr({ by: dev, vv: vjoin(E && E.v ? E.v[1] : {}, { [dev]: n }), t: low ? 0 : fin(lp.at, now), u: false }) };
         sn = Math.max(sn, n); styled++;
       }
@@ -12972,7 +13181,7 @@
         const oldName = LP ? LP.parts.name.val : null;
         if (!pins && (!LP || LP.gone || ['name', 'look', 'size', 'pos'].some(k => S.parts[k] && !held[k] && (!LP.parts[k] || LP.parts[k].h !== S.parts[k].main.h)))) {
           const base = LP ? clone(LP.value) || {} : {};
-          boardRev = put(`board:${b}`, 'board', Object.assign(base, { id: b, uid, name: typeof tv.name === 'string' ? tv.name : 'Page 1', background: clone(tv.look) || { color: null, pattern: 'none' },
+          boardRev = put(`board:${b}`, 'board', Object.assign(base, { id: b, uid, name: typeof tv.name === 'string' ? tv.name : MERGE_NAMES.page1, background: clone(tv.look) || { color: null, pattern: 'none' },
             scale: size.scale, shape: size.shape, layout: H.canvasFor(size.scale), pos: fin(tv.pos, 0) }));
         }
         nm.p.exists = { h: '1', v: arr(ex), rev: boardRev || (LP ? LP.rec.rev || 0 : 0) };
@@ -13407,7 +13616,7 @@
       // (formatVersion 2: it names pictures in Photos, which an older 21Board's Import can't open)
       const obj = { format: '21board', formatVersion: named.length ? 2 : 1, kind: 'full', exportedAt: new Date(fin(m.at, 0)).toISOString(), generator: m.generator || '21Board',
         viewport: main.viewport };
-      for (const k of STYLE_PARTS) obj[k] = val(k);
+      for (const k of STYLE_PARTS) { const v = val(k); if (!QUIET_STYLE.includes(k) || style[k] || (v !== null && v !== STYLE_DEF[k])) obj[k] = v; }
       obj.board = main.board;
       if (main.media) obj.media = main.media;
       obj.instances = main.instances;
@@ -13418,7 +13627,7 @@
       obj.sync = { v: v3 ? SYNC_V : 2, dev: m.dev, folder: m.folder || null, name: m.name || '', seq: m.seq || 0, write: m.write || '', at: fin(m.at, 0), merged: m.merged || {},
         gone: { pages: goneP, windows: goneW }, style, left: m.left || null, sum: '' };
       // Bookkeeping (seq, write, at, merged) and z never make a write: only the parts do.
-      const partsH = hash53(JSON.stringify([m.name || '', m.folder || null, m.left || null, goneP, goneW, canon, STYLE_PARTS.map(k => obj[k]).concat([style])]));
+      const partsH = hash53(JSON.stringify([m.name || '', m.folder || null, m.left || null, goneP, goneW, canon, STYLE_PARTS.filter(k => k in obj).map(k => obj[k]).concat([style])]));
       return { obj, partsH, pics: Array.from(new Set(named)) };
     }
     // The text a file's checksum is taken over: the file with its sum left empty (as its writer had it).
@@ -13496,21 +13705,21 @@
           let key = null, ref = null;
           if (bg && typeof bg === 'object') {
             if (!H.PHOTO_FILE_RE.test(bg.file || '') || !(bg.w > 0) || !(bg.h > 0)) key = undefined;
-            else { ref = { file: bg.file, w: +bg.w, h: +bg.h, bytes: fin(bg.bytes, 0), name: String(bg.name || 'Photo').slice(0, 80), addedAt: fin(bg.addedAt, 0) }; key = H.photoKeyOf(ref); }
+            else { ref = { file: bg.file, w: +bg.w, h: +bg.h, bytes: fin(bg.bytes, 0), name: String(bg.name || MERGE_NAMES.photo).slice(0, 80), addedAt: fin(bg.addedAt, 0) }; key = H.photoKeyOf(ref); }
           }
           const x = key === undefined ? null : V(v.photo, { h: key || '-', val: key, ref });
           if (x) pp.parts.photo = x;
         }
         if (v.photoLook) { const look = media.look ? H.look(media.look) : null, x = V(v.photoLook, { h: hj(look), val: look }); if (x) pp.parts.photoLook = x; }
         for (const i of Array.isArray(e.instances) ? e.instances : []) {
-          try { winIn(i, sc, false, pp.wins); } catch (err) { skipped.push(`window ${i && i.wid}`); }
+          try { winIn(i, sc, false, pp.wins); } catch (err) { skipped.push(LEFT_OUT.win(i && i.wid)); }
         }
         return pp;
       };
       const list = [obj].concat(Array.isArray(obj.pages) ? obj.pages.filter(e => e && !e.main) : []);
       for (const e of list) {
         if (e === obj && !obj.board) continue;
-        try { const pp = pageOf(e); if (pp && !peer.pages.has(pp.uid)) peer.pages.set(pp.uid, pp); } catch (err) { skipped.push(`page ${e && e.board && e.board.uid}`); }
+        try { const pp = pageOf(e); if (pp && !peer.pages.has(pp.uid)) peer.pages.set(pp.uid, pp); } catch (err) { skipped.push(LEFT_OUT.page(e && e.board && e.board.uid)); }
       }
       // The pins (a sync.v 3 file only): their page, at scale 1, and their tombstones.
       const pn = v3 && obj.pinned && typeof obj.pinned === 'object' ? obj.pinned : null;
@@ -13519,8 +13728,8 @@
         if (ex) {
           const pp = { uid: PIN_UID, scale: 1, exists: ex, parts: {}, wins: new Map() };
           for (const i of Array.isArray(pn.instances) ? pn.instances : []) {
-            if (i && H.noPin(i.widgetId)) { skipped.push(`pin ${i.wid}`); continue; }   // (a district app's: never a pin here)
-            try { winIn(i, 1, true, pp.wins); } catch (err) { skipped.push(`pin ${i && i.wid}`); }
+            if (i && H.noPin(i.widgetId)) { skipped.push(LEFT_OUT.pin(i.wid)); continue; }   // (a district app's: never a pin here)
+            try { winIn(i, 1, true, pp.wins); } catch (err) { skipped.push(LEFT_OUT.pin(i && i.wid)); }
           }
           peer.pages.set(PIN_UID, pp);
         } else if (pn.v) skipped.push('pins');
@@ -13533,12 +13742,12 @@
       for (const t of Array.isArray(g.pages) ? g.pages : []) {
         if (t && t.uid === PIN_UID) continue;   // (never a page)
         const x = t && H.UID_RE.test(t.uid || '') && !peer.pages.has(t.uid) ? V(t.exists, { h: '0', val: false, cover: cover(t.cover) }) : null;
-        if (x) peer.gone.pages.set(t.uid, x); else skipped.push('deleted page');
+        if (x) peer.gone.pages.set(t.uid, x); else skipped.push(LEFT_OUT.deletedPage);
       }
       for (const t of Array.isArray(g.windows) ? g.windows : []) {
         if (t && t.page === PIN_UID) continue;   // (a pin's tombstone is in the pinned block only)
         const x = t && H.UID_RE.test(t.page || '') && WID_RE.test(t.wid || '') ? V(t.exists, { h: '0', val: false, cover: cover(t.cover) }) : null;
-        if (x && !(peer.pages.get(t.page) && peer.pages.get(t.page).wins.has(t.wid))) peer.gone.wins.set(`${t.page} ${t.wid}`, { page: t.page, wid: t.wid, exists: x }); else skipped.push('deleted window');
+        if (x && !(peer.pages.get(t.page) && peer.pages.get(t.page).wins.has(t.wid))) peer.gone.wins.set(`${t.page} ${t.wid}`, { page: t.page, wid: t.wid, exists: x }); else skipped.push(LEFT_OUT.deletedWindow);
       }
       // the theme, accent and text style: a version in sync.style, with a value this release knows (a file from before
       // 2026.11.16-4 has none, and one from 2026.11.16-4 none of the text style: it says nothing about them)
@@ -13671,7 +13880,7 @@
       partH, okV, leq, vjoin, picType, sniff, refsIn, fill, slim, PAGE_PARTS, WIN_PARTS, STYLE_PARTS, WID_RE, DEV_RE, PIC_MIN, PIC_FILE_RE, PIC_EXT, LANGS, normLang,
       PIN_UID, PIN_B, PIN_N, SYNC_V, normPin, normName, mineKey, keyOf };
   })();
-  // #endregion
+  // #endregion Board Sync merge
 
   // What a Board Sync round did, told to the teacher (§8.3), and its Undo. Link (section 13b) hands each round's summary
   // and undo seed to shown(): { at, from, ops: [{ key, rev (written), prev: record | null }], swaps, skip } (swaps and skip:
@@ -16226,11 +16435,16 @@
   // At most three show. A new one makes room by taking away the oldest, keeping waiting questions (no timeout).
   // opts.minor: a note that matters least ("Updated to …", updatedNote). It never takes another's place (with three
   // showing, it isn't shown: null), and it is the first to make room. While the board is locked (section 12b), its
-  // words show without its buttons: anyone can tap the smartboard. (A question with nothing left to tap goes in time.)
+  // words show without its buttons and link: anyone can tap the smartboard. (A question with nothing left to tap goes
+  // in time.)
+  // opts.primary: the action button is filled with the accent (Update). opts.link: { label, href, onClick }, a link
+  // after the words that opens href in a new tab, takes the message away, then calls onClick. Not in kiosk mode, where
+  // a tab can't open.
   function toast(text, opts = {}) {
     const host = $('#toasts');
-    if (Lock.on() && (opts.action || opts.dismiss)) {
-      opts = Object.assign({}, opts, { action: null, dismiss: null });
+    if (KIOSK && opts.link) opts = Object.assign({}, opts, { link: null });
+    if (Lock.on() && (opts.action || opts.dismiss || opts.link)) {
+      opts = Object.assign({}, opts, { action: null, dismiss: null, link: null });
       if (opts.timeout === 0) opts.timeout = PAGE_UNDO_MS;
     }
     if (opts.minor && host.children.length >= 3) return null;
@@ -16241,18 +16455,40 @@
     if (opts.noTranslate) t.setAttribute('translate', 'no');   // (it names a page, a device or a folder: no browser translation)
     t.innerHTML = `<span>${esc(text)}</span>`;
     const remove = () => { t.classList.add('out'); setTimeout(() => t.remove(), 260); };
+    // A message with a link keeps the link and its buttons in one row (.toast-acts), which goes under the words where
+    // it doesn't fit beside them.
+    let row = t;
+    if (opts.link) {
+      row = document.createElement('div');
+      row.className = 'toast-acts';
+      t.classList.add('linked');
+      t.appendChild(row);
+      const a = document.createElement('a'), { label, href, onClick } = opts.link;
+      a.textContent = label; a.href = href; a.target = '_blank'; a.rel = 'noopener';
+      // A middle click opens it too. A second tap opens nothing more. (A first one works as the message fades, as its
+      // buttons do.)
+      let used = false;
+      const go = e => {
+        if (e.type === 'auxclick' && e.button !== 1) return;
+        if (used) { e.preventDefault(); return; }
+        used = true; remove(); if (onClick) onClick();
+      };
+      a.addEventListener('click', go); a.addEventListener('auxclick', go);
+      row.appendChild(a);
+    }
     if (opts.action) {
       const b = document.createElement('button');
       b.textContent = opts.action;
+      if (opts.primary) b.className = 'primary';
       b.addEventListener('click', () => { remove(); opts.onAction && opts.onAction(); });
-      t.appendChild(b);
+      row.appendChild(b);
     }
     if (opts.dismiss) {   // a second, quieter button ("Not now")
       const b = document.createElement('button');
       b.textContent = opts.dismiss;
       b.className = 'quiet';
       b.addEventListener('click', () => { remove(); opts.onDismiss && opts.onDismiss(); });
-      t.appendChild(b);
+      row.appendChild(b);
     }
     t.remove2 = remove;
     // An Undo acts on the page shown: it goes when another page is shown (Pages.leave). (opts.pages: it undoes a
@@ -16265,12 +16501,13 @@
     return t;
   }
 
-  // The board has just been locked (applyLock): the messages showing lose their buttons. One left with nothing to tap
-  // goes in time. (A merge's goes with its Undo time: MergeUI.merge.)
+  // The board has just been locked (applyLock): the messages showing lose their buttons and links. One left with
+  // nothing to tap goes in time. (A merge's goes with its Undo time: MergeUI.merge.)
   function toastsLocked() {
     for (const t of $$('#toasts .toast')) {
-      const had = $$('button', t);
+      const had = $$('button, a', t);
       for (const b of had) b.remove();
+      for (const r of $$('.toast-acts', t)) r.remove();   // (the row the link and its buttons were in)
       if (had.length && t.sticky && t !== MergeUI.t) setTimeout(() => t.remove2(), PAGE_UNDO_MS);
     }
   }
@@ -16416,27 +16653,93 @@
   // =====================================================================
   // Versions. sw.js keeps one complete copy of 21Board for offline use and answers this tab from it; a new
   // version arrives as a whole new copy, which waits. This side of it:
-  //   - offers "Update" when a new copy is waiting ("Later" leaves it: it takes over by itself the next time
-  //     21Board starts);
+  //   - a copy that downloads while the board is open waits quietly: no message and no dot, only "Update now" in
+  //     Settings. It installs itself when 21Board next starts in its only tab (launchUpdate), or when the board is
+  //     seen again after an hour out of sight with nothing going on (back). Never in the middle of a lesson;
+  //   - an urgent copy installs itself sooner, with no message first (quiet). A copy is urgent when its URGENT_BELOW,
+  //     which tools/release.js --urgent writes, is newer than this release. It waits until the board in sight has gone
+  //     10 minutes with no touch, click, key, or wheel, with nothing in the way. Full screen doesn't hold it. A window
+  //     whose page the board can't hear does (unheard);
+  //   - a tab open 3 days or more, with a copy waiting, says so as before (nudge), once the board is in sight: "A new
+  //     version of 21Board is ready." with "What's new?", "Update", and "Later". Once per tab. "Later" leaves the dot
+  //     and "Update now".
+  //     "What's new?" opens the What's New page in a new tab and updates in the same tap;
   //   - starts again when a new copy takes over: "Update" was tapped, in this tab or in another one (a tab
-  //     whose board isn't saved is left alone, with "Update" still on offer: nothing is lost unasked);
+  //     whose board isn't saved is left alone, with "Update" on offer at once: nothing is lost unasked);
   //   - says "Updated to …" once, the first time a new version opens (updatedNote);
   //   - a tab that was opened before there was a copy (the first visit) is handed to the copy only when both
   //     are the same build: until then it keeps using the network. (Handing over takes every such tab at
   //     once. One that runs another build offers "Update" there and then; until it is tapped, a widget it
   //     opens comes from the copy, as it came from the server before.)
+  // The timings. Tests change UPDATE_WAITS through window.__board21.updateWaits: away, old, idle, and tick.
+  const UPDATE_AWAY_MS = 60 * 60 * 1000;            // out of sight this long, or asleep: a waiting copy installs itself (back)
+  const UPDATE_OLD_MS = 3 * 24 * 60 * 60 * 1000;    // a tab open this long says a copy is waiting (nudge)
+  const UPDATE_IDLE_MS = 10 * 60 * 1000;            // untouched this long: an urgent copy installs itself (quiet)
+  const UPDATE_LOOK_MS = 1500;                      // at most this long, at start, to see whether a copy waits (launchUpdate)
+  const UPDATE_SWITCH_MS = 4000;                    // and to see it take over, before the board starts as it is
+  const UPDATE_TICK_MS = 60 * 1000;                 // how often the clock is checked for a jump (the device slept), and for a quiet moment
+  const UPDATE_WAITS = { away: UPDATE_AWAY_MS, old: UPDATE_OLD_MS, idle: UPDATE_IDLE_MS, tick: UPDATE_TICK_MS };
+  // The last touch, click, key, or wheel: on the board, in a widget's window (its 'activate' and 'key'), or the board
+  // seen again.
+  let touchedAt = Date.now();
+  const touched = () => { touchedAt = Date.now(); };
+  // Is release a older than release b? Each is a date and a counter, such as 2026.12.11-16, compared as numbers. Any
+  // other name, such as a test build's, or '', is never older.
+  const releaseParts = v => { const m = /^(\d{4})\.(\d{1,2})\.(\d{1,2})-(\d+)$/.exec(typeof v === 'string' ? v : ''); return m ? m.slice(1).map(Number) : null; };
+  function olderRelease(a, b) {
+    const x = releaseParts(a), y = releaseParts(b);
+    if (!x || !y) return false;
+    for (let i = 0; i < 4; i++) if (x[i] !== y[i]) return x[i] < y[i];
+    return false;
+  }
+  // The 21Board tabs open, from the Web Locks: each board tab holds 21board-tab for its life (see boot), and each app's
+  // window one of its own (sdk/app.js: claim), held or waiting. An app restarts when a new copy takes over, as a board
+  // tab does, so it counts. null: the browser can't say.
+  async function boardTabs() {
+    try { const q = await navigator.locks.query(); return q.held.concat(q.pending).filter(l => l.name === '21board-tab' || /^21Board app /.test(l.name || '')).length; } catch (e) { return null; }
+  }
+
   function registerSW() {
     const sws = navigator.serviceWorker;
     if (!sws || !/^https?:$/.test(location.protocol)) { S.sw.state = 'unsupported'; return; }
     const status = () => { if (Settings.isOpen) Settings.refreshStatus(); };
-    // update: the copy that is waiting, or true when starting again is all it takes.
-    const offer = update => {
-      const first = !S.sw.updateReady;
-      S.sw.updateReady = update;
+    // A copy is waiting. update: that copy, or true when starting again is all it takes. now: say so at once, with the
+    // message and the dots (for a tab that is wrong until it starts again). Otherwise it waits quietly, with only
+    // "Update now" in Settings, unless this tab is open 3 days or more. Once said, it isn't said again in this tab.
+    // The message waits until the board is in sight, so that its 20 seconds aren't spent out of sight: owed, one to
+    // say at once, is said when the board is seen again.
+    const old = () => Date.now() - performance.timeOrigin >= UPDATE_WAITS.old;
+    let owed = false;
+    const due = () => owed || old();
+    const nudge = () => {
+      if (!S.sw.updateReady || !S.sw.quiet || document.visibilityState !== 'visible') return;
+      owed = false;
+      S.sw.quiet = false;
       Picker.renderControls();
       status();
-      if (first) toast(ui('update.ready'), { action: ui('update.start'), onAction: askUpdate, dismiss: ui('update.later'), timeout: 20000 });
+      toast(ui('update.ready'), { link: { label: ui('update.whatsNew'), href: WHATS_NEW_URL, onClick: askUpdate },
+        action: ui('update.start'), onAction: askUpdate, primary: true, dismiss: ui('update.later'), timeout: 20000 });
     };
+    const offer = (update, now) => {
+      const said = !!S.sw.updateReady && !S.sw.quiet;
+      if (update !== S.sw.updateReady) {
+        urgent = false;
+        if (update !== true) urgentFor(update).then(u => { if (S.sw.updateReady === update) urgent = u; });
+      }
+      S.sw.updateReady = update;
+      if (!said) S.sw.quiet = true;
+      if (!said && now) owed = true;
+      Picker.renderControls(); status();
+      if (!said && due()) nudge();
+    };
+    // Is the copy waiting urgent? Its URGENT_BELOW (tools/release.js --urgent) is a release newer than this one. (A copy
+    // from before urgent copies has none.)
+    let urgent = false;
+    const urgentFor = sw => new Promise(resolve => {
+      const ch = new MessageChannel(), t = setTimeout(() => resolve(false), 3000);
+      ch.port1.onmessage = e => { clearTimeout(t); resolve(!!e.data && olderRelease(BOARD_VERSION, e.data.urgent)); };
+      try { sw.postMessage({ type: 'GET_VERSION' }, [ch.port2]); } catch (e) { clearTimeout(t); resolve(false); }
+    });
     // A copy's {version, build, copy}. (null: it didn't answer. No build: a copy saved by a version from before
     // builds.) copy false: its files aren't all saved any more. It saves them again and then answers once more;
     // until that says it worked, Settings doesn't say "Ready to work offline".
@@ -16456,19 +16759,19 @@
       const v = await ask(sws.controller);
       if (v) { S.sw.version = v.version; S.sw.build = v.build || null; }
       status();
-      if (v && v.build && !same(v)) offer(S.sw.updateReady || true);
+      if (v && v.build && !same(v)) offer(S.sw.updateReady || true, true);   // (said at once: this tab is wrong until it starts again)
     };
     // A copy that is in use, while this tab still runs on the network. newest: it has only just been saved.
     const meet = async (sw, newest) => {
       const v = await ask(sw);
       if (sws.controller || !v) return;
       if (same(v)) sw.postMessage({ type: 'CLAIM' });
-      else if (newest) offer(S.sw.updateReady || true);
+      else if (newest) offer(S.sw.updateReady || true, true);   // (said at once: its widgets now come from the new copy)
     };
     let had = !!sws.controller;
     sws.addEventListener('controllerchange', () => {
       if (!had) { had = true; controlled(); }
-      else if (SaveNote.state() && !updating) offer(true);   // (Update was tapped in another tab)
+      else if (SaveNote.state() && !updating) offer(true, true);   // (Update was tapped in another tab: said at once, as this board isn't saved)
       else restart();
     });
     let reg = null;
@@ -16477,13 +16780,13 @@
       const watch = sw => {
         if (!sw) return;
         sw.addEventListener('statechange', () => {
-          if (sw.state === 'installed' && sws.controller) offer(sw);
+          if (sw.state === 'installed' && sws.controller) offer(sw);   // (downloaded while the board is open: quietly)
           if (sw.state === 'activated' && !sws.controller) meet(sw, true);
           // It couldn't be saved (a file didn't download, or wasn't this version's). The browser tries again later.
           if (sw.state === 'redundant' && !reg.active && !reg.installing && !reg.waiting) { S.sw.state = 'error'; status(); }
         });
       };
-      if (reg.waiting && sws.controller) offer(reg.waiting);
+      if (reg.waiting && sws.controller) offer(reg.waiting);   // (left waiting at start, as another tab is open: quietly)
       [reg.installing, reg.waiting, reg.active].forEach(watch);
       reg.addEventListener('updatefound', () => watch(reg.installing));
       if (sws.controller) controlled();
@@ -16494,8 +16797,129 @@
       status();
     });
     start();
-    // Boards stay open all day: look for a new version every hour (and if no copy could be saved, try again).
-    setInterval(() => { if (reg && (reg.active || reg.waiting || reg.installing)) reg.update().catch(() => {}); else start(); }, 60 * 60 * 1000);
+    // Boards stay open all day: look for a new version every hour (and if no copy could be saved, try again). A tab
+    // open 3 days or more says one is waiting.
+    setInterval(() => {
+      if (old()) nudge();
+      if (reg && (reg.active || reg.waiting || reg.installing)) reg.update().catch(() => {}); else start();
+    }, 60 * 60 * 1000);
+
+    // Back after an hour away: out of sight that long (hidden, or the device asleep with the board showing, which the
+    // clock's jump between two checks tells), then seen again. A waiting copy installs itself then, with no question,
+    // unless that would get in the way (inTheWay): then it waits for the next hour away or the next start. Seen
+    // again sooner, a tab open 3 days or more says a copy is waiting, and so does one owed the message.
+    let hiddenAt = document.visibilityState === 'visible' ? 0 : Date.now(), tick = Date.now();
+    const back = async () => {
+      if (!S.sw.updateReady || updating || restarting) return;
+      if (await inTheWay(urgent)) { if (due()) nudge(); return; }
+      if (S.sw.updateReady && !updating) applyUpdate();
+    };
+    // An urgent copy installs itself at the first quiet moment, checked on each beat: the board in sight, untouched for
+    // UPDATE_WAITS.idle, and nothing in the way. Full screen ends, as it does when Update is tapped.
+    const untouched = () => Date.now() - touchedAt >= UPDATE_WAITS.idle;
+    const quiet = async () => {
+      if (!urgent || !S.sw.updateReady || updating || restarting || document.visibilityState !== 'visible' || !untouched()) return;
+      if (await inTheWay(true)) return;
+      if (urgent && S.sw.updateReady && !updating && untouched()) applyUpdate();
+    };
+    for (const t of ['pointerdown', 'keydown', 'wheel']) document.addEventListener(t, touched, { capture: true, passive: true });
+    document.addEventListener('visibilitychange', () => {
+      tick = Date.now();
+      if (document.visibilityState !== 'visible') { if (!hiddenAt) hiddenAt = Date.now(); return; }
+      touched();
+      const away = !!hiddenAt && Date.now() - hiddenAt >= UPDATE_WAITS.away;
+      hiddenAt = 0;
+      if (away) back(); else if (due()) nudge();
+    });
+    const beat = () => {
+      const now = Date.now(), slept = document.visibilityState === 'visible' && now - tick - UPDATE_WAITS.tick >= UPDATE_WAITS.away;
+      tick = now;
+      if (slept) back(); else quiet();
+      setTimeout(beat, UPDATE_WAITS.tick);
+    };
+    setTimeout(beat, UPDATE_WAITS.tick);
+    // A finger or mouse down on the board. (One left behind, as its lifting went to a widget's frame, counts for a minute.)
+    const downs = new Map();
+    document.addEventListener('pointerdown', e => downs.set(e.pointerId, Date.now()), true);
+    for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, e => downs.delete(e.pointerId), true);
+    const pressed = () => { for (const [id, at] of downs) if (Date.now() - at > 60000) downs.delete(id); return downs.size > 0; };
+    // Would starting again now get in the way? The board isn't saved; a gesture, a dialog, Settings, the Widget Picker,
+    // or a menu is open; the board is in full screen (starting again would leave it, and only a tap brings it back, with
+    // the clock in the corner on Auto), unless the copy is urgent; a Timer, Task Timer, or Stopwatch runs on any page; a
+    // Player shows a video or a deck on any page, playing or paused (YouTube's, Vimeo's, a Drive video, or Google
+    // Slides: music may be playing from one, even out of sight); a Player shows a file from this device (a video, or a
+    // PDF over 10 MB, kept in this tab only: see the Player's opened); another 21Board tab or app is open. An urgent copy
+    // also waits for a window whose page the board can't hear (unheard). (sdk/app.js inTheWay asks the same of an app's
+    // widget: keep the two in step.)
+    const inTheWay = async urgent => {
+      if (SaveNote.state() || Writer.failing) return true;
+      if (!urgent && (document.fullscreenElement || document.webkitFullscreenElement)) return true;
+      if (Inter.active || pressed() || dialogResolve || $('#modal.open') || Settings.isOpen || Picker.side || Menu.win || Pages.open || EmojiSheet.win ||
+        HistorySheet.isOpen || LockNotice.open || SetupUI.on || Welcome.on) return true;
+      if (Timers.list().some(e => e.endsAt !== null)) return true;
+      if (anyWin('stopwatch', d => typeof d.startedAt === 'number')) return true;
+      // (A video's or deck's id, from a site that plays one, read as the Player's readEntry reads saved content: no source
+      // is YouTube's. A Google file is 'drive' with a kind, and a Form is 'forms'.)
+      if (anyWin('youtube-player', d => typeof d.videoId === 'string' && !!d.videoId &&
+        (d.source === undefined || d.source === 'youtube' || d.source === 'vimeo' || d.source === 'slides' || (d.source === 'drive' && d.kind === undefined)))) return true;
+      const files = window.__b21PlayerFiles;
+      if (files && files.size && anyWin('youtube-player', d => (!!d.file && files.has(d.file.name + '\n' + d.file.size)) || (!!d.pdf && !d.pdf.src && files.has(d.pdf.name + '\n' + d.pdf.bytes)))) return true;
+      if (urgent && unheard()) return true;
+      return (await boardTabs()) !== 1;
+    };
+    // Does a window on the page shown hold a page the board can't hear a tap or key in? Someone may be using it: a
+    // district app (21Sketch, 21DocCam), or Google's page in a Player (a Doc, Sheet, Drawing, or Form). A window on
+    // another page isn't open in this tab.
+    const unheard = () => {
+      for (const [ik, w] of S.wins) {
+        if (w.widget.external) return true;
+        const d = w.widget.id === 'youtube-player' ? winData(ik) : null;
+        if (d && typeof d === 'object' && typeof d.videoId === 'string' && !!d.videoId && (d.source === 'drive' || d.source === 'forms')) return true;
+      }
+      return false;
+    };
+    // Is test(content) true for an open window of this widget, on the page shown or on another one?
+    const anyWin = (id, test) => {
+      const is = d => !!d && typeof d === 'object' && test(d);
+      for (const [ik, w] of S.wins) if (w.widget.id === id && is(winData(ik))) return true;
+      const gone = Pages.gone();
+      for (const [key, r] of Pages.held) {
+        const k = Keys.parse(key), v = r.value;
+        if (k.kind !== 'inst' || k.widgetId !== id || !v || !v.open || gone.has(k.board)) continue;
+        const pin = v.pin ? Pins.byWid(v.pin) : null;
+        if (is(pin ? pin.data : (Pages.held.get(Keys.data(k.board, k.ikey)) || {}).value)) return true;
+      }
+      return false;
+    };
+  }
+
+  // A copy that waits takes over as 21Board starts, before the board is opened, when this is the only 21Board tab:
+  // the cover says "Updating 21Board…" after 1.5 seconds, the copy takes over, and the tab starts again on it. It looks
+  // for at most UPDATE_LOOK_MS, and not at all when no copy waits. Not with another tab or app open, which would be left
+  // on the old version or start again, nor where the browser can't tell (no Web Locks). Once per tab for each copy (sessionStorage): one that
+  // doesn't take over within UPDATE_SWITCH_MS is left, and the board starts as it is. true: starting again.
+  async function launchUpdate() {
+    const sws = navigator.serviceWorker;
+    if (!sws || !sws.controller || !navigator.locks || !/^https?:$/.test(location.protocol)) return false;
+    const until = Date.now() + UPDATE_LOOK_MS, soon = p => Promise.race([p, sleep(Math.max(0, until - Date.now())).then(() => null)]);
+    try {
+      const reg = await soon(sws.getRegistration()), sw = reg && reg.waiting;
+      if (!sw) return false;
+      // (A tab reloaded may still see its own lock from before for a moment: look once more.)
+      let tabs = await soon(boardTabs());
+      if (tabs) { await sleep(250); tabs = await soon(boardTabs()); }
+      if (tabs !== 0) return false;
+      const v = await soon(new Promise(res => { const ch = new MessageChannel(); ch.port1.onmessage = e => res(e.data || null); sw.postMessage({ type: 'GET_VERSION' }, [ch.port2]); }));
+      if (!v || !v.build || v.copy === false) return false;
+      if (sessionStorage.getItem('21board-launch') === v.build) return false;   // tried already: start as it is
+      sessionStorage.setItem('21board-launch', v.build);
+      Startup.say(ui.boot('startup.updating', 'Updating 21Board…'));
+      const taken = new Promise(res => sws.addEventListener('controllerchange', () => res(true), { once: true }));
+      sw.postMessage({ type: 'SKIP_WAITING' });
+      if (await Promise.race([taken, sleep(UPDATE_SWITCH_MS).then(() => false)])) { restart(); return true; }
+    } catch (e) { /* start as it is */ }
+    Startup.say(null);
+    return false;
   }
 
   // Starts this tab again, on the version that is in charge by then. What is waiting to be saved goes first.
@@ -16544,6 +16968,7 @@
   //     more. (Two tabs that start at the very same moment may both say it. That is fine.)
   //   - A tab that starts hidden, restored in the background, waits until it is seen.
   //   - It never takes another message's place (toast's minor). With three showing, it waits for the next start.
+  //   - "What's new?" beside it opens the What's New page in a new tab. It stays 10 seconds, time to tap that.
   //   - Not in test mode (the dev window's board shares this site's storage), where the board isn't saved
   //     (Store.failed), or where storage throws.
   function updatedNote(ranBefore) {
@@ -16556,7 +16981,7 @@
     const record = () => { try { localStorage.setItem(KEY, JSON.stringify({ version: BOARD_VERSION, build: BOARD_BUILD })); } catch (e) { /* it may be said again */ } };
     if (!(last && last.build) && !ranBefore) { record(); return; }   // a new device
     if (document.visibilityState !== 'visible') { document.addEventListener('visibilitychange', () => updatedNote(ranBefore), { once: true }); return; }
-    if (toast(ui('update.done', { version: BOARD_VERSION }), { minor: true })) record();
+    if (toast(ui('update.done', { version: BOARD_VERSION }), { minor: true, timeout: 10000, link: { label: ui('update.whatsNew'), href: WHATS_NEW_URL } })) record();
   }
 
   /*
@@ -16794,12 +17219,13 @@
     },
     log(dir, w, m) {
       let json = '';
-      try { json = JSON.stringify(m); } catch (e) { json = '(not JSON)'; }
-      const t = m && m.type;
-      const sum = t === 'menu' && dir === 'in' ? `${(m.items || []).length} items` : t === 'menu' ? JSON.stringify(m.id)
+      try { json = JSON.stringify(m); } catch (e) { json = ui('dev.log.notJson'); }
+      const t = m && m.type, size = t === 'window' ? `${m.info && m.info.width}×${m.info && m.info.height}` : '';
+      const sum = t === 'menu' && dir === 'in' ? ui('dev.log.items', { n: (m.items || []).length }) : t === 'menu' ? JSON.stringify(m.id)
         : t === 'window' && dir === 'in' ? `${m.op}(${(m.args || []).map(a => JSON.stringify(a)).join(', ')})`
-        : t === 'window' ? `${m.info && m.info.width}×${m.info && m.info.height}${m.info && m.info.maximized ? ' maximized' : ''}`
-        : (t === 'save' || t === 'saveConfig' || t === 'data' || t === 'config') ? `${json.length} bytes` : t === 'ack' ? (m.ok ? 'ok' : 'failed: ' + m.error) : '';
+        : t === 'window' ? (m.info && m.info.maximized ? ui('dev.log.maximized', { size }) : size)
+        : (t === 'save' || t === 'saveConfig' || t === 'data' || t === 'config') ? ui('dev.log.bytes', { n: json.length, count: json.length.toLocaleString('en-US') })
+        : t === 'ack' ? (m.ok ? ui('dev.log.ok') : ui('dev.log.failed', { error: m.error })) : '';
       this.post('log', { dir, ikey: w.ikey, mtype: String(t), summary: sum, json: json.length > 3000 ? json.slice(0, 3000) + '…' : json });
       if (/^(save|saveConfig|hello|data|config)$/.test(t)) this.stateSoon();
     },
@@ -16942,7 +17368,8 @@
     },
     // What a window's widget didn't take (the SDK passes it on): as on the board. A picture dropped opens beside that
     // window; a .21board file dropped imports. A link pasted there (text: the SDK passes one only) may be a video's. (A
-    // paste is for the window selected: a tap on a title bar leaves the keyboard where it was.)
+    // paste is for the window selected: a tap on a title bar leaves the keyboard where it was. Other text pasted on the
+    // board goes to that window: init.)
     fromWin(w, files, reason, text) {
       const f = files[0];
       if (reason === 'drop' && f && typeof f.text === 'function' && /\.21board$|\.json$/i.test(f.name || '')) importFile(f);
@@ -16979,8 +17406,12 @@
       document.addEventListener('paste', e => {
         const t = e.target;
         if (e.defaultPrevented || $('#modal.open') || SetupUI.on || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return;
-        const dt = e.clipboardData;
-        if (this.open(dt && dt.files, 'paste', null, S.focused && S.wins.get(S.focused)) || (dt && this.openLink(dt.getData('text/plain'), 'paste', null, S.focused && S.wins.get(S.focused)))) e.preventDefault();
+        const dt = e.clipboardData, into = S.focused && S.wins.get(S.focused);
+        if (this.open(dt && dt.files, 'paste', null, into) || (dt && this.openLink(dt.getData('text/plain'), 'paste', null, into))) { e.preventDefault(); return; }
+        // Other text, with a window selected: that window's, as if pasted into it (the SDK's 'paste'). To Do makes an item of
+        // each line.
+        const text = dt && !(dt.files && dt.files.length) ? dt.getData('text/plain') : '';
+        if (text && text.trim() && into && into.connected && !into.widget.sealed) { into.post('paste', { text }); e.preventDefault(); }
       });
     }
   };
@@ -17216,7 +17647,10 @@
         const keys = await new Promise((resolve, reject) => {
           const t = db.transaction(DB_STORE, 'readwrite'), s = t.objectStore(DB_STORE), out = [];
           t.oncomplete = () => resolve(out);
+          // #region Not words: an error no one sees
+          // The catch at the end of tidy only logs it.
           t.onabort = () => reject(t.error || new Error('Transaction aborted'));
+          // #endregion
           const range = p => IDBKeyRange.bound(p, p + '￿');
           const qi = s.getAll(range('inst:')), qp = s.getAll(range('pin:')), ql = s.get('link:pinned'), qs = s.get('settings');
           let left = 4;
@@ -17356,6 +17790,7 @@
     applyWords(document);   // (index.html's words first, before anything draws over them)
     applyFont();   // (section 12b: before the Widget Picker, Settings, and the clock in the corner first draw)
     Picker.init();
+    EmptyHint.init();
     Pages.initMenu();
     Menu.init();
     Settings.init();
@@ -17390,15 +17825,20 @@
       if (Settings.isOpen && !cols && !t.closest('#settings') && !t.closest('#modal') && !t.closest('#sync-setup') && !t.closest('#live-card') && !t.closest('.picker-btn') && !t.closest('#panel')) Settings.close();
       if (HistorySheet.isOpen && !cols && !t.closest('#history, #history-detail') && !t.closest('#modal') && !t.closest('#sync-setup') && !t.closest('#toasts') && !t.closest('.picker-btn') && !t.closest('#panel') && !t.closest('#empty-hint')) HistorySheet.close();
     }, true);
-    // Focus moving into a widget iframe (a tap inside it) also closes popups. For a district app it's all the board
-    // learns of a tap inside (one on its buttons, not on 21Sketch's drawing surface), so its window comes forward.
-    // (The iframe itself gets no 'focus' event.)
+    // Focus moving into a widget iframe closes popups. Tab into one brings its window forward. So does a tap inside a
+    // district app, since the board learns of it no other way. A tap on 21Sketch's drawing surface doesn't reach the
+    // board this way. The keyboard given back to a frame after a dialog leaves the windows as they are. Tab out of a
+    // frame lands on a window's name, which brings that window forward. The iframe itself gets no 'focus' event.
+    let tabbed = false;
+    document.addEventListener('keydown', e => { tabbed = e.key === 'Tab'; }, true);
+    document.addEventListener('pointerdown', () => { tabbed = false; }, true);
     window.addEventListener('blur', () => setTimeout(() => {
-      const f = document.activeElement;
+      const f = document.activeElement, byTab = tabbed;
+      tabbed = false;
       if (!f || f.tagName !== 'IFRAME') return;
       Picker.close(); Menu.close();
       const w = S.wins.get((f.closest('.win') || { dataset: {} }).dataset.ikey);
-      if (w && w.widget.external) focusWin(w.ikey);
+      if (w && (w.widget.external || byTab)) focusWin(w.ikey);
     }, 0));
 
     document.addEventListener('keydown', e => {
@@ -17438,7 +17878,10 @@
     // nothing, as for a paste.
     const dropped = (e, type) => !!e.dataTransfer && Array.from(e.dataTransfer.types || []).includes(type);
     const field = t => !!t && (t.isContentEditable || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && /^(text|search|url|email|tel|password)$/.test(t.type)));
+    // #region Not words: a drag's data type
+    // Files is the type a browser gives a drag of files.
     window.addEventListener('dragover', e => { if (dropped(e, 'Files') || (dropped(e, 'text/uri-list') && !field(e.target))) e.preventDefault(); });
+    // #endregion
     window.addEventListener('drop', e => {
       const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0], at = () => toLayout({ left: e.clientX, top: e.clientY, width: 0, height: 0 });
       // Board Sync's set-up open: nothing opens, as while a dialog is open. (Still taken: the browser would open it.)
@@ -17464,6 +17907,7 @@
     document.addEventListener('fullscreenchange', onFs);
     document.addEventListener('webkitfullscreenchange', onFs);
     mqDark.addEventListener && mqDark.addEventListener('change', () => applySettings());
+    mqMotion.addEventListener && mqMotion.addEventListener('change', () => { applySettings(); if (Settings.isOpen) Settings.refresh(); });   // (Reduce motion's row)
 
     // Catch up on anything another tab changed while this one was hidden or frozen.
     const resync = () => { if (!Store.loaded) return; if (Inter.active) Inter.deferredReload = true; else reloadAll(); };
@@ -17476,8 +17920,13 @@
   // can't be opened or read, or start-up throws, the cover says so: never an empty board that looks ready.
   // It is made here, not in index.html, so it also shows when the page and this script are different versions.
   const Startup = {
-    el: null, ready: false, failed: null, says: null,   // (what the cover says after 1.5 s: mixedStart’s words, else startup.opening, read when shown)
+    el: null, ready: false, failed: null, says: null,   // (what the cover says after 1.5 s: mixedStart’s or launchUpdate’s words, else startup.opening, read when shown)
     cover() {
+      // A dark board starts dark, as it was last on this device, until its settings are read (applySettings). The
+      // start can take a second or two when a new version takes over first (launchUpdate).
+      if (!LAB) try { if (localStorage.getItem('21board-dark')) document.body.classList.add('dark'); } catch (e) { /* ignore */ }
+      // Calm from the start while the device asks for less motion: the card that says the board couldn't open shows at once.
+      document.body.classList.toggle('less-motion', deviceMotion());
       const el = this.el = document.createElement('div');
       el.id = 'startup';
       el.style.cssText = 'position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;padding:16px;color:var(--muted,#6b7280);font-size:18px';
@@ -17485,6 +17934,8 @@
       setTimeout(() => { if (this.el === el && !this.failed) el.textContent = this.says || ui.boot('startup.opening', 'Opening your board…'); }, 1500);
     },
     done() { if (this.el) this.el.remove(); this.el = null; this.failed = null; this.ready = true; },
+    // What the cover says from 1.5 s (null: startup.opening), at once if it says something already.
+    say(t) { this.says = t; if (this.el && !this.failed && this.el.textContent) this.el.textContent = t || ui.boot('startup.opening', 'Opening your board…'); },
     // opts.storage: the board couldn't be opened or read. The teacher can try again (a reload), or carry on
     // with an empty board that isn't saved: the promise resolves only then. Otherwise: Try again only.
     fail(err, opts = {}) {
@@ -17493,16 +17944,18 @@
       Store.loaded = false;   // nothing is saved from here on
       if (!this.el) this.cover();
       const el = this.el;
-      const why = String((err && [err.name, err.message].filter(Boolean).join(': ')) || err || 'Unknown').slice(0, 200);
+      const why = String((err && [err.name, err.message].filter(Boolean).join(': ')) || err || ui.boot('error.unknown', 'Unknown')).slice(0, 200);
       el.style.background = 'rgba(0, 0, 0, .45)';
       el.setAttribute('role', 'alertdialog');
-      // (ui.boot: this card shows even when board-words.js didn’t load, in English then. Details for IT stays English.)
+      // (ui.boot: this card shows even when board-words.js didn’t load, in English then.)
       el.setAttribute('aria-label', ui.boot('startup.openFailed', '21Board couldn’t open your board'));
       el.innerHTML = `<div class="modal-card"><h3>${esc(opts.storage ? ui.boot('startup.openFailed', '21Board couldn’t open your board') : ui.boot('startup.startFailed', '21Board couldn’t start'))}</h3>
         <p>${esc(ui.boot('startup.failedText', 'Nothing was changed. Your board is still saved on this device. Try again. If this keeps happening, restart the device or tell your school’s IT.'))}</p>
         <div class="modal-actions"><button class="btn primary" data-go="retry">${esc(ui.boot('common.tryAgain', 'Try again'))}</button>
           ${opts.storage ? `<button class="btn choice" data-go="on">${esc(ui.boot('startup.noSave', 'Use 21Board without saving'))}<small>${esc(ui.boot('startup.noSaveHint', 'An empty board for now. Your saved board isn’t touched.'))}</small></button>` : ''}</div>
-        <p style="font-size:12px;margin:14px 0 0;overflow-wrap:anywhere">Details for IT: ${esc(why)} · 21Board ${esc(RELEASE)}${pageBuild() === BOARD_BUILD ? '' : esc(` on a page from ${pageBuild() || 'an earlier version'}`)}</p></div>`;
+        <p style="font-size:12px;margin:14px 0 0;overflow-wrap:anywhere">${esc(pageBuild() === BOARD_BUILD ? ui.boot('startup.details', 'Details for IT: {why} · 21Board {release}', { why, release: RELEASE })
+          : pageBuild() ? ui.boot('startup.detailsPage', 'Details for IT: {why} · 21Board {release} on a page from {build}', { why, release: RELEASE, build: pageBuild() })
+          : ui.boot('startup.detailsOldPage', 'Details for IT: {why} · 21Board {release} on a page from an earlier version', { why, release: RELEASE }))}</p></div>`;
       $('[data-go="retry"]', el).focus();
       return (this.failed = new Promise(resolve => {
         el.onclick = e => {
@@ -17583,6 +18036,7 @@
     try { openMaximized(); } catch (e) { /* an installed app's window (section 15): the board starts anyway */ }
     if (!LAB && !KIOSK) Install.init(); // before anything async: Chrome can fire beforeinstallprompt early
     document.body.classList.toggle('kiosk', KIOSK);
+    if (!LAB && await launchUpdate()) return;   // (a new version waiting, and no other tab: it takes over first)
     initUI();
     Mic.init();
     SaveNote.init();
@@ -17647,7 +18101,7 @@
     buildExport, applyImport: (obj, mode) => applyImport(parseBoardFile(JSON.stringify(obj)), mode), reloadAll, rebuildAll,
     catalog: () => Array.from(catalog.values()), link: Link, live: Live, history: BoardHistory, historySheet: HistorySheet, historyPlan, pages: Pages, updateBoard,
     merge: Merge, mergeUI: MergeUI, applyMerged, placeCopy, zTop, raced: Raced, writer: Writer, accentNow, lock: Lock,
-    lockNotice: LockNotice, lockNoticeMs: LOCK_NOTICE_MS, lockNoticeWaitMs: LOCK_NOTICE_WAIT_MS, welcome: Welcome, chan: Chan, channelDir: ChannelDir,
+    lockNotice: LockNotice, lockNoticeMs: LOCK_NOTICE_MS, lockNoticeWaitMs: LOCK_NOTICE_WAIT_MS, welcome: Welcome, chan: Chan, channelDir: ChannelDir, updateWaits: UPDATE_WAITS,
     // A window in the pseudo language (tests, Developer mode or the dev window only): never saved, kept while the window
     // is open. And the language a window shows.
     pseudo: (ikey, on) => { const w = S.wins.get(ikey); if (!w || !(S.settings.devMode || LAB)) return; w.pseudo = !!on; Lang.apply(w); },

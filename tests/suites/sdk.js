@@ -4,7 +4,7 @@ module.exports = T => {
   const {
     http, fs, path, ROOT, OUT, ok, freeBoard, openSettings, lockBoard, unlockBoard, fillNote, DEV_WIDGET, AWAY,
     DRIVE_PICK, readFolder, eventually, readHistory, release, stamped, STAMPED, boardUp, stubVideos, picOpen,
-    picFile, drawPic, wordsOf, oneFile, setLanguage, deploy, updateCheck, addWin, frameNamed, BASE
+    picFile, drawPic, wordsOf, oneFile, setLanguage, deploy, updateCheck, UPDATE_WAITS, addWin, frameNamed, BASE
   } = T;
   return [
   ['SDK, developer mode, standalone', async (browser) => {
@@ -738,6 +738,14 @@ module.exports = T => {
     }
     ok(!tiny.size, `every control is at least 36 px tall${tiny.size ? ': ' + [...tiny].join(', ') : ''}`);
 
+    // ---- A menu icon with a style, a style with url(, a fill with url(, and a style after a processing instruction or
+    // CDATA (the page reads the icon again as HTML): the board looks as it did, and the icon keeps none of them.
+    await run('Board21.menu.set', { items: JSON.stringify([{ id: 'styled', label: 'Styled', icon: '<svg viewBox="0 0 24 24"><?x ><style>svg,body{display:none}</style>?><style>svg,body{display:none}</style><p/><![CDATA[><style>body{display:none}</style>]]><path style="fill:url(nothing.svg#a)" fill="url(nothing.svg#b)" d="M2 2h20v20z"/></svg>' }]) });
+    await page.click(`.win[data-ikey="${ik}"] .win-label`); await page.waitForTimeout(200);
+    const styled = await page.evaluate(() => { const i = document.querySelector('#menu [data-id="styled"] svg'); return { body: getComputedStyle(document.body).display, icon: i ? getComputedStyle(i).display : 'missing', path: !!(i && i.querySelector('path')), styles: document.querySelectorAll('#menu style').length, kept: i ? i.querySelectorAll('[style*="url("], [fill*="url("]').length : 0 }; });
+    await page.keyboard.press('Escape');
+    ok(styled.body !== 'none' && !['none', 'missing'].includes(styled.icon) && styled.path && !styled.styles && styled.kept === 0, `a menu icon with a style, a style or fill with url(, or a style after a processing instruction or CDATA changes nothing on the board and keeps none of them (${JSON.stringify(styled)})`);
+
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
@@ -803,6 +811,18 @@ module.exports = T => {
     // Board view shows the whole screen.
     await preview.evaluate(() => document.getElementById('b21-dev').shadowRoot.querySelector('[data-view="board"]').click()); await page.waitForTimeout(500);
     ok(await preview.evaluate(() => { const d = window.__board21DevWindow, r = d.frame.getBoundingClientRect(); return r.width <= 760 + 1 && Math.abs(r.width / r.height - 16 / 9) < 0.01; }), 'Board view shows the whole 1920 × 1080 screen');
+    // Events' summaries are the board's words: in its pseudo language, a save's size (with a comma for thousands), its
+    // ok, and a window filling the board.
+    await board.evaluate(() => window.__board21.boardPseudo(true));
+    const ev0 = await preview.evaluate(() => Date.now());   // (the list keeps the last 500)
+    await widget.evaluate(() => Board21.save({ count: 7, note: 'x'.repeat(1500) })); await page.waitForTimeout(300);
+    await board.evaluate(() => window.__board21.setMaximized('counter:1', true)); await page.waitForTimeout(400);
+    await board.evaluate(() => window.__board21.setMaximized('counter:1', false)); await page.waitForTimeout(400);
+    await board.evaluate(() => window.__board21.boardPseudo(false));
+    const evs = await preview.evaluate(n => window.__board21DevWindow.state().events.filter(e => !e.level && e.t >= n).map(e => ({ type: e.type, dir: e.dir, summary: e.summary || '', max: /"maximized":true/.test(e.json || '') })), ev0);
+    const sumOf = f => (evs.find(f) || {}).summary;
+    const said = { save: sumOf(e => e.type === 'save' && e.dir === 'in'), ack: sumOf(e => e.type === 'ack'), max: sumOf(e => e.type === 'window' && e.dir === 'out' && e.max) };
+    ok(/^［.*1,5\d\d.*］$/.test(said.save || '') && /^［.*］$/.test(said.ack || '') && /^［.*\d+×\d+.*］$/.test(said.max || ''), `in the board’s pseudo language, Events’ summaries are its words (${JSON.stringify(said)})`);
 
     // ---- blob: preview, and a fully sandboxed preview (no storage).
     await page.goto(BASE + '__dev/top.html?s=shim-blob.html'); await page.waitForTimeout(3500);
@@ -1641,6 +1661,99 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
+  ['SDK: Reduce motion reaches widgets (context.lessMotion, data-b21-motion on <html>, Board21.lessMotion, the motion event, at load and live, the device’s own setting too, and a widget made by others calms down)', async (browser) => {
+    const errors = [];
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    // (in each window, what <html> says as its page is parsed, before the board has answered)
+    await ctx.addInitScript(() => { if (window.top !== window) document.addEventListener('DOMContentLoaded', () => { window.__motionAtStart = document.documentElement.getAttribute('data-b21-motion'); }); });
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page); await freeBoard(page);
+    const up = () => eventually(() => page.evaluate(() => { const w = window.__board21.state.wins.get('notes:1'); return !!(w && w.connected); }));
+    await page.evaluate(() => window.__board21.openWidget('notes')); await up();
+    const f = () => page.frameLocator('.win[data-ikey="notes:1"] iframe').locator('body');
+    // A widget's own moving effects, as any widget might have them: a transition and an endless animation.
+    const look = () => f().evaluate(() => {
+      if (!window.__heardMotion) { window.__heardMotion = []; Board21.on('motion', v => window.__heardMotion.push(v)); }
+      let e = document.getElementById('mine');
+      if (!e) { e = document.createElement('i'); e.id = 'mine'; e.style.cssText = 'transition: opacity 2s; animation: mine 3s linear infinite'; document.body.append(e); }
+      const cs = getComputedStyle(e);
+      return { ctx: Board21.context.lessMotion, now: Board21.lessMotion, attr: document.documentElement.getAttribute('data-b21-motion'), heard: window.__heardMotion.join(), start: window.__motionAtStart,
+        quick: parseFloat(cs.transitionDuration) < 0.001 && parseFloat(cs.animationDuration) < 0.001 && cs.animationIterationCount === '1' };
+    });
+    const flip = async to => { await openSettings(page, ['advanced']); await page.click('#settings [data-act="motion"]'); await page.waitForFunction(v => window.__board21.state.settings.motion === v, to); await page.keyboard.press('Escape'); await page.waitForTimeout(300); };
+    const a = await look();
+    ok(a.ctx === false && a.now === false && a.attr === null && !a.quick, `off: context.lessMotion and Board21.lessMotion are false, <html> has no data-b21-motion, and the widget moves as it likes (${JSON.stringify(a)})`);
+    await flip('less');
+    const b = await look();
+    ok(b.ctx === true && b.now === true && b.attr === 'less' && b.heard === 'true' && b.quick,
+      `Reduce motion turned on: the open window hears motion with true, Board21.lessMotion and context.lessMotion are true, <html> says data-b21-motion="less", and the widget’s own transition and endless animation end at once (${JSON.stringify(b)})`);
+    await page.reload(); await boardUp(page); await up();
+    const c = await look();
+    ok(c.start === 'less' && c.ctx === true && c.now === true && c.attr === 'less' && c.quick, `a window opened with it on starts calm, before the board has answered (${JSON.stringify(c)})`);
+    // A widget made by others, uploaded in Developer mode: its sealed frame can't reach the board's page, and it starts
+    // calm too.
+    const dir = OUT + 'upload' + path.sep; fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(dir + 'calm.html', `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><script src="../../sdk/board21.js"></script>
+<script type="application/json" id="board21-widget">{"id":"calm","name":"Calm","version":"1.0.0","window":{"width":320,"height":240}}</script>
+<title>Calm</title></head><body><script>window.__start = document.documentElement.getAttribute('data-b21-motion') + ' ' + Board21.lessMotion;</script></body></html>`);
+    await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]'); await page.keyboard.press('Escape');
+    await page.setInputFiles('#widget-input', dir + 'calm.html');
+    await eventually(() => page.evaluate(() => { const w = window.__board21.state.wins.get('dev-calm:1'); return !!(w && w.connected); }));
+    const u = await page.frameLocator('.win[data-ikey="dev-calm:1"] iframe').locator('html').evaluate(() => window.__start);
+    ok(u === 'less true', `an uploaded widget starts calm too, before the board has answered (${u})`);
+    await flip('auto');
+    const d = await look();
+    ok(d.now === false && d.attr === null && d.heard === 'false' && !d.quick, `turned off: motion with false, and the widget moves again (${JSON.stringify(d)})`);
+    // The device asks for less motion, with the setting off: the same, live.
+    await page.emulateMedia({ reducedMotion: 'reduce' }); await page.waitForTimeout(300);
+    const e = await look();
+    await page.emulateMedia({ reducedMotion: 'no-preference' }); await page.waitForTimeout(300);
+    const g = await look();
+    ok(e.now === true && e.attr === 'less' && e.quick && e.heard === 'false,true' && g.now === false && g.attr === null && g.heard === 'false,true,false',
+      `the device asking for less motion does the same, once each way (${JSON.stringify([e, g])})`);
+    // A widget on its own follows the device.
+    const bare = await ctx.newPage(); bare.on('pageerror', x => errors.push('on its own: ' + x.message));
+    await bare.emulateMedia({ reducedMotion: 'reduce' });
+    await bare.goto(BASE + 'widgets/notes/index.html#b21-bare'); await bare.waitForFunction(() => window.Board21 && Board21.context);
+    const h = await bare.evaluate(() => ({ now: Board21.lessMotion, attr: document.documentElement.getAttribute('data-b21-motion') }));
+    ok(h.now === true && h.attr === 'less', `a widget on its own, outside 21Board, follows the device (${JSON.stringify(h)})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  ['SDK: Board21.window.setSize(w, h, { inPlace: true }) keeps the window’s top-left exactly, grows over a window below, stops at the board’s edges, and leaves a window that fills the board as it is', async (browser) => {
+    const errors = [];
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    const a = await addWin(page, 'notes'), b = await addWin(page, 'notes');
+    await eventually(() => page.evaluate(ks => ks.every(k => { const w = window.__board21.state.wins.get(k); return !!(w && w.connected); }), [a, b]));
+    const B = await page.evaluate(() => { const b = window.__board21.boundsRect(); return { w: b.w, h: b.h }; });
+    // Two windows, one just below the other, on spots no snap would keep (101, 203).
+    await page.evaluate(([a, b]) => { const B = window.__board21; B.setRect(a, { x: 101, y: 203, w: 400, h: 300 }); B.setRect(b, { x: 101, y: 511, w: 400, h: 300 }); B.focusWin(a); }, [a, b]);
+    await page.waitForTimeout(400);
+    const rect = k => page.evaluate(k => { const d = window.__board21.state.wins.get(k).disp; return { x: d.x, y: d.y, w: d.w, h: d.h }; }, k);
+    const size = (k, w, h, o) => page.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate((html, [w, h, o]) => Board21.window.setSize(w, h, o), [w, h, o]).then(() => page.waitForTimeout(500));
+    const say = r => `${r.x}, ${r.y}, ${r.w} × ${r.h}`;
+    await size(a, 400, 400, { inPlace: true });
+    let r = await rect(a);
+    const over = r.y + r.h - (await rect(b)).y;
+    ok(r.x === 101 && r.y === 203 && r.w === 400 && r.h === 440 && over > 0, `{ inPlace: true }: 100 px taller, its top-left kept to the pixel and over the window below by ${over} px (${say(r)})`);
+    await size(a, 5000, 5000, { inPlace: true });
+    r = await rect(a);
+    ok(r.x === 101 && r.y === 203 && Math.abs(r.x + r.w - B.w) < 1 && Math.abs(r.y + r.h - B.h) < 1, `asked for more than fits, it stops at the board’s right and bottom edges, its top-left kept (${say(r)} on a ${B.w} × ${B.h} board)`);
+    await page.evaluate(a => window.__board21.setMaximized(a, true), a); await page.waitForTimeout(400);
+    const full = JSON.stringify(await rect(a)), saved = await page.evaluate(a => JSON.stringify(window.__board21.state.insts.get(a).rect), a);
+    await size(a, 300, 200, { inPlace: true });
+    ok(JSON.stringify(await rect(a)) === full && await page.evaluate(a => !!window.__board21.state.insts.get(a).maximized && JSON.stringify(window.__board21.state.insts.get(a).rect), a) === saved,
+      'a window that fills the board stays as it is, and keeps the size it goes back to');
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  ['Third-party files: every one listed, with its hash (tools/vendor.js --check)', async () => {
+    const r = require('child_process').spawnSync(process.execPath, [path.join(ROOT, 'tools', 'vendor.js'), '--check'], { encoding: 'utf8', timeout: 60e3 });
+    for (const line of String(r.stdout || '').split('\n').filter(l => /^  /.test(l)).slice(0, 20)) console.log('   ' + line.trim());
+    ok(r.status === 0, `tools/vendor.js --check: ${String(r.stdout || r.stderr || '').trim().split('\n').pop()}`);
+  }],
   ['SDK: Board21.pdf() (loaded once on first use, in any widget; read() keeps a PDF up to 10 MB whole and turns away a bigger one, a picture, and an empty file; open() counts, sizes, and draws pages, never over 16,777,216 pixels; a password and a broken PDF; four stand-ins for built-ins an older browser lacks)', async (browser) => {
     const errors = [], b64 = n => fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', n)).toString('base64');
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
@@ -2069,24 +2182,41 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
       } else ok(false, 'the Playground runs as an app');
       await ctx.close();
     }
-    // ---- A phone-wide app, in each window language: every tab fits the row (smaller words, else pictures only).
+    // ---- A phone-wide app, in each window language: every tab fits the row (smaller words, else pictures only), and its
+    // words are no smaller than the board's own picker's (To Do's, on a board at its usual Size).
+    const tabPx = sh => { const s = [...sh.querySelectorAll('.b21ep-tab span')].filter(e => e.getBoundingClientRect().width > 2); return s.length ? Math.min(...s.map(e => parseFloat(getComputedStyle(e).fontSize) * e.currentCSSZoom)) : null; };
+    let boardPx = 0;
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+      const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+      await page.goto(BASE); await boardUp(page);
+      await page.evaluate(() => window.__board21.openWidget('todo'));
+      await eventually(() => page.evaluate(() => { const w = window.__board21.state.wins.get('todo:1'); return !!w && w.connected; }));
+      page.frames().find(x => x.name() === 'b21-board:todo:1').evaluate(() => Board21.pickEmoji({})).catch(() => {});
+      await page.locator('#emoji-sheet .b21ep-tab').first().waitFor({ timeout: 5000 }).catch(() => {}); await page.waitForTimeout(300);
+      boardPx = await page.evaluate(`(${tabPx})(document.getElementById('emoji-sheet').shadowRoot)`).catch(() => 0);
+      await ctx.close();
+    }
     {
       const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true });
-      await ctx.route(BASE + '__app/sdk-playground.html', r => r.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><title>SDK Playground</title>
+      await ctx.route(u => u.href.split('?')[0] === BASE + '__app/sdk-playground.html', r => r.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><title>SDK Playground</title>
 <script src="${BASE}widgets/registry.js"></script><script>BOARD21_WIDGETS.find(w => w.id === 'sdk-playground').languages = ['en', 'es', 'ru', 'uk'];</script>
 <script src="${BASE}sdk/app.js" data-widget="sdk-playground"></script><script src="${BASE}sdk/app-words.js"></script></head><body></body></html>` }));
       const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
       await page.goto(BASE + '__app/sdk-playground.html');
       const app = l => page.frames().find(x => /^b21-board:app-/.test(x.name()) && (l === 'en' ? !x.name().includes(';') : x.name().endsWith(';' + l)));
-      const fits = [];
-      for (const l of ['es', 'ru', 'uk']) {
+      const fits = [], words = [];
+      const wordsPx = async (f, at) => words.push(`${at} ${await f.locator('html').evaluate(`(${tabPx})(document.querySelector('[data-b21-emoji]').shadowRoot)`)}`);
+      for (const l of ['en', 'es', 'ru', 'uk']) {
         // The app's Language, on its Settings (its name ⌄ opens Settings: the Playground has no list of its own).
-        await page.locator('#barbtn:visible, #tabbtn:visible').first().click(); await page.waitForTimeout(250);
-        if (await page.locator('#pop [data-id="app:settings"]').isVisible()) await page.click('#pop [data-id="app:settings"]');
-        await page.waitForTimeout(700);
-        if (await page.locator('#rows [data-id="app:page:language"]').isVisible()) { await page.click('#rows [data-id="app:page:language"]'); await page.waitForTimeout(300); }
-        await page.click(`#rows [data-id="app:lang:${l}"]`);
-        await page.click('#done'); await page.waitForTimeout(700);
+        if (l !== 'en') {
+          await page.locator('#barbtn:visible, #tabbtn:visible').first().click(); await page.waitForTimeout(250);
+          if (await page.locator('#pop [data-id="app:settings"]').isVisible()) await page.click('#pop [data-id="app:settings"]');
+          await page.waitForTimeout(700);
+          if (await page.locator('#rows [data-id="app:page:language"]').isVisible()) { await page.click('#rows [data-id="app:page:language"]'); await page.waitForTimeout(300); }
+          await page.click(`#rows [data-id="app:lang:${l}"]`);
+          await page.click('#done'); await page.waitForTimeout(700);
+        }
         let f = null;
         await eventually(async () => { f = app(l); return !!f && await f.evaluate(() => !!window.Board21 && !!Board21.context && Board21.context.host === 'app' && !!document.getElementById('emoji-btn')).catch(() => false); }, 10000);
         if (!f) { fits.push(l + ' didn’t start'); continue; }
@@ -2098,11 +2228,25 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
           const cut = tabs.filter(t => { const s = t.querySelector('span'); return s.getBoundingClientRect().width > 2 && s.scrollWidth > s.clientWidth + 1; }).map(t => t.textContent);
           return `${l} ${how}: ${row.scrollWidth <= row.clientWidth + 1 && !past.length && !cut.length ? 'fits' : 'past ' + past.join(', ') + ' cut ' + cut.join(', ')}`;
         }, l));
+        await wordsPx(f, `${l} at 360`);
         await page.keyboard.press('Escape'); await page.waitForTimeout(200);
         await f.locator('[data-b21-emoji]').waitFor({ state: 'detached', timeout: 2000 }).catch(() => {});
         if (l === 'uk') await tryIn(page, f, 'In a 360 × 740 app', true);
       }
-      ok(fits.length === 3 && fits.every(x => x.endsWith('fits')), `in a 360 px-wide app, every tab fits the row in each language (${fits.join('; ')})`);
+      ok(fits.length === 4 && fits.every(x => x.endsWith('fits')), `in a 360 px-wide app, every tab fits the row in each language (${fits.join('; ')})`);
+      await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(500);
+      const f390 = app('uk');
+      await f390.locator('#emoji-btn').tap(); await f390.locator('[data-b21-emoji] .b21ep-tab').first().waitFor({ timeout: 5000 }).catch(() => {}); await page.waitForTimeout(300);
+      await wordsPx(f390, 'uk at 390');
+      await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+      ok(boardPx > 0 && words.length === 5 && words.every(w => /null$/.test(w) || parseFloat(w.split(' ').pop()) >= boardPx - 0.01),
+        `in a phone-wide app, the tab words are no smaller than the board picker’s ${boardPx.toFixed(1)} px (${words.map(w => w.replace(/(\d+\.\d)\d*$/, '$1')).join(', ')})`);
+      // With the strip, no tab sits over the page, so the picker starts at its top.
+      const page2 = await ctx.newPage(); page2.on('pageerror', e => errors.push(e.message));
+      await page2.goto(BASE + '__app/sdk-playground.html?menu=strip');
+      let f2 = null;
+      await eventually(async () => { f2 = page2.frames().find(x => /^b21-board:app-/.test(x.name())); return !!f2 && await f2.evaluate(() => !!window.Board21 && !!Board21.context && !!document.getElementById('emoji-btn')).catch(() => false); }, 10000);
+      if (f2) await tryIn(page2, f2, 'In a 360 × 740 app with the strip', true); else ok(false, 'In a 360 × 740 app with the strip: the Playground started');
       await ctx.close();
     }
     // ---- The dev window: the widget's own file, opened on its own.
@@ -2123,6 +2267,7 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     {
       deploy('emoji', { version: 'TEST-1' });
       const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+      await ctx.addInitScript(UPDATE_WAITS, { old: 0 });   // (a tab open 3 days or more: Update is on the message, as before)
       const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
       await page.goto(BASE + '__site/emoji/'); await boardUp(page);
       await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 });

@@ -48,7 +48,7 @@
   let drawn = null;
   const following = () => config.follow === true;
 
-  // The light while following (TM2-15): a new time's up keeps it red for 30 seconds, while its sound rings. Then it
+  // The light while following (TM2-15): a new time's up keeps it red for 30 seconds, the longest a Timer rings. Then it
   // follows the running or paused Timer with the least time left: yellow in its warning, green before. A paused Timer
   // keeps its color. With none, a time's up keeps it red until that Timer is reset, or the next morning, when the board
   // leaves it out. null when there's no Timer. (A Timer whose end has passed is at time's up, even before it says so.)

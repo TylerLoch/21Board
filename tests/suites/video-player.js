@@ -133,7 +133,7 @@ module.exports = T => {
       for (const fx of [0.02, 0.25, 0.5, 0.75, 0.98]) for (const fy of [0.02, 0.25, 0.5, 0.75, 0.98]) out.push(document.elementFromPoint(innerWidth * fx, innerHeight * fy) === f);
       const r = f.getBoundingClientRect(); return { all: out.every(Boolean), fills: r.left === 0 && r.top === 0 && Math.abs(r.width - innerWidth) < 1 && Math.abs(r.height - innerHeight) < 1, bg: getComputedStyle(document.getElementById('player')).backgroundColor }; });
     ok(cover.all && cover.fills && cover.bg === 'rgb(0, 0, 0)', 'the frame fills the window on black, and nothing of the widget’s is drawn over any part of it');
-    ok(await ytMenu(page) === `Open in YouTube | — | Remove video | — | History | ${YT_LABEL[VID]}`, `with a video, the window menu has the controls, then the History (${await ytMenu(page)})`);
+    ok(await ytMenu(page) === `Show captions | — | Open in YouTube | — | Remove video | — | History | ${YT_LABEL[VID]}`, `with a video, the window menu has the controls, then the History (${await ytMenu(page)})`);
     // Open in YouTube: the watch page in a new tab.
     const [tab] = await Promise.all([ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null), ytChoose(page, 'Open in YouTube')]);
     ok(!!tab && tab.url() === `https://www.youtube.com/watch?v=${VID}`, `Open in YouTube opens the video’s watch page in a new tab (${tab && tab.url()})`);
@@ -155,7 +155,7 @@ module.exports = T => {
     const k = await ctx.newPage(); k.on('pageerror', e => errors.push('[kiosk] ' + e.message));
     await k.goto(BASE + '?kiosk=yes'); await boardUp(k);
     ok(await eventually(async () => (await ytLook(k)).player), 'kiosk mode shows the video too');
-    ok(await ytMenu(k) === `Remove video | — | History | ${YT_LABEL[VID]} | Big Buck Bunny 60fps 4K - Official… (from 1:30)`, `in kiosk mode the menu leaves out Open in YouTube, and keeps the History (${await ytMenu(k)})`);
+    ok(await ytMenu(k) === `Show captions | — | Remove video | — | History | ${YT_LABEL[VID]} | Big Buck Bunny 60fps 4K - Official… (from 1:30)`, `in kiosk mode the menu leaves out Open in YouTube, and keeps the History (${await ytMenu(k)})`);
     await k.close();
     // Settings → About says where the work is stored.
     await openSettings(page, ['about']);
@@ -164,7 +164,7 @@ module.exports = T => {
     await page.keyboard.press('Escape');
     // In Русский the player's frame is named in Russian, and the window menu, its History included, stays English.
     const enMenu = await ytMenu(page);
-    ok(enMenu === `Open in YouTube | — | Remove video | — | History | ${YT_LABEL[VID]} | Big Buck Bunny 60fps 4K - Official… (from 1:30)`, `the window menu with a video and a History (${enMenu})`);
+    ok(enMenu === `Show captions | — | Open in YouTube | — | Remove video | — | History | ${YT_LABEL[VID]} | Big Buck Bunny 60fps 4K - Official… (from 1:30)`, `the window menu with a video and a History (${enMenu})`);
     ok(await setLanguage(page, 'youtube-player:1', 'ru'), 'the Video Player switches to Русский from its menu');
     const player = wordsOf('youtube-player', 'ru').t('player', { site: 'YouTube' });
     ok(await eventually(async () => await ytWin(page).locator('html').evaluate(() => { const f = document.querySelector('#player iframe'); return f && f.title; }) === player) && await eventually(async () => await ytMenu(page) === enMenu),
@@ -238,7 +238,7 @@ module.exports = T => {
     ok(a.text === 'You’re offline. The video comes back when you’re online.', `the message: “${a.text}”`);
     const kept = await ytData(A);
     ok(kept && kept.videoId === VID, `the saved video is kept (${kept ? kept.videoId : 'nothing saved'})`);
-    ok(await ytMenu(A) === `Open in YouTube | — | Remove video | — | History | ${YT_LABEL[VID]}`, `the menu still has the controls and the History (${await ytMenu(A)})`);
+    ok(await ytMenu(A) === `Show captions | — | Open in YouTube | — | Remove video | — | History | ${YT_LABEL[VID]}`, `the menu still has the controls and the History (${await ytMenu(A)})`);
     loads = yt.embeds();
     await ytChoose(A, 'Remove video'); await ytShow(A, `https://youtu.be/${VID2}`);
     a = await ytLook(A);
@@ -509,7 +509,7 @@ module.exports = T => {
     // One video: the History, by the title YouTube's oEmbed gives, checked.
     await ytShow(A, `https://www.youtube.com/watch?v=${VID}`);
     ok(await same(L([VID])), `after one video the menu has a History of it, by its title, checked (${(await hist()).join(' | ')})`);
-    ok(await ytMenu(A) === `Open in YouTube | — | Remove video | — | History | ${YT_LABEL[VID]}`, `the controls first, then the History under its heading (${await ytMenu(A)})`);
+    ok(await ytMenu(A) === `Show captions | — | Open in YouTube | — | Remove video | — | History | ${YT_LABEL[VID]}`, `the controls first, then the History under its heading (${await ytMenu(A)})`);
     const q = yt.asked[0] || {};
     ok(yt.oembeds() === 1 && q.url === OEMBED(VID), `its title was asked for once, from YouTube’s oEmbed (${q.url})`);
     ok(q.cookie === '' && q.referer === '' && q.origin === new URL(BASE).origin, `with no cookie and no Referer: only the Origin, which YouTube needs to answer (cookie “${q.cookie}”, Referer “${q.referer}”, Origin ${q.origin})`);
@@ -574,7 +574,7 @@ module.exports = T => {
     // Kiosk mode: the History, but no Open in YouTube.
     const k = await ctx.newPage(); k.on('pageerror', e => errors.push('[kiosk] ' + e.message));
     await k.goto(BASE + '?kiosk=yes'); await boardUp(k);
-    ok(await eventually(async () => await ytMenu(k) === 'Remove video | — | History | ' + now5.map(l => l.replace('✓ ', '')).join(' | ')), `in kiosk mode the menu keeps the History, without Open in YouTube (${await ytMenu(k)})`);
+    ok(await eventually(async () => await ytMenu(k) === 'Show captions | — | Remove video | — | History | ' + now5.map(l => l.replace('✓ ', '')).join(' | ')), `in kiosk mode the menu keeps the History, without Open in YouTube (${await ytMenu(k)})`);
     await k.close();
     // Reload: the History and its titles are kept, and YouTube isn't asked again.
     await A.reload(); await boardUp(A);
@@ -708,7 +708,7 @@ module.exports = T => {
     const clean = '<img src=x onerror="top.document.title=\'PWNED\'">';
     ok(await eventually(async () => (await hist())[0] === '✓ ' + clean, 3000), `a title with markup, quotes and control characters is cleaned, and shown as text (${(await hist())[0]})`);
     await A.click('.win[data-ikey="youtube-player:1"] .win-label'); await A.waitForTimeout(300);
-    const shown = await A.evaluate(() => ({ marks: document.querySelectorAll('#menu img, #menu [onerror]').length, first: (document.querySelector('#menu [role="menuitemcheckbox"] .label') || {}).textContent }));
+    const shown = await A.evaluate(() => ({ marks: document.querySelectorAll('#menu img, #menu [onerror]').length, first: (document.querySelector('#menu [data-id^="history:"] .label') || {}).textContent }));
     ok(shown.marks === 0 && shown.first === clean && await A.title() !== 'PWNED', `in the menu it is text (“${shown.first}”)`);
     await A.click('.win[data-ikey="youtube-player:1"] .win-label');
     // A title with nothing to see in it (zero-width characters, direction marks, a soft hyphen, a combining mark, a
@@ -744,7 +744,7 @@ module.exports = T => {
     // The menu with a full History never scrolls: at Size 50% and 200%, on 1366 × 768 and 1920 × 1080, with a video,
     // in the link box, and in kiosk mode, with Board history's "Go back…" in it too; it doesn't go into two
     // columns (except with a video at 1366 × 768 and Size 200%, where the window menu's Pin… row makes one column too
-    // tall: two columns there are fine), no label takes more than two lines (Chinese, an emoji title, one in capitals), and items whose labels
+    // tall, in kiosk mode too: two columns there are fine), no label takes more than two lines (Chinese, an emoji title, one in capitals), and items whose labels
     // wrap are set apart (a gap, or where the menu is tightest a line between them). (Size goes straight from 50% to
     // 200% here: the menu is measured where it has the room, not squeezed at the place it had at 50%.)
     await A.evaluate(() => window.__board21.history.cfg({ quiet: 300, every: 900 }));
@@ -786,9 +786,9 @@ module.exports = T => {
     await K.evaluate(() => window.__board21.setBoardScale(2)); await K.waitForTimeout(500);
     seen.push(await menuFits(K, '1366 × 768 200%, kiosk'));
     await K.close();
-    const colsOk = m => m.label === '1366 × 768 200%, a video';
+    const colsOk = m => m.label === '1366 × 768 200%, a video' || m.label === '1366 × 768 200%, kiosk';
     const bad = seen.filter(m => m.scrolls || !m.inside || (/cols/.test(m.mode) && !colsOk(m)) || m.lines > 2 || m.items < 5 || !m.apart);
-    ok(!bad.length, `the menu with a full History fits on screen without scrolling, in one column but for a video at 1366 × 768 200%, no label over two lines, items set apart (${seen.map(m => `${m.label}: ${m.w} × ${m.h} ${m.mode}, ${m.lines} line(s), gaps ${m.gaps}${m.scrolls ? ' SCROLLS' : ''}${m.inside ? '' : ' OFF SCREEN'}${m.earlier ? ', Go back…' : ''}`).join('; ')})`);
+    ok(!bad.length, `the menu with a full History fits on screen without scrolling, in one column but for a video at 1366 × 768 200%, kiosk too, no label over two lines, items set apart (${seen.map(m => `${m.label}: ${m.w} × ${m.h} ${m.mode}, ${m.lines} line(s), gaps ${m.gaps}${m.scrolls ? ' SCROLLS' : ''}${m.inside ? '' : ' OFF SCREEN'}${m.earlier ? ', Go back…' : ''}`).join('; ')})`);
     ok(seen.filter(m => !/kiosk/.test(m.label)).every(m => m.earlier), 'with “Go back…” in the menu as well');
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
@@ -995,7 +995,7 @@ module.exports = T => {
     ok(fr.allow.split(/;\s*/).sort().join() === 'autoplay,clipboard-write,encrypted-media,fullscreen,picture-in-picture' && fr.fs && fr.ref === 'strict-origin-when-cross-origin' && fr.title === 'Vimeo video player',
       `Vimeo’s frame: allow="${fr.allow}" (no web-share), allowfullscreen, referrerpolicy="${fr.ref}", title “${fr.title}”`);
     ok(await eventually(async () => vidFrames(page).length === 1 && await vidFrames(page)[0].evaluate(() => window.__ref) === BASE), 'Vimeo is told the board’s site (Referer), as a video limited to some sites needs');
-    ok(await eventually(async () => await ytMenu(page) === `Open in Vimeo | — | Remove video | — | History | ${VIMEO_TITLES[`${V2}/${VH}`]} (from 1:30) | ${DRIVE_LABEL(D2)} | ${VIMEO_TITLES[`${V2}/${VH}`]} | ${DRIVE_LABEL(D1)} | ${VIMEO_TITLES[V1]}`, 3000),
+    ok(await eventually(async () => await ytMenu(page) === `Show captions | — | Open in Vimeo | — | Remove video | — | History | ${VIMEO_TITLES[`${V2}/${VH}`]} (from 1:30) | ${DRIVE_LABEL(D2)} | ${VIMEO_TITLES[`${V2}/${VH}`]} | ${DRIVE_LABEL(D1)} | ${VIMEO_TITLES[V1]}`, 3000),
       `the menu: Open in Vimeo; the same video from a time is listed apart (${await ytMenu(page)})`);
     [tab] = await Promise.all([ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null), ytChoose(page, 'Open in Vimeo')]);
     ok(!!tab && tab.url() === VIMEO_OPEN(V2, VH, 90) && await tab.evaluate(() => window.opener === null), `Open in Vimeo opens the video on Vimeo, from its time (${tab && tab.url()})`);
@@ -1006,7 +1006,7 @@ module.exports = T => {
     const k = await ctx.newPage(); k.on('pageerror', e => errors.push('[kiosk] ' + e.message));
     await k.goto(BASE + '?kiosk=yes'); await boardUp(k);
     ok(await eventually(async () => (await ytLook(k)).src === VIMEO_EMBED(V2, VH, 90)), 'kiosk mode shows the Vimeo video too');
-    ok(!/Open in/.test(await ytMenu(k)) && /^Remove video \| — \| History/.test(await ytMenu(k)), `in kiosk mode the menu has no Open in Vimeo (${await ytMenu(k)})`);
+    ok(!/Open in/.test(await ytMenu(k)) && /^Show captions \| — \| Remove video \| — \| History/.test(await ytMenu(k)), `in kiosk mode the menu has no Open in Vimeo (${await ytMenu(k)})`);
     await ytPick(k, DRIVE_LABEL(D2));
     ok(await eventually(async () => (await ytLook(k)).src === DRIVE_EMBED(D2, RK)) && !/Open in/.test(await ytMenu(k)), `nor Open in Google Drive (${await ytMenu(k)})`);
     await k.close();
@@ -1048,7 +1048,7 @@ module.exports = T => {
       ok3 = ok3 && await ytPick(A, label) && await eventually(async () => (await ytLook(A)).src === want && vidFrames(A).length === 1 && (await hist())[0] === '✓ ' + label, 3000);
     }
     ok(ok3, `tapping a History item shows that video, whatever its site, in place of the other (${(await hist()).join(' | ')})`);
-    ok(/^Open in YouTube \| — \| Remove video \| — \| History \| /.test(await ytMenu(A)), `the menu follows the site: Open in YouTube (${await ytMenu(A)})`);
+    ok(/^Show captions \| — \| Open in YouTube \| — \| Remove video \| — \| History \| /.test(await ytMenu(A)), `the menu follows the site: Open in YouTube (${await ytMenu(A)})`);
     // Two Vimeo videos without a title (private: 404; blocked): "Vimeo video" and the number.
     Object.assign(yt.vimeo, { '22222222': { status: 404 }, '33333333': { abort: true } });
     await show('https://vimeo.com/22222222'); await show('https://vimeo.com/33333333');
@@ -1545,7 +1545,7 @@ module.exports = T => {
     ok(await eventually(async () => await ytMenu(page) === menu, 3000), `with a deck, the menu has its rows, then the History (${await ytMenu(page)})`);
     ok(JSON.stringify(await checks()) === JSON.stringify({ 'Lock 16:9 shape': true, 'Show slide toolbar': true, 'Auto-advance': false, 'Loop slides': false, 3: false, 5: true, 10: false, 15: false }),
       `checked: Lock 16:9 shape, Show slide toolbar, and 5 (${JSON.stringify(await checks())})`);
-    ok(await ytPick(page, YT_LABEL[VID]) && await ytMenu(page) === `Open in YouTube | — | Remove video | — | History | ${YT_LABEL[VID]} | ${SLIDES_LABEL(S1)}`, `with a video, today’s menu (${await ytMenu(page)})`);
+    ok(await ytPick(page, YT_LABEL[VID]) && await ytMenu(page) === `Show captions | — | Open in YouTube | — | Remove video | — | History | ${YT_LABEL[VID]} | ${SLIDES_LABEL(S1)}`, `with a video, today’s menu (${await ytMenu(page)})`);
     ok(await ytPick(page, SLIDES_LABEL(S1)) && (await ytLook(page)).src === SLIDES_EMBED(S1), 'the deck again, from the History');
     const k = await ctx.newPage(); k.on('pageerror', e => errors.push('[kiosk] ' + e.message));
     await k.goto(BASE + '?kiosk=yes'); await boardUp(k);
@@ -2177,6 +2177,93 @@ module.exports = T => {
     ok(await eventually(async () => { const x = await vfLook(p3, ik); return x.vid && x.vw === 160; }) && ((await vfData(p3, ik)) || {}).name === NAME, `a video dropped on the empty Player plays (${JSON.stringify(await vfLook(p3, ik))})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx3.close();
+  }],
+  ['Player: Show captions at the top of the menu, on at first, for YouTube and Vimeo, in the window’s language, and a new Player takes the last choice', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const yt = await stubVideos(ctx);
+    const errors = [];
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    const ik = await addWin(page, 'youtube-player');
+    const conf = (k = ik) => page.evaluate(k => window.__board21.state.conf.get(k) || null, k);
+    const src = (p = page, k = ik) => ytLook(p, k).then(a => a.src);
+    const put = d => page.evaluate(([k, d]) => window.__board21.state.wins.get(k).post('data', { data: d, reason: 'remote' }), [ik, d]);
+    const top = async (k = ik) => ((await picMenu(page, k)) || '').split(' | — | ').slice(0, 2).join(' | — | ');
+    const menuOpen = () => page.locator('#menu.open').count();
+
+    // A YouTube video from a time, with no captions key saved: on, first in the menu, and the frame asks for English.
+    await ytShow(page, `https://youtu.be/${VID}?t=90`, ik);
+    ok(await eventually(async () => await src() === EMBED(VID, '&start=90')) && !('captions' in ((await conf()) || {})),
+      `with nothing saved, captions are on: the frame asks YouTube for them in English (${await src()}, ${JSON.stringify(await conf())})`);
+    ok(await top() === '✓ Show captions | — | Open in YouTube', `Show captions is the menu’s first row, checked, above Open in YouTube (${await picMenu(page, ik)})`);
+    // Off: saved as false, the menu closes, and the video loads again from its start time without captions.
+    const loads = yt.loads(/\/embed\//);
+    await ytChoose(page, 'Show captions', ik);
+    ok(await eventually(async () => await src() === EMBED(VID, '&start=90', '')) && ((await conf()) || {}).captions === false && !await menuOpen() && yt.loads(/\/embed\//) === loads + 1 && await top() === 'Show captions | — | Open in YouTube',
+      `Show captions off: captions: false saved, the menu closes, and the video loads again from 1:30 with no captions asked for (${await src()}, ${JSON.stringify(await conf())})`);
+    // Another tab follows the setting, as another device does.
+    const B = await ctx.newPage(); B.on('pageerror', e => errors.push('[B] ' + e.message));
+    await B.goto(BASE); await boardUp(B);
+    ok(await eventually(async () => await src(B) === EMBED(VID, '&start=90', '')), `another tab shows it with captions off (${await src(B)})`);
+    await ytChoose(page, 'Show captions', ik);
+    ok(await eventually(async () => await src() === EMBED(VID, '&start=90') && await src(B) === EMBED(VID, '&start=90')) && ((await conf()) || {}).captions === true,
+      `on again: captions: true saved, and both tabs ask for captions (${await src()}, ${await src(B)})`);
+    await B.close();
+
+    // Locked, with no Open in YouTube: the row stays, with one line after it.
+    await lockBoard(page);
+    ok(await eventually(async () => await top() === '✓ Show captions | — | Remove video'), `locked: Show captions, then Remove video (${await picMenu(page, ik)})`);
+    await unlockBoard(page);
+
+    // Vimeo: an unlisted video, from a time, and one with neither. texttrack comes before the time.
+    await ytChoose(page, 'Remove video', ik); await ytShow(page, `https://vimeo.com/${V2}/${VH}#t=90`, ik);
+    ok(await eventually(async () => await src() === VIMEO_EMBED(V2, VH, 90)) && await top() === '✓ Show captions | — | Open in Vimeo',
+      `Vimeo, unlisted, from 1:30: texttrack=en before the time, and Show captions first (${await src()}, ${await picMenu(page, ik)})`);
+    await ytChoose(page, 'Remove video', ik); await ytShow(page, `https://vimeo.com/${V1}`, ik);
+    ok(await eventually(async () => await src() === VIMEO_EMBED(V1)), `Vimeo with no hash or time (${await src()})`);
+    await ytChoose(page, 'Show captions', ik);
+    ok(await eventually(async () => await src() === VIMEO_EMBED(V1, '', 0, '')), `off, Vimeo asks for no captions (${await src()})`);
+    await ytChoose(page, 'Show captions', ik);
+
+    // In each language, the window’s: YouTube and Vimeo ask for captions in it. Off asks for none.
+    for (const lang of ['es', 'ru', 'uk']) {
+      ok(await setLanguage(page, ik, lang), `(the window in ${lang})`);
+      ok(await eventually(async () => await src() === VIMEO_EMBED(V1, '', 0, lang)), `${lang}: Vimeo asks for ${lang} captions (${await src()})`);
+      await ytChoose(page, 'Remove video', ik); await ytShow(page, `https://youtu.be/${VID}?t=90`, ik);
+      ok(await eventually(async () => await src() === EMBED(VID, '&start=90', lang)), `${lang}: YouTube asks for ${lang} captions (${await src()})`);
+      await ytChoose(page, 'Remove video', ik); await ytShow(page, `https://vimeo.com/${V1}`, ik);
+    }
+    await ytChoose(page, 'Show captions', ik);
+    ok(await eventually(async () => await src() === VIMEO_EMBED(V1, '', 0, '')), `uk, off: no captions asked for (${await src()})`);
+    ok(await setLanguage(page, ik, 'en'), '(back in English)');
+
+    // No row for anything else: Slides, a Google file, a Drive link, a picture, a video file, a PDF, or the empty window.
+    const DOT = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const none = { videoId: null, videoUrl: '' }, rows = [];
+    for (const [what, d] of [['Slides', { source: 'slides', videoId: S1, videoUrl: `https://docs.google.com/presentation/d/${S1}/edit` }],
+      ['a Google file', { source: 'drive', videoId: D1, kind: 'doc', videoUrl: `https://docs.google.com/document/d/${D1}/edit` }],
+      ['a Drive link', { source: 'drive', videoId: D1, videoUrl: `https://drive.google.com/file/d/${D1}/view` }],
+      ['a picture', Object.assign({ picture: { src: DOT, w: 1, h: 1, name: 'dot.png', bytes: 70 } }, none)],
+      ['a video file', Object.assign({ file: { name: 'clip.mp4', size: 1000, w: 640, h: 360 } }, none)],
+      ['a PDF', Object.assign({ pdf: { name: 'plan.pdf', bytes: 20000000, pages: 3, w: 612, h: 792 } }, none)], ['the empty window', none]]) {
+      await put(d); await page.waitForTimeout(500);
+      const m = (await picMenu(page, ik)) || '';
+      rows.push(`${what}: ${m.includes('Show captions') ? 'a row' : 'none'} (${m.split(' | ').slice(0, 2).join(' | ')})`);
+    }
+    ok(rows.every(r => r.includes(': none')), `no Show captions row for Slides, a Google file, a Drive link, a picture, a video file, a PDF, or the empty window (${rows.join('; ')})`);
+
+    // A new Player takes the choice of the Player changed last: off (the first one's, above), then on.
+    ok(((await conf()) || {}).captions === false, '(captions off in the first Player)');
+    const ik2 = await addWin(page, 'youtube-player');
+    await ytShow(page, `https://youtu.be/${VID2}`, ik2);
+    ok(((await conf(ik2)) || {}).captions === false && await eventually(async () => await src(page, ik2) === EMBED(VID2, '', '')) && await top(ik2) === 'Show captions | — | Open in YouTube',
+      `a new Player starts with captions off, as the Player changed last (${JSON.stringify(await conf(ik2))}, ${await src(page, ik2)})`);
+    await ytChoose(page, 'Show captions', ik2);
+    const ik3 = await addWin(page, 'youtube-player');
+    await ytShow(page, `https://youtu.be/${VID}`, ik3);
+    ok(((await conf(ik3)) || {}).captions !== false && await eventually(async () => await src(page, ik3) === EMBED(VID)), `and on again, after the newer one turned them on (${JSON.stringify(await conf(ik3))}, ${await src(page, ik3)})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
   }],
   ];
 };

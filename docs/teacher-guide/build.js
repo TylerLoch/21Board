@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Builds the Teacher Guide: page-src.html with its fonts inlined, the Widget Picker icon and the widget tiles filled in,
-// into dist/page.html. dist/files.json maps each screenshot the page uses to its file, for publishing.
+// into dist/page.html. dist/files.json maps each screenshot the page uses to its file, for publishing. index.html is the
+// same page with a doctype, for GitHub Pages (../static-page.js). Commit it.
 //   node docs/teacher-guide/build.js
 'use strict';
 const fs = require('fs');
@@ -8,7 +9,8 @@ const path = require('path');
 
 const HERE = __dirname;
 const ROOT = path.resolve(HERE, '..', '..');
-const DIST = path.join(HERE, 'dist');
+const STATIC = require('../static-page');
+const DIST = STATIC.out(HERE).dist;
 const b64 = f => fs.readFileSync(path.join(ROOT, f)).toString('base64');
 
 let t = fs.readFileSync(path.join(HERE, 'page-src.html'), 'utf8');
@@ -82,6 +84,7 @@ if (left) throw new Error('Unfilled placeholder: ' + left[0]);
 
 fs.mkdirSync(DIST, { recursive: true });
 fs.writeFileSync(path.join(DIST, 'page.html'), t);
+STATIC.write(HERE, t);
 const used = [...new Set([...t.matchAll(/src="(shots\/[^"]+)"/g)].map(m => m[1]))].sort();
 const files = Object.fromEntries(used.map(u => [u, path.join(HERE, u)]));
 for (const [u, f] of Object.entries(files)) if (!fs.existsSync(f)) throw new Error('Missing screenshot: ' + u);

@@ -19,7 +19,7 @@ NamePicker.register('name', {
 .bn-fade { animation: bn-fade .3s ease-out both; }
 @keyframes bn-pop { 0% { transform: scale(.85); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
 @keyframes bn-fade { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .bn-pop .bn-row { animation: none; } }
+:root[data-b21-motion="less"] .bn-pop .bn-row { animation: none; }
 `,
   mount(root, host) {
     // When each new name shows during the shuffle (ms): quick at first, then slowing down; the winners at END.

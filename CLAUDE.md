@@ -49,7 +49,7 @@ widget ships all four.
 - Write for students. Short, plain, and warm, at their reading level.
 - Math always follows English rules, with a point for decimals and a comma for thousands.
 - Dates follow the window's language. Weeks start on Sunday. Clocks show 12 hours unless the teacher picks 24.
-- A widget's menu rows and title bar words stay English for now. They still go in its words table.
+- Menus, title bars, and the board's own words show English for now. Their words still get all four languages.
 - Every font a widget uses needs Latin and Cyrillic letters.
 - Save keys in data and config, never the words shown.
 - No translation services, on the device or online.
@@ -73,3 +73,15 @@ link.
 docs/teacher-guide/ is the Teacher Guide, published at https://claude.ai/artifact/2vXnMT4JJAkm5y6dnjC8YG.
 Every change to the interface, a widget, or how the board behaves updates the guide in the same change: its words and
 the screenshots that show it. Build it, check it, then publish it again to that link. Its README has the steps.
+
+## What's New
+
+docs/whats-new/ is What's New in 21Board?, published at https://claude.ai/artifact/1coqr6JRvdVVL1QtKLCnpr. Teachers
+open it from What's new? at https://static.ccsd21.org/21board/whatsnew/. Every change teachers will notice adds to the
+newest issue in the same change. Build it, check it, then publish it again to that link. Its README has the steps.
+
+## Releases page
+
+docs/releases/ is 21Board releases, published at https://claude.ai/artifact/4gr3FnZHWStwttf7rvNDDH. It lists every
+release number with one line on what changed for teachers. Every release adds its line in the merge commit, with its
+final version. Build it, then publish it again to that link. Its README has the steps.

@@ -91,6 +91,12 @@ async function zonesCounts(p, ik, counts) {
   await f.locator('#edit-done').click();
   await wait(p, 900);   // (the bar grows to its place)
 }
+// This or That: votes tapped on its cards, each a moment after the last (two taps on one card that close are one).
+async function totVotes(p, ik, a, b) {
+  const f = frame(p, ik);
+  for (const [side, n] of [['a', a], ['b', b]]) for (let k = 0; k < n; k++) { await f.locator(`#face .card[data-side="${side}"] .tap`).click(); await wait(p, 420); }
+  await wait(p, 600);
+}
 async function calcType(p, ik, keys) {
   const f = frame(p, ik);
   await f.locator('#app').click({ position: { x: 5, y: 5 } }).catch(() => {});
@@ -168,7 +174,7 @@ SCENES.heroDark = async () => {
   await ctx.close();
 };
 
-// ---- 3. picker.jpg: the Widget Picker, all 17 tiles
+// ---- 3. picker.jpg: the Widget Picker, all 18 tiles
 SCENES.picker = async () => {
   const { ctx, p } = await newBoard();
   await pickerOpen(p, 'left');
@@ -211,6 +217,7 @@ const W = {
     await frame(p, ik).locator('html').evaluate(() => { crypto.getRandomValues = a => { a[0] = 4; return a; }; }); await pickName(p, ik); } },
   'first-then-board': { r: { w: 1080, h: 760 }, set: async (p, ik) => { await ftCard(p, ik, 'first', 'math', 'Math'); await ftCard(p, ik, 'then', 'play', 'Playground'); await ftTap(p, ik, 'first'); } },
   'zones-check-in': { r: { w: 560, h: 460 }, set: (p, ik) => zonesCounts(p, ik, { blue: 2, green: 9, yellow: 4, red: 1 }) },   // (the size it opens at)
+  'this-or-that': { r: { w: 720, h: 520 }, set: (p, ik) => totVotes(p, ik, 7, 5) },   // (the alt text says Dogs 7, Cats 5)
   dice: { r: { w: 820, h: 560 }, set: (p, ik) => rollDice(p, ik, 3, [5, 6, 1]) },   // (the alt text says 5, 6, and 1)
   'youtube-player': { r: { w: 960, h: 580 } },
   calculator: { r: { w: 900, h: 640 }, at: { x: 200, y: 120 }, set: async (p, ik) => { await choose(p, ik, 'History', { exact: true }); await calcType(p, ik, ['Digit2', 'Digit5', 'Shift+Equal', 'Digit1', 'Digit7', 'Enter']); await calcType(p, ik, ['Digit1', 'Digit2', 'Shift+Digit8', 'Digit4', 'Enter']); } },
@@ -290,6 +297,41 @@ SCENES['w-youtube-player-sheet'] = async () => {
   await shot(p, 'w-youtube-player-sheet.jpg', await around(p, ik, 24));
   await ctx.close();
 };
+// ---- 4b. w-youtube-player-menu.jpg: a YouTube video with the Player ⌄ menu open, Show captions checked at its top, and
+// a History of three, pasted on the window. YouTube's player is a stand-in (work/hills.jpg, with a caption line while the
+// address asks for captions), and so is its oEmbed for the titles: nothing reaches YouTube.
+SCENES['w-youtube-player-menu'] = async () => {
+  const { ctx, p } = await newBoard();
+  const hills = require('fs').readFileSync(path.join(HERE, 'hills.jpg')).toString('base64');
+  const TITLES = { w4tErCyc1e0: 'The Water Cycle for Kids', mU1t1pl1c8n: 'Multiplication Song: The 3 Times Table', r3adAl0udPd: 'Read Aloud: A Rainy Day at the Pond' };
+  await ctx.route(/^https:\/\/www\.youtube\.com\/embed\//, r => {
+    const cc = /[?&]cc_load_policy=1(&|$)/.test(r.request().url());
+    return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: '<!doctype html><meta charset="utf-8"><style>html,body{margin:0;height:100%;overflow:hidden;background:#000 url(data:image/jpeg;base64,' + hills +
+      ') center/cover}p{position:absolute;left:0;right:0;bottom:8%;margin:0;text-align:center}span{background:rgba(8,8,8,.75);color:#fff;font:500 5.2vh/1.4 system-ui,sans-serif;padding:.1em .35em}</style>' +
+      (cc ? '<p><span>The sun warms the water, and it rises as vapor.</span></p>' : '') });
+  });
+  await ctx.route(/^https:\/\/www\.youtube\.com\/oembed\?/, r => {
+    const id = (/v%3D([\w-]{11})/.exec(r.request().url()) || [])[1];
+    return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ title: TITLES[id] || '', type: 'video', provider_name: 'YouTube' }) });
+  });
+  const ik = await addWin(p, 'youtube-player');
+  await setRect(p, ik, { x: 300, y: 120, w: 1240, h: 740 });
+  await wait(p, 800);
+  const paste = text => p.frame({ name: 'b21-board:' + ik }).evaluate(text => { const dt = new DataTransfer(); dt.setData('text/plain', text); (document.activeElement || document.body).dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, text);
+  for (const [i, id] of ['r3adAl0udPd', 'mU1t1pl1c8n', 'w4tErCyc1e0'].entries()) {
+    if (i) await choose(p, ik, 'Remove video');
+    await paste(`https://youtu.be/${id}`); await wait(p, 1500);
+  }
+  await setRect(p, ik, { x: 300, y: 120, w: 1240, h: 740 });
+  await wait(p, 1200);
+  await deselect(p);
+  await p.click(`.win[data-ikey="${ik}"] .win-label`); await wait(p, 600);
+  log('  menu', JSON.stringify(await p.$$eval('#menu .menu-item, #menu .menu-heading', els => els.map(e => e.innerText.replace(/\s+/g, ' ').trim() + (e.getAttribute('aria-checked') === 'true' ? ' ✓' : '')))));
+  log('  frame', JSON.stringify(await frame(p, ik).locator('#player iframe').evaluate(f => f.src).catch(() => '?')));
+  const b = union(await rectOf(p, ik), await p.locator('#menu').boundingBox());
+  await shot(p, 'w-youtube-player-menu.jpg', padded(b, 24));
+  await ctx.close();
+};
 
 // ---- 4a. w-timer-keypad.jpg: the Timer card. The dial pad tapped and 7 3 0 typed, in the window w-timer.jpg shows.
 // (The window stays chosen: the keypad closes when another window is.)
@@ -325,6 +367,28 @@ SCENES['w-task-timer-up'] = async () => {
   await ctx.close();
 };
 
+// ---- 4a. w-this-or-that-edit.jpg and w-this-or-that-ideas.jpg: the This or That card. Edit on the cards, from This or
+// That ⌄ › Edit…, then Ideas, in the window w-this-or-that.jpg shows.
+for (const view of ['edit', 'ideas']) {
+  SCENES['w-this-or-that-' + view] = async () => {
+    const { ctx, p } = await newBoard();
+    const ik = await addWin(p, 'this-or-that'), r = W['this-or-that'].r;
+    await setRect(p, ik, { x: Math.round((2400 - r.w) / 2), y: Math.round((1290 - r.h) / 2), w: r.w, h: r.h });
+    await wait(p, 800);
+    await totVotes(p, ik, 7, 5);
+    await choose(p, ik, 'Edit…', { exact: true });
+    const f = frame(p, ik);
+    if (view === 'ideas') await f.locator('#ideas-btn').click();
+    await wait(p, 600);
+    await f.locator('html').evaluate(() => { const a = document.activeElement; if (a && a.blur) a.blur(); });   // (no blinking caret or selection in the picture)
+    await deselect(p);
+    await wait(p, 300);
+    log('  view', JSON.stringify(await f.locator('.view.on').getAttribute('id')));
+    await shot(p, `w-this-or-that-${view}.jpg`, await around(p, ik, 24));
+    await ctx.close();
+  };
+}
+
 // ---- 4a. w-first-then-board-choices.jpg: the First/Then Board card. Math on FIRST, and Choices in THEN's picker with
 // iPad / tablet, Building blocks, and Bubble popping. A tap on THEN opens them, in the window w-first-then-board.jpg shows.
 SCENES['w-first-then-board-choices'] = async () => {
@@ -349,19 +413,20 @@ SCENES['w-first-then-board-choices'] = async () => {
   await ctx.close();
 };
 
-// ---- 4a. w-todo.jpg and w-todo-search.jpg: the To Do card. Title on, Morning jobs, and five items through its own
-// typing: Reading after Morning work, and Line up after Clean up, their emoji suggested. Unpack and Morning work checked.
-// Then a tap on Reading's emoji: the picker beside the window, its search starting with Reading, which finds five.
+// ---- 4a. w-todo.jpg and w-todo-search.jpg: the To Do card. Title on, Morning jobs, and five items typed in with Add
+// item and Enter, their emoji suggested. The window grows down as they come, so it's set back to the card's size after,
+// as a teacher would. Unpack and Morning work checked, and ⋯ faint on every item. Then a tap on Reading's emoji: the
+// picker beside the window, its search starting with Reading, which finds five.
 const TODO_R = { w: 900, h: 780 };
-async function todoList(p, ik) {
+async function todoList(p, ik, rect) {
   const f = frame(p, ik);
   await choose(p, ik, 'Title', { exact: true });
   await f.locator('#title').click(); await p.keyboard.type('Morning jobs'); await wait(p, 300);
-  for (const [i, name] of [[2, 'Reading'], [4, 'Line up']]) {
-    await f.locator(`#list .row:nth-child(${i}) .name`).click(); await wait(p, 200);
-    await p.keyboard.press('End'); await p.keyboard.press('Enter'); await p.keyboard.type(name); await wait(p, 900);
-  }
+  await f.locator('#add').click(); await wait(p, 300);
+  const names = ['Unpack', 'Morning work', 'Reading', 'Clean up', 'Line up'];
+  for (let i = 0; i < names.length; i++) { if (i) await p.keyboard.press('Enter'); await p.keyboard.type(names[i]); await wait(p, 900); }
   await p.keyboard.press('Escape'); await wait(p, 600);
+  await setRect(p, ik, rect); await wait(p, 800);
   for (const i of [1, 2]) { await f.locator(`#list .row:nth-child(${i}) .check`).click(); await wait(p, 600); }
   await wait(p, 600);
   log('  items', JSON.stringify(await f.locator('#list .row').evaluateAll(rs => rs.map(r => (r.classList.contains('done') ? '✓ ' : '') + r.querySelector('.emoji').textContent + ' ' + r.querySelector('.name').textContent))));
@@ -369,9 +434,10 @@ async function todoList(p, ik) {
 SCENES['w-todo'] = async () => {
   const { ctx, p } = await newBoard();
   const ik = await addWin(p, 'todo');
-  await setRect(p, ik, { x: Math.round((2400 - TODO_R.w) / 2), y: Math.round((1290 - TODO_R.h) / 2), w: TODO_R.w, h: TODO_R.h });
+  const rect = { x: Math.round((2400 - TODO_R.w) / 2), y: Math.round((1290 - TODO_R.h) / 2), w: TODO_R.w, h: TODO_R.h };
+  await setRect(p, ik, rect);
   await wait(p, 800);
-  await todoList(p, ik);
+  await todoList(p, ik, rect);
   await deselect(p);
   await wait(p, 300);
   await shot(p, 'w-todo.jpg', await around(p, ik, 24));
@@ -380,9 +446,10 @@ SCENES['w-todo'] = async () => {
 SCENES['w-todo-search'] = async () => {
   const { ctx, p } = await newBoard();
   const ik = await addWin(p, 'todo');
-  await setRect(p, ik, { x: 420, y: Math.round((1290 - TODO_R.h) / 2), w: TODO_R.w, h: TODO_R.h });
+  const rect = { x: 420, y: Math.round((1290 - TODO_R.h) / 2), w: TODO_R.w, h: TODO_R.h };
+  await setRect(p, ik, rect);
   await wait(p, 800);
-  await todoList(p, ik);
+  await todoList(p, ik, rect);
   await frame(p, ik).locator('#list .row:nth-child(3) .emoji').click();
   await p.waitForSelector('#emoji-sheet'); await wait(p, 900);
   log('  search', JSON.stringify(await p.locator('#emoji-sheet').evaluate(h => { const r = h.shadowRoot; const i = r.querySelector('.b21ep-search input'), c = r.querySelector('.b21ep-cell[aria-current]'); return [i && i.value, c && c.dataset.ch, Array.from(r.querySelectorAll('.b21ep-cell')).slice(0, 8).map(x => x.dataset.ch).join('')]; })));
@@ -464,6 +531,24 @@ SCENES['w-name-picker-bracket'] = async () => {
   await ctx.close();
 };
 
+// ---- 4e. w-name-picker-absent.jpg: Absent… with the same 24 names, Ben, Dana, and Omar tapped absent, under the bracket in
+// the card.
+SCENES['w-name-picker-absent'] = async () => {
+  const { ctx, p } = await newBoard();
+  const ik = await addWin(p, 'name-picker');
+  await setRect(p, ik, { x: 450, y: 250, w: 1500, h: 790 });   // (the bracket's size and place)
+  await wait(p, 800);
+  await addNames(p, ik, NAMES24);
+  await choose(p, ik, 'Absent…', { exact: true });
+  const f = frame(p, ik);
+  for (const n of ['Ben', 'Dana', 'Omar']) { await f.locator('#tiles .nm', { hasText: new RegExp('^' + n + '$') }).click(); await wait(p, 200); }
+  await deselect(p);
+  await wait(p, 400);
+  log('  absent', JSON.stringify(await f.locator('html').evaluate(() => [...document.querySelectorAll('.tile[aria-pressed="true"]')].map(t => t.innerText.replace(/\s+/g, ' ')))));
+  await shot(p, 'w-name-picker-absent.jpg', await around(p, ik, 24));
+  await ctx.close();
+};
+
 // The Traffic Light on its side, following a Timer in its warning (Follow timers): yellow beside the amber Timer.
 SCENES['w-traffic-light'] = async () => {
   const { ctx, p, blocked } = await newBoard();
@@ -526,6 +611,34 @@ SCENES['w-clock-set'] = async () => {
   await wait(p, 600);
   log('  set', JSON.stringify(await f.locator('html').evaluate(() => ({ time: document.querySelector('#time').textContent, ok: document.getElementById('clock').classList.contains('ok') }))));
   await shot(p, 'w-clock-set.jpg', await around(p, ik, 24));
+  await ctx.close();
+};
+// Set the clock in words, for What's New: Words on, Digital off, 4:30 to match, and the hands dragged there. The words
+// are green, with a ✓ on the rim. (New time lands on 4:30, as in w-clock-set.)
+SCENES['w-clock-words'] = async () => {
+  const { ctx, p } = await newBoard();
+  const ik = await addWin(p, 'clock');
+  await wait(p, 800);
+  await choose(p, ik, 'Words', { exact: true });
+  await choose(p, ik, 'Set the clock', { exact: true });
+  await choose(p, ik, 'Half hours', { exact: true, sub: 'level' });
+  await setRect(p, ik, { x: 650, y: 130, w: 620, h: 850 });   // (Its shape: the words and New time under the dial.)
+  await wait(p, 800);
+  log('  rect', JSON.stringify(await rectOf(p, ik)));
+  const f = frame(p, ik);
+  await f.locator('html').evaluate(() => { Math.random = () => 9.5 / 24; });
+  await f.locator('#newtime').click(); await wait(p, 600);
+  const b = await f.locator('#analog').boundingBox(), cx = b.x + b.width / 2, cy = b.y + b.height / 2, r = b.width * .35;
+  const at = deg => [cx + r * Math.sin(deg * Math.PI / 180), cy - r * Math.cos(deg * Math.PI / 180)];
+  const now = await f.locator('#analog').evaluate(svg => +svg.getAttribute('aria-valuenow'));
+  const from = (now % 60) * 6, to = from + ((((270 - now) % 720) + 1080) % 720 - 360) * 6, n = Math.ceil(Math.abs(to - from) / 3);
+  await p.mouse.move(...at(from)); await p.mouse.down();
+  for (let i = 1; i <= n; i++) await p.mouse.move(...at(from + (to - from) * i / n));
+  await p.mouse.up(); await wait(p, 900);
+  await deselect(p);
+  await wait(p, 600);
+  log('  set', JSON.stringify(await f.locator('html').evaluate(() => ({ words: (document.querySelector('#words') || {}).textContent, digital: !!document.querySelector('#dig:not([hidden])'), ok: document.getElementById('clock').classList.contains('ok') }))));
+  await shot(p, 'w-clock-words.jpg', await around(p, ik, 24));
   await ctx.close();
 };
 // The three faces at 8:20: Simple, Old, and Teaching.
@@ -796,7 +909,7 @@ SCENES.kiosk = async () => {
   await pickerOpen(p, 'left');
   log('  controls', JSON.stringify(await p.$$eval('#panel .panel-controls [data-ctl]', els => els.filter(e => !e.hidden).map(e => e.dataset.ctl + ':' + (e.getAttribute('aria-label') || e.textContent)))));
   const b = await p.locator('#panel').boundingBox(), btn = await p.locator('.picker-btn.left').boundingBox();
-  await shot(p, 'kiosk.jpg', clear(padded(union(b, btn), 24), union(await p.locator('#empty-hint .big').boundingBox(), await p.locator('#empty-hint .small').first().boundingBox())));
+  await shot(p, 'kiosk.jpg', clear(padded(union(b, btn), 24), await p.locator('#empty-hint .tap').boundingBox()));
   await ctx.close();
 };
 

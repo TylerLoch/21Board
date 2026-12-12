@@ -171,7 +171,7 @@
     #chooser.two .ch-name { min-height: 2.3em; display: flex; align-items: center; justify-content: center; }
     .ch-name:empty, #chooser.nonames .ch-name { display: none; }
 
-    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+    :root[data-b21-motion="less"] *, :root[data-b21-motion="less"] *::before, :root[data-b21-motion="less"] *::after { animation: none !important; transition: none !important; }   /* (Reduce motion: see the SDK) */
     @media (forced-colors: active) { .card { border: 3px solid; } .card.now { outline: 4px solid Highlight; } .check, .alldone { forced-color-adjust: none; } }
 
     /* ---- The card picker fills the window. On top, the two cards as slots, FIRST, an arrow, and THEN, beside Done. A pick
@@ -476,7 +476,6 @@
       const $ = id => document.getElementById(id);
       // Only real entries count ("constructor", "__proto__" etc. from a crafted file must not).
       const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
-      const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
       // AAC Fitzgerald-Key standard color coding for visual supports:
       // Blue = Academic/Work, Pink = Sensory/Regulation, Yellow = Routines/Self-Care,
@@ -672,7 +671,7 @@
       function cue() {
         const el = $('first'), th = $('slot-then');
         clearTimeout(cueT); el.classList.remove('cue', 'cue-still');
-        if (reduce.matches) { el.classList.add('cue-still'); cueT = setTimeout(() => el.classList.remove('cue-still'), 800); return; }
+        if (Board21.lessMotion) { el.classList.add('cue-still'); cueT = setTimeout(() => el.classList.remove('cue-still'), 800); return; }
         shakeRoom(); th.classList.remove('shake', 'settle');
         void el.offsetWidth; el.classList.add('cue'); th.classList.add('shake');
       }
@@ -692,7 +691,7 @@
         slot.style.setProperty('--shake-s', sc.toFixed(4));
       }
       $('first').addEventListener('animationend', e => { if (e.animationName === 'cue') $('first').classList.remove('cue'); });
-      function settle(el) { if (reduce.matches) return; el.classList.remove('settle', 'shake'); void el.offsetWidth; el.classList.add('settle'); }
+      function settle(el) { if (Board21.lessMotion) return; el.classList.remove('settle', 'shake'); void el.offsetWidth; el.classList.add('settle'); }
       for (const s of ['first', 'then']) $('slot-' + s).addEventListener('animationend', e => { if (e.animationName === 'settle' || e.animationName === 'shake') e.currentTarget.classList.remove(e.animationName); });
       // A tap counts when the finger lifts, as in Zones Check-In: a browser sends no click while another finger is down (a
       // hand resting on the board, two students at once). A slide of more than 16 px isn't a tap, and a drag that moves the

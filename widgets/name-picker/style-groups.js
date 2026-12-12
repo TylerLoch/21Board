@@ -32,7 +32,7 @@ NamePicker.register('groups', {
 .groups-fly { z-index: 3; pointer-events: none; border: 2px solid var(--b21-accent); box-shadow: 0 10px 24px rgba(0, 0, 0, .18); }
 @keyframes groups-land { 0% { transform: scale(.8); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
 @keyframes groups-fade { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .groups-land { animation: none; } }
+:root[data-b21-motion="less"] .groups-land { animation: none; }
 `,
   mount(root, host) {
     const P = 'groups-';

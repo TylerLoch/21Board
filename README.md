@@ -9,9 +9,12 @@ Widgets are built on their own and dropped in.
 - Plain HTML, CSS, JavaScript, and SVG. **No libraries, build step, or server code.**
 - Installable PWA that **works offline**
 - **Private.** Your work is stored only on your devices and in your school Google account. 21Board has no servers
-  and no accounts.
+  and no accounts. See [Privacy](docs/PRIVACY.md).
 - **Online only when needed.** For updates, district apps, videos, the weather, calendar links, and Live sync.
 - Production: <https://boardapp.ccsd21.org>
+- Guides: the [Teacher Guide](https://tylerloch.github.io/21Board/docs/teacher-guide/),
+  [What's New](https://tylerloch.github.io/21Board/docs/whats-new/), and the
+  [Calculator manual](https://tylerloch.github.io/21Board/docs/calculator-manual/)
 
 ---
 
@@ -63,12 +66,21 @@ What devices do with a release:
   release it has, and tries again every hour and each time 21Board starts.
 - An update downloads only the files that changed. The device copies the rest from the release it has, and checks
   each one against the stamp.
-- Once a new release is saved, open boards say **“A new version of 21Board is ready.”** with *Update* and *Later*.
-  *Update* takes a second or two and restarts every open 21Board tab on the new release. The board and its content
-  stay. With *Later*, or no answer, the new release takes over the next time 21Board starts, after every tab or the
-  app has closed. In a kiosk, that's after Quit or a restart. Until then a dot stays on the ▦ buttons and the
-  Settings gear, and Settings opens with *A new version is ready* and *Update now* at the top. After an update, the
-  board says **“Updated to …”** once.
+- Once a new release is saved, it installs itself when 21Board next starts, or when the board is seen again after an
+  hour out of sight. Either way it waits while another 21Board tab or app is open. After an hour out of sight it also
+  waits while a timer or stopwatch runs, a Player shows a video or slides, the board is in full screen or isn't saved,
+  or a dialog or menu is open. It also waits while a Player shows a large PDF from the device. Until then, Settings
+  opens with *A new version is ready* and *Update now* at the top. A 21Board app updates the same way, with *Update* in
+  its Settings.
+- An **urgent** release, stamped with `node tools/release.js --urgent`, doesn't wait for an hour out of sight. A board
+  on an older release installs it after 10 minutes untouched, even in full screen. It still waits for everything else
+  above. It also waits while 21Sketch, 21DocCam, or a Google file or Form is open. The board can't hear a tap in them.
+  Later releases keep the mark. docs/RELEASING.md, "Urgent fixes", says when to use it.
+- A board open 3 days or more says **“A new version of 21Board is ready.”** with *What’s new?*, *Update*, and
+  *Later*. *What’s new?* opens the list of changes in a new tab and updates in the same tap. *Update* takes a second
+  or two and restarts every open 21Board tab on the new release. The board and its content stay. A tab or app whose
+  work isn't saved offers *Update* instead, so nothing is lost. After *Later*, a dot stays on the ▦ buttons and the
+  Settings gear. After an update, the board says **“Updated to …”** once, with *What’s new?*.
 - **Settings → About** shows the release the device is running, by name and build, such as `21Board 2026.11.12-1
   (3fa9c1d2)`. Exported files carry the same text. Ask for it when you need to know which version someone has.
 - **Uploaded without a new stamp?** If step 2 was skipped, devices that have 21Board keep their whole release.
@@ -85,7 +97,7 @@ What devices do with a release:
   cache, or have it skip 21Board's files.
 
 On a local server, the offline copy keeps serving the release it saved. To see a change, run `node
-tools/release.js`, reload, and tap *Update* when it appears a few seconds later. Ctrl+Shift+R loads the page from
+tools/release.js`, reload, then reload again a few seconds later. Ctrl+Shift+R loads the page from
 the server at once, but open widget windows still come from the saved copy. Reload again, or close and reopen the
 widget.
 
@@ -102,25 +114,25 @@ widget.
 | **Move a window** | Drag its title bar. In widgets without typing, such as Timer, Calendar, and Dice, drag anywhere inside. In widgets with typing, such as Notes, drag inside with two fingers. The Player's video or slides take every tap, so move or bring forward its window by the title bar. Windows snap next to each other and resist overlapping. Keep pushing to overlap anyway. Two people can drag two windows at once. |
 | **Resize** | Tap a window to select it, then drag the handles at its corners and the middle of each side. Edges snap to line up with nearby windows and to match their width or height. Some widgets keep a fixed shape. |
 | **Select a window** | Tap anywhere on it. It comes forward and gets an outline in the accent color, a stronger title bar tint, and resize handles. Tap the empty board to deselect. |
-| **Window menu** | Tap the widget's name ⌄ in the title bar for its own options, **Zoom to fill**, **Language** where the widget has it, **Pin…**, **Reset…**, and **Close**. 21Sketch and 21DocCam have no **Pin…**, and swap **Reset…** for **Refresh** and **Open in new tab**. Some choices keep the menu open, so you can pick another. Tap outside to close it. Double-tap the title bar to fill the board or restore the window. A tap that slides a little still counts as a tap. On a keyboard, Enter on the window's name opens the menu, the arrow keys move, Enter chooses, and Escape closes. |
-| **Pinned widgets** | Tap the name ⌄, then **Pin…**, and name it. Up to 18 pins show at the top of the Widget Picker. Tap one to open it on the page you're on, with everything in it. Every window of a pin shows the same, and closing one keeps what's inside. **Rename…** and **Unpin** are in its menu. **Edit** beside Pinned opens **Settings → Classroom → Pinned**, with both. Unpin keeps what's inside, in its window or under *Recently unpinned* for 30 days, with *Bring back*. |
+| **Window menu** | Tap the widget's name ⌄ in the title bar for its own options, **Zoom to fill**, **Language** where the widget has it, **Pin…**, **Reset…**, and **Close**. 21Sketch and 21DocCam have no **Pin…**, and swap **Reset…** for **Refresh** and **Open in new tab**. Some choices keep the menu open, so you can pick another. Tap outside to close it. Double-tap the title bar to fill the board or restore the window. A tap that slides a little still counts as a tap. On a keyboard, Enter on the window's name opens the menu, the arrow keys move, Enter chooses, and Escape closes. Tab brings each window to the front. |
+| **Pinned widgets** | Tap the name ⌄, then **Pin…**, and name it. Pins show at the top of the Widget Picker. Tap one to open it on the page you're on, with everything in it. Every window of a pin shows the same, and closing one keeps what's inside. **Rename…** and **Unpin** are in its menu. **Edit** beside Pinned opens **Settings → Classroom → Pinned**, with both. Unpin keeps what's inside, in its window or under *Recently unpinned* for 30 days, with *Bring back*. |
 | **Languages** | Every widget but the district apps comes in English, Spanish, Russian, and Ukrainian. Tap the window's name ⌄, then **Language**, and pick one. Only that window changes. **Settings → Classroom → Default widget language** sets the language new windows start in. Title bars and menus stay English. A window that switches starts again and keeps what it saved. Nothing goes online to translate. |
 | **Close a window** | Its content is kept. Open the widget again to pick up where you left off. Several of one widget come back in order: 1, 2, 3. A pinned window opens again from Pinned. |
 | **Export** | *Full backup* saves everything, closed windows too. *Blank template* saves the layout and widget settings with no content, so it's safe to share with colleagues. With several pages, choose *All pages*, *This page*, or *This page as a blank template*. You get a `.21board` file. In Chrome and Edge on computers and Chromebooks, you choose where it goes, such as Google Drive. *Back up now* in Settings and the backup reminders always save every page. *All pages* keeps every pin. A *Blank template* leaves pins and their names out. |
 | **Import** | Pick a `.21board` file, or drop it on the board. The suggested choice is *Open as a new page*. The others are *Replace this page* and *Add to this page*. For a file of several pages, choose *Add these pages* or *Replace all pages*, which has Undo. *Replace this page* keeps the page itself and takes the file's theme, accent color, and default widget language, and says so when they differ. With Board Sync, the new windows, content, theme, accent color, and default widget language reach your other devices too. Its Undo puts back the page, theme, accent color, and default widget language it replaced. The other choices leave the theme, accent color, and default widget language alone. A Board Sync device file opens as a backup of every page. |
-| **Paste** | Ctrl+V or ⌘V opens a copied picture, PDF, or link to a video or Google file in a new Player. Dropping one on the board does the same. An animation copied from a web page pastes as a still. Open or drop its file to keep it moving. |
+| **Paste** | Ctrl+V or ⌘V opens a copied picture, PDF, or link to a video or Google file in a new Player. Dropping one on the board does the same. Other text goes to the selected window. In To Do, each line becomes an item. An animation copied from a web page pastes as a still. Open or drop its file to keep it moving. |
 | **Different screens** | The board is 16:9 and scales like a picture to fit any screen, so your layout looks the same on a laptop and the smartboard. In Settings, *Fill* lets the board take any window's shape, and you can change the size of windows and menus. |
 | **Board history** | Undo a big change, or recover from a curious student. Settings → Classroom → **Board history…** lists earlier versions in a column beside Settings. Tap one to see it in a third column, with a small preview and what changed. *Go back* restores the whole board, and can be undone. *Put back* brings back one window. Undo also appears after Reset, Delete, Close all, and Import. An empty board offers *Go back to an earlier version*. Each window's menu has *Go back…*, for that window's earlier versions. |
-| **Lock** | Tap **Lock** in the Widget Picker, then choose. *Lock everything*: nothing on the board responds. Timers and videos keep going. *Widgets still work*: windows can't move, resize, or close, and widgets can still be used. A widget can hold back its own editing, as the Calendar does with marks and First/Then with its cards. Either way ▦ stays put and won't open. A tap says “The board is locked.” A 🔒 sits in the top corner above each ▦. To unlock, hold 🔒 for 2 seconds. Right after you lock, a notice shows this for 3 seconds. Tap *Cancel* on it to undo the lock. A quick tap on 🔒 shows *Hold to unlock*. On a keyboard, press Enter on 🔒, then *Unlock*. Every tab on this device locks and unlocks together. Messages show without their buttons. Under *Widgets still work*, a file dropped on the board asks to unlock first. *Lock everything* refuses it. |
+| **Lock** | Tap **Lock** in the Widget Picker, then choose. *Lock everything*: nothing on the board responds. Timers and videos keep going. *Widgets still work*: windows can't move, resize, or close, and widgets can still be used. A widget can hold back its own editing, as the Calendar does with marks and First/Then with its cards. Either way ▦ stays put and won't open. A tap says “The board is locked.” A 🔒 sits in the top corner above each ▦. To unlock, hold 🔒 for 2 seconds. Right after you lock, a notice shows this for 3 seconds. Tap *Cancel* on it to undo the lock. A quick tap on 🔒 shows *Hold to unlock*. On a keyboard, press Enter on 🔒, then *Unlock*. Every tab on this device locks and unlocks together. Messages show without their buttons or links. Links in Notes and window menus don't open a tab either. A video's own player can still link out. Under *Widgets still work*, a file dropped on the board asks to unlock first. *Lock everything* refuses it. |
 | **Kiosk mode** | For a ChromeOS kiosk with no sign-in, add `?kiosk=yes` to the address. Full screen, Board Sync, Board in Chrome, and Live sync go away, and a red ✕ Quit follows the Settings gear. See [Kiosk mode](#kiosk-mode). |
 | **Several tabs** | 21Board tabs and windows on one computer stay in sync. |
-| **Updates** | When a new version is ready, a message offers *Update* or *Later*. *Update* takes a second or two, and the board and its content stay as they are. Otherwise the new version takes over the next time 21Board starts. Until then, a dot shows on ▦ and the Settings gear, and *Update now* is at the top of Settings. After an update, the board says “Updated to …” once. Settings → About shows the version in use. |
+| **Updates** | A new version installs itself when 21Board starts, or when the board is seen again after an hour out of sight. It waits while a timer runs, a Player shows a video or slides, a dialog is open, or another 21Board tab is open. Until then, *Update now* is at the top of Settings. A board open 3 days or more says so, with *What’s new?*, *Update*, and *Later*. *What’s new?* opens the list of changes in a new tab and updates in the same tap. *Update* takes a second or two, and the board and its content stay as they are. After an update, the board says “Updated to …” once, with *What’s new?*. Settings → About shows the version in use. A 21Board app updates the same way, with *Update* in its Settings. |
 
 A right-click or a long press shows no browser menu, except on links and in text boxes. Developer mode brings it
 back. District apps and videos keep their own.
 
-**For IT:** *Paste link* in a Player asks once to see the clipboard. The Chrome policy `ClipboardAllowedForUrls` with
-`https://boardapp.ccsd21.org` allows it ahead of time. Ctrl+V never asks.
+**For IT:** *Paste link* in a Player asks once to see the clipboard. A Chrome policy allows it ahead of time. See
+[Chrome policies](docs/CHROME-POLICIES.md). Ctrl+V never asks.
 
 ### Settings
 
@@ -153,8 +165,8 @@ time Settings opens.
     screen. It uses the browser's screen wake lock. A screen that never sleeps never locks, so while it's on,
     Settings warns *This makes your account less secure.* Kiosks skip the warning, since no one is signed in. A line
     says when it can't work: in an older browser, when 21Board isn't served over https, or on a device that doesn't
-    allow it. IT can turn it off by policy. It needs Chrome 84 or later, or Safari 16.4 or later. As a Home Screen
-    app, it needs Safari 18.4 or later. This device only. An old *School hours* setting reads as on.
+    allow it. It needs Chrome 84 or later, or Safari 16.4 or later. As a Home Screen app, it needs Safari 18.4 or
+    later. This device only. An old *School hours* setting reads as on.
 - **This page ▸ Windows:** how many windows this page has, open or closed. Open the group to see each one, with Open
   and Delete. A pinned window shows its pin's name and Pinned, with no Delete. To rename the page, use ‹ Page › →
   *Rename this page…*.
@@ -184,6 +196,9 @@ time Settings opens.
     time, or nothing. This device only. Before 2026.11.18-1 it was in Appearance. *Time and date*, the old default,
     now reads as *Auto*, and *Time* as *On*.
   - **Size of windows and menus** for this page. The default is 80%.
+  - **Reduce motion:** off by default. On, the board and every widget skip their animations. When the device asks for
+    less motion, it's on and can't be turned off here. It says *Set by this device.* With Board Sync, on all your
+    devices. Never in an export. Not in the dev window or an app of its own. They follow the device.
   - **Moving windows:** *Windows stop at each other's edges* and *Drag windows from inside*. The first sets how hard
     you push to overlap windows: Off, Light, Medium, or Firm.
   - **Board history:** *Save a version automatically*, set to every 10 minutes while the board changes, every hour,
@@ -191,11 +206,11 @@ time Settings opens.
   - **Backups and storage:** *Back up every page*, with *Back up now* and when you last backed up. Whether 21Board
     works offline. *Protected storage*, which says whether the browser will keep 21Board's data, with *Install app*
     when that would help. Storage used, kiosk mode, and *Erase everything* for every page.
-  - **Developer:** Developer mode adds the SDK Playground and *Test a widget*, which runs an unregistered widget
+  - **Developer:** Developer mode adds the SDK Playground, the Noise Meter until it's ready, and *Test a widget*, which runs an unregistered widget
     from a file you upload.
-- **About ▸** shows the version on its row. Inside: the 21 gear, who made 21Board, the version, where your work is
-  stored, the licenses in full, credits, and the goat. The dev window shows only the version and where your
-  work is stored.
+- **About ▸** shows the version on its row. *What’s new?* beside it opens the list of changes in a new tab.
+  Inside: the 21 gear, who made 21Board, the version, where your work is stored, the licenses in full, credits, and
+  the goat. The dev window shows only the version and where your work is stored.
 
 Background patterns, from Dots to Graph paper, are off for now. Each page keeps its choice. To bring them back,
 uncomment the parts marked "Patterns" in `board.js` and `index.html`.
@@ -226,7 +241,7 @@ widgets/<id>/index.html One folder per widget
 widgets/<id>/words.js   A widget's words in English, Spanish, Russian, and Ukrainian
 widgets/<id>/app/       An app's page, manifest, and icons, written by tools/apps.js, never by hand
 widgets/_template/      Starter for new widgets, not registered
-widgets/calendar/ccsd21.js   CCSD21's school years for the Calendar: days off and the first and last day
+widgets/ccsd21.js       CCSD21's school years, shared by the Calendar and Weather
 keys.example.json       The shape of keys.json, the Google Calendar key (never in the repo). See Calendar.
 extension/              The 21Board Helper, a Chrome extension for Board in Chrome (labs only). See its README.
 docs/WIDGET-SDK.md      How to build a widget; SDK reference; submission checklist
@@ -246,41 +261,48 @@ tools/apps.js           Writes each app's folder from the registry. --check find
 tools/ai-prompt.js      Writes docs/21Board-AI-prompt.md from docs/AI-PROMPT.md. --check finds a stale one.
 tools/words.js          Checks every words table, and moves words to and from the review Sheet
 tools/wordy.js          Finds the words still written in board.js, for tools/words.js
-tools/words-left.json   The words in board.js still waiting for a row. It only shrinks.
-tools/ccsd21.js         Checks the CCSD21 dates. See Calendar.
+tools/words-left.json   Words in board.js with no row. It stays empty.
+tools/ccsd21.js         Checks CCSD21's school years. See Calendar.
 tools/emoji.js          Builds sdk/emoji/ from emojibase-data and tools/emoji-school.js, the School tab's pictures and words
+tools/vendor.js         Lists the third-party files and their hashes. See Third-party files.
 tools/make-glossary.py  Builds docs/GLOSSARY.md and tools/glossary.json from one list
 tools/test-halves.js    Runs tests/run.js as two halves at once. See Tests.
 tools/ci-wait.js        Waits for GitHub to test a push and prints the failures. See Tests.
+tools/ci-tested.js      Finds a GitHub run that already tested the same files. See Tests.
+tools/flakes.js         Shows which suites fail on GitHub, and how often. See Tests.
 tools/release-workflow.js  Builds, reviews, and fixes a release with Claude Code. See docs/RELEASING.md.
 tools/release-name.js   Names a release's run after the release, and checks the script runs. See docs/RELEASING.md.
 tests/run.js            Runs the browser tests. See Tests.
+tests/quick.js          Runs the checks that need no browser, in about 10 seconds. See Tests.
 tests/words.js          The Node test of the words tables and the SDK's words engine
 tests/calendar-engine.js  The Node test of the Calendar's dates, .ics reader, and links
 tests/suites/<area>.js  The browser tests, one file per area, such as calculator.js or board-sync.js
 tests/lib.js            What the suites share: ok(), page helpers, fixtures, and stand-in sites
+tests/titles.js         How typed words match a suite's title, for tests/run.js and tools/flakes.js
 tests/timings.json      How long each suite takes, to split the tests evenly
 .github/workflows/tests.yml  Runs the tests on GitHub for every push. See Tests.
+.github/workflows/vendor.yml  Asks npm each month for newer third-party versions. See Third-party files.
 ```
 
 ### Included widgets
 
 | Widget | Shows off |
 | --- | --- |
-| **Timer** | Wall-clock state that stays in sync across tabs, `requestAttention`, checkable menu items; six alarm sounds made with Web Audio, with no sound files, under Sound. Three big buttons: Reset, Start, and +1:00. Start reads Pause while it runs, and Resume while paused. Presets while set, and Subtract one minute in its menu. A dial pad after the presets opens a keypad. 7 3 0 is 7:30, up to 23:59:59. Number keys type a time too. A small window grows while the keypad is open. Undo in its menu takes back the last 20 changes to the time, and is saved with its content. Time that ran never comes back. End time in its menu shows when it ends while it runs, such as Ends at 10:42 AM. It turns amber near the end, 1 minute by default, and Warning sound adds a soft tone then. The warning is worked out on every render and never saved. While paused, a pause sign sits behind the time, in a light tint of the accent. At the end, Time’s up! takes the time’s place. Nothing flashes. The title bar pulses, and the window comes to the front unless a menu, a dialog, a drag, or typing is under way. The sound rings for 30 seconds, then stops. One Timer rings at a time, and any tap stops it. Start over runs the same time again. A sound more than a minute late doesn’t ring. With Board Sync, the smartboard rings, else the device where Start was tapped. Yesterday’s time’s up opens ready, and so does one closed at time’s up. A new Timer takes the sound and warning of the Timer changed last. Space, R, ↑, ↓, and number keys on a keyboard, and a polite live region for screen readers. New windows open at 520 × 360, side by side (`several`). It draws only when the second changes |
+| **Timer** | Wall-clock state that stays in sync across tabs, `requestAttention`, checkable menu items; six alarm sounds made with Web Audio, with no sound files, under Sound. Three big buttons: Reset, Start, and +1:00. Start reads Pause while it runs, and Resume while paused. Presets while set, and Subtract one minute in its menu. A dial pad after the presets opens a keypad. 7 3 0 is 7:30, up to 23:59:59. Number keys type a time too. A small window grows while the keypad is open. Undo in its menu takes back the last 20 changes to the time, and is saved with its content. Time that ran never comes back. End time in its menu shows when it ends while it runs, such as Ends at 10:42 AM. It turns amber near the end, 1 minute by default, and Warning sound adds a soft tone then. The warning is worked out on every render and never saved. While paused, a pause sign sits behind the time, in a light tint of the accent. At the end, Time’s up! takes the time’s place. Nothing flashes. The title bar pulses, and the window comes to the front unless a menu, a dialog, a drag, or typing is under way. The sound rings for 10 seconds at first. *Rings for* under Sound picks once, 10 seconds, or 30 seconds. Its choices are greyed under No sound. One Timer rings at a time, and any tap stops it. Start over runs the same time again. A sound more than a minute late doesn’t ring. With Board Sync, the smartboard rings, else the device where Start was tapped. Yesterday’s time’s up opens ready, and so does one closed at time’s up. A new Timer takes the sound, warning, and ring of the Timer changed last. Space, R, ↑, ↓, and number keys on a keyboard, and a polite live region for screen readers. New windows open at 520 × 360, side by side (`several`). It draws only when the second changes |
 | **Stopwatch** | Wall-clock time and laps kept in step across tabs. Start, Stop, and Lap act when the finger lands and never move the window. A Start held 2 seconds stops the run when the finger lifts. No setting moves Lap or Stop. Lap list grows a small window with `setMinSize` and scrolls by touch. Beat the record keeps the earlier records, so Bring back never loses one. A run races the best time chosen at Start. Records are content, so templates never carry them |
-| **Task Timer** | A schedule of activities as a pie, each picture centered in its slice and the names under it, with a countdown kept in step across tabs. Three buttons: Start or Pause, Next, and +1:00. Undo takes back the last 20 changes, from its menu, and is saved with its content. Times read as the Timer's do, such as 09:12 or 1:05:00. An activity's end rings the Timer's sounds for 30 seconds, set ahead on the sound's own clock, and any tap stops them. One copy rings, one ring at a time with the Timer. With Board Sync, the smartboard rings, else the device where Start was tapped (`ring`). Time's up! shows over the next activity, and Keep going starts it. Keep going is on at first. It's a checkbox at the top of the editor and a row in its menu. Off, the next activity waits for Start. In the last 2 minutes the time and the pie's edge turn amber, with Almost done, and a Traffic Light or Clock follows it (`timers`). Almost done takes two lines where one would be small. On another page, the board rings each end once and says “Task Timer · Time’s up” with *Go to page*. The last says “Task Timer · All done”. With Keep going, it moves on there too. The window catches up when its page shows. The schedule ends on 🎉 All done. Add activity opens a sheet of 22 class activities from the picture cards (`widgets/cards.js`), each with its minutes, and Type a name. Its emoji follows the name once typing pauses (`suggestEmoji`), and the shared emoji picker opens beside the window to change it, its search starting with the name (`pickEmoji`). A row's picture opens it too. A card's name shows in the window's language. Each row has − minutes +, held to go faster, and ⋯ for six colors, Duplicate, Move up, Move down, and Delete. The window grows while its editor is open (`setMinSize`). Edits save as you type, and it keeps running. The title bar shows the time, then the activity, such as 12:34 · 📖 Reading (`setTitle`). New windows open at 560 × 420. Sharp at every Size, and clear of `corners` when it fills the board. A polite live region for screen readers. Moves from inside, but not while its editor is open (`setDragFromContent`) |
-| **Calendar** | Day, Week, Month, Year, and Written description, in four languages. Each month has a color of its own, and Year shows each month on its own tile. A tap rings a day for the class. A long press or Edit Calendar marks it. Marks and imported dates are *content*, so templates never carry them. CCSD21's days off ship in `ccsd21.js`, checked by `tools/ccsd21.js`. Count down to and Day of school count school days. Import .ics takes a file, pasted text, or a link. A public Google Calendar link is read through Google's Calendar API with the key in `keys.json`. Other links use plain `fetch()` where their site allows it. See [Calendar](#calendar) |
+| **Task Timer** | A schedule of activities as a pie, each picture centered in its slice and the names under it, with a countdown kept in step across tabs. Three buttons: Start or Pause, Next, and +1:00. Undo takes back the last 20 changes, from its menu, and is saved with its content. Times read as the Timer's do, such as 09:12 or 1:05:00. An activity's end rings the Timer's sounds, set ahead on the sound's own clock. They ring for 10 seconds at first. Any tap stops them. *Rings for* under Sound picks once, 10 seconds, or 30 seconds. One copy rings, one ring at a time with the Timer. With Board Sync, the smartboard rings, else the device where Start was tapped (`ring`). Time's up! shows over the next activity, and Keep going starts it. Keep going is on at first. It's a checkbox at the top of the editor and a row in its menu. Off, the next activity waits for Start. In the last 2 minutes the time and the pie's edge turn amber, with Almost done, and a Traffic Light or Clock follows it (`timers`). Almost done takes two lines where one would be small. On another page, the board rings each end once and says “Task Timer · Time’s up” with *Go to page*. The last says “Task Timer · All done”. With Keep going, it moves on there too. The window catches up when its page shows. The schedule ends on 🎉 All done. Add activity opens a sheet of 22 class activities from the picture cards (`widgets/cards.js`), each with its minutes, and Type a name. Its emoji follows the name once typing pauses (`suggestEmoji`), and the shared emoji picker opens beside the window to change it, its search starting with the name (`pickEmoji`). A row's picture opens it too. A card's name shows in the window's language. Each row has − minutes +, held to go faster, and ⋯ for six colors, Duplicate, Move up, Move down, and Delete. The window grows while its editor is open (`setMinSize`). Edits save as you type, and it keeps running. The title bar shows the time, then the activity, such as 12:34 · 📖 Reading (`setTitle`). New windows open at 560 × 420. Sharp at every Size, and clear of `corners` when it fills the board. A polite live region for screen readers. Moves from inside, but not while its editor is open (`setDragFromContent`) |
+| **Calendar** | Day, Week, Month, Year, and Written description, in four languages. Each month has a color of its own, and Year shows each month on its own tile. A tap rings a day for the class. A long press or Edit Calendar marks it. Marks and imported dates are *content*, so templates never carry them. CCSD21's days off ship in `widgets/ccsd21.js`, shared with Weather and checked by `tools/ccsd21.js`. Count down to and Day of school count school days. Import .ics takes a file, pasted text, or a link. A public Google Calendar link is read through Google's Calendar API with the key in `keys.json`. Other links use plain `fetch()` where their site allows it. See [Calendar](#calendar) |
 | **Clock** | Style has Analog, Digital, and Date, in any mix. Words writes the time out under the clock, such as five twenty-seven p.m. Look › has the Simple, Old, and Teaching faces, and an LCD look that glows as LED look in dark theme. Analog and digital sit side by side when wide and stacked when tall. The date goes beside or under them, as a stack or one line, whichever keeps the clocks biggest. Two or three views have no shape lock. Alone, the lock changes at runtime: 1:1 for analog and 2.2:1 for digital or the date, each taller with Words, and analog taller still in Set the clock. Practice shows with Analog and Digital or Words. Read the clock needs Digital. It hides the digital time until it's tapped. Set the clock shows a time at a Level, from Hours to Any minute, in the digital time or Words, and students drag the hands to it. The hands drag as Choose the time's do, and stay where students left them for each New time. A match turns the time green, with a ✓ and a chime while Sound is on. Under Teacher, Choose the time sets a time with geared hands or ▲ and ▼. In Set the clock, its ▲ and ▼ set the time to match, and it's greyed without Digital. The set time is saved as content. Follow timers shades the face to the teacher's mark, or to the end of the running timer that ends soonest, from the board's `timers` event. It's greyed in Set the clock. Only the settings are saved for Read the clock and Set the clock. |
 | **Notes** | Text that grows to fill the note, tappable web links, colors and the Chalkboard and Whiteboard themes with bundled hand-drawn fonts, live text sync that keeps the cursor |
-| **To Do** | A class list. Each row has a box, an emoji, and a name, sized together by one factor from the board's width (`board` in the window's info), so a list looks the same on every screen. Three samples at first. Names type in place, and Enter adds the next item. A long name wraps and is never cut off. A tap on the box checks it in the board's accent, with a white or dark ✓, whichever reads better. A checked item keeps its place. Checking the last one shows a 🎉 for about a second, with none for reduced motion. An item's emoji follows its name once typing pauses (`suggestEmoji`), and the shared emoji picker opens with the item's name in its search (`pickEmoji` with `search`). ⋯ has Move up, Move down, Remove emoji, and Delete. Title and Emoji symbols are kept in config. Uncheck all and Clear checked… are in its menu, and Clear checked… asks first. On a board locked with Widgets still work, students can check the box and nothing else. Board history lists its items' names. Clear of `corners` when it fills the board |
-| **Name Picker** | Student names kept as *content*, so templates never include them. Seven styles, each in its own file: Big name, Spinning wheel, Spotlight, Lotto, Versus, Groups, and Bracket. One to six names at a time, set in the window menu and kept by templates. Versus picks two students to face off, with a drumroll and one of five VS looks. Groups puts the class into 2 to 11 random groups. Bracket draws the class into a tournament, and a tap moves each winner on. The pick, the groups, and the bracket are drawn and saved before the show, so every open copy lands on the same names |
+| **To Do** | A class list. Each row has a box, an emoji, and a name, sized together by one factor from the board's width (`board` in the window's info), so a list looks the same on every screen. It starts empty. Names type in place, and Enter adds the next item. A long name wraps between words. A word too wide for its line makes the text just small enough to keep it whole. A link, a web address, or an email breaks in its own row instead, and the rest keep their size. So does a word too wide even at 10 px. Every item always shows: a new item, or Unlock, keeps the text's size and grows the window down (`setSize` with `inPlace`). A name typed onto another line grows the window once typing pauses. The text shrinks only when the window can't grow or the teacher makes it smaller. The list scrolls only past 10 px text. Pasted lines become items, each with its own emoji, up to 60. A tap on the box checks it in the board's accent, with a white or dark ✓, whichever reads better. A checked item keeps its place. Checking the last one shows a 🎉 for about a second, with none when Reduce motion is on. An item's emoji follows its name once typing pauses (`suggestEmoji`), and the shared emoji picker opens with the item's name in its search (`pickEmoji` with `search`). ⋯ on every item opens Move up, Move down, Remove emoji, and Delete, and a drag on it moves the item. Numbers puts 1, 2, 3 before the boxes. Title, Numbers, and Emoji symbols are kept in config. Uncheck all and Clear checked… are in its menu, and Clear checked… asks first. On a board locked with Widgets still work, students can check the box and nothing else. Board history lists its items' names. Clear of `corners` |
+| **Name Picker** | Student names kept as *content*, so templates never include them. Seven styles, each in its own file: Big name, Spinning wheel, Spotlight, Lotto, Versus, Groups, and Bracket. One to six names at a time, set in the window menu and kept by templates. Versus picks two students to face off, with a drumroll and one of five VS looks. Groups puts the class into 2 to 11 random groups. Bracket draws the class into a tournament, and a tap moves each winner on. The pick, the groups, and the bracket are drawn and saved before the show, so every open copy lands on the same names. Absent… marks who’s out today, and picks, groups, and brackets leave them out until tomorrow |
 | **First/Then Board** | Picture-card schedule for students: two big cards, each a picture and a name sized for the back row. One tap marks a card done, with a check on its faded picture. Then waits for First, and a tap on it too soon points to First. At All done, a tap on First asks before it starts over. A pencil on each card opens a card picker with both cards on top, from the picture cards it shares with the Task Timer (`widgets/cards.js`). A pick for First moves on to Then. In the picker for Then, Choices lets the teacher tick 2 or 3 cards. Then shows their small pictures until the student taps it and picks one from the choices across the window, under a lit THEN band. Start over and Clear each day open the choice again, and a locked board's Widgets still work lets the student choose. Recent is its first tab, the last 10 cards the window used. My cards comes next, with up to 12 of the teacher's own cards, each a photo or an emoji, named or not. New card comes first in Recent, My cards, and All. A photo comes from Open…, Paste, or a drop, and is drawn again as a WebP, 512 × 512 at most (`widgets/pictures.js`). An emoji comes from the board's emoji picker (`pickEmoji`), its search starting with the card's name. Each can be renamed, given a new picture, or deleted, which asks first. They're kept as content with their photos, never in a template or a pin. Pin… says so, and Board history keeps a version first. Three pairs at first. Save this pair keeps the two cards as a pair, up to 10, and Remove this pair takes them off. A pair sets both cards in one tap. Undo, the last 20 changes, kept as content with Recent and the pairs. Clear each day, by the device's date. The board's accent, light and dark. A chime made with Web Audio, on at first. Sound, Clear each day, and Show pencils kept in config, so a template keeps them and never the cards or pairs. Status in the title bar. The picker raises the window's minimum size while it's open (`setMinSize`). Clear of the board's corner buttons when it fills the board (`corners`). Moves from inside, except while the picker is open (`setDragFromContent`). Nothing moves on its own |
-| **Zones Check-In** | Check-ins kept as *content*, so templates never carry them. A tap counts when the finger lifts, so two students tapping at once both count. "−" and Undo, the last 20 changes. Clear each day, by the device's date. A face beside each feeling word, and an Ideas view with a breathing circle. The four zones sit in one row once the window is about 830 px wide and wider than it is tall, and always when it fills a board at least 850 × 480 px. The cards keep clear of the board's own buttons |
+| **Zones Check-In** | Check-ins kept as *content*, so templates never carry them. A tap counts when the finger lifts, so two students tapping at once both count. One chime for every zone. "−" and Undo, the last 20 changes. Clear each day, by the device's date. A face beside each feeling word, and an Ideas view with a breathing circle. The four zones sit in one row once the window is about 830 px wide and wider than it is tall, and always when it fills a board at least 850 × 480 px. The cards keep clear of the board's own buttons |
+| **This or That** | A two-choice class vote. Votes kept as *content* with the question and words they were cast for, so Board Sync keeps them together. Config keeps a copy of the question and words, so a template carries them and never the votes. A tap counts when the finger lifts, so two students tapping at once both count. Show votes off hides the counts, and turning it back on counts them up together. A 2-second hold on a card opens Edit on the cards themselves. A new word starts its card at 0, and the old word brings its votes back. Twelve ready-made pairs in Ideas, each in the window's language until edited. The shared emoji picker (`pickEmoji`) and emoji for a typed word (`suggestEmoji`). Undo, the last 20 changes. A whole Edit visit is one, colors and all. Four color pairs, as squares between the cards in Edit. Edit and Ideas raise the window's minimum size while open (`setMinSize`). See [This or That](#this-or-that) |
 | **Dice** | Responsive SVG sizing; blank dice tumble in 3D and land on the saved values in every open copy |
 | **Traffic Light** | Turns sideways in a window wider than tall, and keeps its shape in any window. Follow timers follows the board's Timers and Task Timers, from its `timers` event. A new time's up keeps it red for 30 seconds. Then it follows the running or paused one with the least time left. With none, it stays red until that one starts again or is reset, or the next morning. One running on another page counts too. That color is worked out in every tab and never saved. Title status text |
-| **Noise Meter** | How loud the room is, as a Level, a Face, or a Dial, against a goal. The one window that asks for the microphone (`permissions`), and only after Start. A tile shown only on a device with a microphone (`needs`). Settings only in its config, never a level. See [Noise Meter](#noise-meter) |
-| **Player** | A YouTube, Google Drive, or Vimeo video, Google Slides, Docs, Sheets, Drawings, or Forms, from its link, a picture, a PDF, or a video file. *Paste link* reads a copied link or picture. *Select file…* opens a picture, a PDF, or an MP4, WebM, or MOV video. Icons under each button name what it takes. Where the browser won't read the clipboard, a link box takes *Paste link*'s place. Slides fill the window at 16:9, with Google's toolbar under them at first. A finger can tap its ‹ and ›. The window grows by the toolbar's height, so no black bars show. The board keeps its handles off the toolbar (`setBottomBar`). Show slide toolbar, Auto-advance, Loop slides, and Seconds per slide are in its menu. Switching pages starts the slides over. A link pasted or dropped on the board opens one too. The board reads it with the widget's own `video-links.js`. YouTube, Google Drive, and Vimeo see what they would on their own sites: the video, the device, and any account signed in. YouTube and Vimeo also see the board's address. Google sees what it would on its own site: the slides, the device, and any account signed in. It doesn't see the board's address. Controls in the window menu, since nothing may cover the player. A History of the last 5 videos or slides, kept in the content and titled by YouTube's and Vimeo's oEmbed without cookies. Clear of the board's corner buttons when it fills the board (`corners`). Never under 200 × 200 px on screen with a video or slides (`zoom`). A message when offline. A picture opened, pasted, or dropped on the board or the window: PNG, JPEG, GIF, WebP, or AVIF, animations too. An SVG is drawn as a picture, so nothing in it runs. Kept in the window's content, never in History. A still over 1 MB or 3840 px is redrawn as a WebP, 2560 px at most. An animation is kept as it is, up to 5 MB. The window takes the picture's shape. *Whole picture* or *Crop to fill* in its menu. Board history keeps each picture once. A saved Picture window opens as a Player with its picture. A video file plays from where it is. It's never copied. The window saves only its name, size, and shape. On Chromebooks, Chrome, and Edge, an installed 21Board keeps the file's handle on this device, so it plays again after a reload. Chrome may ask first. Elsewhere, or on another device, the window asks for the file again. A video file dropped on the window plays too. *Start over* and *Loop video* in its menu. A PDF shows one page at a time, with ‹, the page count, and › under it. A swipe, the wheel, or the arrow keys turn pages too, and a pinch zooms in. *Back to page 1*, *Whole page*, *Fit width*, and *Show page toolbar* in its menu. The page syncs. A PDF up to 10 MB is kept in the window's content, as a picture is. A bigger one opens like a video file: it shows from where it is, and stays on this device. PDF.js draws the page from 21Board's own address, never inverted in dark mode. It runs no scripts in a PDF and opens none of its links. The window menu's History never lists a PDF. A Doc, Sheet, Drawing, or Form shows from its link in Google's own view, at 720 × 540, on the window's color. So does any other Drive file, on black. Links inside them don't open. *Text size* makes them 150% or 200%. *Refresh file* loads edits. On Windows and Mac, a Google link file such as a `.gdoc`, dropped or chosen, opens as its link. Only its file id is read |
+| **Noise Meter** | Developer mode only for now. How loud the room is, as a Level, a Face, or a Dial, against a goal. The one window that asks for the microphone (`permissions`), and only after Start. A tile shown only on a device with a microphone (`needs`). Settings only in its config, never a level. See [Noise Meter](#noise-meter) |
+| **Player** | A YouTube, Google Drive, or Vimeo video, Google Slides, Docs, Sheets, Drawings, or Forms, from its link, a picture, a PDF, or a video file. *Paste link* reads a copied link or picture. *Select file…* opens a picture, a PDF, or an MP4, WebM, or MOV video. Icons under each button name what it takes. Where the browser won't read the clipboard, a link box takes *Paste link*'s place. Slides fill the window at 16:9, with Google's toolbar under them at first. A finger can tap its ‹ and ›. The window grows by the toolbar's height, so no black bars show. The board keeps its handles off the toolbar (`setBottomBar`). Show slide toolbar, Auto-advance, Loop slides, and Seconds per slide are in its menu. Switching pages starts the slides over. A link pasted or dropped on the board opens one too. The board reads it with the widget's own `video-links.js`. YouTube, Google Drive, and Vimeo see what they would on their own sites: the video, the device, and any account signed in. YouTube and Vimeo also see the board's address. Google sees what it would on its own site: the slides, the device, and any account signed in. It doesn't see the board's address. Controls in the window menu, since nothing may cover the player. *Show captions*, first in its menu, asks YouTube and Vimeo for captions in the window's language. It's on at first, and a new Player takes the last choice. A History of the last 5 videos or slides, kept in the content and titled by YouTube's and Vimeo's oEmbed without cookies. Clear of the board's corner buttons when it fills the board (`corners`). Never under 200 × 200 px on screen with a video or slides (`zoom`). A message when offline. A picture opened, pasted, or dropped on the board or the window: PNG, JPEG, GIF, WebP, or AVIF, animations too. An SVG is drawn as a picture, so nothing in it runs. Kept in the window's content, never in History. A still over 1 MB or 3840 px is redrawn as a WebP, 2560 px at most. An animation is kept as it is, up to 5 MB. The window takes the picture's shape. *Whole picture* or *Crop to fill* in its menu. Board history keeps each picture once. A saved Picture window opens as a Player with its picture. A video file plays from where it is. It's never copied. The window saves only its name, size, and shape. On Chromebooks, Chrome, and Edge, an installed 21Board keeps the file's handle on this device, so it plays again after a reload. Chrome may ask first. Elsewhere, or on another device, the window asks for the file again. A video file dropped on the window plays too. *Start over* and *Loop video* in its menu. A PDF shows one page at a time, with ‹, the page count, and › under it. A swipe, the wheel, or the arrow keys turn pages too, and a pinch zooms in. *Back to page 1*, *Whole page*, *Fit width*, and *Show page toolbar* in its menu. The page syncs. A PDF up to 10 MB is kept in the window's content, as a picture is. A bigger one opens like a video file: it shows from where it is, and stays on this device. PDF.js draws the page from 21Board's own address, never inverted in dark mode. It runs no scripts in a PDF and opens none of its links. The window menu's History never lists a PDF. A Doc, Sheet, Drawing, or Form shows from its link in Google's own view, at 720 × 540, on the window's color. So does any other Drive file, on black. Links inside them don't open. *Text size* makes them 150% or 200%. *Refresh file* loads edits. On Windows and Mac, a Google link file such as a `.gdoc`, dropped or chosen, opens as its link. Only its file id is read |
 | **Old Picture** | In Developer mode only. The Picture widget before the Player took pictures (`image`), so a Picture window from a device on an older release opens until 21Board starts again |
 | **Calculator** | Its math in one engine, `calc-engine.js`, with its own Node tests. Every menu setting kept in the window's config. The window widens for History, grows for Advanced keys, and gives the room back (`setSize`). The canvas sits beside the keys or above them, and History beside them or across the top, whichever makes the keys bigger. See [Calculator](#calculator) |
 | **Weather** | Forecast and air quality from Open-Meteo, and the weather right now, watches, and warnings from the National Weather Service, with plain `fetch()`. They see the place, the device's Internet address, and the board's address. No cookies. Each part asks on its own clock, only while the window shows, and never on a timer from 8 PM to 6 AM. Sun, moon, and school days worked out on the device. Four layouts by the window's size. Every menu setting and the place kept in the window's config. The 7 days and what to wear from the last forecast kept as content, saved only when they'd look different, and shown offline (`clash: 'later'`). See [Weather](#weather) |
@@ -339,9 +361,9 @@ remembers the answer. With *Block*, or an older Chrome, the window still fills t
 21Board starts, not when it updates or reloads. A window you resize or move stays as you left it. Not in a browser
 tab or kiosk mode.
 
-**For IT:** the Chrome policy `WindowManagementAllowedForUrls` with `https://boardapp.ccsd21.org` grants the
-permission ahead of time, so Chrome never asks. Where it's blocked (`DefaultWindowManagementSetting` set to 2, or
-`WindowManagementBlockedForUrls`), or Chrome doesn't offer it yet, the window just fills the screen.
+**For IT:** a Chrome policy grants the permission ahead of time, so Chrome never asks. See
+[Chrome policies](docs/CHROME-POLICIES.md). Where it's blocked, or Chrome doesn't offer it yet, the window just fills
+the screen.
 
 ### If the board can't be opened or saved
 
@@ -401,7 +423,7 @@ in its own window.
 
 **For IT:**
 
-- Force-install an app in the Google Admin console by its address.
+- Force-install an app by its address. See [Chrome policies](docs/CHROME-POLICIES.md).
 - **21Timer replaces the old 21Timer**, in this order. Once 21Timer 2.0 takes the 21Timer tile off the board, point
   timerapp.ccsd21.org at `https://boardapp.ccsd21.org/widgets/timer/app/` with a 301 redirect, where its host or DNS
   can set one. A GitHub Pages site can't, so then the old 21Timer's last update sends teachers on, in its own repo.
@@ -517,14 +539,15 @@ being typed in, is due again.
   turns dark. If Settings is open, it shows the new choice in place without being redrawn. The device that shows the change says who
   made it, in one message: "The laptop changed the theme to Dark and the accent color to Green.", "The laptop changed
   the accent color to a custom one.", or "The laptop changed the default widget language to Español." There's no Undo, since changing it back in Settings is one tap, and syncs.
+  Reduce motion syncs the same way, with no message.
   Auto stays Auto everywhere, so each device follows its own light or dark setting. A device that only ever had the
   defaults, or the folder's, never replaces another's choice. A choice made while unlinked counts when the same folder
   is linked again, and of two made apart, the later wins on every device. Board history never changes them, and neither
   does Undo on an "Updated from…" message. A device on 2026.11.28-1 or earlier keeps its own text style. It shares it only with your other devices on those
   releases. A device on a release before 2026.11.18-2 shows Blue
   for a custom accent color until it updates. The page shown, Lock, Stay awake, the clock, and the Widget Picker's
-  corners stay on each device. Settings says "On all your devices." beside Theme, Accent color, and Default widget
-  language, "This device only." beside Stay awake and the clock, and "This page, on all your devices." beside the
+  corners stay on each device. Settings says "On all your devices." beside Theme, Accent color, Default widget
+  language, and Reduce motion, "This device only." beside Stay awake and the clock, and "This page, on all your devices." beside the
   page's own settings.
 
 **Settings → Board Sync** has three rows:
@@ -600,16 +623,9 @@ In a plain tab it may ask again after a restart, unless you choose *Allow on eve
 student names and class photos, so share the folder only with people who should see them. Every device must run a
 release with this Board Sync, since an older one can't read the device files.
 
-**For IT:** nothing to set up in the Google Admin console. Leave these as they are:
-
-- Google Drive on for teachers, with `DriveDisabled` not set.
-- Chrome's file-access policies, `DefaultFileSystemReadGuardSetting` and `DefaultFileSystemWriteGuardSetting`, not
-  set to *Block*. Or add the 21Board site to `FileSystemReadAskForUrls` and `FileSystemWriteAskForUrls`. No policy
-  can grant the permission ahead of time, so each teacher taps Allow once per device.
-
-Smartboards signed in with a room or shared account need the folder shared with that account, or a shared drive.
-Force-installing 21Board keeps the permission across restarts. Optional: mark the folder *Available offline* on
-smartboards.
+**For IT:** nothing to set up in the Google Admin console. Leave Google Drive and Chrome's file access on. No policy
+can grant the permission ahead of time, so each teacher taps Allow once per device. Smartboards signed in with a room
+account need the folder shared with that account. [Chrome policies](docs/CHROME-POLICIES.md) has the details.
 
 **Before rollout, try it on a few real laptops and smartboards.** Check how quickly files arrive, that the folder
 stays allowed after a reboot, how a file shows up before Drive has brought its content, and how DriveFS records a
@@ -750,8 +766,8 @@ For a ChromeOS kiosk app, where no one signs in, open 21Board with **`?kiosk=yes
   *Anyone with the link*, or published to the web. PDFs work as anywhere else.
 - Everything else works as usual: widgets, saving on the device, Board history, and Undo. Widgets can check
   `Board21.context.kiosk`. Without the parameter, or with `?kiosk=no`, nothing changes.
-- Updates arrive as everywhere else. The board offers *Update* or *Later*, and the new version takes over by itself
-  the next time the kiosk starts. See [Deploying](#deploying).
+- Updates arrive as everywhere else. A new version installs itself the next time the kiosk starts. The update
+  messages and Settings → About have no *What’s new?*. See [Deploying](#deploying).
 
 **Admin console setup.** It follows Google's documentation and Chromium's source, so try it on one device first.
 
@@ -764,10 +780,8 @@ For a ChromeOS kiosk app, where no one signs in, open 21Board with **`?kiosk=yes
    data", unless the kiosk account itself is set to keep its data.
 4. Launch it the first time while online and leave it open for a minute, so its offline copy is complete. Leave the
    kiosk web app offline setting on, its default.
-5. Keep **Kiosk troubleshooting tools** off, since an open developer tools window keeps the session going after
-   Quit. Leave *new windows in kiosk* off too. Optional: turn off pinch-to-zoom for touch panels.
-6. For Import, Export, or a Player's *Select file…*, don't block USB drives, downloads, or file-system access for
-   this OU.
+5. Set this OU's kiosk policies as [Chrome policies](docs/CHROME-POLICIES.md#kiosks) says. Optional: turn off
+   pinch-to-zoom for touch panels.
 
 Then check on a real device: Quit, both auto-launched and from Apps; Import and Export to the device and to USB;
 typing on a touch-only panel; and that the board is still there after airplane mode and a restart.
@@ -824,7 +838,7 @@ on today. Otherwise it opens on the next school day. School days come from the d
 - **On a date…:** the weather on any day from Jan 1, 1940 to yesterday, compared with today.
 - **Location…:** search for a town. Weather never asks where the device is.
 - **Simple words:** one picture, one sentence, and the clothes, for K–2.
-- **No motion:** a still sky. It's still too when the device asks for less motion.
+- **No motion:** a still sky. It's still too when Reduce motion is on.
 - **Units:** °F and mph, or °C and km/h.
 - **Forecast from Open-Meteo:** opens Open-Meteo's site. Not in kiosk mode.
 
@@ -885,10 +899,15 @@ only. Notes, places, and guests are never read.
 - Without `keys.json` (GitHub Pages, a test copy), a Google link asks for its downloaded `.ics` file.
 - A link is saved with its window, so it travels with Board Sync, Board history, and exports. A link with a secret in
   its address travels too. 21Board refuses Google's secret addresses.
+- CCSD21's school years are in `widgets/ccsd21.js`. The Calendar and Weather share it. 2027-28 is the district's
+  proposed draft of Nov 10, 2026. Check it against the Board's final copy.
+- `node tools/release.js` warns once the last school year ends in under 90 days. For 2027-28, that's late February
+  2028.
 - **How to add a school year:**
-  1. Open `widgets/calendar/ccsd21.js`. Copy the last block below itself.
-  2. Change `year`, `source`, `firstDay`, `lastDay`, `off`, `halfDays`, and `eLearning` from the district's calendar,
-     grades 1–8. Keep every holiday and day off, even after the last day.
+  1. Open `widgets/ccsd21.js`. Copy the last block below itself.
+  2. Change `year`, `source`, `firstDay`, `lastDay`, `staffDays`, `off`, `halfDays`, and `eLearning` from the
+     district's calendar, grades 1–8. Keep every holiday and day off, even after the last day. `staffDays` are the
+     Institute Days before the first day. Weather counts them as no school. The Calendar leaves them out.
   3. A day off with a new name, such as `lunarNewYear`, needs a `ccsd.lunarNewYear` row in
      `widgets/calendar/words.js` in all four languages.
   4. Run `node tools/ccsd21.js`, and fix what it names. Compare the first day, the last day, and each day off with the
@@ -897,10 +916,33 @@ only. Notes, places, and guests are never read.
 
   Keep old blocks. A look back at last year still shows its days off, and the tests use 2026-27.
 
+## This or That
+
+A quick class vote between two choices, such as Dogs or Cats. It opens ready: "Which pet is best?", 0 votes each.
+
+**Voting.** Students tap a card. Each tap is one vote, and two students can tap at once. The bar shows who's ahead,
+and the title bar shows all the votes. *Show votes* off hides the counts, and a tap shows a check mark. Turn it back
+on to count up both cards together. *Show percentages* adds each card's share. *Pause voting* stops taps.
+
+**Edit.** Hold a card for 2 seconds, or choose *Edit…*. Type the question and the words right on the cards, pick an
+emoji, and fix a count with − and +. Tap a square between the cards to pick their colors. A new word starts its card at
+0. Change it back and the votes come back. *Ideas* has 12 ready-made pairs, such as True or false and Fact or opinion.
+One tap fills the question, the words, and the emoji, and sets both counts to 0. An idea's words follow the window's
+language until you change them.
+
+**Undo** takes back a vote, *Start over*, or a whole visit to Edit with its colors, the last 20 changes.
+
+**Saved.** The votes are the window's content, so a template starts at 0. The question, words, emoji, colors,
+and switches are its config. A locked board still takes votes, and greys Undo, Start over, and Edit…. When one device
+edits the window while another takes votes, Board Sync keeps both, one as a copy. Picking colors counts as an edit.
+
 ## Noise Meter
 
 How loud the room is, for the class to see. It opens paused and listens only after **Start**. Records nothing.
 One window at a time, even from a pin.
+
+**Developer mode only for now.** It isn't ready for teachers yet. The Widget Picker lists it only in Developer mode,
+with the DEV tag. A Noise Meter already on a board stays and works.
 
 **What it shows.** *Look* has Level, a column that fills; Face, a ring with a face; and Dial, a needle. Each shows Just
 right, Getting loud, or Too loud, in color, shape, and words. The level moves only once the room stays there, 2 seconds
@@ -915,13 +957,13 @@ too loud, it says Still too loud and keeps the old quiet. Set it again when the 
 **Sound.** Chime, Gentle, or No sound. No sound at first. It plays when the room turns Too loud, at most once every 30 seconds,
 and not again until the room has stayed under the goal for 10 seconds.
 
-**When it stops.** Pause, a hidden tab, or closing the window turns the microphone off. When the tab comes back, it
-starts again only if the microphone is still allowed. If the microphone stops, it pauses, or says No microphone when
-none is left. A locked board keeps it listening, with no Pause, and its menu greyed.
+**When it stops.** Pause, a hidden tab, or closing the window turns the microphone off. When the tab comes back, or
+21Board restarts, it starts again only if the microphone is still allowed. If the microphone stops, it pauses, or says
+No microphone when none is left. A locked board keeps it listening, with no Pause, and its menu greyed.
 
-**No microphone, no tile.** The Widget Picker shows Noise Meter only on a device with a microphone, and checks again
-when one is plugged in or out. iPads always show it. A Noise Meter that arrives another way, such as by Board Sync,
-says No microphone and keeps its settings.
+**No microphone, no tile.** In Developer mode, the Widget Picker shows Noise Meter only on a device with a
+microphone, and checks again when one is plugged in or out. iPads always show it. A Noise Meter that arrives another
+way, such as by Board Sync, says No microphone and keeps its settings.
 
 **Saved.** Only its settings: the look, the goal, the room's quiet, and the sound. They save and sync like any widget's.
 The level is never saved, synced, in Board history, or in a `.21board` file.
@@ -930,8 +972,8 @@ The level is never saved, synced, in Board history, or in a `.21board` file.
 
 - Audio never leaves the device. Every 50 ms the window turns a slice of sound into one loudness number and drops the
   slice. No recording, no storage, and no network. No voiceprint is made.
-- To skip the prompt on managed Chromebooks, list `https://boardapp.ccsd21.org` in *Audio input allowed URLs*, policy
-  `AudioCaptureAllowedUrls`.
+- To skip the prompt on managed Chromebooks, allow the microphone by policy. See
+  [Chrome policies](docs/CHROME-POLICIES.md).
 - A server that sends `Permissions-Policy: microphone=()` turns the Noise Meter off. Allow `microphone=(self)`.
 - Developer mode can't try a microphone widget from an uploaded file. Test it from the repo.
 
@@ -997,8 +1039,8 @@ copy of 21Sketch and a test worker. Offline, the window opened 21Sketch with the
   https://www.youtube.com https://vimeo.com` for titles, and `media-src blob:` for a video file. For PDFs it needs
   `worker-src 'self'`, `script-src 'self' 'wasm-unsafe-eval'`, and `img-src blob: data:`. WebAssembly must be
   allowed, or PDFs say the device can't show them. Docs, Sheets, Drawings, and Forms show what the signed-in account
-  can open. If `BlockThirdPartyCookies` is on, private files need `CookiesAllowedForUrls` for
-  `https://[*.]google.com,https://boardapp.ccsd21.org`. On an iPad, Google's *Allow cookies* button needs the
+  can open. With third-party cookies blocked, private files need a
+  [cookie policy](docs/CHROME-POLICIES.md). On an iPad, Google's *Allow cookies* button needs the
   widget frame's `allow-storage-access-by-user-activation`, which 21Board sets. The web filter must allow
   `drive.google.com` and `docs.google.com`. A `.gdoc` file holds its owner's email. 21Board never reads it. Drive plays what the signed-in account can open. In a
   kiosk, or with third-party cookies blocked, only files shared with *Anyone with the link* play. Google Slides shows
@@ -1011,9 +1053,8 @@ copy of 21Sketch and a test worker. Offline, the window opened 21Sketch with the
   uses the National Weather Service's forecast.
 - **Camera (21DocCam).** Chrome asks for the camera on behalf of the page in the address bar, `boardapp.ccsd21.org`.
   Its prompt names that site and remembers the answer for it. On managed devices, allow the camera for
-  `https://boardapp.ccsd21.org`, and for `https://doccamapp.ccsd21.org` so the app works on its own too. In the
-  Admin console that's *Video input allowed URLs*, policy `VideoCaptureAllowedUrls`. Only the 21DocCam window gets
-  the camera.
+  `https://boardapp.ccsd21.org`, and for `https://doccamapp.ccsd21.org` so the app works on its own too. See
+  [Chrome policies](docs/CHROME-POLICIES.md). Only the 21DocCam window gets the camera.
 - **What the windows allow:** the same sandbox as every widget, which allows scripts, the app's own storage, forms,
   alerts and printing, pop-ups, and downloads. They also allow full screen, the clipboard, sound, and the camera
   for 21DocCam. Tested with copies of the apps, all of this works: saving PNG and project files, full screen,
@@ -1121,15 +1162,23 @@ opened, and keep their layout as it looks on that screen. The code is section **
 
 ```bash
 npm install --no-save playwright && npx playwright install chromium
-node tests/run.js            # all suites
-node tests/run.js offline    # only the suites whose title contains "offline"
-node tests/run.js offline --verbose   # every check, not only the failures
+node tests/run.js                    # all suites
+node tests/run.js weather            # only the suites whose title has "weather"
+node tests/run.js "Board history"    # only that suite, since it's a whole title
+node tests/run.js weather --verbose  # every check, not only the failures
+node tests/quick.js                  # the checks that need no browser, before each push
 ```
 
 Each suite prints its failures and how many checks passed. The suites are in `tests/suites/`, one file per area,
 and `tests/run.js` runs every file there. A new suite goes in its area's file. A new area gets a file of its own.
 `WORDS_RECORD=1` saves every text the board shows, per suite, to `tests/output/words-seen/`. `node tools/words-seen.js`
 compares two runs.
+
+A typed ' matches a title's ’, and " matches “ and ”. Words that match no title stop the run and show the closest
+titles. Each suite may run three times its time in `tests/timings.json`, and at least 10 minutes. Then it fails, its
+windows close, and the next suite starts. `TEST_LIMIT=<minutes>` sets one limit for every suite, and `TEST_LIMIT=0`
+turns it off. A check that fails after its suite ended still fails, and names its suite. A stopped suite's late
+checks don't count. The *Test runner* suite checks these rules on the suites in `tests/fixtures/runner/`.
 
 The *District apps* suite uses stand-ins for 21Sketch and 21DocCam. The *Video Player* and *Player* suites use
 stand-ins for YouTube, Google Drive, Google Slides, and Vimeo. The *Weather* suites answer for Open-Meteo and the
@@ -1138,16 +1187,18 @@ calendar links, Google's Calendar API, and `keys.json`. The tests never reach th
 
 The second *Opens maximized* suite installs 21Board as an app in a real Chrome window, on an Xvfb screen of its own,
 and in Chrome's headless mode. It needs Xvfb, the package with `xvfb-run`, and the full Chromium that `npx
-playwright install chromium` brings. If either is missing, it says *skipped* and goes on.
+playwright install chromium` brings. If either is missing, it says *skipped* and goes on. The count says how many
+checks were skipped. On GitHub, a skip fails.
 
 The *Board Sync* suites play two or three devices sharing a Google Drive folder, in scenarios numbered 1 to 61. Each
 device is a browser profile of its own. The tests bring files from one device's folder to another's as Google Drive
 would: late, cut short, out of order, or twice, with clocks that disagree. `node tests/merge.js` tests the merge
 itself, `board.js` section 13d, in Node with no browser: the rules, reading device files, and a randomized run of
-devices changing and merging one board. It takes a couple of minutes, and `tests/run.js` runs it as a suite too.
+devices changing and merging one board. It takes about 4 minutes on up to 4 of the machine's cores, and
+`tests/run.js` runs it as a suite too. `MERGE_THREADS` sets another number of cores.
 For a deeper run, `MERGE_LANG` and `MERGE_OLD` make language changes and devices on the older release more common.
 `node tools/test-halves.js` runs the whole of `tests/run.js` as two halves at once, in about 40 minutes, and adds up
-the results. It takes a filter too. It won't start while another test run is going.
+the results. It takes a filter too. It won't start while 15 or more test runs are going.
 
 The *Board in Chrome* suites run the Helper's real bridge and store against a stand-in Chrome Sync that every device
 shares. The *21Board Helper, real* suites load the Helper itself in Chromium, with stand-in sites. They say *skipped*
@@ -1157,11 +1208,29 @@ The *Live sync* suites answer every socket to 21Cast's matching service with a s
 `tests/lib.js`. `tests/run.js` closes any other socket to it. `node tests/live-math.js` tests the pairing math in
 Node. It runs as a suite too.
 
-GitHub runs the whole of `tests/run.js` for every push, in 15 parts at once, in about 9 minutes. It installs the
+GitHub runs the whole of `tests/run.js` for every push, in 15 parts at once, in about 15 minutes. It installs the
 fonts the tests are written with, so text measures the same. `.github/fonts/` makes Inter the system font too, for text the board's own font doesn't draw.
-`node tools/ci-wait.js` waits for the pushed commit's run, then prints each part and every failure. It prints nothing
-while it waits. It needs the GitHub CLI, `gh`. Add `--save-timings` to save how long each suite took to
-`tests/timings.json`. `PART=k/n` uses those times to give each part about the same work.
+First it runs `node tests/quick.js`, and the parts start only once that passes. A push whose files already passed
+skips the parts, such as main after a merge of a tested branch, or a change to `docs/whats-new/` alone.
+`tools/ci-tested.js` finds the run that tested them. A run started by hand, or run again, never skips.
+`node tools/ci-wait.js` waits for the pushed commit's run, then prints each part and every failure, or the quick
+checks' failures, or the run that already tested the files. It prints nothing while it waits. It needs the GitHub
+CLI, `gh`. Add `--save-timings` to save how long each suite took in that run to
+`tests/timings.json`, in place of the old times. It says when the file is out of date. `PART=k/n` uses those times to
+give each part about the same work.
+
+`node tests/quick.js` runs the checks that need no browser, all at once, in about 10 seconds. They cover the release
+stamp, the built files, the words, the third-party files, the tests' waits, and the Calculator's and Calendar's
+engines. Most of them run in a suite too.
+
+`node tests/waits.js` fails a new wait of 1 s or more that doesn't say why, and an `eventually()` whose answer is
+dropped. It counts `waitForTimeout`, `sleep()`, and waits in the page. A helper's wait counts at each call. A wait it
+can't time, such as one to a deadline, counts too.
+
+`node tools/flakes.js` reads the logs of the GitHub runs that failed in the last 30 days, and lists each suite by how
+many runs it failed in, with each failure and its log. A suite that failed in three or more needs fixing. After a
+failure, `tools/ci-wait.js` says how often that suite failed before. Nothing is saved in the repo. GitHub keeps each
+failure with its run.
 
 `node tests/calc-engine.js` tests the Calculator's math in Node, with the answers Desmos gave. It runs as a suite too.
 
@@ -1173,10 +1242,14 @@ suite too. `node tools/words.js` runs just the table check. The *Languages* suit
 the board, and open each converted widget in the pseudo language and in Russian, to find English left over or
 words cut off.
 
+`node tests/docs.js` checks the docs that must follow the code, in Node. docs/PRIVACY.md must list every site the
+shipped code names, and each guide's `index.html` must match its build. It runs as a suite too.
+
 The tests check that the release stamp matches the files, with `node tools/release.js --check`. If that fails, run
-`node tools/release.js`. The *Updating* suites serve one release, then a changed one. They check the prompt,
-*Update* in every open tab, that a device never runs part of each, that an update downloads only the files that
-changed, and that a clean-up never loses an offline copy, or saves it again if it does.
+`node tools/release.js`. The *Updating* suites serve one release, then a changed one. They check that it installs
+itself at the next start or after an hour away, and waits while it would get in the way. They check the message after
+3 days, *Update* in every open tab, that a device never runs part of each, that an update downloads only the files
+that changed, and that a clean-up never loses an offline copy, or saves it again if it does.
 
 ## Browser support
 
@@ -1216,7 +1289,9 @@ Full screen is hidden where the browser doesn't support it. Noise Meter works in
   a, b, n, and x, and the word "of" in all four languages. About 5 KB.
 
 **For IT:** The tool checks each original's SHA-256 before it builds. `tools/build-inter.py --check` rebuilds and
-compares the bytes.
+compares the bytes. `node tools/vendor.js` lists every third-party file, its version, license, and source, and the
+SHA-256 of each file kept as it came. `--check` fails if one changed, and the tests run it. `--outdated` asks npm for a
+newer PDF.js or emojibase-data, and `.github/workflows/vendor.yml` runs it on the 1st of each month.
 
 ## License
 

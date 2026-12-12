@@ -7,8 +7,11 @@
  *
  * At 1366 × 768, 1920 × 1080 and 390 × 844, light and dark, it fails on: a console error, a page that scrolls
  * sideways, a screenshot that doesn't load or has no alt text, a link to a section that isn't there, a widget
- * tile with no section, widget icons of different sizes or at different places in their tiles, or the page's Inter
- * face not loaded. Screenshots of the first screen go to dist/check/.
+ * tile with no section, widget icons of different sizes or at different places in their tiles, the page's Inter
+ * face not loaded, or a chalkboard whose What’s new? sticker doesn't open the What’s New page in a new tab, covers
+ * the headline, the lede, the facts, the YouTube sticker, or the board's screenshot, or isn't under the YouTube
+ * sticker's right half. At 1366 and 1920 it also fails on facts that don't fit on one line. Screenshots of the first
+ * screen go to dist/check/.
  */
 'use strict';
 const { chromium } = require('playwright');
@@ -16,6 +19,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 
 const HERE = __dirname, DIST = path.join(HERE, 'dist'), OUT = path.join(DIST, 'check');
 const SIZES = [[1366, 768], [1920, 1080], [390, 844]];
+const WHATS_NEW = 'https://static.ccsd21.org/21board/whatsnew/';
 const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; connect-src 'none'; frame-src 'none'";
 
 let page0;
@@ -28,6 +32,10 @@ const wrapped = '<!doctype html><html><head><meta charset="utf-8">' +
 const problems = [];
 const fail = (where, msg) => { problems.push(`${where}: ${msg}`); console.log(`  FAIL ${msg}`); };
 const ok = msg => console.log(`  ok   ${msg}`);
+
+// The page of its own for GitHub Pages (../static-page.js): built from the same sources, and committed.
+const staleWhy = require('../static-page').stale(__dirname);
+if (staleWhy) fail('index.html', staleWhy); else ok('index.html is up to date');
 
 (async () => {
   const server = http.createServer((req, res) => {
@@ -93,6 +101,27 @@ async function checkOne(browser, base, w, h, scheme) {
   if (r.noAlt.length) fail(where, 'screenshots with no alt text: ' + r.noAlt.join(', ')); else ok('every screenshot has alt text');
   if (r.deadLinks.length) fail(where, 'links to missing sections: #' + r.deadLinks.join(', #')); else ok(`every link has its section (${r.tiles} widget tiles)`);
   if (r.tileShapes.length !== 1) fail(where, 'widget icons at different places in their tiles, or of different sizes (icon top/size): ' + r.tileShapes.join(', ')); else ok(`every widget icon sits in the same place in its tile, at one size (${r.tileShapes[0]})`);
+  // The chalkboard's What’s new? sticker, once both stickers have landed: where it goes, and what it covers.
+  const news = await page.evaluate(() => {
+    for (const a of document.getAnimations()) a.finish();
+    const link = [...document.querySelectorAll('.hero a')].find(a => a.textContent.trim() === 'What’s new?');
+    if (!link) return null;
+    const box = link.getBoundingClientRect(), over = q => box.left < q.right && q.left < box.right && box.top < q.bottom && q.top < box.bottom;
+    const parts = [['the headline', '.hero h1'], ['the lede', '.hero .lede'], ['the facts', '.hero .facts'], ['the YouTube sticker', '.hero a[href*="youtube.com"]'], ['the screenshot', '.hero .screen']];
+    const yt = document.querySelector('.hero a[href*="youtube.com"]').getBoundingClientRect();
+    return { href: link.getAttribute('href'), target: link.target, rel: link.rel, covers: parts.filter(([, sel]) => { const e = document.querySelector(sel); return e && over(e.getBoundingClientRect()); }).map(([name]) => name),
+      under: box.top >= yt.bottom - 4 && box.left >= (yt.left + yt.right) / 2 && box.right <= yt.right, gap: Math.round(yt.right - box.right),
+      factLines: new Set([...document.querySelectorAll('.hero .facts > *')].map(f => Math.round(f.getBoundingClientRect().top))).size };
+  });
+  if (!news) fail(where, 'no What’s new? sticker on the chalkboard');
+  else {
+    if (news.href !== WHATS_NEW || news.target !== '_blank' || !/\bnoopener\b/.test(news.rel)) fail(where, `What’s new? goes to ${news.href} (target ${news.target}, rel ${news.rel}), not to ${WHATS_NEW} in a new tab`);
+    else ok(`What’s new? opens ${WHATS_NEW} in a new tab`);
+    if (news.covers.length) fail(where, 'What’s new? covers ' + news.covers.join(', ')); else ok('What’s new? covers nothing on the chalkboard');
+    if (!news.under) fail(where, `What’s new? isn’t under the YouTube sticker’s right half (its right edge ${news.gap}px in from the YouTube sticker’s)`); else ok(`What’s new? sits under the YouTube sticker’s right half (${news.gap}px in from its right edge)`);
+    // (The phone's facts wrap.)
+    if (w >= 1366 && news.factLines !== 1) fail(where, `the facts take ${news.factLines} lines, not one`); else if (w >= 1366) ok('the facts fit on one line');
+  }
   await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({ path: path.join(OUT, `${w}x${h}-${scheme}.png`) });
   await ctx.close();

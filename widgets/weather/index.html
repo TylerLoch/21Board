@@ -68,7 +68,7 @@
 @keyframes wx-fall10 { to { transform: translateY(10em); } }
 @keyframes wx-flash { 0%, 90%, 100% { opacity: 0; } 91% { opacity: .3; } 92% { opacity: 0; } 93.5% { opacity: .18; } 95% { opacity: 0; } }
 .wx.still .fx i { animation: none; }
-@media (prefers-reduced-motion: reduce) { .wx .fx i { animation: none; } }
+:root[data-b21-motion="less"] .wx .fx i { animation: none; }   /* (Reduce motion: see the SDK) */
 
 .wx .in { position: relative; height: 100%; display: grid; gap: .75em; padding: 1em; min-height: 0; }
 .wx .hero { padding-inline: var(--inset); min-width: 0; }
@@ -640,6 +640,8 @@
 .wx.filled .in { padding-top: max(1em, var(--top, 0px) + 4px); padding-bottom: max(1em, var(--low, 0px) + 4px); }
 .wx.filled.L-l .in { padding-top: max(1.1em, var(--top, 0px) + 4px); padding-bottom: max(1.1em, var(--low, 0px) + 4px); }
 .wx.filled.L-xl .in { padding-top: max(1.3em, var(--top, 0px) + 4px); padding-bottom: max(1.3em, var(--low, 0px) + 4px); }
+/* In a 21Board app, its name tab sits over the window's top edge: On a date's bar starts below it */
+.in-app .wx.V-date .in { padding-top: max(1em, var(--tab) + 4px); }
 
 /* Filling the window (fill()): each part draws at its own size, set on it in px. The wind's compass and the moon fill
    the room their words leave (--pic), beside them or over them (.col). */
@@ -740,7 +742,7 @@
   <symbol id="c-shorts" viewBox="0 0 24 24"><path d="M5.5 5h13l1 13h-5.5L12 11l-2 7H4.5z"/><path d="M5.5 8h13"/></symbol>
 </svg>
 <div id="app"><div id="view"></div><div id="sheet" class="sheet" hidden></div></div>
-<script src="calendar.js"></script>
+<script src="../ccsd21.js"></script>
 <script>
   // Content (Board21.save): { saved: { at, place, days, wear, from } }, the last forecast drawn, for offline.
   //   at     when what's saved last changed, in ms. place: the place's GeoNames id. from: "nws" when the Weather
@@ -765,8 +767,6 @@
   const AIR_KEEP = 8 * HOUR;   // air quality from an older answer is hidden
   const NB = ' ';
   const EXT_ICON = '<svg viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg>';
-  const CAL = self.B21WeatherCalendar || { noSchool: [], halfDays: [] };
-  const NO_SCHOOL = new Set(CAL.noSchool), HALF = new Set(CAL.halfDays);
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fin = v => typeof v === 'number' && isFinite(v);
@@ -915,7 +915,18 @@
   const OFFSET = Math.floor(Math.random() * 15);
   function quiet(ms) { const t = new Date(ms), h = t.getHours(); return h >= 20 || h < 6 || (h === 6 && t.getMinutes() < OFFSET); }
 
-  // ---- School days: the district's calendar, whatever the place. After it, weekdays.
+  // ---- School days come from ../ccsd21.js. They're the same for every place, and for elementary and middle school.
+  // No school: every day off, Institute Days before the first day, and e-learning days, since students are home.
+  // Half days are mornings only. Any other weekday is a school day, as in summer and after the last year.
+  const NO_SCHOOL = new Set(), HALF = new Set();
+  for (const b of [].concat(self.B21CCSD21 || [])) {
+    for (const e of (b && b.off) || []) {
+      const a = e.day || e.from, z = e.day || e.to;
+      if (realDay(a) && realDay(z)) for (let d = a, i = 0; d <= z && i < 31; d = addDays(d, 1), i++) NO_SCHOOL.add(d);
+    }
+    [].concat((b && b.staffDays) || [], (b && b.eLearning) || []).forEach(d => NO_SCHOOL.add(d));
+    ((b && b.halfDays) || []).forEach(d => HALF.add(d));
+  }
   const isSchool = s => { const d = wd(s); return d > 0 && d < 6 && !NO_SCHOOL.has(s); };
   function nextSchool(s) { for (let i = 1; i < 400; i++) { const d = addDays(s, i); if (isSchool(d)) return d; } return addDays(s, 1); }
   const schoolHours = s => (HALF.has(s) ? [8, 11] : [8, 15]);
@@ -1067,7 +1078,7 @@
   const saveConfig = () => Promise.resolve(Board21.saveConfig(config)).catch(() => {});
 
   // ---- State. A part that fails leaves what it feeds as it was.
-  let config = readConfig(null), saved = null, kiosk = false, started = false;
+  let config = readConfig(null), saved = null, kiosk = false, locked = false, started = false;   // kiosk or locked, no link out of the board
   let gen = 0;                 // the place's turn: an answer for an earlier place is dropped
   let nws = null;              // the Weather Service's lookup: { grid, x, y, station, name } | { abroad: true }
   let nwsAsk = null;           // its request, while asking
@@ -3378,7 +3389,7 @@
     const items = [{ heading: true, label: ui('menu.show') }, ...PARTS.map(([k, l]) => ({ id: 'show:' + k, label: ui(l), checked: shown(k) })), { separator: true },
       { id: 'date', label: ui('menu.date'), icon: DATE_ICON }, { id: 'place', label: ui('menu.place'), icon: PLACE_ICON }, { id: 'simple', label: ui('menu.simple'), checked: config.simple, keepOpen: false }, { id: 'still', label: ui('menu.still'), checked: config.still, keepOpen: false },
       { separator: true }, { heading: true, label: ui('menu.units') }, { id: 'units:f', label: ui('menu.unitsF'), checked: config.units === 'f', keepOpen: false }, { id: 'units:c', label: ui('menu.unitsC'), checked: config.units === 'c', keepOpen: false },
-      { separator: true }, ...(kiosk ? [] : [{ id: 'open', label: ui('credit.om'), icon: EXT_ICON }]),
+      { separator: true }, ...(kiosk || locked ? [] : [{ id: 'open', label: ui('credit.om'), icon: EXT_ICON }]),
       ...(nws && nws.abroad ? [] : [{ id: 'credit-nws', label: ui('menu.nowNws'), disabled: true }]),
       { id: 'credit-air', label: ui('menu.airCredit'), disabled: true }];
     const key = JSON.stringify(items);
@@ -3394,7 +3405,7 @@
     else if (id === 'simple') { config.simple = !config.simple; saveConfig(); draw(); }
     else if (id === 'still') { config.still = !config.still; saveConfig(); draw(); }
     else if (id === 'units:f' || id === 'units:c') { config.units = id.slice(6); saveConfig(); draw(); }
-    else if (id === 'open' && !kiosk) window.open(SITE, '_blank', 'noopener,noreferrer');
+    else if (id === 'open' && !kiosk && !locked) window.open(SITE, '_blank', 'noopener,noreferrer');
   });
 
   // ---- Location: search for a town. Other towns named Wheeling never show. No location services.
@@ -3496,6 +3507,9 @@
     const low = c && (px(c.left) || px(c.right)) ? px(c.height) : 0;
     const t = c && c.top, top = t && (px(t.left) || px(t.right)) ? px(t.height) : 0;
     document.documentElement.style.setProperty('--low', low + 'px'); document.documentElement.style.setProperty('--top', top + 'px');
+    // (A 21Board app's name tab, over the window's top edge: how far it reaches in. With the strip, nothing does.)
+    const tab = w && w.tab > 0 ? Math.min(2000, Number(w.tab)) : 0;
+    document.documentElement.classList.toggle('in-app', tab > 0); document.documentElement.style.setProperty('--tab', tab + 'px');
     corners.low = low; corners.top = top;
   }
   const corners = { low: 0, top: 0 };
@@ -3510,6 +3524,7 @@
     draw();
   });
   Board21.on('data', d => { saved = readSaved(d); draw(); });
+  Board21.on('lock', on => { locked = on; setMenu(); });
   Board21.on('resize', resized);
   addEventListener('resize', resized);
   Board21.on('resizestart', () => { drag.on = true; });
@@ -3527,6 +3542,7 @@
   async function start() {
     const ctx = await Board21.ready();
     kiosk = !!ctx.kiosk;
+    locked = !!ctx.locked;
     config = readConfig(ctx.config);
     saved = readSaved(ctx.data);
     started = true;

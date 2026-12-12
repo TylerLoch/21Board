@@ -3,8 +3,65 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, fillNote, DEV_WIDGET, eventually, STORAGE_FAULTS, NP_STYLES,
-    storedRecords, release, stamped, STAMPED, SITES, deploy, marked, parts, updateCheck, boardUp, endWelcome, TESTS_DIR, BASE
+    storedRecords, release, stamped, STAMPED, SITES, deploy, marked, parts, updateCheck, UPDATE_WAITS, boardUp, endWelcome, TESTS_DIR, BASE,
+    lockBoard, unlockBoard, setCornerClock, setTheme, contrast, addWin, sendFiles, picFile, FIXTURE, vfLook, vfData, VID, D1
   } = T;
+  // The What’s New page, linked from both update messages. Its address is routed and aborted: no test reaches it.
+  const WHATS_NEW = 'https://static.ccsd21.org/21board/whatsnew/';
+  const toWhatsNew = async c => { const asked = []; await c.route(u => u.hostname === 'static.ccsd21.org', r => { asked.push(r.request().url()); return r.abort('internetdisconnected').catch(() => {}); }); return asked; };
+  // A new tab's opener, as 'none' when the board can't reach it (noopener).
+  const openerOf = t => t ? t.evaluate(() => window.opener === null ? 'none' : 'the board').catch(e => 'unreadable: ' + e.message.split('\n')[0]) : Promise.resolve('');
+  // The update suites’ helpers.
+  // In each tab: every message shown (window.__said); visibilityState as the test sets it (window.__sight); and in
+  // sessionStorage, how many times the page loaded (test-loads) and what the start-up cover said (test-cover). With
+  // test-noskip set, a waiting version's SKIP_WAITING is never sent: the switch at launch doesn't take. With test-look
+  // set, test-look-seen lists what showed behind the cover that a dark board shouldn't: a light page, or the Widget
+  // Picker buttons empty.
+  const SIGHT = () => {
+    if (window.top !== window) return;
+    const kept = (k, f) => { try { sessionStorage.setItem(k, JSON.stringify(f(JSON.parse(sessionStorage.getItem(k) || 'null')))); } catch (e) { /* no storage */ } };
+    kept('test-loads', n => (n || 0) + 1);
+    window.__said = [];
+    new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.classList && n.classList.contains('toast')) window.__said.push((n.querySelector('span') || n).textContent); }).observe(document, { childList: true, subtree: true });
+    let seen = 'visible', said = '';
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => seen });
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => seen !== 'visible' });
+    window.__sight = v => { seen = v; document.dispatchEvent(new Event('visibilitychange')); };
+    let look = false;
+    try { look = !!sessionStorage.getItem('test-look'); } catch (e) { /* no storage */ }
+    setInterval(() => {
+      const c = document.getElementById('startup'), t = c ? c.textContent : '';
+      if (t && t !== said) { said = t; kept('test-cover', l => (l || []).concat(t)); }
+      if (!look || !c) return;
+      const wrong = [];
+      if (!document.body.classList.contains('dark')) wrong.push('a light page');
+      if ([...document.querySelectorAll('.picker-btn')].some(b => !b.firstElementChild && b.offsetWidth > 0 && getComputedStyle(b).visibility === 'visible')) wrong.push('empty Widget Picker buttons');
+      if (wrong.length) kept('test-look-seen', l => [...new Set((l || []).concat(wrong))]);
+    }, 50);
+    try {
+      if (sessionStorage.getItem('test-noskip')) {
+        const post = ServiceWorker.prototype.postMessage;
+        ServiceWorker.prototype.postMessage = function (m) { if (m && m.type === 'SKIP_WAITING') return; return post.apply(this, arguments); };
+      }
+    } catch (e) { /* no storage */ }
+  };
+  // A new version has downloaded and waits, and this tab knows.
+  const arrived = p => eventually(() => p.evaluate(() => !!window.__board21 && !!window.__board21.state.sw.updateReady && navigator.serviceWorker.getRegistration().then(r => !!r && !!r.waiting && !r.installing)), 20000);
+  // Out of sight for ms, then seen again. window.__same marks the page: gone once it starts again.
+  const away = async (p, ms) => { await p.evaluate(() => { window.__same = 1; window.__sight('hidden'); }); await p.waitForTimeout(ms); await p.evaluate(() => window.__sight('visible')); };
+  const frame = (p, ik) => p.frameLocator(`.win[data-ikey="${ik}"] iframe`);
+  // The board not saved (window.__failPut), or saved again.
+  let moved = 0;
+  const unsaved = async p => { await p.evaluate(x => { window.__failPut = 'unnamed'; window.__board21.setRect('notes:1', { x, y: 90, w: 420, h: 320 }); }, 140 + 10 * ++moved); await p.waitForSelector('.save-note.left:visible'); };
+  const saved = async p => { await p.evaluate(() => { window.__failPut = null; window.__board21.writer.retry(); }); await p.waitForFunction(() => !window.__board21.writer.failing, null, { timeout: 8000 }); };
+  // The release a tab runs (window.__rel), every message it has shown, its windows and where they are, and the note's text.
+  const rel = p => p.evaluate(() => window.__rel).catch(() => null);
+  const said = p => p.evaluate(() => window.__said.slice()).catch(() => []);
+  const layout = p => p.evaluate(() => { const B = window.__board21; return [...B.state.wins.keys()].sort().map(k => k + ' ' + JSON.stringify(B.state.insts.get(k).rect)).join(' | '); });
+  const noteText = p => p.frameLocator('.win[data-ikey="notes:1"] iframe').locator('#t').inputValue();
+  // The board in full screen (▦ › Full screen), with the Widget Picker closed again. true: it is.
+  const isFull = p => p.evaluate(() => !!document.fullscreenElement).catch(() => false);
+  const fullScreen = async p => { await p.click('.picker-btn.left'); await p.click('[data-ctl="fullscreen"]'); const full = await eventually(() => isFull(p), 3000); await p.click('.picker-btn.left'); await p.waitForTimeout(300); return full; };
   return [
   ['Offline', async (browser) => {
     // The offline copy holds the files each widget lists in widgets/registry.js (`files`), with the board's own (sw.js
@@ -97,7 +154,7 @@ module.exports = T => {
     const loseDatabase = () => page.evaluate(() => new Promise(res => { const r = indexedDB.deleteDatabase('21Board'); r.onsuccess = r.onerror = r.onblocked = () => res(); }));
 
     await page.goto(BASE); await started(); await freeBoard(page);
-    ok(await B(() => !document.getElementById('empty-hint').hidden && !document.getElementById('boot-note')), 'a new board says “Your board is ready” only once it has really been opened');
+    ok(await B(() => !document.getElementById('empty-hint').hidden && !document.getElementById('boot-note')), 'a new board shows its empty page only once it has really been opened');
     await B(() => { window.__board21.openWidget('notes'); window.__board21.openWidget('timer'); });
     await fillNote(note, 'A week of lesson notes');
     await until(async () => (await storedRecords(page))['data:1:notes:1'].text === 'A week of lesson notes');
@@ -110,7 +167,7 @@ module.exports = T => {
     await faults({ read: 'all' }); await page.reload(); await failed();
     ok(/couldn’t open your board/.test(await page.locator('#startup h3').innerText()) && await page.locator('#startup [data-go="retry"]').count() === 1,
       'when the board can’t be read, 21Board says so, with Try again');
-    ok(await B(() => document.getElementById('empty-hint').hidden && window.__board21.state.wins.size === 0), 'and never shows an empty board that says “Your board is ready”');
+    ok(await B(() => document.getElementById('empty-hint').hidden && window.__board21.state.wins.size === 0), 'and never shows an empty page');
     await B(() => { window.__board21.openWidget('notes'); window.__board21.setBoardShape('16:9'); window.__board21.setBoardScale(0.8); });
     await page.waitForTimeout(400);
     ok(await stored() === before, 'nothing is saved over the stored board (not a default board record, not a new board id)');
@@ -283,7 +340,7 @@ module.exports = T => {
     await page.waitForSelector('.save-note.left', { state: 'hidden' });
     await page.reload(); await started();
     ok(await noteIs('typed after the database was lost') && await B(() => window.__board21.state.wins.size === 2 && window.__board21.state.insts.get('notes:1').rect.x === 100) && JSON.parse(await stored())['board:1'].uid === uid,
-      'the next start opens the whole board (not an empty one that says “Your board is ready”)');
+      'the next start opens the whole board, not an empty page');
     // An import is the first thing to find the stored board gone (no version is saved first here): the board is
     // written back before it is replaced, so nothing of the old board is written into the imported one afterwards.
     const noTimer = await B(async () => { const e = await window.__board21.buildExport('full'); e.instances = e.instances.filter(i => i.widgetId !== 'timer'); return e; });
@@ -411,6 +468,354 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
+  // Updates install themselves (board.js section 15). A version that downloads waits without a word, and takes over
+  // when 21Board next starts in its only tab, or when the board is seen again after an hour out of sight with nothing
+  // going on. A tab open 3 days or more still says so. The hour is 3 seconds here (window.__board21.updateWaits), and
+  // out of sight is the page's visibilityState, set by the test.
+  ['Updating: at launch, after an hour away, and after 3 days', async (browser) => {
+    ok(stamped(), STAMPED);
+    const errors = [], url = BASE + '__site/launch/';
+    let n = 1;
+    const next = () => { n++; return deploy('launch', { version: `TEST-${n}`, change: marked('l' + n) }); };
+    deploy('launch', { version: 'TEST-1', change: marked('l1') });
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    await ctx.addInitScript(STORAGE_FAULTS);
+    await ctx.addInitScript(SIGHT);
+    await ctx.addInitScript(UPDATE_WAITS, { away: 3000 });
+    await toWhatsNew(ctx);   // (no test reaches the What's New page)
+    const tab = async () => {
+      const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message));
+      await p.goto(url); await p.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 }); await boardUp(p);
+      return p;
+    };
+    const connected = (p, k) => p.waitForFunction(k => { const w = window.__board21.state.wins.get(k); return w && w.connected; }, k, { timeout: 15000 }).then(() => true, () => false);
+    // Every part of the tab on release v (parts: its Dice window too), with the board up.
+    const on = async (p, v, ms = 15000) => { const want = `${v} ${v} ${v} ${v}`; return eventually(async () => await parts(p).catch(() => '') === want && await p.evaluate(() => !!window.__board21 && window.__board21.store.loaded && !document.getElementById('startup')).catch(() => false), ms); };
+    // What the tab runs, for a check's message: its parts, or that it is still starting.
+    const where = p => p.evaluate(() => !!window.__board21 && window.__board21.store.loaded && !document.getElementById('startup')).then(up => up ? parts(p).catch(() => 'starting') : 'starting', () => 'starting');
+    const NEW = 'A new version of 21Board is ready.';
+    const dots = p => p.locator('.picker-btn .dot, [data-ctl="settings"] .dot').count();
+    // Does Settings open with Update now at the top? (Closed again after.)
+    const offers = async p => {
+      await p.click('.picker-btn.left'); await p.click('[data-ctl="settings"]'); await p.waitForSelector('#st-version', { state: 'attached' });
+      const shown = await p.locator('#settings #st-update').isVisible() && await p.locator('#settings #st-update [data-act="update"]').count() === 1;
+      await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+      return shown;
+    };
+    // After an hour away: is it the same page, and which release? kept(s, v): nothing restarted, still on v.
+    const stayed = async p => { await p.waitForTimeout(1500); return p.evaluate(() => ({ same: window.__same === 1, on: window.__rel })).catch(() => ({ same: false, on: 'starting' })); };
+    const kept = (s, v) => s.same && s.on === v;
+    const store = (p, k) => p.evaluate(k => JSON.parse(sessionStorage.getItem(k) || 'null'), k);
+
+    // ---- 1. a version downloads while the board is open: no message, no dot; Settings offers Update now
+    const a = await tab();
+    await a.evaluate(() => { window.__board21.openWidget('notes'); window.__board21.openWidget('dice'); });
+    await fillNote(frame(a, 'notes:1'), 'kept through the update');
+    ok(await connected(a, 'dice:1') && await on(a, 'l1'), '(TEST-1, with Notes and Dice open)');
+    const before = await layout(a);
+    next();   // TEST-2
+    await a.evaluate(() => { window.__same = 1; });
+    await updateCheck(a);
+    const got = await arrived(a), t0 = Date.now(), inSettings = await offers(a);
+    await a.waitForTimeout(Math.max(0, 25000 - (Date.now() - t0)));
+    ok(got && !(await said(a)).includes(NEW) && await dots(a) === 0 && inSettings && await a.evaluate(() => window.__same === 1) && await rel(a) === 'l1',
+      `a version that downloads while the board is open says nothing for 25 seconds and puts no dot on ▦ or the gear; Settings offers Update now (${JSON.stringify({ got, said: await said(a), dots: await dots(a), inSettings, on: await rel(a) })})`);
+
+    // ---- 2. the only tab reloads: it starts on the new version, says so once, and the board is as it was. A dark
+    // board stays dark while the new version takes over, with no empty buttons.
+    await setTheme(a, 'dark');
+    await a.evaluate(() => sessionStorage.setItem('test-look', '1'));
+    await a.reload();
+    const up2 = await on(a, 'l2');
+    await a.waitForTimeout(1500);   // (the note comes as the board comes up)
+    ok(up2 && await a.evaluate(() => window.__board21.version) === 'TEST-2' && (await said(a)).filter(t => /^Updated to/.test(t)).join(' | ') === 'Updated to TEST-2.',
+      `reloading the only tab starts it on the new version, which says “Updated to TEST-2.” once (${await where(a)}; ${(await said(a)).join(' | ') || 'nothing said'})`);
+    const after = await layout(a), note2 = await noteText(a).catch(() => 'no note');
+    ok(after === before && note2 === 'kept through the update', `the board and its windows are as they were (${after === before ? 'same windows' : after}; note: ${note2})`);
+    const look2 = await store(a, 'test-look-seen');
+    ok(!look2, `a dark board stays dark while the new version takes over, with no empty buttons (${look2 ? 'showed ' + look2.join(' and ') : 'dark'})`);
+    await a.evaluate(() => { sessionStorage.removeItem('test-look'); sessionStorage.removeItem('test-look-seen'); });
+    await setTheme(a, 'system');
+
+    // ---- 3. two tabs: a reload stays on its version; once the other closes, a reload updates
+    const b = await tab();
+    next();   // TEST-3
+    await updateCheck(a);
+    ok(await arrived(a) && await arrived(b), '(TEST-3 downloaded, with two tabs open)');
+    await a.reload(); await boardUp(a); await a.waitForTimeout(500);
+    const stay3 = await on(a, 'l2', 2000), offers3 = await offers(a), b3 = await rel(b);
+    ok(stay3 && offers3 && b3 === 'l2', `with another tab open, a reload stays on the version it has, and Settings still offers Update now (${JSON.stringify({ on: await where(a), updateNow: offers3, other: b3 })})`);
+    await b.close();
+    // An app's window counts as a tab: it would start again as the new version took over.
+    const app = await ctx.newPage(); app.on('pageerror', e => errors.push('app: ' + e.message));
+    await app.goto(url + 'widgets/timer/app/');
+    await eventually(() => app.evaluate(() => navigator.locks.query().then(q => q.held.some(l => /^21Board app /.test(l.name)))), 15000);
+    await a.reload(); await boardUp(a); await a.waitForTimeout(500);
+    ok(await on(a, 'l2', 2000), `so does a reload with an app’s window open (${await where(a)})`);
+    await app.close();
+    await a.reload();
+    ok(await on(a, 'l3'), `once the other tab and the app are closed, a reload starts on the new version (${await where(a)})`);
+
+    // ---- 8. Settings › Update now, the same day the version arrives. Another tab whose board isn't saved is wrong
+    // until it starts again: it says so at once, message and dots, though it isn't open 3 days.
+    const c = await tab();
+    next();   // TEST-4
+    await updateCheck(a);
+    ok(await arrived(a) && await arrived(c), '(TEST-4 downloaded, with two tabs open)');
+    await unsaved(a);
+    await c.click('.picker-btn.left'); await c.click('[data-ctl="settings"]');
+    await c.locator('#settings [data-act="update"]').click();
+    ok(await on(c, 'l4'), `Settings › Update now still updates at once, the same day the version arrives (${await where(c)})`);
+    const said8 = await eventually(async () => (await said(a)).includes(NEW), 5000), dots8 = await dots(a);
+    ok(said8 && dots8 === 3 && await rel(a) === 'l3', `meanwhile, in the tab whose board isn’t saved, the message and the dots at once, and it stays as it is (${JSON.stringify({ said: await said(a), dots: dots8, on: await rel(a) })})`);
+    await saved(a);
+    await c.close();
+    await a.reload();
+    ok(await on(a, 'l4'), '(saved again, it starts on TEST-4)');
+
+    // ---- 4. an hour out of sight: under it, nothing; past it, seen again, 21Board starts again on the new version
+    next();   // TEST-5
+    await updateCheck(a);
+    ok(await arrived(a), '(TEST-5 downloaded)');
+    await away(a, 1000);
+    const s4 = await stayed(a);
+    ok(kept(s4, 'l4'), `out of sight for less than the hour, then seen again: nothing changes (${JSON.stringify(s4)})`);
+    await away(a, 3500);
+    ok(await on(a, 'l5'), `out of sight for the hour, then seen again: 21Board starts again on the new version by itself (${await where(a)})`);
+    // The device asleep that long with the board showing: the once-a-minute check finds the clock jumped. (Here it
+    // checks every half second, and the board's script is held up for longer than the hour.)
+    await a.evaluate(() => sessionStorage.setItem('test-waits', JSON.stringify({ tick: 500 })));
+    await a.reload(); await boardUp(a);
+    next();   // TEST-6
+    await updateCheck(a);
+    ok(await arrived(a), '(TEST-6 downloaded)');
+    await a.evaluate(() => { window.__same = 1; const t = Date.now(); while (Date.now() - t < 3600); });
+    ok(await on(a, 'l6'), `the device asleep for the hour with the board showing: 21Board starts again on the new version when it wakes (${await where(a)})`);
+    await a.evaluate(() => sessionStorage.removeItem('test-waits'));
+    await a.reload(); await boardUp(a);
+
+    // ---- 5 and 6. nothing restarts after an hour away while it would get in the way
+    const home = await a.evaluate(() => window.__board21.state.boardId);
+    await a.evaluate(() => window.__board21.pages.create({ end: true, name: 'Two' })); await a.waitForTimeout(600);
+    const sw = await addWin(a, 'stopwatch');
+    const yt = await addWin(a, 'youtube-player');   // (empty until its check, below)
+    await a.evaluate(b => window.__board21.pages.go(b), home); await boardUp(a);
+    next();   // TEST-7
+    await updateCheck(a);
+    ok(await arrived(a), '(TEST-7 downloaded)');
+    // A dialog open.
+    await a.evaluate(() => { window.__board21.pages.remove(); });
+    await a.waitForSelector('#modal.open');
+    await away(a, 3500);
+    const s5 = await stayed(a);
+    ok(kept(s5, 'l6'), `an hour away with a dialog open: nothing restarts (${JSON.stringify(s5)})`);
+    await a.locator('#modal.open .btn', { hasText: 'Cancel' }).click();
+    // The board in full screen (▦ › Full screen): starting again would leave it, and only a tap brings it back.
+    const full = await fullScreen(a);
+    await away(a, 3500);
+    const sFull = await stayed(a);
+    ok(full && kept(sFull, 'l6') && await a.evaluate(() => !!document.fullscreenElement), `an hour away in full screen: nothing restarts, and it stays in full screen (${JSON.stringify({ full, ...sFull })})`);
+    await a.evaluate(() => document.exitFullscreen()).catch(() => {});
+    await eventually(() => a.evaluate(() => !document.fullscreenElement), 3000);
+    // The board not saved.
+    await unsaved(a);
+    await away(a, 3500);
+    const sSave = await stayed(a);
+    ok(kept(sSave, 'l6'), `an hour away with the board not saved: nothing restarts (${JSON.stringify(sSave)})`);
+    await saved(a);
+    // A Player with a video file from this device.
+    const pl = await addWin(a, 'youtube-player');
+    await sendFiles(a, pl, 'drop', [picFile('Volcano.webm', FIXTURE('video.webm'), 'video/webm')]);
+    ok(await eventually(async () => (await vfLook(a, pl)).vid && ((await vfData(a, pl)) || {}).name === 'Volcano.webm', 8000), '(a Player plays a video file from this device)');
+    await away(a, 3500);
+    const s6 = await stayed(a);
+    ok(kept(s6, 'l6'), `an hour away with a Player showing a video file from this device: nothing restarts (${JSON.stringify(s6)})`);
+    await a.evaluate(k => window.__board21.closeWin(k), pl);
+    // A Stopwatch running on another page.
+    const swData = () => a.evaluate(k => window.__board21.state.data.get(k) || {}, sw);
+    await a.evaluate(() => window.__board21.pages.go(window.__board21.pages.ids()[1])); await boardUp(a); await connected(a, sw);
+    await frame(a, sw).locator('#start').click();
+    ok(await eventually(async () => typeof (await swData()).startedAt === 'number'), '(a Stopwatch runs on page Two)');
+    await a.evaluate(b => window.__board21.pages.go(b), home); await boardUp(a);
+    await away(a, 3500);
+    const sSw = await stayed(a);
+    ok(kept(sSw, 'l6'), `an hour away with a Stopwatch running on another page: nothing restarts (${JSON.stringify(sSw)})`);
+    await a.evaluate(() => window.__board21.pages.go(window.__board21.pages.ids()[1])); await boardUp(a); await connected(a, sw);
+    await frame(a, sw).locator('#stop').click();
+    ok(await eventually(async () => (await swData()).startedAt == null), '(the Stopwatch stopped)');
+    await a.evaluate(b => window.__board21.pages.go(b), home); await boardUp(a);
+    // A Task Timer running.
+    const running = ik => a.evaluate(ik => window.__board21.timers.list().some(e => e.id === ik && e.endsAt !== null), ik);
+    const tt = await addWin(a, 'task-timer');
+    await a.evaluate(k => window.__board21.state.wins.get(k).post('data', { reason: 'remote', data: { totalMode: 'sum', totalMinutes: 60, tasks: [{ emoji: '📚', name: '📚 Reading', minutes: 20, color: '#ff5e57' }], activeIndex: 0, secondsLeft: 1200, running: false, endsAt: null, alarm: false } }), tt);
+    await a.waitForTimeout(400);
+    await frame(a, tt).locator('#btn-playpause').click();
+    ok(await eventually(() => running(tt)), '(a Task Timer runs)');
+    await away(a, 3500);
+    const sTt = await stayed(a);
+    ok(kept(sTt, 'l6'), `an hour away with a Task Timer running: nothing restarts (${JSON.stringify(sTt)})`);
+    await frame(a, tt).locator('#btn-playpause').click();
+    ok(await eventually(async () => !(await running(tt))), '(the Task Timer paused)');
+    // A Timer running. Then, once it has stopped, the next hour away updates.
+    const tm = await addWin(a, 'timer');
+    await frame(a, tm).locator('#go').click();
+    ok(await eventually(() => running(tm)), '(a Timer runs)');
+    await away(a, 3500);
+    const sTm = await stayed(a);
+    ok(kept(sTm, 'l6'), `an hour away with a Timer running: nothing restarts (${JSON.stringify(sTm)})`);
+    await frame(a, tm).locator('#go').click();
+    ok(await eventually(async () => !(await running(tm))), '(the Timer paused)');
+    // A Player showing a YouTube video on page Two. The hold reads its saved content, written here as the board writes
+    // it, so no player loads. Then it shows a Google Doc instead.
+    const ytKey = `data:${await a.evaluate(() => window.__board21.pages.ids()[1])}:${yt}`;
+    const playerShows = v => a.evaluate(([k, v]) => window.__board21.writer.put(k, 'data', v), [ytKey, v]);
+    await playerShows({ source: 'youtube', videoId: VID, videoUrl: 'https://youtu.be/' + VID });
+    await away(a, 3500);
+    const sYt = await stayed(a);
+    ok(kept(sYt, 'l6'), `an hour away with a Player showing a YouTube video on another page: nothing restarts (${JSON.stringify(sYt)})`);
+    await playerShows({ source: 'drive', kind: 'doc', videoId: D1, videoUrl: `https://docs.google.com/document/d/${D1}/edit` });
+    await away(a, 3500);
+    ok(await on(a, 'l7'), `once the Timer has stopped and the Player shows a Google Doc, the next hour away starts the same tab again on the new version (${await where(a)})`);
+
+    // ---- 7. a tab open 3 days or more: the message as before, once. While the board is out of sight it waits, so
+    // that it shows when someone can read it. (It looks as in the suites below, where every tab counts as open 3 days.
+    // What's new? on it is checked there.)
+    await a.evaluate(() => { Object.assign(window.__board21.updateWaits, { old: 0, away: 60000 }); window.__sight('hidden'); });   // (open 3 days; out of sight, though not for the hour)
+    next();   // TEST-8
+    await updateCheck(a);
+    const got8 = await arrived(a);
+    await a.waitForTimeout(500);
+    const hidden8 = await said(a);
+    await a.evaluate(() => window.__sight('visible'));
+    const msg = a.locator('#toasts .toast:not(.out)', { hasText: NEW }).first();
+    const look = await msg.evaluate(t => {
+      const probe = document.body.appendChild(document.createElement('i'));
+      probe.style.background = 'var(--primary)';
+      const accent = getComputedStyle(probe).backgroundColor; probe.remove();
+      return Array.from(t.querySelectorAll('a, button'), e => e.tagName === 'A' ? 'link ' + e.textContent : e.textContent + (getComputedStyle(e).backgroundColor === accent ? ' filled' : ' plain')).join(', ');
+    }, null, { timeout: 5000 }).catch(() => 'no message');
+    ok(got8 && !hidden8.includes(NEW) && look === 'link What’s new?, Update filled, Later plain' && await dots(a) === 3,
+      `a tab open 3 days or more: nothing while out of sight; seen again, the message, with What’s new?, Update in the accent, and Later, and the dots (${JSON.stringify({ hidden: hidden8, seen: look, dots: await dots(a) })})`);
+    await away(a, 300);
+    const said7 = await said(a);
+    ok(said7.filter(t => t === NEW).length === 1, `once: seen again later, it isn’t said again (${JSON.stringify(said7)})`);
+    await msg.locator('button', { hasText: 'Update' }).click({ timeout: 5000 }).catch(() => {});
+    ok(await on(a, 'l8'), `Update on it starts 21Board again on the new version (${await where(a)})`);
+
+    // ---- 9. a switch at launch that doesn't take within 4 seconds: the board starts as it is, and doesn't try again
+    next();   // TEST-9
+    await updateCheck(a);
+    ok(await arrived(a), '(TEST-9 downloaded)');
+    await a.evaluate(() => { sessionStorage.setItem('test-noskip', '1'); sessionStorage.setItem('test-loads', '0'); sessionStorage.removeItem('test-cover'); });
+    const t9 = Date.now();
+    await a.reload(); await boardUp(a);
+    const took9 = Date.now() - t9;
+    await a.waitForTimeout(2000);
+    const cover9 = await store(a, 'test-cover') || [];
+    ok(await rel(a) === 'l8' && await store(a, 'test-loads') === 1 && cover9.includes('Updating 21Board…') && took9 >= 4000,
+      `a switch at launch that doesn’t take: the cover says “Updating 21Board…”, then after 4 seconds the board starts on the version it has, with no more reloads (${JSON.stringify({ on: await rel(a), loads: await store(a, 'test-loads'), cover: cover9, took: took9 })})`);
+    await a.evaluate(() => { sessionStorage.setItem('test-loads', '0'); sessionStorage.removeItem('test-cover'); });
+    await a.reload(); await boardUp(a); await a.waitForTimeout(2000);
+    const cover9b = await store(a, 'test-cover') || [];
+    ok(await rel(a) === 'l8' && await store(a, 'test-loads') === 1 && !cover9b.includes('Updating 21Board…'), `and the next reload doesn’t try again: no loop (${JSON.stringify({ on: await rel(a), loads: await store(a, 'test-loads'), cover: cover9b })})`);
+    await a.evaluate(() => sessionStorage.removeItem('test-noskip'));
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  // An urgent copy (sw.js URGENT_BELOW, which tools/release.js --urgent writes: tests/release-tool.js) installs itself at
+  // the first quiet moment: the board in sight, 10 minutes with no touch, click, key, or wheel, and nothing in the way.
+  // Full screen doesn't hold it. A window whose page the board can't hear does. A board already on the marked release
+  // keeps the rules above. The 10 minutes are 6 seconds here, checked every quarter second (window.__board21.updateWaits).
+  ['Updating: an urgent fix, after 10 minutes untouched', async (browser) => {
+    ok(stamped(), STAMPED);
+    const errors = [], url = BASE + '__site/urgent/', IDLE = 6000, FORM = '1FAIpQLSe1DMaYGBXDDk9PPZdcSWMuplI2WKM2vAMcC6m6_ExDpHG4DQ';
+    const ship = (version, rel, below = '') => deploy('urgent', { version, change: Object.assign(marked(rel), { 'sw.js': t => t.replace(/const URGENT_BELOW = '[^']*'/, `const URGENT_BELOW = '${below}'`) }) });
+    ship('2026.12.11-9', 'u1');
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    await ctx.addInitScript(STORAGE_FAULTS);
+    await ctx.addInitScript(SIGHT);
+    await ctx.addInitScript(UPDATE_WAITS, { idle: IDLE, tick: 250 });
+    await toWhatsNew(ctx);   // (no test reaches the What's New page)
+    await ctx.route(u => u.hostname === 'sketchapp.ccsd21.org', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: '<!doctype html><title>21Sketch stand-in</title>' }));   // (nor 21Sketch's site)
+    const a = await ctx.newPage(); a.on('pageerror', e => errors.push(e.message));
+    await a.goto(url); await a.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 }); await boardUp(a);
+    const up = v => eventually(async () => await rel(a) === v && await a.evaluate(() => !!window.__board21 && window.__board21.store.loaded && !document.getElementById('startup')).catch(() => false), 20000);
+    // The same page (window.__same), with the copy still waiting: nothing has started to install.
+    const waits = () => a.evaluate(() => window.__same === 1 && navigator.serviceWorker.getRegistration().then(r => !!r && !!r.waiting)).catch(() => false);
+    const running = ik => a.evaluate(ik => window.__board21.timers.list().some(e => e.id === ik && e.endsAt !== null), ik);
+
+    // ---- On 2026.12.11-9, with Notes and a Timer, and a Player on page Two showing a YouTube video (its saved content,
+    // written as the board writes it, so no player loads). 2026.12.11-16 arrives, marked urgent for every release before
+    // it: a counter of 16 is after 9.
+    const home = await a.evaluate(() => window.__board21.state.boardId);
+    await a.evaluate(() => window.__board21.openWidget('notes'));
+    await fillNote(frame(a, 'notes:1'), 'kept through the update');
+    const tm = await addWin(a, 'timer');
+    await a.evaluate(() => window.__board21.pages.create({ end: true, name: 'Two' })); await a.waitForTimeout(600);
+    const player = `data:${await a.evaluate(() => window.__board21.pages.ids()[1])}:${await addWin(a, 'youtube-player')}`;
+    const playerShows = v => a.evaluate(([k, v]) => window.__board21.writer.put(k, 'data', v), [player, v]);
+    await playerShows({ source: 'youtube', videoId: VID, videoUrl: 'https://youtu.be/' + VID });
+    await a.evaluate(b => window.__board21.pages.go(b), home); await boardUp(a);
+    ship('2026.12.11-16', 'u2', '2026.12.11-16');
+    await updateCheck(a);
+    ok(await arrived(a), '(2026.12.11-16 downloaded, marked urgent)');
+    await a.evaluate(() => { window.__same = 1; });
+    await a.waitForTimeout(IDLE + 2000);
+    ok(await waits(), 'an urgent copy waits, 10 minutes untouched or not, while a Player shows a video');
+    await frame(a, tm).locator('#go').click();
+    ok(await eventually(() => running(tm)), '(a Timer runs)');
+    await playerShows({ source: 'drive', kind: 'doc', videoId: D1, videoUrl: `https://docs.google.com/document/d/${D1}/edit` });   // (on a page not shown)
+    await a.waitForTimeout(IDLE + 2000);
+    ok(await waits(), 'while a Timer runs');
+    await frame(a, tm).locator('#go').click();
+    ok(await eventually(async () => !(await running(tm))), '(the Timer paused)');
+    await unsaved(a);
+    await a.waitForTimeout(IDLE + 2000);
+    ok(await waits(), 'and while the board isn’t saved');
+    // A window whose page the board can't hear a tap or key in: 21Sketch's, or Google's in a Player on the page shown.
+    // Each opens while something else holds the copy, since the 10 minutes are long over.
+    await a.evaluate(() => window.__board21.openWidget('21sketch'));
+    await saved(a);
+    await a.waitForTimeout(2000);
+    ok(await waits(), 'while 21Sketch is open');
+    const form = await addWin(a, 'youtube-player', { fonts: false });
+    await a.evaluate(([ik, v]) => window.__board21.state.wins.get(ik).saveContent('data', v), [form, { source: 'forms', published: true, videoId: FORM, videoUrl: `https://docs.google.com/forms/d/e/${FORM}/viewform` }]);
+    await a.evaluate(() => window.__board21.closeWin('21sketch:1'));
+    await a.waitForTimeout(2000);
+    ok(await waits(), 'and while a Player shows a Google Form');
+    // Then, with the board not saved again, the Form closed and full screen. Saved again, a tap in Notes 3 seconds on, a
+    // key in it 3 seconds after that, and the wheel over it 3 seconds after that.
+    await unsaved(a);
+    await a.evaluate(ik => window.__board21.closeWin(ik), form);
+    await fullScreen(a);
+    await saved(a);
+    const before = await layout(a);
+    await a.waitForTimeout(3000);
+    await frame(a, 'notes:1').locator('#view:visible, #t:visible').first().click();
+    await a.waitForTimeout(3000);
+    await frame(a, 'notes:1').locator('#t').press('End');
+    await a.waitForTimeout(3000);
+    const nb = await a.locator('.win[data-ikey="notes:1"] .win-body').boundingBox();
+    await a.mouse.move(nb.x + nb.width / 2, nb.y + nb.height / 2); await a.mouse.wheel(0, 120);
+    await a.waitForTimeout(4500);
+    ok(await waits() && await isFull(a), 'nothing in the way: a tap, a key, and the wheel each start the 10 minutes again');
+    ok(await up('u2'), `then, 10 minutes after the last touch, the urgent copy installs itself, though the board is in full screen (${await rel(a)})`);
+    await eventually(async () => (await said(a)).some(t => /^Updated to/.test(t)), 5000);
+    const said2 = (await said(a)).filter(t => /^Updated to/.test(t)).join(' | '), after = await layout(a), note = await noteText(a).catch(() => 'no note');
+    ok(said2 === 'Updated to 2026.12.11-16.' && after === before && note === 'kept through the update' && !(await isFull(a)),
+      `the board comes back as it was, out of full screen, and says “Updated to 2026.12.11-16.” once (${JSON.stringify({ said: said2, same: after === before, note, full: await isFull(a) })})`);
+
+    // ---- On 2026.12.11-16: 2026.12.11-17 arrives with the mark a later normal stamp leaves, 2026.12.11-16. Here it is a
+    // normal copy.
+    ship('2026.12.11-17', 'u3', '2026.12.11-16');
+    await updateCheck(a);
+    ok(await arrived(a), '(2026.12.11-17 downloaded, its mark still 2026.12.11-16)');
+    await a.evaluate(() => { window.__same = 1; });
+    await a.waitForTimeout(IDLE + 2000);
+    ok(await waits(), 'a board already on the marked release ignores the mark: 10 minutes untouched installs nothing');
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
   ['Updating: the prompt, Update in every tab, the version in Settings', async (browser) => {
     ok(stamped(), STAMPED);
 
@@ -418,6 +823,9 @@ module.exports = T => {
     const url = BASE + '__site/up/';
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     await ctx.addInitScript(STORAGE_FAULTS);
+    // (Every tab here counts as open 3 days or more, so the message shows as soon as a version downloads. A tab open
+    // less long installs it by itself instead: suite "Updating: at launch, after an hour away, and after 3 days".)
+    await ctx.addInitScript(UPDATE_WAITS, { old: 0 });
     const a = await ctx.newPage(), b = await ctx.newPage();
     const errors = []; for (const p of [a, b]) p.on('pageerror', e => errors.push(e.message));
     const both = fn => Promise.all([a, b].map(fn));
@@ -425,14 +833,15 @@ module.exports = T => {
     const shown = async p => { await settings(p); const t = await p.locator('#settings .about').innerText(); await p.keyboard.press('Escape'); return t; };
     const prompt = p => p.locator('.toast', { hasText: 'A new version of 21Board is ready.' });
     const offered = () => both(p => p.waitForFunction(() => !!window.__board21.state.sw.updateReady && !!document.querySelector('.toast'), null, { timeout: 20000 }));
-    // Every tab on that release, in all four parts, with the board up. Returns how long it took.
-    const allOn = async (v, ms = 20000) => {
-      const t0 = Date.now(), want = `${v} ${v} ${v} ${v}`;
+    // Every tab on that release, in all four parts, with the board up. Returns how long it took. (pages: the tabs, a and
+    // b unless given.)
+    const allOn = async (v, ms = 20000, pages = [a, b]) => {
+      const t0 = Date.now(), want = `${v} ${v} ${v} ${v}`, each = fn => Promise.all(pages.map(fn));
       for (;;) {
-        const now = await both(p => parts(p).catch(() => 'starting'));
-        if (now.every(x => x === want) && (await both(p => p.evaluate(() => !!window.__board21 && window.__board21.store.loaded && !document.getElementById('startup')).catch(() => false))).every(Boolean)) return Date.now() - t0;
+        const now = await each(p => parts(p).catch(() => 'starting'));
+        if (now.every(x => x === want) && (await each(p => p.evaluate(() => !!window.__board21 && window.__board21.store.loaded && !document.getElementById('startup')).catch(() => false))).every(Boolean)) return Date.now() - t0;
         if (Date.now() - t0 > ms) return `never (${now.join(' | ')})`;
-        await a.waitForTimeout(100);
+        await pages[0].waitForTimeout(100);
       }
     };
     const noteText = p => p.frameLocator('.win[data-ikey="notes:1"] iframe').locator('#t').inputValue();
@@ -474,7 +883,7 @@ module.exports = T => {
       'both tabs then say the new release in Settings, and only its offline copy is kept');
     await settings(a);
     // (Each tab may also say “Updated to TEST-2.” once as it starts again: suite "Updated to:". Any other message counts.)
-    ok((await both(noteText)).join() === 'kept through the update,kept through the update' && (await both(p => p.locator('.win').count())).join() === '2,2' && (await both(p => p.locator('.toast').allTextContents())).every(ts => ts.length <= 1 && ts.every(t => t === 'Updated to TEST-2.')) &&
+    ok((await both(noteText)).join() === 'kept through the update,kept through the update' && (await both(p => p.locator('.win').count())).join() === '2,2' && (await both(p => p.locator('.toast > span').allTextContents())).every(ts => ts.length <= 1 && ts.every(t => t === 'Updated to TEST-2.')) &&
       (await both(p => p.locator('.picker-btn .dot').count())).join() === '0,0' && await a.locator('#settings #st-update').isHidden() && (await both(p => p.evaluate(() => [...document.querySelectorAll('.picker-btn')].map(b => b.getAttribute('aria-label')).join()))).join() === 'Widget Picker,Widget Picker,Widget Picker,Widget Picker',
       'the windows and their content are as they were, and the prompt, the dots and the line in Settings are gone');
     await a.keyboard.press('Escape');
@@ -541,13 +950,147 @@ module.exports = T => {
     ok(took6 < 15000, `Update still reaches every open tab when the release in charge was busy as it was tapped (${typeof took6 === 'number' ? (took6 / 1000).toFixed(1) + ' s' : took6})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
+
+    // ---- What’s new? on the new version message: the words, a link to the What’s New page, Update filled with the
+    // accent, then Later. None in kiosk mode or on a locked board. A tap opens the page in a new tab and updates in the
+    // same tap. A release of its own, in a context of its own, with a Dice window for parts().
+    deploy('wn', { version: 'TEST-1', change: marked('w1') });
+    const wurl = BASE + '__site/wn/', werrors = [];
+    const wctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    await wctx.addInitScript(STORAGE_FAULTS);
+    await wctx.addInitScript(UPDATE_WAITS, { old: 0 });   // (tabs open 3 days or more, as above)
+    const asked = await toWhatsNew(wctx);
+    const boards = [], extra = () => wctx.pages().filter(p => !boards.includes(p));
+    const board = async (q = '') => {
+      const p = await wctx.newPage(); boards.push(p); p.on('pageerror', e => werrors.push(e.message));
+      await p.goto(wurl + q); await p.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 }); await boardUp(p);
+      return p;
+    };
+    const ready = p => p.waitForFunction(() => !!window.__board21.state.sw.updateReady && !!document.querySelector('#toasts .toast'), null, { timeout: 20000 }).then(() => true, () => false);
+    const msg = p => p.locator('#toasts .toast:not(.out)', { hasText: 'A new version of 21Board is ready.' }).first();
+    // Its parts in order: the words; the link, with its address, target, and rel; each button, filled with the accent or not.
+    const look = p => msg(p).evaluate(t => {
+      const probe = document.body.appendChild(document.createElement('i'));
+      probe.style.background = 'var(--primary)';
+      const accent = getComputedStyle(probe).backgroundColor; probe.remove();
+      return Array.from(t.querySelectorAll(':scope > span, a, button'), e => {
+        const bg = getComputedStyle(e).backgroundColor;
+        if (e.tagName === 'A') return ['link', e.textContent, e.getAttribute('href'), e.target, e.rel].join(' ');
+        return e.tagName === 'BUTTON' ? e.textContent + (bg !== 'rgba(0, 0, 0, 0)' && bg === accent ? ' filled' : ' plain') : e.textContent;
+      });
+    }, null, { timeout: 5000 }).catch(() => []);
+    const WORDS = 'A new version of 21Board is ready.', LINK = `link What’s new? ${WHATS_NEW} _blank noopener`;
+    const w = await board();
+    await w.evaluate(() => window.__board21.openWidget('dice'));
+    const k = await board('?kiosk=yes');
+    await k.waitForSelector('.win[data-ikey="dice:1"] iframe');
+    deploy('wn', { version: 'TEST-2', change: marked('w2') });
+    await updateCheck(w);
+    await ready(w); await ready(k);
+    const seen = await look(w);
+    ok(seen.join(' | ') === [WORDS, LINK, 'Update filled', 'Later plain'].join(' | '), `the new version message: its words, What’s new? linking to the page in a new tab, Update filled with the accent, then Later (${seen.join(' | ')})`);
+    const kiosk = await look(k);
+    ok(seen.includes(LINK) && kiosk.join(' | ') === [WORDS, 'Update filled', 'Later plain'].join(' | '), `kiosk mode: no What’s new?, as a kiosk can’t open a tab; Update and Later stay (${kiosk.join(' | ')})`);
+    // Fit: the words may wrap; the link and each button stay whole on one line, inside the message, with nothing over
+    // another, and the message on screen, clear of the corner clocks.
+    const fit = p => msg(p).evaluate(t => {
+      const box = e => e.getBoundingClientRect(), tb = box(t), kids = Array.from(t.querySelectorAll(':scope > span, a, button')), bad = [];
+      if (tb.left < 0 || tb.top < 0 || tb.right > innerWidth || tb.bottom > innerHeight) bad.push('the message off screen');
+      kids.forEach((e, i) => {
+        const r = box(e), name = e.textContent;
+        if (r.left < tb.left - 0.5 || r.right > tb.right + 0.5 || r.top < tb.top - 0.5 || r.bottom > tb.bottom + 0.5) bad.push(name + ' outside');
+        if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) bad.push(name + ' cut off');
+        if (e.tagName !== 'SPAN') {
+          const range = document.createRange(); range.selectNodeContents(e);
+          if (new Set(Array.from(range.getClientRects(), q => Math.round(q.top))).size > 1) bad.push(name + ' wraps');
+        }
+        for (const f of kids.slice(i + 1)) { const q = box(f); if (r.left < q.right - 0.5 && q.left < r.right - 0.5 && r.top < q.bottom - 0.5 && q.top < r.bottom - 0.5) bad.push(name + ' over ' + f.textContent); }
+      });
+      for (const c of document.querySelectorAll('.corner-clock:not([hidden])')) { const q = box(c); if (q.width && tb.left < q.right && q.left < tb.right && tb.top < q.bottom && q.top < tb.bottom) bad.push('under a corner clock'); }
+      return { n: kids.length, bad };
+    }, null, { timeout: 5000 }).catch(() => ({ n: 0, bad: ['no message'] }));
+    // (The largest Size with Clock in the corner on, where the message has the least room.)
+    for (const sc of [0.5, 2]) {
+      if (sc === 2) await setCornerClock(w, 'on');
+      await w.evaluate(sc => window.__board21.setBoardScale(sc), sc); await w.waitForTimeout(300);
+      const f = await fit(w);
+      ok(f.n === 4 && !f.bad.length, `Size ${sc * 100}%${sc === 2 ? ' with Clock in the corner on' : ''}, 1366 × 768: the new version message’s four parts each show whole inside it (${f.n} parts; ${f.bad.join(', ') || 'all whole'})`);
+    }
+    await w.evaluate(() => window.__board21.setBoardScale(0.8));
+    // A locked board: the link goes with the buttons, when the board locks while it shows and in a message made locked.
+    await lockBoard(w);
+    const locked = await look(w);
+    ok(seen.includes(LINK) && locked.join(' | ') === WORDS, `the board locked while it shows: What’s new? goes with Update and Later, and the words stay (${locked.join(' | ')})`);
+    const l = await board();
+    await ready(l);
+    const madeLocked = await look(l);
+    ok(seen.includes(LINK) && madeLocked.join(' | ') === WORDS, `a tab opened on the locked board: its message shows the words only, with no What’s new? (${madeLocked.join(' | ')})`);
+    await unlockBoard(l);
+    await l.close(); boards.splice(boards.indexOf(l), 1);
+    // A tap on What’s new?: one new tab asks for the page, with no way back to the board, and every tab starts again on
+    // the new version.
+    const n = await board();
+    await ready(n);
+    // Later under a mouse or touchpad: its words stay clear, on the dark message (light theme) and the light one (dark).
+    const hoverLater = async p => {
+      await msg(p).locator('button.quiet').hover({ timeout: 5000 }).catch(() => {});
+      await p.waitForTimeout(250);   // (its color fades in)
+      return msg(p).evaluate(t => {
+        const b = t.querySelector('button.quiet'), nums = c => c.match(/[\d.]+/g).map(Number);
+        const [r, g, bl, al = 1] = nums(getComputedStyle(b).backgroundColor), under = nums(getComputedStyle(t).backgroundColor);
+        return [getComputedStyle(b).color, `rgb(${[r, g, bl].map((c, i) => Math.round(c * al + under[i] * (1 - al))).join(', ')})`];
+      }, null, { timeout: 5000 }).catch(() => null);
+    };
+    const onDark = await hoverLater(n);
+    await setTheme(n, 'dark');
+    const clear = [onDark, await hoverLater(n)].map(c => c ? contrast(...c).toFixed(1) : '0');
+    ok(clear.every(c => +c >= 4.5), `Later under the mouse keeps its words clear, on the dark message and the light one (${clear.join(' and ')} to 1)`);
+    await msg(n).locator('a').click({ timeout: 5000 }).catch(() => {});
+    const tookW = await allOn('w2', 20000, boards);
+    await eventually(async () => extra().length > 0 && asked.length > 0, 3000);
+    let opener = await openerOf(extra()[0]);
+    ok(extra().length === 1 && asked[0] === WHATS_NEW && opener === 'none' && tookW < 8000,
+      `What’s new? opens the page in one new tab, with no way back to the board, and in the same tap every tab starts again on the new version (${JSON.stringify({ tabs: extra().length, asked, opener, took: tookW })})`);
+    for (const t of extra()) await t.close();
+    asked.length = 0;
+    // A tap as the message goes by itself (its time is up, and it fades): What’s new? still opens the page and updates,
+    // as Update does. A second tap opens nothing more.
+    deploy('wn', { version: 'TEST-3', change: marked('w3') });
+    await updateCheck(n);
+    await ready(n);
+    const at = await msg(n).locator('a').boundingBox({ timeout: 5000 }).catch(() => null);
+    await msg(n).evaluate(t => t.remove2(), null, { timeout: 5000 }).catch(() => {});
+    await n.waitForTimeout(60);
+    if (at) await n.mouse.dblclick(at.x + at.width / 2, at.y + at.height / 2);
+    const tookF = await allOn('w3', 20000, boards);
+    await eventually(async () => extra().length > 0 && asked.length > 0, 3000);
+    ok(!!at && extra().length === 1 && asked[0] === WHATS_NEW && tookF < 8000,
+      `a double tap on What’s new? as the message goes by itself opens the page in one new tab, and every tab starts again on the new version (${JSON.stringify({ tabs: extra().length, asked, took: tookF })})`);
+    for (const t of extra()) await t.close();
+    asked.length = 0;
+    // The board not all saved: the page still opens, and “Update 21Board now?” asks first.
+    deploy('wn', { version: 'TEST-4', change: marked('w4') });
+    await updateCheck(n);
+    await ready(n);
+    await n.evaluate(() => { window.__same = 1; window.__failPut = 'unnamed'; window.__board21.setRect('dice:1', { x: 140, y: 90, w: 320, h: 260 }); });
+    await n.waitForSelector('.save-note.left:visible');
+    await msg(n).locator('a').click({ timeout: 5000 }).catch(() => {});
+    const asks = await n.waitForSelector('#modal.open h3', { timeout: 8000 }).then(h => h.textContent(), () => 'no question');
+    await eventually(async () => extra().length > 0, 3000);
+    opener = await openerOf(extra()[0]);
+    ok(extra().length === 1 && asked[0] === WHATS_NEW && opener === 'none' && asks === 'Update 21Board now?' && await n.evaluate(() => window.__same === 1),
+      `the board not all saved: What’s new? still opens the page, and “Update 21Board now?” asks first (${JSON.stringify({ tabs: extra().length, asked, asks })})`);
+    await n.locator('#modal.open .btn', { hasText: 'Later' }).click().catch(() => {});
+    await n.evaluate(() => { window.__failPut = null; });
+    if (werrors.length) ok(false, 'no page errors: ' + werrors.join(' | '));
+    await wctx.close();
   }],
   ['Updating: never part old and part new', async (browser) => {
     const errors = [];
     const watch = p => { p.on('pageerror', e => errors.push(e.message)); return p; };
     const controlled = p => p.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 });
     const offered = p => p.waitForFunction(() => !!window.__board21 && !!window.__board21.state.sw.updateReady, null, { timeout: 20000 });
-    const idle = p => p.waitForFunction(() => navigator.serviceWorker.getRegistration().then(r => !!r && !r.installing), null, { timeout: 20000 });   // no download going on
+    const idle = p => eventually(() => p.evaluate(() => navigator.serviceWorker.getRegistration().then(r => !!r && !r.installing)), 20000);   // no download going on
     // Has the device look for a new release and waits until its download has asked for that file and ended.
     const tried = async (p, site, file) => {
       site.asked.length = 0;
@@ -567,6 +1110,11 @@ module.exports = T => {
       const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
       let page = watch(await ctx.newPage());
       await page.goto(url); await controlled(page); await withDice(page);
+      // (A reload of the only tab installs a waiting release as it starts: suite "Updating: at launch, after an hour
+      // away, and after 3 days". So a second kiosk tab is open while the reloads are made, which keeps them on the
+      // release they have. Once it has closed, a reload starts the kiosk on the new release.)
+      const other = watch(await ctx.newPage());
+      await other.goto(url); await boardUp(other);
       deploy('kiosk', { version: 'TEST-2', change: marked('v2') });
       const seen = [];
       for (let i = 0; i < 3; i++) {
@@ -575,13 +1123,18 @@ module.exports = T => {
         await page.waitForFunction(() => { const w = window.__board21.state.wins.get('dice:1'); return w && w.connected; });
         seen.push(await parts(page));
       }
-      ok(seen.join() === 'v1 v1 v1 v1,v1 v1 v1 v1,v1 v1 v1 v1' && await page.locator('.toast', { hasText: 'A new version' }).count() === 1,
+      ok(seen.join() === 'v1 v1 v1 v1,v1 v1 v1 v1,v1 v1 v1 v1' && await page.evaluate(() => !!window.__board21.state.sw.updateReady),
         'at the kiosk address (?kiosk=yes), reloading after a release keeps the page, board.js, widgets and SDK all on the old release, with Update on offer: ' + seen.join(', '));
+      await other.close();
+      await page.reload();
+      ok(await on(page, 'v2') && await page.evaluate(() => document.body.classList.contains('kiosk')) && await label(page) === `TEST-2 (${SITES.kiosk.build})`,
+        `with the other tab closed, a reload starts the kiosk wholly on the new release without anyone tapping Update (${await parts(page).catch(() => 'starting')})`);
       await page.close();
       page = watch(await ctx.newPage());
       await page.goto(url);
       ok(await on(page, 'v2') && await page.evaluate(() => document.body.classList.contains('kiosk')) && await label(page) === `TEST-2 (${SITES.kiosk.build})`,
-        'the next time the kiosk starts, it is wholly on the new release without anyone tapping Update');
+        `the next time the kiosk starts, it is on the new release (${await parts(page).catch(() => 'starting')})`);
+      await ctx.addInitScript(UPDATE_WAITS, { old: 0 });   // (from here, tabs open 3 days or more: Update is on the message, as before)
 
       // ---- files changed on the server with no new stamp (tools/release.js wasn't run)
       const before = SITES.kiosk.build;
@@ -667,6 +1220,7 @@ module.exports = T => {
       const now = p => parts(p).catch(() => 'not started');
       deploy('three', { version: 'TEST-1', change: marked('v1') });
       const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+      await ctx.addInitScript(UPDATE_WAITS, { old: 0 });   // (tabs open 3 days or more: Update and Later are on the message, as before)
       const page = watch(await ctx.newPage());
       await page.goto(BASE + '__site/three/'); await controlled(page); await withDice(page);
       const s2 = deploy('three', { version: 'TEST-2', change: marked('v2') });
@@ -682,11 +1236,14 @@ module.exports = T => {
       await updateCheck(page);
       for (const t0 = Date.now(); !s3.asked.includes('widgets/dice/index.html') && Date.now() - t0 < 10000;) await page.waitForTimeout(50);
       await page.click('.picker-btn.left'); await page.click('[data-ctl="settings"]');
+      // (As if this tab had tried release 3 as it started already: it starts on release 2 now, with release 3
+      // finishing its download, rather than taking release 3 at once. See launchUpdate.)
+      await page.evaluate(b => sessionStorage.setItem('21board-launch', b), s3.build);
       await page.locator('#settings [data-act="update"]').click();
       await page.waitForTimeout(150);
       delete s3.fault['widgets/dice/index.html']; go();
       const on2 = await on(page, 'v2');
-      await page.waitForFunction(() => navigator.serviceWorker.getRegistration().then(r => !!r && !!r.waiting && !r.installing && r.active.state === 'activated'), null, { timeout: 15000 }).catch(() => {});   // (tidied up by then)
+      await eventually(() => page.evaluate(() => navigator.serviceWorker.getRegistration().then(r => !!r && !!r.waiting && !r.installing && r.active.state === 'activated')), 15000);   // (tidied up by then)
       const kept = await copies(page);
       ok(on2 && n > 20 && kept === `TEST-2-${s2.build}:${n} TEST-3-${s3.build}:${n}`,
         'a release that takes over removes the copies saved before its own, and never the copy of a still newer release that finished downloading meanwhile: ' + kept);
@@ -888,6 +1445,7 @@ module.exports = T => {
 
     const s1 = deploy('lean', { version: 'TEST-1', change: marked('v1') });
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    await ctx.addInitScript(UPDATE_WAITS, { old: 0 });   // (a tab open 3 days or more: Update is on the message, as before)
     const page = watch(await ctx.newPage());
     await page.goto(BASE + '__site/lean/'); await controlled(page); await boardUp(page);
     await page.evaluate(() => window.__board21.openWidget('dice')); await connected(page, 'dice:1');
@@ -929,11 +1487,11 @@ module.exports = T => {
     // Every toast a page shows from its start (window.__said), and on cue (sessionStorage 'test-fake') messages already
     // showing as the board starts: 'nv' (“A new version of 21Board is ready.”) or '3' (three messages).
     const HEAR = () => {
-      window.__said = [];
+      window.__said = []; window.__saidAt = [];
       let fake = null;
       try { fake = window.top === window && sessionStorage.getItem('test-fake'); if (fake) sessionStorage.removeItem('test-fake'); } catch (e) { /* no storage */ }
       new MutationObserver(ms => {
-        for (const m of ms) for (const n of m.addedNodes) if (n.classList && n.classList.contains('toast')) window.__said.push((n.querySelector('span') || n).textContent);
+        for (const m of ms) for (const n of m.addedNodes) if (n.classList && n.classList.contains('toast')) { window.__said.push((n.querySelector('span') || n).textContent); window.__saidAt.push(performance.now()); }
         const host = fake && document.getElementById('toasts');
         if (!host) return;
         for (const t of fake === 'nv' ? ['A new version of 21Board is ready.'] : ['One', 'Two', 'Three']) { const d = document.createElement('div'); d.className = 'toast fake'; d.innerHTML = `<span>${t}</span>`; host.appendChild(d); }
@@ -976,14 +1534,43 @@ module.exports = T => {
     ctx = await device(OLD);
     page = await open(ctx);
     await settle(page);
-    const look = await page.locator('#toasts .toast', { hasText: 'Updated to' }).evaluateAll(ts => ts.map(t => ({ text: t.textContent, buttons: t.querySelectorAll('button').length })));
+    const look = await page.locator('#toasts .toast', { hasText: 'Updated to' }).evaluateAll(ts => ts.map(t => ({ text: t.firstElementChild.textContent, buttons: t.querySelectorAll('button').length,
+      link: Array.from(t.querySelectorAll('a'), a => [a.textContent, a.getAttribute('href'), a.target, a.rel].join(' ')).join() })));
     ok((await said(page)).join(' | ') === NOTE && look.length === 1 && look[0].text === NOTE && look[0].buttons === 0, `a device that last ran another release says “${NOTE}” once as the board opens, with no button (${(await said(page)).join(' | ') || 'nothing'})`);
+    ok(look.length === 1 && look[0].link === `What’s new? ${WHATS_NEW} _blank noopener`, `What’s new? follows its words, a link to the page in a new tab (${look.length ? look[0].link : 'no message'})`);
     ok(await keptAs(page, v), `and records this release at once (${await kept(page)})`);
-    ok(await eventually(async () => !(await page.locator('#toasts .toast', { hasText: 'Updated to' }).count()), 6000), 'it goes by itself, as other messages do');
+    // It stays 10 seconds, time to tap What’s new?, then goes by itself.
+    const shownAt = await page.evaluate(() => window.__saidAt[window.__said.findIndex(t => /^Updated to/.test(t))]);
+    const upFor = ms => page.waitForFunction(([at, ms]) => performance.now() - at >= ms, [shownAt, ms], { polling: 100, timeout: 15000 }).catch(() => {});
+    await upFor(6000);
+    const at6 = await page.locator('#toasts .toast:not(.out)', { hasText: 'Updated to' }).count();
+    await upFor(12000);
+    const at12 = await page.locator('#toasts .toast', { hasText: 'Updated to' }).count();
+    ok(shownAt != null && at6 === 1 && at12 === 0, `it is still there after 6 seconds, and gone by 12 (${at6}, then ${at12})`);
     await page.reload(); await boardUp(page); await settle(page);
     ok(!(await said(page)).length, `a reload says nothing (${(await said(page)).join(' | ') || 'nothing'})`);
     const p2 = await open(ctx); await settle(p2);
     ok(!(await said(p2)).length, `nor does another tab opened after it (${(await said(p2)).join(' | ') || 'nothing'})`);
+    await ctx.close();
+
+    // ---- What’s new? on it: a tap opens the page in a new tab, with no way back to the board, and the message goes
+    ctx = await device(OLD);
+    const asked = await toWhatsNew(ctx);
+    page = await open(ctx); await settle(page);
+    const tabs = []; ctx.on('page', t => tabs.push(t));
+    await page.locator('#toasts .toast', { hasText: 'Updated to' }).locator('a').click({ timeout: 5000 }).catch(() => {});
+    await eventually(async () => tabs.length > 0 && asked.length > 0, 3000);
+    const opener = await openerOf(tabs[0]);
+    const gone = await eventually(async () => !(await page.locator('#toasts .toast', { hasText: 'Updated to' }).count()), 2000);
+    ok(tabs.length === 1 && asked[0] === WHATS_NEW && opener === 'none' && gone, `a tap on What’s new? opens the page in a new tab, with no way back to the board, and the message goes (${JSON.stringify({ tabs: tabs.length, asked, opener, gone })})`);
+    // A board locked overnight: the next version’s note shows its words only, with nothing to open.
+    for (const t of tabs) await t.close();
+    await lockBoard(page, 'all');
+    await page.evaluate(([k, old]) => localStorage.setItem(k, old), [KEY, OLD]);
+    await page.reload(); await boardUp(page); await settle(page);
+    const lockedLinks = await page.locator('#toasts .toast', { hasText: 'Updated to' }).evaluateAll(ts => ts.map(t => t.querySelectorAll('a').length));
+    ok(look.length === 1 && look[0].link === `What’s new? ${WHATS_NEW} _blank noopener` && (await said(page)).join(' | ') === NOTE && lockedLinks.join() === '0',
+      `on a locked board it shows its words only, with no What’s new? (${(await said(page)).join(' | ') || 'nothing'}; ${lockedLinks.length ? lockedLinks[0] + ' links' : 'no message'})`);
     await ctx.close();
 
     // ---- a later release recorded (a device that ran a test build, then this one): said as well
@@ -1048,6 +1635,8 @@ module.exports = T => {
     ctx = await device(OLD);
     page = await open(ctx, BASE + '?kiosk=yes'); await settle(page);
     ok(await page.evaluate(() => document.body.classList.contains('kiosk')) && (await said(page)).join(' | ') === NOTE, `kiosk mode says it too (${(await said(page)).join(' | ') || 'nothing'})`);
+    const kiosk = await page.locator('#toasts .toast', { hasText: 'Updated to' }).evaluateAll(ts => ts.map(t => t.querySelectorAll('a').length));
+    ok(look.length === 1 && look[0].link === `What’s new? ${WHATS_NEW} _blank noopener` && kiosk.join() === '0', `with no What’s new?, as a kiosk can’t open a tab (${kiosk.length ? kiosk[0] + ' links' : 'no message'})`);
     await ctx.close();
 
     // ---- the widget dev window and the widget lab: their test board says nothing and records nothing; the board then does
@@ -1085,10 +1674,10 @@ module.exports = T => {
     await page.evaluate(([k, old]) => { localStorage.setItem(k, old); sessionStorage.setItem('test-fake', 'nv'); }, [KEY, OLD]);
     await page.reload(); await boardUp(page);
     await page.locator('#toasts .toast', { hasText: NOTE }).waitFor({ timeout: 5000 }).catch(() => {});
-    const order = await page.locator('#toasts .toast').allTextContents();
+    const order = await page.locator('#toasts .toast > span').allTextContents();
     await page.evaluate(() => Promise.all([window.__board21.closeWin('notes:1'), window.__board21.closeWin('notes:2')]));
     await page.waitForTimeout(400);
-    const after = await page.locator('#toasts .toast:not(.out)').allTextContents();
+    const after = await page.locator('#toasts .toast:not(.out) > span').allTextContents();
     ok(order.join(' | ') === `A new version of 21Board is ready. | ${NOTE}` && after.length === 3 && after[0] === 'A new version of 21Board is ready.' && after.filter(t => /closed\./.test(t)).length === 2 && !after.includes(NOTE),
       `with “A new version of 21Board is ready.” showing, it comes after it; when two more messages come, it goes, not that one (${order.join(' | ')} → ${after.join(' | ')})`);
     await ctx.close();
@@ -1099,6 +1688,7 @@ module.exports = T => {
     deploy('updnote', { version: 'TEST-1', change: marked('v1') });
     const url = BASE + '__site/updnote/';
     ctx = await device();
+    await ctx.addInitScript(UPDATE_WAITS, { old: 0 });   // (tabs open 3 days or more: Update and Later are on the message, as before)
     page = await open(ctx, url);
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 });
     await settle(page);

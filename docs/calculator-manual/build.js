@@ -19,13 +19,16 @@
  *                   table of answers read from Desmos, each problem once, typed into the engine with the widget's own
  *                   options
  *
+ * It also writes index.html, the same page with a doctype, for GitHub Pages (../static-page.js). Commit it.
+ *
  * It stops with an error on a missing file, a placeholder left over, text that would end a <script> or <style>
  * early, document tags, alert/confirm/prompt/print, a call to a server, or a new difference from Desmos that the
  * page doesn't explain.
  */
 'use strict';
 const fs = require('fs'), path = require('path');
-const HERE = __dirname, ROOT = path.join(HERE, '..', '..'), DIST = path.join(HERE, 'dist');
+const STATIC = require('../static-page');
+const HERE = __dirname, ROOT = path.join(HERE, '..', '..'), DIST = STATIC.out(HERE).dist;
 
 function fail(msg) { console.error('build.js: ' + msg); process.exit(1); }
 function read(rel, base = ROOT) {
@@ -142,15 +145,17 @@ const stale = Object.keys(ON_PURPOSE).filter(k => !apartSeen.has(k));
 if (stale.length) fail('ON_PURPOSE lists what no longer differs from Desmos: ' + stale.join(', ') + '. Take it off the page and out of ON_PURPOSE.');
 if (figures.same + figures.words + figures.apart + figures.open !== figures.total) fail('the Desmos figures don\'t add up');
 
-// ---- The engine's stylesheet, every selector under .cx (the page's examples)
+// ---- The engine's stylesheet, every selector under .cx (the page's examples). A selector that starts at :root, such as
+// :root[data-b21-motion="less"] .ce-cursor, keeps :root first: .cx goes after it.
+const under = s => { s = s.trim(); const r = s.match(/^:root(?:\[[^\]]*\])*/); return r ? r[0] + ' .cx' + s.slice(r[0].length) : '.cx ' + s; };
 const scoped = E.CSS.trim().split('\n').map(line => {
   const m = line.match(/^([^@{][^{]*)\{(.*)$/);
   if (!m) {
     const media = line.match(/^(@media[^{]*\{\s*)([^{]+)\{(.*)$/);   // @media (…) { .ce-cursor { … } }
-    if (media) return media[1] + media[2].split(',').map(s => '.cx ' + s.trim()).join(', ') + ' {' + media[3];
+    if (media) return media[1] + media[2].split(',').map(under).join(', ') + ' {' + media[3];
     return line;
   }
-  return m[1].split(',').map(s => '.cx ' + s.trim()).join(', ') + ' {' + m[2];
+  return m[1].split(',').map(under).join(', ') + ' {' + m[2];
 }).join('\n');
 if (/<\/style/i.test(scoped)) fail('calc-engine.js: its stylesheet holds "</style", which would end the page\'s <style> early');
 
@@ -195,5 +200,6 @@ if (out.length > 16 * 1024 * 1024) fail('the page is over 16 MB');
 
 fs.mkdirSync(DIST, { recursive: true });
 fs.writeFileSync(path.join(DIST, 'page.html'), out);
+STATIC.write(HERE, out, { style: ':root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}' });
 console.log(`dist/page.html, ${(out.length / 1024).toFixed(0)} KB. Desmos: ${figures.total} problems, ${figures.same} the same, ${figures.words} in words, ${figures.apart} on purpose, ${figures.open} unfinished in both.`);
 console.log('Publish ' + path.join(DIST, 'page.html') + ' to https://claude.ai/artifact/8p3dg4r8xSduSD2DmNVjXB. It has no other files.');

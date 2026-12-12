@@ -1,0 +1,29 @@
+{
+  "note": "What each file still has. waits: a wait of 1 s or more, or of a time node tests/waits.js can’t read, with no comment on its line. A helper’s wait counts at each call. eventually: a statement that drops the answer of eventually(). Counts only go down. node tests/waits.js --write lowers them.",
+  "files": {
+    "tests/lib.js": { "waits": 5, "eventually": 2 },
+    "tests/suites/apps.js": { "waits": 5, "eventually": 4 },
+    "tests/suites/board-history.js": { "waits": 42, "eventually": 2 },
+    "tests/suites/board-sync-merge.js": { "waits": 37, "eventually": 6 },
+    "tests/suites/board-sync.js": { "waits": 108, "eventually": 12 },
+    "tests/suites/board.js": { "waits": 47, "eventually": 6 },
+    "tests/suites/calculator.js": { "waits": 12, "eventually": 5 },
+    "tests/suites/clock-and-calendar.js": { "waits": 31, "eventually": 3 },
+    "tests/suites/languages.js": { "waits": 13, "eventually": 1 },
+    "tests/suites/lock-and-kiosk.js": { "waits": 27 },
+    "tests/suites/name-picker.js": { "waits": 2, "eventually": 57 },
+    "tests/suites/noise-meter.js": { "waits": 8, "eventually": 4 },
+    "tests/suites/offline-and-updates.js": { "waits": 65, "eventually": 9 },
+    "tests/suites/picture.js": { "waits": 14, "eventually": 12 },
+    "tests/suites/sdk.js": { "waits": 32, "eventually": 21 },
+    "tests/suites/settings.js": { "waits": 46, "eventually": 15 },
+    "tests/suites/this-or-that.js": { "waits": 17, "eventually": 2 },
+    "tests/suites/timers.js": { "waits": 28, "eventually": 20 },
+    "tests/suites/video-player.js": { "waits": 23, "eventually": 21 },
+    "tests/suites/weather.js": { "waits": 7, "eventually": 6 },
+    "tests/suites/welcome.js": { "waits": 8 },
+    "tests/suites/widget-picker.js": { "waits": 13, "eventually": 1 },
+    "tests/suites/widgets.js": { "waits": 25, "eventually": 130 },
+    "tests/suites/zones-check-in.js": { "waits": 1, "eventually": 2 }
+  }
+}

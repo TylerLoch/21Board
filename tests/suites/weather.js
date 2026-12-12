@@ -593,6 +593,39 @@ module.exports = T => {
       ok(!got.length, `the next school day: Fri Nov 20 before 2 PM opens on Today with Mon, Nov 30; from 2 PM on Mon, Nov 30; Nov 23 only Mon, Nov 30; Dec 18 after 2 PM Jan 5; Mar 19 Mar 29; Apr 5 Apr 7; May 27 May 28; May 28 after 2 PM Jun 1, a weekday after the calendar; Fri Jan 15 Tue Jan 19 (${got.join(' | ') || CASES.length + ' cases'})`);
       const dates = await F(page, ts => ts.map(t => { const p = window.B21Weather.plan(Date.parse(t)); return p.next; }), CASES.map(c => c[0]));
       ok(dates.join() === '2026-11-30,2026-11-30,2026-11-30,2027-01-05,2027-03-29,2027-04-07,2027-05-28,2027-06-01,2027-01-19', `and its dates (${dates.join()})`);
+      // 2026-27 as Weather had it in widgets/weather/calendar.js before it read the district's shared file: every weekday
+      // with no school, and the half days.
+      const NO_2627 = ['2026-08-17', '2026-08-18', '2026-09-07', '2026-09-21', '2026-10-12', '2026-10-28', '2026-11-03', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27',
+        '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-04', '2027-01-18', '2027-02-15',
+        '2027-03-22', '2027-03-23', '2027-03-24', '2027-03-25', '2027-03-26', '2027-04-06', '2027-05-07', '2027-05-31', '2027-06-18'];
+      const HALF_2627 = ['2026-09-30', '2027-02-18', '2027-05-20'];
+      const y2627 = await F(page, () => {
+        const off = [], half = [], W = window.B21Weather;
+        for (let t = Date.UTC(2026, 6, 1); t <= Date.UTC(2027, 5, 30); t += 864e5) {
+          const s = new Date(t).toISOString().slice(0, 10), d = new Date(t).getUTCDay();
+          if (d === 0 || d === 6) continue;
+          if (!W.plan(Date.parse(s + 'T12:00:00-06:00')).today) off.push(s);
+          if (W.hours(s)[1] === 11) half.push(s);
+        }
+        return { off, half };
+      });
+      ok(JSON.stringify(y2627.off) === JSON.stringify(NO_2627) && JSON.stringify(y2627.half) === JSON.stringify(HALF_2627),
+        `2026-27's weekdays with no school and half days are as they were (${y2627.off.filter(s => !NO_2627.includes(s)).concat(NO_2627.filter(s => !y2627.off.includes(s)).map(s => 'not ' + s)).join(', ') || y2627.off.length + ' days off'}; ${y2627.half.join(', ')})`);
+      // Every year in the shared file: no school on its weekdays off, Institute days before the first day, and e-learning
+      // days, and its half days end at 11.
+      const every = await F(page, () => {
+        const W = window.B21Weather, years = [].concat(window.B21CCSD21 || []), out = [];
+        const next = s => new Date(Date.parse(s + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
+        const weekday = s => { const d = new Date(s + 'T12:00:00Z').getUTCDay(); return d > 0 && d < 6; };
+        for (const b of years) {
+          const no = [].concat(b.staffDays || [], b.eLearning || []);
+          for (const e of b.off || []) for (let d = e.day || e.from; d <= (e.day || e.to); d = next(d)) no.push(d);
+          for (const s of no.filter(weekday)) if (W.plan(Date.parse(s + 'T12:00:00-06:00')).today) out.push(s + ' has school');
+          for (const s of b.halfDays || []) if (W.hours(s)[1] !== 11) out.push(s + ' isn’t a half day');
+        }
+        return { years: years.length, out };
+      });
+      ok(every.years > 0 && !every.out.length, `every year in the shared file: no school on its weekdays off, Institute days, and e-learning days, and half days end at 11 (${every.out.slice(0, 6).join(', ') || every.years + ' years'})`);
       const labels = await F(page, () => [window.B21Weather.label('2026-11-24', '2026-11-23'), window.B21Weather.label('2026-11-29', '2026-11-23'), window.B21Weather.label('2026-11-30', '2026-11-23')]);
       ok(labels.join(' | ') === 'Tue | Sun | Mon, Nov 30', `its name: “Tue” within 6 days, “Mon, Nov 30” from 7 (${labels.join(' | ')})`);
       const tier = f => F(page, f => { const a = window.B21Weather.advise([{ temp: f, feels: f, pop: 0 }]); return a.advice + ' ' + a.items.join(','); }, f);
@@ -1335,6 +1368,32 @@ module.exports = T => {
       await WXT.choose(page, 'date'); await page.waitForTimeout(500);
       ok(/On a date needs the Internet\./.test(await text(page)), 'offline: “On a date needs the Internet.”');
       await ctx.close();
+      // In the Weather app on a phone, On a date fits, its bar clear of the app's name tab.
+      const phone = [];
+      for (const [w, h] of [[360, 740], [430, 932]]) {
+        const a = await WXT.app(browser, errors, w, h);
+        await a.page.locator('#tabbtn:visible, #barbtn:visible').first().click(); await a.page.waitForTimeout(300);
+        await a.page.click('#pop [data-id="date"]'); await a.page.waitForTimeout(600);
+        const pick = a.page.frameLocator('#frame').locator('#app input[type="date"]');
+        await pick.fill('2019-01-30'); await pick.dispatchEvent('change'); await a.page.waitForTimeout(900);
+        phone.push(`${w} × ${h}: ${(await WXT.problems(a.page, true, a.k)).list.join(', ') || 'fits'}`);
+        await a.ctx.close();
+      }
+      ok(phone.every(x => x.endsWith('fits')), `in the Weather app on a phone, On a date fits, clear of the app’s name tab (${phone.join('; ')})`);
+      // With the strip, nothing sits over the window's top edge, so On a date leaves no room for a tab.
+      {
+        const a = await WXT.app(browser, errors, 360, 740, '?menu=strip');
+        await a.page.click('#barbtn'); await a.page.waitForTimeout(300);
+        await a.page.click('#pop [data-id="date"]'); await a.page.waitForTimeout(600);
+        const pick = a.page.frameLocator('#frame').locator('#app input[type="date"]');
+        await pick.fill('2019-01-30'); await pick.dispatchEvent('change'); await a.page.waitForTimeout(900);
+        const r = await WXT.F(a.page, () => {
+          const bar = document.querySelector('.wx.V-date .bar2'), em = parseFloat(getComputedStyle(document.querySelector('.wx.V-date .in')).fontSize);
+          return bar ? { top: bar.getBoundingClientRect().top, em } : null;
+        }, null, a.k);
+        ok(r && r.top <= r.em + 4.5, `in the Weather app with the strip, On a date’s bar starts at the top, with no room left for a tab (${r ? `${r.top.toFixed(1)} px, 1em is ${r.em.toFixed(1)}` : 'no bar'})`);
+        await a.ctx.close();
+      }
     });
 
     // ---- 3. Simple words, for the day What to wear shows.

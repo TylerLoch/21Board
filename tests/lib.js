@@ -1,5 +1,5 @@
 /*
- * What every suite shares: ok(), the page helpers, the fixtures, and the stand-in sites.
+ * What every suite shares: ok(), skip(), the page helpers, the fixtures, and the stand-in sites.
  * tests/run.js loads it, and each file in tests/suites/ takes the names it uses.
  */
 'use strict';
@@ -13,7 +13,7 @@ const OUT = path.join(__dirname, 'output') + path.sep;
 fs.mkdirSync(OUT, { recursive: true });
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.21board': 'application/json', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.wasm': 'application/wasm', '.icc': 'application/vnd.iccprofile', '.pdf': 'application/pdf' };
 
-let fails = 0, passes = 0, SUITE = '';
+let fails = 0, passes = 0, skips = 0, SUITE = '';
 // On GitHub, each failure is also an annotation, so it shows on the run's page.
 const ghEscape = (x, prop) => {
   const s = String(x).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
@@ -21,10 +21,28 @@ const ghEscape = (x, prop) => {
 };
 // Only failures print, unless --verbose: a suite's checks pass by the hundred, and someone has to read the output.
 const VERBOSE = process.argv.includes('--verbose');
+// tests/run.js runs each suite in a store of its own. A check that comes after its suite ended was left waiting. If it
+// fails, it fails in the suite running then, and names its own. A suite stopped for running too long has failed
+// already, so its late checks don't count.
+const RUNNING = new (require('async_hooks').AsyncLocalStorage)();
+const lateFrom = () => { const s = RUNNING.getStore(); return s && s.done ? s : null; };
 const ok = (cond, msg) => {
+  const late = lateFrom();
+  if (late && (late.stopped || cond)) return;
+  if (late) msg = `late, after “${late.title}” ended: ${msg}`;
   if (cond) passes++; else fails++;
   if (!cond || VERBOSE) console.log((cond ? '  ✓ ' : '  ✗ FAIL ') + msg);
   if (!cond && process.env.GITHUB_ACTIONS) console.log(`::error title=${ghEscape(SUITE, true)}::${ghEscape(msg)}`);
+};
+// A check that can't run on this machine, such as one that needs Xvfb. It's counted apart. GitHub has all a suite
+// needs, so there a skip fails.
+const skip = why => {
+  const late = lateFrom();
+  if (late && late.stopped) return;
+  if (process.env.GITHUB_ACTIONS) return ok(false, 'skipped: ' + why);
+  if (late) why = `late, after “${late.title}” ended: ${why}`;
+  skips++;
+  console.log('  - skipped: ' + why);
 };
 let BASE;
 
@@ -93,8 +111,13 @@ async function renamePage(p, name) {
   await p.click('#modal.open .btn.primary'); await p.waitForTimeout(250);
 }
 
-// Notes shows its text (with tappable links) until tapped; tap it, then type.
-async function fillNote(f, text) { const v = f.locator('#view'); if (await v.isVisible()) await v.click(); await f.locator('#t').fill(text); }
+// Notes shows its text (with tappable links) until tapped; tap it, then type. A window just opened is waited for. Notes
+// shows its text once the board has sent the note, and anything typed before then is lost.
+async function fillNote(f, text) {
+  await f.locator('#view:not(:empty), #t').filter({ visible: true }).first().waitFor();
+  const v = f.locator('#view'); if (await v.isVisible()) await v.click();
+  await f.locator('#t').fill(text);
+}
 
 // Pages for the widget dev window tests: a widget as an AI tool would make it, and stand-ins for how AI previews
 // show it (fetch the code, then document.write it or open it as a blob: URL) on another origin than the page.
@@ -499,6 +522,15 @@ function deploy(name, { version, change = {}, stamp = true, sw } = {}) {
   if (sw) files['sw.js'] = Buffer.from(sw);
   return (SITES[name] = { files, build, asked: was.asked, fault: was.fault });
 }
+// The update timings (board.js section 15, window.__board21.updateWaits), set in every tab of a context as the board
+// starts: ctx.addInitScript(UPDATE_WAITS, { old: 0 }) counts every tab as open 3 days or more, so a new version says so
+// as soon as it downloads. sessionStorage["test-waits"] (JSON) adds to them in one tab, from its next start.
+const UPDATE_WAITS = w => {
+  if (window.top !== window) return;
+  try { Object.assign(w, JSON.parse(sessionStorage.getItem('test-waits') || '{}')); } catch (e) { /* none */ }
+  let b;
+  Object.defineProperty(window, '__board21', { configurable: true, enumerable: true, get: () => b, set: v => { b = v; if (v && v.updateWaits) Object.assign(v.updateWaits, w); } });
+};
 // A release that can be told apart: its board.js, page, Dice widget and SDK each carry its name.
 const marked = v => ({
   'board.js': t => `window.__rel = '${v}';\n` + t.replace(/^window\.__rel = '[^']*';\n/, ''),
@@ -546,7 +578,9 @@ const YT_LABEL = { [VID]: 'Rick Astley - Never Gonna Give You Up…', [VID2]: 'B
   'w4tErCyc1e0': 'The Water Cycle for Kids: Evaporation…', 'mU1t1pl1c8n': 'Multiplication Song: The 3 Times Table', 'pLaNtsGr0w5': 'How Do Plants Grow? | Science for Kids',
   'S0larSyst3m': 'The Solar System Song | Planets for Kids', 'r3adAl0udPd': 'Read Aloud: A Rainy Day at the Pond', 'fR4ct10nsK1': 'Fractions for Kids | Halves, Thirds and Quarters' };
 const OEMBED = id => `https://www.youtube.com/oembed?url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}&format=json`;
-const EMBED = (id, more = '') => `https://www.youtube.com/embed/${id}?rel=0&iv_load_policy=3&playsinline=1${more}`;
+// The address YouTube's frame gets: more is a start time, such as '&start=90'; cc the window's language while Show
+// captions is on (as it is at first), or '' with it off.
+const EMBED = (id, more = '', cc = 'en') => `https://www.youtube.com/embed/${id}?rel=0&iv_load_policy=3&playsinline=1${more}${cc ? '&cc_load_policy=1&cc_lang_pref=' + cc : ''}`;
 // What YouTube's Share › Embed gives for a video, and for a playlist ("videoseries" is no video's id).
 const EMBED_CODE = `<iframe width="560" height="315" src="https://www.youtube.com/embed/${VID}?si=AbCdEf123" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
 const PLAYLIST_EMBED = 'https://www.youtube.com/embed/videoseries?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG';
@@ -557,7 +591,8 @@ const V1 = '76979871', V2 = '1084537', VH = '8272103f6e';
 const VIMEO_TITLES = { [V1]: 'The New Vimeo Player (You Know, For Videos)', [`${V2}/${VH}`]: 'Big Buck Bunny, Our Class Copy',
   '148751763': 'Volcanoes 101 | National Geographic Education', '22439234': 'The Mountain' };
 const DRIVE_EMBED = (id, key) => `https://drive.google.com/file/d/${id}/preview${key ? '?resourcekey=' + key : ''}`;
-const VIMEO_EMBED = (id, hash, start) => `https://player.vimeo.com/video/${id}?${hash ? 'h=' + hash + '&' : ''}dnt=1&title=0&byline=0&portrait=0${start ? '#t=' + start + 's' : ''}`;
+// (Vimeo's: cc as EMBED's, before any start time.)
+const VIMEO_EMBED = (id, hash, start, cc = 'en') => `https://player.vimeo.com/video/${id}?${hash ? 'h=' + hash + '&' : ''}dnt=1&title=0&byline=0&portrait=0${cc ? '&texttrack=' + cc : ''}${start ? '#t=' + start + 's' : ''}`;
 const VIMEO_OEMBED = (id, hash) => `https://vimeo.com/api/oembed.json?url=${encodeURIComponent('https://vimeo.com/' + id + (hash ? '/' + hash : ''))}`;
 // Where Open in Google Drive and Open in Vimeo go.
 const DRIVE_OPEN = (id, key) => `https://drive.google.com/file/d/${id}/view${key ? '?resourcekey=' + key : ''}`;
@@ -1240,13 +1275,26 @@ const WXT = {
     await page.goto(BASE + query); await boardUp(page); await freeBoard(page);
     return { ctx, page, wx };
   },
+  // Weather as a 21Board app at w × h, in Chicago at the fixtures' moment, with the weather sites stubbed. q is its
+  // query, such as '?menu=strip'. k is its frame's, for F, problems, and the rest.
+  app: async (browser, errors, w, h, q = '') => {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, serviceWorkers: 'block', timezoneId: 'America/Chicago', locale: 'en-US' });
+    await stubWeather(ctx);
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.clock.setFixedTime(WX_AT);
+    await page.goto(BASE + 'widgets/weather/app/' + q);
+    let k = null;
+    await eventually(async () => { const f = page.frames().find(x => /^b21-board:app-weather-/.test(x.name())); k = f ? f.name().slice(10).split(';')[0] : null; return !!k; }, 10000);
+    if (k) await WXT.drawn(page, k);
+    return { ctx, page, k };
+  },
   // Runs an installed clock on by min minutes, a minute at a time, letting each minute's answers arrive. (Jumping
   // further at once would fire each request's 10-second wait before its stubbed answer could come.)
   later: async (p, min) => { for (let i = 0; i < min; i++) { await p.clock.fastForward(60e3); await p.waitForTimeout(25); } await p.waitForTimeout(300); },
   open: async (p, k = WXT.K) => { await p.evaluate(() => window.__board21.openWidget('weather', { fresh: true })); await WXT.connected(p, k); await WXT.drawn(p, k); await p.waitForTimeout(300); },
   // What is wrong with the window as drawn now: it scrolls, text under 14 px, text cut off or running out of its card or
   // the window, text over text, and (corners: it fills the board) a part or a line of Now under the board's corner
-  // buttons or padlocks.
+  // buttons or padlocks, or in a 21Board app (WXT.app) under its name tab.
   problems: async (p, corners, k = WXT.K) => {
     const f = await WXT.F(p, () => {
       const out = [], de = document.documentElement, words = [];
@@ -1295,8 +1343,8 @@ const WXT = {
     }, null, k);
     const top = await p.evaluate(k => {
       const vis = e => { const s = getComputedStyle(e), b = e.getBoundingClientRect(); return !e.hidden && s.display !== 'none' && s.visibility !== 'hidden' && b.width > 0; };
-      const r = document.querySelector(`.win[data-ikey="${k}"] iframe`).getBoundingClientRect();
-      return { x: r.left, y: r.top, w: r.width, h: r.height, marks: [...document.querySelectorAll('.picker-btn, .corner-clock, .lock-pad')].filter(vis).map(e => { const b = e.getBoundingClientRect(); return { name: e.className.split(' ').slice(0, 2).join('.'), x: b.left, y: b.top, w: b.width, h: b.height }; }) };
+      const r = (document.querySelector(`.win[data-ikey="${k}"] iframe`) || document.getElementById('frame')).getBoundingClientRect();
+      return { x: r.left, y: r.top, w: r.width, h: r.height, marks: [...document.querySelectorAll('.picker-btn, .corner-clock, .lock-pad, #tab:not([hidden]) .pill')].filter(vis).map(e => { const b = e.getBoundingClientRect(); return { name: e.matches('.pill') ? 'the app’s name tab' : e.className.split(' ').slice(0, 2).join('.'), x: b.left, y: b.top, w: b.width, h: b.height }; }) };
     }, k);
     const sx = top.w / f.iw, sy = top.h / f.ih;
     for (const m of corners ? top.marks : []) for (const q of f.parts) {
@@ -1849,7 +1897,7 @@ const TESTS_DIR = __dirname;
 // For tests/run.js: the board's address once its server is up, the suite running, and the counts so far.
 const setBase = b => { BASE = b; };
 const setSuite = t => { SUITE = t; };
-const counts = () => ({ passes, fails });
+const counts = () => ({ passes, fails, skips });
 
 // ---- Board in Chrome (the labs-chrome experiment): the real 21Board Helper in full Chromium, and Chrome Sync between
 // two of its profiles. Full Chromium (channel 'chromium') loads unpacked extensions; the default headless shell doesn't.
@@ -1992,19 +2040,20 @@ function relaySync(A, B, opts = {}) {
 
 module.exports = {
   HELPER_NET, helperBuild, helperProfile, helperMissing, relaySync, chromeSync, helperDevice, CHAN_SHORT, chanWaits, chanState,
-  chromium, http, fs, path, ROOT, OUT, TYPES, ghEscape, VERBOSE, ok, freeBoard, openSettings, setTheme, lockBoard,
+  chromium, http, fs, path, ROOT, OUT, TYPES, ghEscape, VERBOSE, ok, skip, freeBoard, openSettings, setTheme, lockBoard,
   unlockBoard, setCornerClock, renamePage, fillNote, DEV_WIDGET, AWAY, DEV_ROUTES, DRIVE_PICK, CLOCK, setClock,
   driveDevice, readFolder, fileText, putText, readPhotos, addPhotos, ownFile, deliver, dupFolder, seedFolder,
   setUpSync, setupStep, setupSaid, SHORT, syncWaits, nameDevice, linkFolder, syncNow, shownBoard, sorted, sameBoards, notesText,
   loseLedger, typeNote, addNote, noteOf, addWin, winList, copiesOf, ikOf, saveData, syncDev, exchange, ownJSON, hear,
   heard, eventually, readHistory, writeHistory, OLD_NOTE, OLD_HIST_NOTE, STORAGE_FAULTS, storedRecords, release, wordsOf, pictureCards,
-  stamped, STAMPED, SITES, deploy, marked, parts, updateCheck, boardUp, endWelcome, fontsIn, VID, VID2, YT_TITLES, YT_LABEL, OEMBED,
+  stamped, STAMPED, SITES, deploy, marked, parts, updateCheck, UPDATE_WAITS, boardUp, endWelcome, fontsIn, VID, VID2, YT_TITLES, YT_LABEL, OEMBED,
   EMBED, EMBED_CODE, PLAYLIST_EMBED, D1, D2, RK, V1, V2, VH, VIMEO_TITLES, DRIVE_EMBED, VIMEO_EMBED, VIMEO_OEMBED,
   DRIVE_OPEN, VIMEO_OPEN, DRIVE_LABEL, S1, S2, SE, SP, SLIDES_EMBED, SLIDES_BAR, SLIDES_OPEN, SLIDES_LABEL, SLIDES_CODE, VMSG, vidFrames,
   DRIVE_CODE, VIMEO_CODE, stubVideos, ytWin, ytLook, ytFrames,
   ytMenu, ytData, ytChoose, ytShow, ytBox, ytHistory, ytPick, picWin, picLook, vfLook, vfData, PICKER, putFile, dropFile, ownProfile, picData, picConf, picMenu, picOpen, picFile, makePdf, pdfLook, pdfData,
   FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, setLanguage, defaultLanguage,
   oneFile, leftovers, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
-  stubWeather, WXT, TESTS_DIR, MENU_PICKS, keepMenu, MIC_LISTED, setBase, setSuite, counts, castHits, matchServer, CAST16, LIVE_SHORT, liveWaits, liveDev, liveState, pairLive,
-  typeAndTime, LIVE_FILE_RE, liveName, liveRecord, liveWrites, countRounds, roundsRun, settleRounds, liveSwitch, AUTO_SHORT, autoWaits, fitsIn, rawPeer, rawOf
+  stubWeather, WXT, TESTS_DIR, MENU_PICKS, keepMenu, MIC_LISTED, setBase, setSuite, counts, RUNNING, castHits, matchServer, CAST16, LIVE_SHORT,
+  liveWaits, liveDev, liveState, pairLive, typeAndTime, LIVE_FILE_RE, liveName, liveRecord, liveWrites, countRounds, roundsRun, settleRounds,
+  liveSwitch, AUTO_SHORT, autoWaits, fitsIn, rawPeer, rawOf
 };

@@ -3,7 +3,7 @@
 The words CCSD21 uses in Spanish, Russian, and Ukrainian. The Spanish is US Spanish with Mexican words. For
 everyone who writes or reviews 21Board's words tables. [TRANSLATING.md](TRANSLATING.md) says how.
 
-The same 304 entries are in tools/glossary.json, which `node tools/words.js --glossary <id>` reads. Both come from
+The same 336 entries are in tools/glossary.json, which `node tools/words.js --glossary <id>` reads. Both come from
 one list in tools/make-glossary.py. Change the list there, then run `python3 tools/make-glossary.py`.
 
 How to read a row: the words to use on the board, in the form a widget shows them. "a; b" means two forms, such as
@@ -65,11 +65,14 @@ student pages ("Muestra tus ideas. Show your thinking", "Dibuja Draw", ADM3-ES p
 
 ## Choices for the board
 
-**"You" to a student.** The interface and menus stay English for now, so translated text speaks to
-children. Use the singular informal: *tú* (es), *ты* (ru), *ти* (uk). That matches Amplify's student pages
-and how Russian and Ukrainian children's material talks to a child. Never *vosotros*. When a line clearly
-speaks to the whole class, use the plural: *ustedes* ("¡Fórmense!"), *вы* ("Постройтесь"), *ви*
-("Шикуйтеся"). Example lines: "Toma agua", "Попей воды", "Попий води".
+**"You" to a student.** Text inside a window speaks to children. Use the singular informal: *tú* (es), *ты* (ru),
+*ти* (uk). That matches Amplify's student pages and how Russian and Ukrainian children's material talks to a child.
+Never *vosotros*. When a line clearly speaks to the whole class, use the plural: *ustedes* ("¡Fórmense!"), *вы*
+("Постройтесь"), *ви* ("Шикуйтеся"). Example lines: "Toma agua", "Попей воды", "Попий води".
+
+**"You" to the teacher.** Menus, title bars, and the board's own words speak to the teacher, unless a note says the
+class reads them. Spanish takes *tú*. Russian and Ukrainian take *вы* and *ви*, lowercase, or leave "you" out. They
+show English for now.
 
 **Buttons.** Spanish takes the infinitive (Iniciar, Pausar, Reanudar, Restablecer), as Apple's es-MX
 Clock does. Russian and Ukrainian take a short noun or infinitive (Старт, Стоп, Пауза; Продолжить /
@@ -150,6 +153,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | group | grupo | группа | група | CAL-ES p2, CAL-RU p2, NL-2023-12-UK p7 | Plurals: ru 1 группа, 2 группы, 5 групп; uk 1 група, 2 групи, 5 груп. "Make 3 groups": "Hacer 3 grupos", "Сделать 3 группы", "Створити 3 групи". |
 | team | equipo | команда | команда | HB-ES p38, HB-RU p12, NL-2023-10-UK p2 | "Deportes de equipo", "командных видах спорта". |
 | turn | turno | ход; очередь | хід; черга | — | "Your turn": "Es tu turno", "Твой ход", "Твій хід". "Take turns": "Tomar turnos", "По очереди", "По черзі". |
+| absent (out today) | ausente | отсутствует; отсутствующие | немає; відсутні | — | In Name Picker's Absent…, a word under one student's name must fit anyone: es "Ausente", ru the verb "Отсутствует", uk "Немає", as at roll call ("відсутній" and "відсутня" have a gender). Plurals have none: "Ausentes…", "Отсутствующие…", "Відсутні…". "2 absent": "2 ausentes", "Отсутствуют: 2", "Відсутніх: 2". "Tap who's absent", to the teacher: "Toca a los ausentes", "Отметьте отсутствующих", "Позначте відсутніх". |
 | winner | ganador; ganadora | победитель; победительница | переможець; переможниця | — | Gendered in all three, and the board does not know a name's gender. Prefer a verb: "{name} wins" as "¡Gana {name}!", "Побеждает {name}!", "Перемагає {name}!". Ukrainian puts names in the vocative when you speak to someone ("Аню"); a name the teacher typed cannot be inflected, so avoid direct address with a name. |
 | name / names | nombre; nombres | имя; имени; имён | ім’я; імені; імен | — | ru 1 имя, 2 имени, 5 имён; uk 1 ім’я, 2 імені, 5 імен. "Pick a name": "Elegir un nombre", "Выбрать имя", "Вибрати ім’я". |
 | grade (school level) | grado | класс | клас | CAL-ES p2, ADM3-ES p1, CAL-RU p2, CAL-UK p2 | Ordinals: es "3.er grado", "2.º grado" (Amplify style); ru "3-й класс"; uk "3-й клас". District: "Grados 1-8", "1-8 классы", "1–8 класи". |
@@ -489,6 +493,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | slides | diapositivas | слайды | слайди | — | A Google Slides presentation in a short label, such as "The slides come back…" and "Remove slides". The Player keeps Google's English names, Google Slides and Google Drive, in every language. The presentation row has the names in Google's own menus. |
 | list of videos; playlist | lista de videos | список видео | список відео | — | A YouTube playlist or channel, a Vimeo showcase. Plain words, not "lista de reproducción" or "плейлист". |
 | video player | reproductor de video | видеоплеер | відеоплеєр | — | A screen reader name. ru and uk write it as one word, uk with є. The brand comes after it and never declines: "Reproductor de video de YouTube", "Видеоплеер YouTube", "Відеоплеєр YouTube". |
+| captions (on a video) | subtítulos | субтитры | субтитри | — | The words a video says, shown on it. Plural in all three, as YouTube and Chrome have it. "Show captions": "Mostrar subtítulos", "Показывать субтитры", "Показувати субтитри". A row with a check takes the ongoing verb in ru and uk, as "Show seconds" does. |
 | PDF | PDF | PDF | PDF | — | A kind of file: keep the Latin letters in every language. es "el PDF", ru and uk "этот PDF", "цей PDF", each masculine, as "archivo", "файл", "файл". The plural stays "PDF" in es, ru, and uk, so the icon "PDFs" is "PDF": "Couldn’t open that PDF. Try another one.": "No se pudo abrir ese PDF. Prueba con otro.", "Не удалось открыть этот PDF. Попробуйте другой.", "Не вдалося відкрити цей PDF. Спробуйте інший." |
 | page (of a PDF) | página | страница | сторінка | — | The count under a PDF follows the Calculator's step row, without the word: "3 of 12": "3 de 12", "3 из 12", "3 з 12". A screen reader hears "Page 3 of 12": "Página 3 de 12", "Страница 3 из 12", "Сторінка 3 з 12". uk "сторінка", never "страница". |
 | previous page; next page | Página anterior; Página siguiente | Предыдущая страница; Следующая страница | Попередня сторінка; Наступна сторінка | — | The screen reader names of ‹ and › under a PDF. As "Previous month" and "Next month". |

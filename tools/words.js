@@ -13,13 +13,13 @@
  *   node tools/words.js --left                how many words board.js still has to move, by section
  *   node tools/words.js --left --write        writes tools/words-left.json again, taking out what's gone. It never adds
  *                                             one: with a new word in board.js it writes nothing. --grow lets it add,
- *                                             for a merge commit only (docs/RELEASING.md)
+ *                                             but the list stays empty, and tests/words.js fails (docs/RELEASING.md)
  *
  * A table is a widget's words.js (or an inline <script> that is one Board21.words(…) call in its page), the common
  * words in sdk/board21.js, the starter's (widgets/_template/index.html, inline), and the words around a widget running
  * as its own app (sdk/app-words.js, id app, shown by sdk/app.js), and the picture cards (widgets/cards.js, id cards: a
  * list of cards that each carry their words, which any widget may load), and the board's own words (board-words.js,
- * id board: English for now, shown by board.js with ui() and by index.html with data-t; see "The board's own words"
+ * id board: all four languages, shown in English for now by board.js with ui() and by index.html with data-t; see "The board's own words"
  * below). Until they're all there, tools/words-left.json lists the words still written in board.js, and a new one is a
  * problem (see "The ratchet" below). A widget with a table lists its languages in the registry (the starter, in its
  * manifest). The rules: docs/WIDGET-SDK.md, "Languages", and docs/TRANSLATING.md.
@@ -60,7 +60,7 @@ const HTML_ATTRS = ['aria-label', 'title', 'placeholder', 'alt'];
 // children's text (docs/GLOSSARY.md).
 const NEVER = { es: ['tont', 'atont', 'excitad'], ru: ['возбужд'], uk: ['збудж'] };
 const DATA_T = /\bdata-t(-aria-label|-title|-placeholder|-alt|-aria-description)?\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
-// The board's own words: one table, English for now. A key starts with its area, one of these, from board.js's sections.
+// The board's own words: one table, all four languages. A key starts with its area, one of these, from board.js's sections.
 const BOARD_WORDS = 'board-words.js';
 const BOARD_AREAS = ['common', 'desk', 'window', 'menu', 'picker', 'emoji', 'pages', 'settings', 'look', 'shape', 'about', 'pin', 'apps',
   'lock', 'awake', 'clock', 'font', 'timers', 'quit', 'fullscreen', 'photo', 'paste', 'dev', 'export', 'import', 'sync', 'save', 'backup',
@@ -452,7 +452,7 @@ function tables(r) {
   }
   if (r.has(APP_WORDS)) out.push({ id: 'app', file: APP_WORDS, files: ['sdk/app.js'].filter(f => r.has(f)), text: r.read(APP_WORDS), offset: 0, langs: ['en', 'es', 'ru', 'uk'] });
   if (r.has(CARDS)) out.push({ id: 'cards', file: CARDS, cards: true, files: [], text: r.read(CARDS), offset: 0, langs: ['en', 'es', 'ru', 'uk'] });
-  // (the board's own words: English only, so no languages)
+  // (the board's own words: all four languages, shown in English for now, so no registry list to match)
   if (r.has(BOARD_WORDS)) out.push({ id: 'board', file: BOARD_WORDS, boardTable: true, files: ['board.js', 'index.html', 'sw.js'].filter(f => r.has(f)), text: r.read(BOARD_WORDS), offset: 0 });
   return out;
 }
@@ -520,7 +520,7 @@ function lineFinder(text) {
 const SIMPLE_ESC = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', v: '\v', 0: '\0' };
 const unquote = s => s.replace(/\\(?:u\{([0-9a-fA-F]+)\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|([\s\S]))/g,
   (m, cp, u, x, c) => (cp ? String.fromCodePoint(parseInt(cp, 16)) : u || x ? String.fromCharCode(parseInt(u || x, 16)) : c === '\n' ? '' : SIMPLE_ESC[c] || c));
-// board.js: ui('key'), ui.html('key'), ui.has('key'), and ui.boot('key', 'English'), by their first argument only, on
+// board.js: ui('key'), ui.html('key'), ui.has('key'), and ui.boot('key', 'English', vars), by their first argument only, on
 // lines that aren't comments. A key built in code, ui('look.' + mode), is left to dynamic. A t( scan would misread
 // board.js, where t is a message, a time, and a counter. Each with how (ui, html, has, or boot) and, for ui.boot, its
 // English (null when it isn't in quotes).
@@ -529,7 +529,7 @@ function scanBoardCode(text) {
   for (const m of text.matchAll(/(?<![\w$.])ui(?:\.(html|has|boot))?\(\s*(['"])([^'"\n]+)\2(?=\s*[,)])/g)) {
     if (/^\s*(\/\/|\*|\/\*)/.test(text.slice(text.lastIndexOf('\n', m.index) + 1, m.index))) continue;   // (a comment)
     const u = { key: m[3], how: m[1] || 'ui', line: line(m.index) };
-    if (u.how === 'boot') { const b = /^\s*,\s*(['"])((?:\\.|(?!\1)[^\\\n])*)\1\s*\)/.exec(text.slice(m.index + m[0].length, m.index + m[0].length + 2000)); u.en = b ? unquote(b[2]) : null; }
+    if (u.how === 'boot') { const b = /^\s*,\s*(['"])((?:\\.|(?!\1)[^\\\n])*)\1\s*[,)]/.exec(text.slice(m.index + m[0].length, m.index + m[0].length + 2000)); u.en = b ? unquote(b[2]) : null; }
     out.push(u);
   }
   return out;
@@ -639,9 +639,9 @@ const Words_placeholders = s => Array.from(new Set(Array.from(String(s).matchAll
 // ---- The ratchet: the words still written in board.js, until each has a row. tools/wordy.js finds the text in board.js
 // that reads like words. tools/words-left.json lists what it found, each text with the code just before it when it was
 // listed, sorted, with no line numbers, so it changes only when words do. Text the list doesn't hold is a problem, by its
-// line. So is an entry board.js no longer has, until --left --write takes it out. The list only shrinks: a merge commit
-// may grow it with --grow (docs/RELEASING.md). No list is an empty one. It counts by text, so a word that moves to ui()
-// while a copy of it turns up elsewhere in the same change goes unseen.
+// line. So is an entry board.js no longer has, until --left --write takes it out. The list is empty now, and stays empty
+// (docs/RELEASING.md). tests/words.js fails if --grow adds to it. No list is an empty one. It counts by text, so a word
+// that moves to ui() while a copy of it turns up elsewhere in the same change goes unseen.
 const LEFT = 'tools/words-left.json';
 const LEFT_NOTE = 'Words still written in board.js, each with the code just before it. Give each a row in board-words.js, then run node tools/words.js --left --write. The list only shrinks.';
 let wordyLast = null;   // (the last board.js scanned: tests/words.js checks the real files more than once)
@@ -751,8 +751,8 @@ function check(opts = {}) {
     const secs = rd.model.sections, rowsOf = n => (secs.find(s => s.name === n && s.rows) || { rows: [] }).rows;
     let count = 0;
     for (const s of secs) if (!SECTIONS.includes(s.name)) problems.push(`${at(s.line)}: “${s.name}” isn’t a section. Use window, board, or dynamic.`);
-    // (the board's own words: board rows, English for now, each key starting with its area)
-    if (t.boardTable) for (const s of secs) if (s.name === 'window') problems.push(`${at(s.line)}: the board’s words are English for now. Put them in board, not window.`);
+    // (the board's own words: board rows only, each key starting with its area)
+    if (t.boardTable) for (const s of secs) if (s.name === 'window') problems.push(`${at(s.line)}: the board’s own words are board rows. Put them in board, not window.`);
     const seen = new Map();
     for (const sec of ['window', 'board']) {
       for (const row of rowsOf(sec)) {
@@ -763,7 +763,7 @@ function check(opts = {}) {
         if (!Words.KEY_RE.test(k)) problems.push(`${at(row.line)}: “${k}” isn’t a key. Use words joined by dots, such as chip.min.`);
         else if (!t.common && /^b21\./.test(k)) problems.push(`${at(row.line)}: ${k} is a common word. Use it without a row.`);
         else if (t.boardTable && !BOARD_AREAS.includes(k.split('.')[0])) problems.push(`${at(row.line)}: ${k} needs one of the board’s areas first, such as common or picker. BOARD_AREAS in tools/words.js lists them.`);
-        if (!row.isObj || !v || typeof v !== 'object' || Array.isArray(v)) { problems.push(`${at(row.line)}: ${k} needs braces: ${sec === 'board' ? '{ en: … }' : '{ en: …, es: …, ru: …, uk: … }'}.`); continue; }
+        if (!row.isObj || !v || typeof v !== 'object' || Array.isArray(v)) { problems.push(`${at(row.line)}: ${k} needs braces: { en: …, es: …, ru: …, uk: … }.`); continue; }
         if (t.cards) for (const f of Object.keys(v)) { if (!META.includes(f) && !CARD_FIELDS.includes(f) && !LANGS.includes(f)) problems.push(`${at(row.line)}: ${k || 'a card'} has “${f}”. A card takes key, word, pic, group, min, only, note, and its languages.`); }
         else for (const f of Object.keys(v)) if (!META.includes(f) && !LANGS.includes(f) && !(t.boardTable && f === 'noList')) problems.push(`${at(row.line)}: ${k} has “${f}”. A row takes note, max, fill, to, and its languages.`);
         if (loads && cardWords.has(k)) problems.push(`${at(row.line)}: ${k} is a picture card’s word too, in ${CARDS}. Use another key.`);
@@ -771,16 +771,13 @@ function check(opts = {}) {
         // (a board row whose English only looks like a list to the comma check: its English can't change)
         if (t.boardTable && v.noList !== undefined && v.noList !== true) problems.push(`${ln('noList')}: ${k}’s noList can only be true.`);
         if (v.max !== undefined && !(Number.isInteger(v.max) && v.max > 0)) problems.push(`${ln('max')}: ${k}’s max is a number of characters, such as 6.`);
-        // Languages: window rows all four, board rows English only, and all the board's own words.
-        const langs = sec === 'window' && !t.boardTable ? LANGS : ['en'];
+        // Languages: every row takes all four: window rows, board rows, and the board's own words. Board rows still show
+        // in English for now (ui() in the SDK and in board.js).
+        const langs = LANGS;
         for (const l of langs) {
           if (v[l] === undefined) { problems.push(`${at(row.line)}: ${k} has no ${NAME[l]}.`); continue; }
           if (typeof v[l] !== 'string' && !(v[l] && typeof v[l] === 'object' && !Array.isArray(v[l]))) { problems.push(`${ln(l)}: ${k}’s ${NAME[l]} isn’t text in quotes.`); continue; }
           if (typeof v[l] === 'string' ? !v[l].trim() : Object.keys(v[l]).some(f => typeof v[l][f] !== 'string' || !v[l][f].trim())) problems.push(`${ln(l)}: ${k}’s ${NAME[l]} is empty.`);
-        }
-        if (sec === 'board' || t.boardTable) {
-          const extra = LANGS.filter(l => l !== 'en' && v[l] !== undefined);
-          if (extra.length) problems.push(t.boardTable ? `${ln(extra[0])}: ${k} has ${NAME[extra[0]]}. The board’s words are English for now.` : `${ln(extra[0])}: ${k} is a menu or title bar row. It takes English only for now.`);
         }
         const present = langs.filter(l => v[l] && (typeof v[l] === 'string' || typeof v[l] === 'object'));
         // Plural forms, exactly as each language needs them.

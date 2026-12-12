@@ -106,8 +106,9 @@ self.BOARD21_WIDGETS = [
     version: '2.0.0',
     entry: 'widgets/calendar/index.html',
     // Goes online only to read a calendar link a teacher adds (links.js): a Google link through Google's Calendar API with
-    // the key in keys.json, which is never one of these files.
-    files: ['widgets/calendar/index.html', 'widgets/calendar/words.js', 'widgets/calendar/cal-core.js', 'widgets/calendar/ccsd21.js', 'widgets/calendar/ics.js', 'widgets/calendar/links.js'],
+    // the key in keys.json, which is never one of these files. Its CCSD21 dates come from widgets/ccsd21.js, shared
+    // with Weather and listed in sw.js.
+    files: ['widgets/calendar/index.html', 'widgets/calendar/words.js', 'widgets/calendar/cal-core.js', 'widgets/calendar/ics.js', 'widgets/calendar/links.js'],
     languages: ['en', 'es', 'ru', 'uk'],
     color: '#db2777',
     icon: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/><rect x="13" y="13.5" width="4" height="3.5" rx="0.8" fill="currentColor" stroke="none"/></svg>',
@@ -151,7 +152,7 @@ self.BOARD21_WIDGETS = [
     languages: ['en', 'es', 'ru', 'uk'],
     color: '#4338ca',
     icon: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="7" rx="1.8"/><path d="M4.9 7.6l1.5 1.5 2.6-3"/><path d="M13.5 7.5h7.5"/><rect x="3" y="13.5" width="7" height="7" rx="1.8"/><path d="M13.5 17h7.5"/></svg>',
-    window: { width: 640, height: 480, minWidth: 560, minHeight: 260 },   // 560: Homework and Прибирання stay whole at the floor. Names type in place; editable text never starts a window drag
+    window: { width: 640, height: 480, minWidth: 320, minHeight: 260 },   // 320: smaller text keeps Homework and Прибирання whole. With Emoji symbols on, a word as long as Математика may break. Names type in place; editable text never starts a window drag
     clash: 'later',   // its content is a list and its checks: the later change wins, Board history keeps the other
     permissions: []
   },
@@ -166,7 +167,7 @@ self.BOARD21_WIDGETS = [
       'widgets/name-picker/vs-lightning.js', 'widgets/name-picker/vs-forged.js', 'widgets/name-picker/vs-crest.js', 'widgets/name-picker/vs-comic.js', 'widgets/name-picker/vs-flame.js',
       'widgets/name-picker/style-groups.js', 'widgets/name-picker/style-bracket.js', 'widgets/name-picker/words.js'],
     languages: ['en', 'es', 'ru', 'uk'],
-    app: { menu: 'tab', first: ['edit', 'round'] },   // first mirrors the menus Sheet's App menu column.
+    app: { menu: 'tab', first: ['edit', 'absent', 'round'] },   // first mirrors the menus Sheet's App menu column.
     color: '#a855f7',
     icon: '<svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 21v-1a7 7 0 0 1 11-5.7"/><path d="M17 14l1.2 2.6 2.8.4-2 2 .5 2.8-2.5-1.3-2.5 1.3.5-2.8-2-2 2.8-.4z"/></svg>',
     window: { width: 420, height: 320, minWidth: 260, minHeight: 200 },
@@ -197,6 +198,21 @@ self.BOARD21_WIDGETS = [
     color: '#15803d',
     icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><circle cx="9" cy="9.75" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="9.75" r="1.1" fill="currentColor" stroke="none"/></svg>',
     window: { width: 560, height: 420, minWidth: 260, minHeight: 220 },
+    permissions: []
+  },
+  {
+    // Students' votes, with the words they were cast for, are its content: no clash, so Board Sync keeps both. Not
+    // single: each window keeps its own votes.
+    id: 'this-or-that',
+    name: 'This or That',
+    description: 'Ask the class to pick one of two.',
+    version: '1.0.0',
+    entry: 'widgets/this-or-that/index.html',
+    files: ['widgets/this-or-that/index.html', 'widgets/this-or-that/words.js'],
+    languages: ['en', 'es', 'ru', 'uk'],
+    color: '#c2410c',
+    icon: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 4v16"/><path d="M5.6 15.5l1.9-6.5 1.9 6.5"/><path d="M6.3 13.3h2.4"/><path d="M14.8 9h1.9a1.6 1.6 0 0 1 0 3.2h-1.9zM14.8 12.2h2.2a1.65 1.65 0 0 1 0 3.3h-2.2z"/></svg>',
+    window: { width: 540, height: 360, minWidth: 280, minHeight: 200 }, // Edit and Ideas grow the window while open (setMinSize)
     permissions: []
   },
   {
@@ -243,7 +259,9 @@ self.BOARD21_WIDGETS = [
     single: true,
     clash: 'later',
     permissions: ['microphone'],
-    needs: 'microphone'
+    needs: 'microphone',
+    devOnly: true   // (not ready for teachers yet: listed in Developer mode only, with the DEV tag. A window already on a
+                    // board stays and works.)
   },
   {
     // Its window plays a video from another company's site, YouTube, Google Drive, or Vimeo, or Google Slides (README),
@@ -310,13 +328,13 @@ self.BOARD21_WIDGETS = [
   {
     // Goes online for the weather: the forecast and air quality from Open-Meteo, and the weather right now, watches and
     // warnings from the National Weather Service (README, Weather). Offline, it shows the forecast saved in its window.
-    // calendar.js is the district's school year, for What to wear.
+    // What to wear's school days come from widgets/ccsd21.js, shared with the Calendar and listed in sw.js.
     id: 'weather',
     name: 'Weather',
     description: 'See the weather and what to wear.',
     version: '1.0.0',
     entry: 'widgets/weather/index.html',
-    files: ['widgets/weather/index.html', 'widgets/weather/calendar.js', 'widgets/weather/words.js'],
+    files: ['widgets/weather/index.html', 'widgets/weather/words.js'],
     languages: ['en', 'es', 'ru', 'uk'],
     app: { menu: 'tab', first: ['date', 'place'], switches: ['show'] },   // first mirrors the menus Sheet's App menu column. Show's parts are switches.
     color: '#0395db',

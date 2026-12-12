@@ -2,7 +2,8 @@
 
 For translators and reviewers. Each widget's words are in its `words.js`, with all four languages side by side. The
 common words, such as Start and Reset, are in `sdk/board21.js`. The words around a widget running as its own app are
-in `sdk/app-words.js`. The board's own words are in `board-words.js`, in English for now.
+in `sdk/app-words.js`. The board's own words are in `board-words.js`. Menus, title bars, and the board's own words show English for now,
+but they're translated too.
 
 Use the words in [GLOSSARY.md](GLOSSARY.md). They're the ones CCSD21 uses.
 
@@ -91,17 +92,45 @@ where your language needs it.
    word at the window's smallest size. On the board, tap the window's name ⌄, then Language.
 
 **For IT.** `node tools/words.js` names each new word written in board.js. Give it a row in board-words.js.
-tools/words-left.json lists the words still waiting for one. `--left` counts them, and `--left --write` takes out the
-ones that moved. The list only shrinks. A board row that only looks like a list to the comma check takes `noList: true`.
+tools/words-left.json stays empty. A board row that only looks like a list to the comma check takes `noList: true`.
 It lets one “and” or “or” through in each form, such as “To leave, restart the device or ask your school’s IT.”
 
 ## The Sheet
 
 Reviewers who don't edit files use the Google Sheet
 ["21Board words"](https://docs.google.com/spreadsheets/d/107RhnGYFn33v23lR9u0lvW4Zh0ePw5TJz60BoHrne-U/edit), with a tab
-for each widget and one for the emoji picker's School words. Edit your language's cell, tick OK, and add a comment if
+for each widget, eight for the board's own words, and one for the emoji picker's School words. Edit your language's cell, tick OK, and add a comment if
 you like. The words files stay the source. Edits come back to them on request.
 
 **For IT.** `node tools/words.js --sheet timer` prints the Timer's tab. `node tools/words.js --apply edits.tsv`
 brings a tab's edits back, and names any word changed in both places. tests/words.js has cases for the Clock's Time in
 words, the Calculator's problems read aloud, Weather's sentences, and the Calendar's sentences. If your edit breaks one, change it to match.
+
+## Adding a language
+
+For developers. A new language is mostly words: about 1,500 strings for the windows, some 4,200 words. One agent
+drafts each, a second checks it, then people review it in the Sheet. The board's own words show in English for now,
+so they can wait.
+
+1. **The SDK.** In the Words region of `sdk/board21.js`, add the code to `LANGS`, with an entry in `LOCALES`, `NAMES`,
+   `IN_ENGLISH`, and `FORMS`. `FORMS` takes the forms `new Intl.PluralRules(locale).resolvedOptions().pluralCategories`
+   gives.
+2. **Every other copy.** Run `node tests/words.js`. Its check, one list of languages, names each copy of the list, its
+   maps, and its counts by file and line. They're in the board, the app host, the emoji picker, the dev window, the
+   tools, the registry, the widgets' manifests, and the docs.
+3. **The words.** Give the language a column in every words table, the common words, `sdk/app-words.js`, the School
+   words, and the Calendar's CCSD21 days off. `node tools/words.js` names each row without it. Give it a column in
+   GLOSSARY.md, and a `look.lang.<code>` row in `board-words.js` for Settings. `node tools/emoji.js <folder>` builds
+   the emoji names from emojibase-data, if it has the language.
+4. **Its rules.** Add a section to this page: who reads it, and how to say "you" to each. Then teach
+   `tools/words.js` its rules: the letters it never uses, and the words never to use. Decide whether the
+   Calculator's comma key means a decimal point, and how dates say the time of day.
+5. **Fonts.** Inter draws Latin, Greek, and Cyrillic letters. tests/words.js names any letter a table needs that Inter
+   lacks. Check the Calculator's italic *of* and the Notes fonts too. Any other script needs a new font.
+6. **The Sheet.** Bring back its pending edits first. Then add the language's column and its OK column, and export every
+   tab again with `--sheet`. Each row's Hash covers every language.
+7. **Layout.** Check the welcome's row of languages. The dev window's every-language command opens four windows, two
+   by two, so it needs room for one more. Check every widget at many sizes.
+8. **Docs.** CLAUDE.md's Languages, README.md, WIDGET-SDK.md, and AI-PROMPT.md name the four languages.
+
+Right-to-left languages, such as Arabic and Urdu, aren't supported yet. See [ROADMAP.md](ROADMAP.md).

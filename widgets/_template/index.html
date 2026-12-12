@@ -31,7 +31,11 @@ Board21.words({
       uk: 'Додати один' }
   },
   board: {
-    zero: { note: 'Menu row. Sets the count back to 0.', en: 'Back to 0' }
+    zero: { note: 'Menu row. Sets the count back to 0.',
+      en: 'Back to 0',
+      es: 'Volver a 0',
+      ru: 'Сбросить до 0',
+      uk: 'Скинути до 0' }
   }
 });
 </script>
@@ -76,7 +80,7 @@ Board21.words({
   // 21Board tab, an import, or a reset.
   Board21.on('data', data => { state = read(data); render(); });
 
-  // The window menu's own rows. Their words are English for now, from the table's board rows.
+  // The window menu's own rows, from the table's board rows. They show in English for now.
   Board21.on('menu', id => { if (id === 'zero') { state.count = 0; Board21.save(state); render(); } });
 
   Board21.ready().then(ctx => {

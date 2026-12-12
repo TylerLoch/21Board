@@ -63,10 +63,8 @@ NamePicker.register('lotto', {
   0% { box-shadow: inset 0 0 0 max(1px, calc(var(--lotto-d, 20px) * .035)) rgba(17, 24, 39, .3), 0 0 0 0 var(--np-win); }
   100% { box-shadow: inset 0 0 0 max(1px, calc(var(--lotto-d, 20px) * .035)) rgba(17, 24, 39, .3), 0 0 0 calc(var(--lotto-d, 20px) * .45) transparent; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .lotto-name.lotto-pop .lotto-text { animation: lotto-fade .3s ease-out both; }
-  .lotto-ball.lotto-land .lotto-face { animation: none; }
-}
+:root[data-b21-motion="less"] .lotto-name.lotto-pop .lotto-text { animation: lotto-fade .3s ease-out both; }
+:root[data-b21-motion="less"] .lotto-ball.lotto-land .lotto-face { animation: none; }
 `,
   mount(root, host) {
     const SVGNS = 'http://www.w3.org/2000/svg';

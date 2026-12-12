@@ -1,6 +1,6 @@
 // Dice: every word it shows, in English, Spanish, Russian, and Ukrainian.
 // window: inside the window. It follows the window's language.
-// board: menu rows. English for now.
+// board: menu rows. All four languages, shown in English for now.
 // Change any text in quotes. Keep {values} and {sum} as they are. Rules: docs/TRANSLATING.md.
 Board21.words({
   window: {
@@ -32,7 +32,15 @@ Board21.words({
       uk: 'Випало: {values}. Сума: {sum}' }
   },
   board: {
-    'menu.count': { note: 'Menu heading over a row of choices from 1 to 6. A screen reader also names that row with it.', en: 'Number of dice' },
-    'menu.total': { note: 'Menu row with a check. It shows the sum beside the Roll button.', en: 'Show total' }
+    'menu.count': { note: 'Menu heading over a row of choices from 1 to 6. A screen reader also names that row with it.',
+      en: 'Number of dice',
+      es: 'Número de dados',
+      ru: 'Количество кубиков',
+      uk: 'Кількість кубиків' },
+    'menu.total': { note: 'Menu row with a check. It shows the sum beside the Roll button.',
+      en: 'Show total',
+      es: 'Mostrar la suma',
+      ru: 'Показывать сумму',
+      uk: 'Показувати суму' }
   }
 });
