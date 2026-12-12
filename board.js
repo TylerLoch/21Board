@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.11-5';
-  const BOARD_BUILD = 'adca3d33';
+  const BOARD_BUILD = 'b2d6977b';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -309,19 +309,23 @@
   const PATTERNS = [['none', 'look.pattern.none'], ['dots', 'look.pattern.dots'], ['grid', 'look.pattern.grid'], ['lines', 'look.pattern.lines'], ['handwriting', 'look.pattern.handwriting'], ['graph', 'look.pattern.graph']];
   const PATTERN_IDS = PATTERNS.map(p => p[0]);
   const bgColorName = c => { const s = c && BG_SWATCHES.find(([h]) => h === c); return !c ? ui('look.bg.matchThemeName') : s ? ui('look.bg.' + s[1]) : ui('look.customColor'); };
-  // The empty page's words and the shaded margins, in shades that suit the board color (light, dark, or the theme's), and
-  // the pattern lines (pattern, strong: for the patterns, not drawn for now).
+  // The empty page's words, the windows' edge, and the shaded margins, in shades that suit the board color (light, dark,
+  // or the theme's), and the pattern lines (pattern, strong: for the patterns, not drawn for now).
   function bgInk(color) {
-    const dark = color ? luminance(color) < 0.3 : resolvedTheme() === 'dark';
-    const hint = hintInk(color || (resolvedTheme() === 'dark' ? '#121212' : '#f3f4f6'));   // (index.html's --board-bg)
-    return dark ? { dark, pattern: 'rgba(255,255,255,0.11)', strong: 'rgba(255,255,255,0.24)', hint, margin: 'rgba(255,255,255,0.05)' }
-      : { dark, pattern: 'rgba(0,0,0,0.09)', strong: 'rgba(0,0,0,0.2)', hint, margin: 'rgba(0,0,0,0.05)' };
+    const theme = resolvedTheme(), dark = color ? luminance(color) < 0.3 : theme === 'dark';
+    const board = color || (theme === 'dark' ? '#121212' : '#f3f4f6');   // (index.html's --board-bg)
+    // The words at 6:1. The edge: the theme's gray (index.html's --win-edge) where it reads at 3:1 on the board, as on
+    // the theme's own board, or else the board's own shade, as on Slate in dark: at 3.1:1, so it's 3:1 still where a
+    // window's side ends between screen pixels and the screen draws it a shade off.
+    const hint = boardInk(board, 6), gray = theme === 'dark' ? '#6b6b6b' : '#858a93', edge = contrast(gray, board) >= 3 ? gray : boardInk(board, 3.1);
+    return dark ? { dark, pattern: 'rgba(255,255,255,0.11)', strong: 'rgba(255,255,255,0.24)', hint, edge, margin: 'rgba(255,255,255,0.05)' }
+      : { dark, pattern: 'rgba(0,0,0,0.09)', strong: 'rgba(0,0,0,0.2)', hint, edge, margin: 'rgba(0,0,0,0.05)' };
   }
-  // The empty page's ink for board color bg: that color moved toward black or white, whichever reads more, until 6:1. A
-  // light board gets a soft gray in its own hue. Where no shade reaches 6:1, as on a mid blue, black or white itself.
-  function hintInk(bg) {
+  // An ink for board color bg: that color moved toward black or white, whichever reads more, until it reads at ratio on
+  // it. A light board gets a gray in its own hue. Where no shade gets there, as 6:1 on a mid blue, black or white itself.
+  function boardInk(bg, ratio) {
     const end = contrast(bg, '#000000') >= contrast(bg, '#ffffff') ? '#000000' : '#ffffff';
-    for (let i = 1; i < 100; i++) { const c = mixHex(bg, end, i / 100); if (contrast(c, bg) >= 6) return c; }
+    for (let i = 1; i < 100; i++) { const c = mixHex(bg, end, i / 100); if (contrast(c, bg) >= ratio) return c; }
     return end;
   }
 
@@ -1616,6 +1620,7 @@
     // desk.style.setProperty('--pattern', ink.pattern);
     // desk.style.setProperty('--pattern-strong', ink.strong);
     desk.style.setProperty('--hint', ink.hint);
+    desk.style.setProperty('--win-edge', ink.edge);
     desk.style.setProperty('--margin-shade', ink.margin);
     const meta = $('meta[name="theme-color"]');
     if (meta) meta.content = bg.color || (resolvedTheme() === 'dark' ? '#121212' : '#f3f4f6');
@@ -1865,8 +1870,10 @@
     // Resize handles and the focus ring stay at the board's scale even when the board is drawn
     // smaller (CSS uses --zi), so they stay touchable on a small screen.
     d.style.setProperty('--zi', String(gripZoom()));
-    // A window's edge is one screen pixel at every size: thinner, it blurs to a lighter gray (index.html, --win-edge).
-    d.style.setProperty('--win-edge-w', 1 / Zoom.s + 'px');
+    // A window's edge is one screen pixel at every size: thinner, it blurs to a lighter gray (index.html, --win-edge). On
+    // a screen with more pixels to each of the page's (display scaling, devicePixelRatio), as many as make one: 2 at 200%.
+    const dpr = window.devicePixelRatio || 1;
+    d.style.setProperty('--win-edge-w', Math.max(1, Math.round(dpr)) / dpr / Zoom.s + 'px');
     // Lightly shade the screen outside the 16:9 board, so it's clear why windows stop at its edge.
     const fr = document.getElementById('layout-frame');
     if (fr) {
@@ -2500,10 +2507,18 @@
       cl.toggle('bottom-bar', !!bar);
       if (s.getPropertyValue('--bar') !== bar + 'px') s.setProperty('--bar', bar + 'px');
       cl.toggle('bar-in', !!bar && (this.barHeld !== undefined ? this.barHeld : v.y + v.h - (r.y + r.h) < GRIP_OUT * gripZoom()));
-      const X = Zoom.ox + r.x * Zoom.s, Y = Zoom.oy + r.y * Zoom.s;
-      s.transform = `translate(${Math.round(X)}px, ${Math.round(Y)}px)` + (Zoom.s !== 1 ? ` scale(${Zoom.s})` : '');
-      s.width = Math.round(r.w) + 'px';
-      s.height = Math.round(r.h) + 'px';
+      // On whole screen pixels (devicePixelRatio: display scaling too), so its left and top edges are crisp.
+      const dpr = window.devicePixelRatio || 1, X = Math.round((Zoom.ox + r.x * Zoom.s) * dpr) / dpr, Y = Math.round((Zoom.oy + r.y * Zoom.s) * dpr) / dpr;
+      const w = Math.round(r.w), h = Math.round(r.h);
+      s.transform = `translate(${X}px, ${Y}px)` + (Zoom.s !== 1 ? ` scale(${Zoom.s})` : '');
+      s.width = w + 'px';
+      s.height = h + 'px';
+      // Its right and bottom sides, drawn at the board's Size, can end between screen pixels. Its edge there reaches on to
+      // the next whole one (index.html, .win), so it's one full pixel, not two faint ones. (In its own CSS px.)
+      const past = n => { const e = n * Zoom.s * dpr; return String(+(Math.max(0, Math.ceil(e - 0.01) - e) / dpr / Zoom.s).toFixed(4)) + 'px'; };
+      const er = past(w), eb = past(h);
+      if (s.getPropertyValue('--edge-r') !== er) s.setProperty('--edge-r', er);
+      if (s.getPropertyValue('--edge-b') !== eb) s.setProperty('--edge-b', eb);
       this.notifyInfo();
       coverApps();   // (what overlaps a district app may have changed)
       if (Menu.win === this) Menu.follow(animate);   // (its menu, open, goes with its title bar)

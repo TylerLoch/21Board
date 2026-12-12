@@ -69,7 +69,7 @@ module.exports = T => {
     });
     ok(look.region === 'Welcome to 21Board!' && !look.modal && look.group === 'Widgets use this language' && look.langs.join(' | ') === 'English en true | Español es false | Русский ru false | Українська uk false' &&
       (await tiles(p)).join(' | ') === TILES.join(' | ') && await stored(p) === 'open' && !look.hint && look.key,
-      `“Welcome to 21Board!”, the four languages with English chosen, and three tiles, named and described; saved as open; “Your board is ready” hidden; the keyboard in it (${JSON.stringify(look)}; ${(await tiles(p)).join(' | ')})`);
+      `“Welcome to 21Board!”, the four languages with English chosen, and three tiles, named and described; saved as open; the empty page hidden; the keyboard in it (${JSON.stringify(look)}; ${(await tiles(p)).join(' | ')})`);
     let c = await clear(p);
     ok(!c, `whole and clear of ▦ at 1366 × 768 (${c})`);
     const tabs = [];
@@ -150,7 +150,7 @@ module.exports = T => {
     const E = await fresh(browser, errors);
     const was = await isUp(E.p);
     await tx(E.p, 'delete v.welcome'); await E.p.reload(); await boardUp(E.p, { welcome: true }); await E.p.waitForTimeout(300);
-    ok(was && await isGone(E.p) && await E.p.locator('#empty-hint').isVisible(), 'a device from before (settings saved with no welcome) never shows it, and says “Your board is ready”');
+    ok(was && await isGone(E.p) && await E.p.locator('#empty-hint').isVisible(), 'a device from before (settings saved with no welcome) never shows it, and shows its empty page');
     await E.c.close();
     const F = await fresh(browser, errors);
     await fromPicker(F.p, 'notes');
@@ -309,7 +309,7 @@ module.exports = T => {
     await setupStep(W.p, 'done');
     const wait = (await setupSaid(W.p)).includes('Google Drive is still bringing your board. It shows up here by itself.');
     await W.p.locator('#sync-setup .btn', { hasText: 'Done' }).click(); await W.p.waitForTimeout(500);
-    ok(wait && await W.p.locator('#panel.open').count() === 0 && await isGone(W.p) && await W.p.locator('#empty-hint').isVisible(), 'a board still on its way: Done opens nothing, and the board says “Your board is ready”');
+    ok(wait && await W.p.locator('#panel.open').count() === 0 && await isGone(W.p) && await W.p.locator('#empty-hint').isVisible(), 'a board still on its way: Done opens nothing, and the board shows its empty page');
     await W.c.close(); await L.c.close();
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }]

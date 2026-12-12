@@ -5,8 +5,16 @@ module.exports = T => {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, renamePage, fillNote, DEV_WIDGET, DRIVE_PICK,
     readFolder, setUpSync, linkFolder, syncDev, hear, eventually, stamped, STAMPED, SITES, marked, parts, boardUp,
     VID2, YT_TITLES, D1, RK, V1, VH, VIMEO_TITLES, S1, VMSG, stubVideos, ytWin, ytLook, ytShow, picLook, picOpen,
-    picFile, PMSG, BASE, addWin, keepMenu, TESTS_DIR, contrast
+    picFile, PMSG, BASE, addWin, keepMenu, TESTS_DIR, contrast, lockBoard, unlockBoard
   } = T;
+  // The screen's pixels in clip (CSS px), as drawn, in device pixels: a screenshot, read back in the page. Its middle row,
+  // or for a clip one pixel wide, its middle column, as 'rgb(…)'.
+  const screenPixels = async (page, clip) => page.evaluate(async ([b64, down]) => {
+    const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode();
+    const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0);
+    const d = g.getImageData(0, 0, i.width, i.height).data, at = (x, y) => { const k = (y * i.width + x) * 4; return `rgb(${d[k]}, ${d[k + 1]}, ${d[k + 2]})`; };
+    return down ? Array.from({ length: i.height }, (_, y) => at(i.width >> 1, y)) : Array.from({ length: i.width }, (_, x) => at(x, i.height >> 1));
+  }, [(await page.screenshot({ clip })).toString('base64'), clip.width === 1 && clip.height > 1]);
   return [
   ['Docs: the Node check of the docs that follow the code (tests/docs.js)', async () => {
     const r = require('child_process').spawnSync(process.execPath, [path.join(TESTS_DIR, 'docs.js')], { encoding: 'utf8', timeout: 60e3 });
@@ -1733,7 +1741,7 @@ module.exports = T => {
     ok(!(await page.evaluate(() => document.querySelector('[data-ctl="prev"]').disabled)), '‹ works on the second page');
     await page.keyboard.press('Escape'); await page.waitForTimeout(400);
     // (The hint steps aside while the Widget Picker is open, since 2026.11.20-1.)
-    ok(await page.locator('#empty-hint').isVisible(), 'a blank page says “Your board is ready” once the Widget Picker closes');
+    ok(await page.locator('#empty-hint').isVisible(), 'a blank page shows its empty page once the Widget Picker closes');
     await page.evaluate(() => { window.__board21.openWidget('timer'); window.__board21.openWidget('dice'); }); await settle(1200);
     await openPicker(); await page.click('[data-ctl="prev"]');
     await page.waitForFunction(() => window.__board21.state.boardId === 1);
@@ -2503,57 +2511,83 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await c2.close(); await ctx.close();
   }],
-  // An unfocused window's edge, as the screen draws it: one full pixel just outside its side, at 3:1 or more on the board,
-  // and the pixel past it is board again (plus the window's soft shadow).
-  ['Window edges: a firm edge one screen pixel wide, 3:1 on the board (light and dark, Size 50%, 80%, and 200%)', async (browser) => {
-    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
-    const page = await ctx.newPage();
-    const errors = []; page.on('pageerror', e => errors.push(e.message));
-    await page.goto(BASE); await boardUp(page);
-    await page.evaluate(() => { const b = window.__board21; b.openWidget('clock'); b.openWidget('notes'); }); await page.waitForTimeout(1200);
-    // A screen pixel's color, as drawn: a screenshot of it, read back in the page.
-    const pixel = async (x, y) => page.evaluate(async b64 => {
-      const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode();
-      const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.drawImage(i, 0, 0);
-      const d = g.getImageData(0, 0, 1, 1).data; return `rgb(${d[0]}, ${d[1]}, ${d[2]})`;
-    }, (await page.screenshot({ clip: { x, y, width: 1, height: 1 } })).toString('base64'));
+  // An unfocused window's edge, as the screen draws it: on each side, one full screen pixel at 3:1 or more on the board,
+  // then the board again (with the window's soft shadow), so it never blurs to a lighter gray. Where a side ends between
+  // screen pixels, the pixel there is part window.
+  ['Window edges: a firm edge one screen pixel wide on every side, 3:1 on the board (light and dark, Size 50%, 80%, and 200%; dark Slate and a yellow board; display scaling at 125%)', async (browser) => {
+    const errors = [];
+    // A board with a Clock and a Notes window side by side, Notes focused.
+    const open = async opts => {
+      const ctx = await browser.newContext(opts), page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+      await page.goto(BASE); await boardUp(page);
+      await page.evaluate(() => { const b = window.__board21; b.openWidget('clock'); b.openWidget('notes'); }); await page.waitForTimeout(1200);
+      return { ctx, page };
+    };
+    const place = async (page, sc) => {
+      await page.evaluate(sc => {
+        const b = window.__board21; b.setBoardScale(sc); const r = b.boundsRect(), at = x => ({ x: Math.round(r.w * x), y: Math.round(r.h * 0.25), w: Math.round(r.w * 0.25), h: Math.round(r.h * 0.4) });
+        b.setRect('clock:1', at(0.2)); b.setRect('notes:1', at(0.55)); b.focusWin('notes:1');
+      }, sc);
+      await page.waitForTimeout(500);
+    };
+    // The Clock's four sides: the pixels across the middle of each, from 3 inside it to 4 outside, as contrast on the
+    // board, inside first. Firm: a pixel at 3:1 or more with the board just past it (under 2:1), and at most one pixel
+    // between it and the window.
     const rows = [], bad = [];
+    const read = async (page, name) => {
+      const at = await page.evaluate(() => { const w = document.querySelector('.win[data-ikey="clock:1"]'), r = w.getBoundingClientRect();
+        return { l: r.left, r: r.right, t: r.top, b: r.bottom, focused: w.matches('.focused'), board: getComputedStyle(document.getElementById('desk')).backgroundColor }; });
+      const mx = Math.round((at.l + at.r) / 2), my = Math.round((at.t + at.b) / 2), out = [];
+      for (const [side, clip] of [['left', { x: Math.floor(at.l) - 4, y: my, width: 7, height: 1 }], ['top', { x: mx, y: Math.floor(at.t) - 4, width: 1, height: 7 }],
+        ['right', { x: Math.ceil(at.r) - 3, y: my, width: 7, height: 1 }], ['bottom', { x: mx, y: Math.ceil(at.b) - 3, width: 1, height: 7 }]]) {
+        const k = (await screenPixels(page, clip)).map(c => contrast(c, at.board));
+        if (side === 'left' || side === 'top') k.reverse();
+        const n = k.findLastIndex(v => v >= 3);
+        out.push({ side, k, firm: n >= 2 && k[n + 1] < 2 && k[n - 2] < 2 });
+      }
+      const row = `${name}: ` + out.map(o => `${o.side} ${o.k.map(v => v.toFixed(2)).join(' ')}`).join(', ');
+      rows.push(row); if (at.focused || !out.every(o => o.firm)) bad.push(row);
+    };
+    // (what a check says, then a fresh start for the next: ok() reads bad before it)
+    const said = () => { const r = (bad.length ? bad : rows).join('; '); rows.length = bad.length = 0; return r; };
+    let { ctx, page } = await open({ viewport: { width: 1366, height: 768 } });
     for (const theme of ['light', 'dark']) {
       await setTheme(page, theme);
-      for (const sc of [0.5, 0.8, 2]) {
-        await page.evaluate(sc => {
-          const b = window.__board21; b.setBoardScale(sc); const r = b.boundsRect(), at = x => ({ x: Math.round(r.w * x), y: Math.round(r.h * 0.25), w: Math.round(r.w * 0.25), h: Math.round(r.h * 0.4) });
-          b.setRect('clock:1', at(0.2)); b.setRect('notes:1', at(0.55)); b.focusWin('notes:1');
-        }, sc);
-        await page.waitForTimeout(500);
-        const at = await page.evaluate(() => { const w = document.querySelector('.win[data-ikey="clock:1"]'), r = w.getBoundingClientRect();
-          return { x: Math.round(r.left), y: Math.round(r.top + r.height / 2), focused: w.matches('.focused'), board: getComputedStyle(document.getElementById('desk')).backgroundColor }; });
-        const edge = await pixel(at.x - 1, at.y), past = await pixel(at.x - 2, at.y), ce = contrast(edge, at.board), cp = contrast(past, at.board);
-        const row = `${theme} ${Math.round(sc * 100)}%: ${edge} ${ce.toFixed(2)}:1, then ${cp.toFixed(2)}:1`;
-        rows.push(row); if (at.focused || ce < 3 || cp >= 2) bad.push(row);
-      }
+      for (const sc of [0.5, 0.8, 2]) { await place(page, sc); await read(page, `${theme} ${Math.round(sc * 100)}%`); }
     }
-    ok(!bad.length, `an unfocused window’s edge is one screen pixel at 3:1 or more on the board, light and dark, at Size 50%, 80%, and 200% (${(bad.length ? bad : rows).join('; ')})`);
-    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    ok(!bad.length, `on every side, an unfocused window’s edge is one full screen pixel at 3:1 or more on the board, then the board, light and dark, at Size 50%, 80%, and 200% (${said()})`);
+    // Boards where the theme's gray reads under 3:1: the edge is picked for the board color.
+    for (const [name, theme, color] of [['dark Slate', 'dark', '#334155'], ['a yellow board', 'light', '#facc15']]) {
+      await setTheme(page, theme);
+      await page.evaluate(color => window.__board21.updateBoard({ background: { color, pattern: 'none' } }), color);
+      await place(page, 0.8); await read(page, name);
+    }
+    ok(!bad.length, `on dark Slate and a yellow board too (${said()})`);
     await ctx.close();
+    // A laptop with its display scaled to 125%: one full device pixel.
+    ({ ctx, page } = await open({ viewport: { width: 1536, height: 864 }, deviceScaleFactor: 1.25 }));
+    await place(page, 0.8); await read(page, 'light 80%');
+    ok(!bad.length, `with the display scaled to 125% too (${said()})`);
+    await ctx.close();
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
 
   // The empty page: one line, its ink picked for the board color, and a tap on it opens the Widget Picker.
-  ['The empty page: one line that reads on every board color and opens the Widget Picker (light, dark, Slate, a custom color; the side last used, Left only, and Right only; Tab and Enter)', async (browser) => {
+  ['The empty page: one line that reads on every board color and opens the Widget Picker (light, dark, Slate, a custom color; the side last used, Left only, and Right only; Tab and Enter; locked; on a photo)', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await boardUp(page);
     const LINE = '#empty-hint [data-t="desk.tap"]';
-    // The line's ink as drawn (its color's alpha and every opacity down to the board, over the board's color), and the
+    // A line's ink as drawn (its color's alpha and every opacity down to the board, over the board's color), and the
     // empty page's lines that show.
-    const ink = () => page.evaluate(sel => {
+    const ink = (line = LINE) => page.evaluate(sel => {
       const e = document.querySelector(sel), board = getComputedStyle(document.getElementById('desk')).backgroundColor;
       let op = 1; for (let x = e; x && x.id !== 'desk'; x = x.parentElement) op *= +getComputedStyle(x).opacity;
       const [r, g, b, a = 1] = getComputedStyle(e).color.match(/[\d.]+/g).map(Number), z = board.match(/[\d.]+/g).map(Number), k = a * op;
       const lines = Array.from(document.querySelectorAll('#empty-hint > *')).filter(x => !x.closest('[hidden]') && getComputedStyle(x).display !== 'none' && x.textContent.trim()).map(x => x.textContent.replace(/\s+/g, ' ').trim());
       return { board, ink: `rgb(${[r, g, b].map((v, i) => Math.round(z[i] + (v - z[i]) * k)).join(', ')})`, lines };
-    }, LINE);
+    }, line);
     const rows = [], low = [];
     let lines = [];
     for (const [name, theme, color] of [['Light', 'light', null], ['Dark', 'dark', null], ['Slate', 'light', '#334155'], ['a custom #2563eb', 'light', '#2563eb']]) {
@@ -2603,6 +2637,42 @@ module.exports = T => {
     if (reached) { await page.keyboard.press('Enter'); await page.waitForTimeout(450); }
     const opened = reached && await page.locator('#panel.open').count() === 1;
     ok(named === 1 && opened, `screen readers hear a button, “Tap to open a widget.”, and Tab and Enter reach it and open the Widget Picker (${named} named, ${reached ? 'reached' : 'not reached by Tab'}, ${opened ? 'opened' : 'not opened'})`);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(450);
+
+    // Locked, “The board is locked.” reads as the line does, light and dark.
+    const LOCKED = '#empty-hint .lock-hint', locked = [];
+    for (const theme of ['light', 'dark']) {
+      await setTheme(page, theme); await lockBoard(page, 'widgets', 'right');
+      const k = await ink(LOCKED); locked.push({ theme, c: contrast(k.ink, k.board), lines: k.lines.join(' | ') });
+      await unlockBoard(page);
+    }
+    ok(locked.every(l => l.c >= 4.5 && l.lines === 'The board is locked.'), `locked, “The board is locked.” reads at 4.5:1 or more, light and dark (${locked.map(l => `${l.theme} ${l.c.toFixed(2)}:1, ${l.lines}`).join('; ')})`);
+
+    // On a photo, each line sits on a pill: its words as drawn against the pill, read just inside the pill's left end.
+    await setTheme(page, 'light');
+    const pic = await page.evaluate(() => { const cv = document.createElement('canvas'); cv.width = 1366; cv.height = 768; const g = cv.getContext('2d'), gr = g.createLinearGradient(0, 0, 1366, 768);
+      gr.addColorStop(0, '#1d4ed8'); gr.addColorStop(0.5, '#64748b'); gr.addColorStop(1, '#f59e0b'); g.fillStyle = gr; g.fillRect(0, 0, 1366, 768); return cv.toDataURL('image/png'); });
+    await page.setInputFiles('#photo-input', { name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from(pic.split(',')[1], 'base64') });
+    await page.waitForFunction(() => document.body.classList.contains('has-photo') && !document.getElementById('board-bg').hidden, null, { timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(1200);
+    const onPill = async sel => {
+      const b = await page.locator(sel).boundingBox();
+      const [pill] = await screenPixels(page, { x: Math.round(b.x + 6), y: Math.round(b.y + b.height / 2), width: 1, height: 1 });
+      const k = await page.evaluate(sel => { const e = document.querySelector(sel); let op = 1; for (let x = e; x && x.id !== 'desk'; x = x.parentElement) op *= +getComputedStyle(x).opacity;
+        const m = getComputedStyle(e).color.match(/[\d.]+/g).map(Number); return { c: m.slice(0, 3), a: (m[3] === undefined ? 1 : m[3]) * op }; }, sel);
+      const z = pill.match(/\d+/g).map(Number);
+      return contrast(`rgb(${k.c.map((v, i) => Math.round(z[i] + (v - z[i]) * k.a)).join(', ')})`, pill);
+    };
+    const photo = { tap: await onPill(LINE) };
+    // “Windows gone?”, after every window closes.
+    await page.evaluate(() => window.__board21.openWidget('notes')); await page.waitForTimeout(800);
+    await page.evaluate(() => window.__board21.history.save('Before')); await page.waitForTimeout(300);
+    await page.evaluate(() => Array.from(window.__board21.state.insts.keys()).forEach(k => window.__board21.closeWin(k)));
+    await page.waitForFunction(() => { const r = document.querySelector('#empty-hint .rescue'); return !r.hidden && !document.getElementById('empty-hint').hidden; }, null, { timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    photo.rescue = await onPill('#empty-hint .rescue');
+    await lockBoard(page, 'widgets', 'right'); photo.locked = await onPill(LOCKED); await unlockBoard(page);
+    ok(Object.values(photo).every(c => c >= 4.5), `on a photo, the line, “Windows gone?”, and “The board is locked.” each sit on a pill, at 4.5:1 or more (${Object.entries(photo).map(([k, c]) => `${k} ${c.toFixed(2)}:1`).join(', ')})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
