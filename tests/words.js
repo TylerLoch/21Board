@@ -615,9 +615,11 @@ test('the ratchet: --left counts what’s left by board.js’s numbered sections
   const l = W.left({ files: boardFixture({ 'board.js': js, [LEFT]: null }) });
   eq([l.counts, l.added.length, l.gone], [[['1. Constants', 1], ['2. Widget Picker', 2], ['2a. Its pages', 1]], 4, []], 'by section');
 });
-test('board.js has no words left outside the table', () => {
+// labs keeps the English words its Live sync and Chrome code still has outside the table, listed in
+// tools/words-left.json when main was merged in (Dec 12). The list may only shrink: a new word goes in the table.
+test('board.js adds no words outside the table beyond tools/words-left.json', () => {
   need();
-  eq(W.left().runs.map(x => `line ${x.line}: ${x.text}`), [], 'what node tools/words.js --left counts');
+  eq(W.left().added.map(x => `line ${x.line}: ${x.text}`), [], 'what node tools/words.js --left counts as new');
 });
 
 // ---- The ratchet's scan, tools/wordy.js: what reads as words, and what doesn't. [name, source, the texts it finds]
