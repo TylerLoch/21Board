@@ -106,8 +106,9 @@ self.BOARD21_WIDGETS = [
     version: '2.0.0',
     entry: 'widgets/calendar/index.html',
     // Goes online only to read a calendar link a teacher adds (links.js): a Google link through Google's Calendar API with
-    // the key in keys.json, which is never one of these files.
-    files: ['widgets/calendar/index.html', 'widgets/calendar/words.js', 'widgets/calendar/cal-core.js', 'widgets/calendar/ccsd21.js', 'widgets/calendar/ics.js', 'widgets/calendar/links.js'],
+    // the key in keys.json, which is never one of these files. Its CCSD21 dates come from widgets/ccsd21.js, shared
+    // with Weather and listed in sw.js.
+    files: ['widgets/calendar/index.html', 'widgets/calendar/words.js', 'widgets/calendar/cal-core.js', 'widgets/calendar/ics.js', 'widgets/calendar/links.js'],
     languages: ['en', 'es', 'ru', 'uk'],
     color: '#db2777',
     icon: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/><rect x="13" y="13.5" width="4" height="3.5" rx="0.8" fill="currentColor" stroke="none"/></svg>',
@@ -327,13 +328,13 @@ self.BOARD21_WIDGETS = [
   {
     // Goes online for the weather: the forecast and air quality from Open-Meteo, and the weather right now, watches and
     // warnings from the National Weather Service (README, Weather). Offline, it shows the forecast saved in its window.
-    // calendar.js is the district's school year, for What to wear.
+    // What to wear's school days come from widgets/ccsd21.js, shared with the Calendar and listed in sw.js.
     id: 'weather',
     name: 'Weather',
     description: 'See the weather and what to wear.',
     version: '1.0.0',
     entry: 'widgets/weather/index.html',
-    files: ['widgets/weather/index.html', 'widgets/weather/calendar.js', 'widgets/weather/words.js'],
+    files: ['widgets/weather/index.html', 'widgets/weather/words.js'],
     languages: ['en', 'es', 'ru', 'uk'],
     app: { menu: 'tab', first: ['date', 'place'], switches: ['show'] },   // first mirrors the menus Sheet's App menu column. Show's parts are switches.
     color: '#0395db',

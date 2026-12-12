@@ -742,7 +742,7 @@
   <symbol id="c-shorts" viewBox="0 0 24 24"><path d="M5.5 5h13l1 13h-5.5L12 11l-2 7H4.5z"/><path d="M5.5 8h13"/></symbol>
 </svg>
 <div id="app"><div id="view"></div><div id="sheet" class="sheet" hidden></div></div>
-<script src="calendar.js"></script>
+<script src="../ccsd21.js"></script>
 <script>
   // Content (Board21.save): { saved: { at, place, days, wear, from } }, the last forecast drawn, for offline.
   //   at     when what's saved last changed, in ms. place: the place's GeoNames id. from: "nws" when the Weather
@@ -767,8 +767,6 @@
   const AIR_KEEP = 8 * HOUR;   // air quality from an older answer is hidden
   const NB = ' ';
   const EXT_ICON = '<svg viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg>';
-  const CAL = self.B21WeatherCalendar || { noSchool: [], halfDays: [] };
-  const NO_SCHOOL = new Set(CAL.noSchool), HALF = new Set(CAL.halfDays);
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fin = v => typeof v === 'number' && isFinite(v);
@@ -917,7 +915,18 @@
   const OFFSET = Math.floor(Math.random() * 15);
   function quiet(ms) { const t = new Date(ms), h = t.getHours(); return h >= 20 || h < 6 || (h === 6 && t.getMinutes() < OFFSET); }
 
-  // ---- School days: the district's calendar, whatever the place. After it, weekdays.
+  // ---- School days come from ../ccsd21.js. They're the same for every place, and for elementary and middle school.
+  // No school: every day off, Institute Days before the first day, and e-learning days, since students are home.
+  // Half days are mornings only. Any other weekday is a school day, as in summer and after the last year.
+  const NO_SCHOOL = new Set(), HALF = new Set();
+  for (const b of [].concat(self.B21CCSD21 || [])) {
+    for (const e of (b && b.off) || []) {
+      const a = e.day || e.from, z = e.day || e.to;
+      if (realDay(a) && realDay(z)) for (let d = a, i = 0; d <= z && i < 31; d = addDays(d, 1), i++) NO_SCHOOL.add(d);
+    }
+    [].concat((b && b.staffDays) || [], (b && b.eLearning) || []).forEach(d => NO_SCHOOL.add(d));
+    ((b && b.halfDays) || []).forEach(d => HALF.add(d));
+  }
   const isSchool = s => { const d = wd(s); return d > 0 && d < 6 && !NO_SCHOOL.has(s); };
   function nextSchool(s) { for (let i = 1; i < 400; i++) { const d = addDays(s, i); if (isSchool(d)) return d; } return addDays(s, 1); }
   const schoolHours = s => (HALF.has(s) ? [8, 11] : [8, 15]);

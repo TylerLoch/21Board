@@ -593,6 +593,25 @@ Save a picture in a top-level field of your content, or one field down. One of 3
 in Board history and in Board Sync's `Photos/` folder (DATA-FORMAT.md). The board keeps `pictures.js` for offline use,
 as it does `cards.js`.
 
+### School years
+
+CCSD21's school years are one file every widget can share: `widgets/ccsd21.js`. The Calendar and Weather read it. Load
+it with a relative path:
+
+```html
+<script src="../ccsd21.js"></script>
+```
+
+It adds `B21CCSD21`, one block per school year, oldest first:
+`{ year, firstDay, lastDay, off, staffDays?, halfDays?, eLearning? }`. Each date is `YYYY-MM-DD`.
+
+- `off` lists each day off as `{ day, name }` and each break as `{ from, to, name }`. A `name` is a key, such as
+  `laborDay`.
+- `staffDays` are Institute Days before the first day. Students stay home.
+- `halfDays` are mornings only. On `eLearning` days, students learn from home.
+
+The board keeps `ccsd21.js` for offline use, as it does `cards.js`. `node tools/ccsd21.js` checks it.
+
 ### PDFs from a file
 
 `await Board21.pdf()` loads 21Board's PDF reader, `sdk/pdf.mjs`, the first time a widget asks. It is PDF.js, set up

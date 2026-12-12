@@ -903,7 +903,7 @@ month's own. A Calendar with no config and no marks or imports saved, such as a 
 it opens. Any other with no `background` reads as `"off"`. The defaults are the Month, CCSD21 dates on, Dim previous
 days on, Count school days only, and the rest off. Each key is checked when read. A bad one takes its default. A config
 with no `v` is from before 2026.11.30-3: its `weekStart` is ignored and never written again, and it reads as the
-defaults. CCSD21's dates come from `widgets/calendar/ccsd21.js` and are never saved, and neither is the Google Calendar
+defaults. CCSD21's dates come from `widgets/ccsd21.js` and are never saved, and neither is the Google Calendar
 key. An older 21Board shows the plain month with Sunday first, and leaves the marks and imports as they are. A setting
 changed there drops `background` and `colors`, so the Calendar reads as Off.
 
