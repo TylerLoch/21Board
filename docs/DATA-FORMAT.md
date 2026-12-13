@@ -331,7 +331,7 @@ tombstone from before stay the same.
 An older device's typing in a window pinned elsewhere reaches the new devices as that window's own records. Their
 merge moves it into a copy window beside the pinned one: a regular window with that device's copy label, its `wid`
 from that version, so every device makes the same one, once. The pinned window keeps showing its pin. The Timer,
-Dice, and Traffic Light make no copy, as for any clash: the pin's state is the later one.
+Chance, and Traffic Light make no copy, as for any clash: the pin's state is the later one.
 
 A **take** (a switch to another folder's board, or set-up picking a folder with a board) stamps the pins' page into
 the new ledger: every pin here joins that board, even one it unpinned, since the device's counters carry over. The
@@ -831,6 +831,26 @@ idea's. `picked: true` means the teacher chose the emoji, so a typed word no lon
 `"pg"`, `"pt"`, or `"rb"`, for Blue and orange, Purple and green, Pink and teal, and Red and blue. `showVotes` and
 `sound` are on unless they're `false`. `paused` and `showPercent` are on only when `true`. Anything else reads as the
 first idea, the first pair, and 0 votes.
+
+Chance (`dice`) was Dice until 2026.12.12-5, and keeps its id. Its config is `{ mode, count, showTotal, coinCount,
+d20Count, showCounts, sound }`. `mode` is `"dice"`, `"coin"`, or `"d20"`, and a missing or unknown one is Dice. `count`
+is 1 to 6 dice, 2 when missing. `coinCount` and `d20Count` are 1 to 3, 1 when missing. `showTotal`, `showCounts`, and
+`sound` are on unless they're `false`. It saves `{ values, coins, heads, tails, d20, throwId }`. `values` is the dice
+faces, each 1 to 6, up to 6. `coins` is the last flip, up to 3, each `"heads"` or `"tails"`. `heads` and `tails` count
+every coin since Start over, 0 to 999,999. `d20` is the D20 faces, each 1 to 20, up to 3. A `coins` or `d20` list with
+any bad entry reads as no last result, and it shows only while its length matches the number of coins or D20s. Each
+mode keeps its own last result. A throw saves all of it with a new `throwId`: the time in ms in base 36, a dash, a
+random part, a dash, and the mode, such as `mj4k2x1a-q8z3-coin`, up to 40 letters, digits, and dashes. A new number of
+coins or D20s saves that mode's result empty, and Start over saves the counts at 0 and `coins` empty, each with the same
+`throwId`. An old Dice window, with `{ values }` and `{ count, showTotal }` or nothing, opens as Dice with its dice,
+count, and total, and nothing is saved on open.
+
+Another copy throws only for a fresh `throwId`: one it hasn't seen since it opened, naming the mode it shows, from the
+last 10 s. It lands on the same result in silence, so only the copy that threw plays the coin's sound. Anything else
+redraws at once with no throw: Start over, a mode change, Go back, Undo, an import, a late sync, and a roll from an
+older release. A release before 2026.12.12-5 reads only `count`, `showTotal`, and `values`, and shows the window as
+Dice. A roll there saves only `values`, and a change to its menu saves only `count` and `showTotal`, which turns the
+window back into Dice everywhere. Board history keeps the version before.
 
 The Timer (`timer`) saves `{ duration, remaining, endsAt, endedAt, startedOn, undo }`, in ms. `endsAt` is when it ends while
 running, else `null`. `endedAt` is when its time ran out, at time's up. `startedOn` is the device where Start was tapped,

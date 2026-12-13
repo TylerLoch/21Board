@@ -1398,7 +1398,7 @@ module.exports = T => {
     const tips = await page.evaluate(() => Object.fromEntries(window.__board21.catalog().map(w => [w.id, w.description])));
     const want = { timer: 'Count down with presets and an alarm.', 'task-timer': 'Count down a schedule of activities on a pie, with an alarm.', calendar: 'See the month, mark days, and count down.',
       clock: 'Show the time, analog or digital, and the date.', notes: 'Write directions, reminders, or the day’s agenda.', 'name-picker': 'Pick names or anything else at random, or make groups and brackets.',
-      'first-then-board': 'Pick a First card and a Then card, and mark each one done.', dice: 'Roll one to six dice.', 'traffic-light': 'Show voice levels or work time in red, yellow, and green.',
+      'first-then-board': 'Pick a First card and a Then card, and mark each one done.', dice: 'Roll dice, flip a coin, or roll a D20.', 'traffic-light': 'Show voice levels or work time in red, yellow, and green.',
       'youtube-player': 'Show a video, a Google file, a picture, or a PDF.', image: 'Try the Picture as it was.', '21sketch': 'Draw with the district’s whiteboard app.',
       '21doccam': 'Show work with the district’s document camera app.', 'zones-check-in': 'Check in on how your class feels.',
       'this-or-that': 'Ask the class to pick one of two.', weather: 'See the weather and what to wear.' };

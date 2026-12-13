@@ -23,7 +23,7 @@
     "tests/suites/weather.js": { "waits": 7, "eventually": 6 },
     "tests/suites/welcome.js": { "waits": 8 },
     "tests/suites/widget-picker.js": { "waits": 13, "eventually": 1 },
-    "tests/suites/widgets.js": { "waits": 25, "eventually": 130 },
+    "tests/suites/widgets.js": { "waits": 24, "eventually": 130 },
     "tests/suites/zones-check-in.js": { "waits": 1, "eventually": 2 }
   }
 }

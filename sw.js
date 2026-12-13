@@ -12,23 +12,23 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.12-5';
+const VERSION = '2026.12.12-6';
 // Written by tools/release.js --urgent, never by hand: a device on a release older than this one installs this copy at
 // the first quiet moment (board.js, section 15). '' for none. A normal stamp keeps it.
 const URGENT_BELOW = '';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '45a0341b';
+const BUILD = 'b3d815f9';
 const FILES = {
-  './': '2cad8e429e9b5506',
-  'index.html': '2cad8e429e9b5506',
-  'board.js': 'e45a3d530304f3f5',
-  'board-words.js': 'f0935a03bb6db2bd',
+  './': '28d2fc98cfa45ee6',
+  'index.html': '28d2fc98cfa45ee6',
+  'board.js': 'a44bf335ffc20e70',
+  'board-words.js': '3a07d9033b86319e',
   'sdk/board21.js': '03dd147faa395f22',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': 'c2e01e98220a80ad',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': '5e4e250b2d4652a8',
+  'widgets/registry.js': 'ca87ad797e98fce2',
   'widgets/cards.js': '926d1814a853eadd',
   'widgets/ccsd21.js': '76d68de35734d70a',
   'widgets/pictures.js': 'd3f3cfe41f7171fe',
@@ -42,7 +42,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '274578f0b75e07f1',
+  'sdk/app.js': '18ed7dffd1bd33bf',
   'sdk/app-words.js': '290b93e79d1a1d86',
   'sdk/emoji/picker.js': '43d07df42b9cf870',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -110,8 +110,12 @@ const FILES = {
   'widgets/zones-check-in/words.js': 'b4c4d77329d53c9d',
   'widgets/this-or-that/index.html': 'e2e1bb9055169928',
   'widgets/this-or-that/words.js': 'f3c170f5b7909816',
-  'widgets/dice/index.html': '3a7c54a7992a1d0c',
-  'widgets/dice/words.js': '6ff779ece1b7a8dc',
+  'widgets/dice/index.html': '9d4c39ef3254ed05',
+  'widgets/dice/words.js': '1bdb6dc631a59175',
+  'widgets/dice/penny.js': '4446a62602d10149',
+  'widgets/dice/solid.js': 'aa543e783e2cdeb0',
+  'widgets/dice/webgl.js': '7bccd9786aea24f5',
+  'widgets/dice/canvas.js': '71ef8db30703cdf0',
   'widgets/traffic-light/index.html': 'd42156198241d49c',
   'widgets/traffic-light/words.js': 'b748db2c1c9e5048',
   'widgets/noise-meter/index.html': '41a5c5bdb155f0b7',

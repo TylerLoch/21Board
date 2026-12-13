@@ -454,7 +454,7 @@ module.exports = T => {
     await page.evaluate(() => window.__board21.closeWin('dice:1')); await page.waitForTimeout(400);
     await openSettings(page, ['saved']);
     sv = await saved();
-    ok(sv.value === '3 windows' && sv.items.join(' | ') === 'Dice Closed | Notes Open | Timer Open' && await page.locator('#grp-saved .hint').first().textContent() === 'Closed windows keep their content until you delete them here.',
+    ok(sv.value === '3 windows' && sv.items.join(' | ') === 'Chance Closed | Notes Open | Timer Open' && await page.locator('#grp-saved .hint').first().textContent() === 'Closed windows keep their content until you delete them here.',
       `three windows, one closed: “${sv.value}” (${sv.items.join(' | ')})`);
     await page.evaluate(() => window.__board21.deleteInstance('dice:1')); await page.waitForTimeout(400);
     ok((await saved()).value === '2 windows', 'one deleted: “2 windows”');

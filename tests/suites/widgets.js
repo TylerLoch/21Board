@@ -1,10 +1,10 @@
-// Notes, Dice, First/Then Board, Standards picks, and the district apps.
+// Notes, Chance, First/Then Board, Standards picks, and the district apps.
 'use strict';
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, driveDevice, linkFolder, addWin, heard, eventually,
     release, stamped, STAMPED, boardUp, endWelcome, contrast, wordsOf, pictureCards, setLanguage, fillNote, leftovers, BASE, setCornerClock, lockBoard, unlockBoard,
-    drawPic, picFile, copyPic, copyText, sendFiles, picWins, syncDev, deliver, exchange, readPhotos, ownJSON, ikOf, saveData
+    drawPic, picFile, copyPic, copyText, sendFiles, picWins, syncDev, deliver, exchange, readPhotos, ownJSON, ikOf, saveData, skip, copiesOf, CH_AUDIO, CH_WATCH, frameNamed, keepMenu
   } = T;
   // A window's menu as one line: a line as —, a heading in [ ], a row of swatches in { }, ✓ where ticked, (off) where greyed.
   // (A no-break space reads as a space.)
@@ -204,6 +204,108 @@ module.exports = T => {
     const shown = !!n && n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden' && !!n.textContent.trim(), q = shown ? n.getBoundingClientRect() : null;
     return { n: shown ? n.textContent.trim() : '', left: q ? q.left : null, right: q ? q.right : null, boxL: b.left, inCheck: !!n && c.contains(n), label: c.getAttribute('aria-label'), name: r.querySelector('.name').textContent };
   }));
+  // ---- Chance (widgets/dice): Dice, a coin, and a D20 in one window. Its helpers.
+  const chF = (p, k) => p.frameLocator(`.win[data-ikey="${k}"] iframe`);
+  // Runs fn(arg) in the window's page, found by its frame's name (with or without a language).
+  const chIn = async (p, k, fn, arg) => { let f = null; for (let i = 0; i < 80 && !(f = frameNamed(p, k)); i++) await p.waitForTimeout(100); return f.evaluate(fn, arg); };
+  const chUp = (p, k, ms) => eventually(() => p.evaluate(k => { const w = window.__board21.state.wins.get(k); return !!(w && w.connected); }, k), ms);
+  // The board's own steps (a window opens or connects): not checks, but the suite stops if one doesn't happen.
+  const chMust = async (step, what) => { if (!(await step)) throw new Error(what + ' did not happen'); };
+  const chSize = async (p, k, w, h) => {
+    await p.evaluate(([k, w, h]) => { const b = window.__board21; b.setMaximized(k, false); b.setRect(k, { x: 40, y: 40, w, h: h + 40 }); b.focusWin(k); }, [k, w, h]);
+    await p.waitForTimeout(450);
+  };
+  const chFill = async (p, k) => { await p.evaluate(k => window.__board21.setMaximized(k, true), k); await p.waitForTimeout(700); };
+  // A board with one Chance window of content w × h (w 0: its own size). init: scripts for every frame, such as CH_AUDIO.
+  const chBoard = async (browser, { w = 420, h = 380, viewport = { width: 1366, height: 768 }, init = [], motion = 'no-preference' } = {}) => {
+    const ctx = await browser.newContext({ viewport, reducedMotion: motion });
+    for (const s of init) await ctx.addInitScript(s);
+    const page = await ctx.newPage(), errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page); await freeBoard(page);
+    const k = await addWin(page, 'dice');
+    await chMust(k && chUp(page, k), 'the Chance window opening');
+    if (w) await chSize(page, k, w, h);
+    return { ctx, page, errors, k };
+  };
+  // A row of its menu, tapped as a teacher does. Resolves true if the menu stayed open (keepMenu: the board's own rule
+  // decides). Unless keep, it's then closed.
+  const chPick = async (p, k, id, { keep = false } = {}) => {
+    await keepMenu(p);
+    if (!(await p.locator('#menu.open').count())) { await p.click(`.win[data-ikey="${k}"] .win-label`); await p.waitForSelector('#menu.open'); }
+    await p.click(`#menu [data-act="widget"][data-id="${id}"]`); await p.waitForTimeout(300);
+    const open = await p.locator('#menu.open').count() > 0;
+    if (open && !keep) { await p.keyboard.press('Escape'); await p.waitForTimeout(150); }
+    return open;
+  };
+  // Its menu as one line: a heading in [ ], a row of choices in { }, ✓ checked, ☐ unchecked, (off) greyed.
+  const chMenu = (p, k) => p.evaluate(k => { const w = window.__board21.state.wins.get(k); return w ? w.menuItems.map(i => i.separator ? '—' : i.heading ? `[${i.label}]`
+    : i.choices ? '{' + i.choices.map(c => (c.checked ? '✓' : '') + c.label).join(' ') + '}' : (i.checked === true ? '✓ ' : i.checked === false ? '☐ ' : '') + i.label + (i.disabled ? ' (off)' : '')).join(' | ') : ''; }, k);
+  const chSaved = (p, k) => p.evaluate(k => window.__board21.state.data.get(k) || null, k);
+  const chConf = (p, k) => p.evaluate(k => window.__board21.state.conf.get(k) || null, k);
+  const chTitle = (p, k) => p.evaluate(k => { const w = window.__board21.state.wins.get(k); return w ? w.subtitle : null; }, k);
+  // What the window shows: the button, the total, the counts, the D20s' number, Tap to flip, what a screen reader
+  // last heard, each die's and coin's name, each coin's word, and the drawing.
+  const chLook = (p, k) => chIn(p, k, () => {
+    const $ = id => document.getElementById(id);
+    const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && +getComputedStyle(e).opacity > 0.01;
+    const text = e => vis(e) ? e.textContent.replace(/\u00AD/g, '').replace(/\s+/g, ' ').trim() : '';
+    return {
+      roll: $('roll').textContent.replace(/\u00AD/g, ''), rollShown: vis($('roll')), total: text($('total')), counts: text($('counts')), readout: text($('readout')), hint: text($('hint')),
+      said: $('said').textContent, dice: [...document.querySelectorAll('.die')].map(d => d.getAttribute('aria-label')),
+      coins: [...document.querySelectorAll('.coin')].map(c => c.getAttribute('aria-label')), words: [...document.querySelectorAll('.label span')].map(text),
+      imgs: document.querySelectorAll('img').length, renderer: window.__chance ? window.__chance.renderer : null, w: innerWidth, h: innerHeight
+    };
+  });
+  // Roll or Flip, tapped as a teacher does (or the dice, where a short D20 window has no Roll). Resolves true once #said
+  // has the result (every throw lands within 2 s).
+  const chThrow = async (p, k, tap = '#roll') => {
+    await chIn(p, k, () => { document.getElementById('said').textContent = ''; });
+    const b = chF(p, k).locator(tap).first();
+    await ((await b.isVisible()) ? b : chF(p, k).locator('#tray')).click();
+    return eventually(async () => !!(await chIn(p, k, () => document.getElementById('said').textContent)), 4000);
+  };
+  // The window's mode, through its menu.
+  const chMode = (p, k, mode) => chPick(p, k, 'mode:' + mode);
+  // Content and config as another copy saves them: the board keeps them, and the window shows them.
+  const chPut = (p, k, data, config) => p.evaluate(([k, d, c]) => { const B = window.__board21, w = B.state.wins.get(k);
+    if (c) { B.state.conf.set(k, c); B.writer.put(`conf:${B.state.boardId}:${k}`, 'conf', c); w.post('config', { config: c, reason: 'remote' }); }
+    if (d) { B.state.data.set(k, d); B.writer.put(`data:${B.state.boardId}:${k}`, 'data', d); w.post('data', { data: d, reason: 'remote' }); } }, [k, data, config]);
+  // What the stand-in heard, from time `since` (performance.now() in the window): its oscillators, and every filter.
+  const chHeard = (p, k, since = 0) => chIn(p, k, since => { const a = window.__audio || { oscs: [], filters: [] }, o = a.oscs.filter(x => x.at >= since);
+    return { n: o.length, low: o.length ? Math.min(...o.map(x => x.f)) : 0, long: o.length ? Math.max(...o.map(x => (x.end || 0) - x.t)) : 0, first: o.length ? Math.min(...o.map(x => x.at)) : 0,
+      last: o.length ? Math.max(...o.map(x => x.at)) : 0, band: a.filters.filter(f => f.type === 'bandpass').map(f => f.frequency.value), low8: a.filters.filter(f => f.type === 'lowpass' && f.frequency.value < 8000).length }; }, since);
+  const chAir = (p, k) => chIn(p, k, () => window.__air || 0);
+  // Every box that shows in the window now, in its CSS px: each die or D20 as drawn (__chance), each coin, each coin's
+  // word, Tap to flip, the D20s' number, and the footer's button, total, and counts.
+  const chBoxes = (p, k) => chIn(p, k, () => {
+    const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && +getComputedStyle(e).opacity > 0.01 && e.textContent !== null;
+    const box = (name, e) => { const r = e.getBoundingClientRect(); return { name, l: r.left, t: r.top, r: r.right, b: r.bottom }; };
+    const out = [];
+    for (const [i, d] of window.__chance.state().entries()) out.push({ name: 'die ' + i, l: d.rect.x, t: d.rect.y, r: d.rect.x + d.rect.w, b: d.rect.y + d.rect.h });
+    document.querySelectorAll('.coin').forEach((c, i) => out.push(box('coin ' + i, c)));
+    document.querySelectorAll('.label span').forEach((s, i) => { if (vis(s) && s.textContent.trim()) { const g = document.createRange(); g.selectNodeContents(s); const r = g.getBoundingClientRect(); out.push({ name: 'word ' + i, l: r.left, t: r.top, r: r.right, b: r.bottom }); } });
+    for (const sel of ['#hint', '#readout .line', '#roll', '#total', '#counts']) { const e = document.querySelector(sel); if (vis(e) && e.textContent.trim()) out.push(box(sel, e)); }
+    const f = document.querySelector('footer');
+    return { boxes: out, w: innerWidth, h: innerHeight, footer: vis(f) ? f.getBoundingClientRect().top : innerHeight, cut: Board21.__audit().cut,
+      corners: (Board21.context.window || {}).corners || null, theme: document.documentElement.getAttribute('data-b21-theme'),
+      word: (() => { const s = [...document.querySelectorAll('.label span')].find(x => x.textContent.trim()); return s ? parseFloat(getComputedStyle(s).fontSize) : 0; })(),
+      big: (() => { const s = document.querySelector('#readout .sum') || document.querySelector('#readout .val'); return s ? parseFloat(getComputedStyle(s).fontSize) : 0; })() };
+  });
+  // What's wrong with the boxes: one outside the window, one overlapping another, and (corners) one under the board's
+  // buttons, clock, or padlocks.
+  const chProblems = (x, { corners = false } = {}) => {
+    const out = [], o = (a, b) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > 0.5 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 0.5;
+    for (const b of x.boxes) if (b.l < -0.5 || b.t < -0.5 || b.r > x.w + 0.5 || b.b > x.h + 0.5) out.push(`${b.name} outside`);
+    for (let i = 0; i < x.boxes.length; i++) for (let j = i + 1; j < x.boxes.length; j++) if (o(x.boxes[i], x.boxes[j])) out.push(`${x.boxes[i].name} over ${x.boxes[j].name}`);
+    const c = x.corners, px = v => Math.max(0, Number(v) || 0);
+    if (corners && c) {
+      const marks = [{ name: '▦ left', l: 0, t: x.h - px(c.height), r: px(c.left), b: x.h }, { name: '▦ right', l: x.w - px(c.right), t: x.h - px(c.height), r: x.w, b: x.h }];
+      if (c.top) marks.push({ name: 'padlock left', l: 0, t: 0, r: px(c.top.left), b: px(c.top.height) }, { name: 'padlock right', l: x.w - px(c.top.right), t: 0, r: x.w, b: px(c.top.height) });
+      for (const m of marks) for (const b of x.boxes) if (m.r > m.l && m.b > m.t && o(m, b) && !/^die|^coin/.test(b.name)) out.push(`${b.name} under ${m.name}`);
+    }
+    return out;
+  };
   return [
   ['Dice roll and Reset icon', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
@@ -213,18 +315,18 @@ module.exports = T => {
     await page.evaluate(() => window.__board21.openWidget('dice')); await page.waitForTimeout(1200);
     await page2.goto(BASE); await page2.waitForTimeout(1500); await freeBoard(page2);
     const dice = page.frameLocator('.win[data-ikey="dice:1"] iframe'), dice2 = page2.frameLocator('.win[data-ikey="dice:1"] iframe');
-    const look = f => f.locator('html').evaluate(() => ({ pips: document.querySelectorAll('.die circle').length, n: document.querySelectorAll('.die').length,
+    const look = f => f.locator('html').evaluate(() => ({ n: document.querySelectorAll('.die').length, tops: window.__chance ? window.__chance.state().map(d => d.top).join(',') : '',
       labels: [...document.querySelectorAll('.die')].map(d => d.getAttribute('aria-label')).join(','), total: getComputedStyle(document.getElementById('total')).visibility }));
     await dice.locator('#roll').click();
     await page.waitForTimeout(250);
     let a = await look(dice), b = await look(dice2);
-    ok(a.n === 2 && a.pips === 0 && a.total === 'hidden', 'while rolling the dice are blank and the total is hidden');
-    ok(b.n === 2 && b.pips === 0, 'another open copy rolls blank dice too');
+    ok(a.n === 2 && a.labels === 'Rolling,Rolling' && a.total === 'hidden', `while rolling each die is named Rolling and the total is hidden (${a.labels})`);
+    ok(b.n === 2 && b.labels === 'Rolling,Rolling', `another open copy rolls too (${b.labels})`);
     await dice.locator('#roll').click();   // ignored until the dice land
     await page.waitForTimeout(1500);
     a = await look(dice); b = await look(dice2);
     const vals = await page.evaluate(() => window.__board21.state.data.get('dice:1').values.join(','));
-    ok(a.pips >= 2 && a.labels === vals && a.total === 'visible', `when the dice land they show the saved values (${vals})`);
+    ok(a.labels === vals && a.tops === vals && a.total === 'visible', `when the dice land they show the saved values on top (${vals}; ${a.tops})`);
     ok(b.labels === vals, 'and the other copy lands on the same values');
     // The Reset icon is a circular arrow with a solid head.
     await page.click('.win[data-ikey="dice:1"] .win-label'); await page.waitForTimeout(200);
@@ -233,9 +335,9 @@ module.exports = T => {
     // Number of dice: a heading, then a row of 1 to 6, as Names at a time in the Name Picker.
     const items = () => page.evaluate(() => window.__board21.state.wins.get('dice:1').menuItems.map(i => i.separator ? '—' : i.heading ? '# ' + i.label
       : i.choices ? '[' + i.choices.map(c => c.label + (c.checked ? ' ✓' : '')).join(' ') + ']' : i.label + (i.checked ? ' ✓' : '')).join(' | '));
-    ok(await items() === '# Number of dice | [1 2 ✓ 3 4 5 6] | — | Show total ✓', `the menu: Number of dice, a row of 1 to 6, then Show total (${await items()})`);
+    ok(await items() === '# Use | Dice ✓ | Coin | D20 | — | # Number of dice | [1 2 ✓ 3 4 5 6] | — | Show total ✓', `the menu: Use, then Number of dice, a row of 1 to 6, then Show total (${await items()})`);
     await page.click('.win[data-ikey="dice:1"] .win-label'); await page.click('#menu [data-id="count:3"]'); await page.waitForTimeout(300);
-    ok(await eventually(async () => (await look(dice)).n === 3 && (await look(dice2)).n === 3) && await items() === '# Number of dice | [1 2 3 ✓ 4 5 6] | — | Show total ✓',
+    ok(await eventually(async () => (await look(dice)).n === 3 && (await look(dice2)).n === 3) && await items() === '# Use | Dice ✓ | Coin | D20 | — | # Number of dice | [1 2 3 ✓ 4 5 6] | — | Show total ✓',
       `tapping 3 shows 3 dice here and in the other tab, and checks 3 (${await items()})`);
     await page2.close();
 
@@ -253,7 +355,9 @@ module.exports = T => {
       win('clock', 4, null, { style: 'digital', hour24: evil, seconds: evil, date: evil }),
       win('calendar', 5, { v: 1, marks: [{ id: evil, d: today, kind: 'trip', label: evil }, { d: evil, kind: evil }], imports: [{ id: 'file', src: 'file', name: evil, events: [{ d: today, label: evil }] },
         { id: 'l00000000', src: 'link', url: 'javascript:top.document.title=1', name: evil, events: [] }] }, { v: 2, view: evil, countTo: { day: evil }, weekStart: evil }),
-      win('traffic-light', 6, { active: evil }, null)
+      win('traffic-light', 6, { active: evil }, null),
+      win('dice', 8, { coins: [evil, 'heads', 'tails', 'tails'], heads: evil, tails: -3, throwId: evil }, { mode: evil, coinCount: 9, showCounts: evil, sound: evil }, 3),
+      win('dice', 9, { d20: [21, 0, '7', 2.5] }, { mode: 'd20', d20Count: evil }, 4)
     ] };
     fs.writeFileSync(OUT + 'crafted.21board', JSON.stringify(crafted));
     await page.setInputFiles('#import-input', OUT + 'crafted.21board'); await page.waitForTimeout(300);
@@ -267,6 +371,15 @@ module.exports = T => {
     a = await look(dice); b = await look(page.frameLocator('.win[data-ikey="dice:2"] iframe'));
     ok(a.n === 2 && a.labels === '1,3' && await inFrame('dice', () => document.getElementById('total').textContent) === '= 4', `Dice shows ordinary dice: only whole numbers 1 to 6 count as rolled (${a.labels})`);
     ok(b.n === 2 && b.labels === '1,2', `and the number of dice is 1 to 6, or the usual 2 (${b.labels})`);
+    // Chance's crafted Coin window shows Dice. Switched to Coin, it shows one coin, Tap to flip, and Heads 0 Tails 0. Its
+    // crafted D20 window shows one D20 on 20.
+    const c0 = await inFrame('dice:3', () => document.querySelectorAll('.die').length);
+    await page.evaluate(() => window.__board21.focusWin('dice:3')); await page.waitForTimeout(200);
+    await page.click('.win[data-ikey="dice:3"] .win-label'); await page.click('#menu [data-act="widget"][data-id="mode:coin"]'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    const cw = await inFrame('dice:3', () => ({ coins: document.querySelectorAll('.coin').length, hint: document.getElementById('hint').textContent, counts: document.getElementById('counts').textContent.replace(/\s+/g, ' ').trim(), b: document.querySelectorAll('[onerror], [onload], b').length }));
+    const d20s = await inFrame('dice:4', () => window.__chance ? window.__chance.state().map(d => d.top).join() : '');
+    ok(c0 === 2 && cw.coins === 1 && cw.hint === 'Tap to flip' && cw.counts === 'Heads 0 Tails 0' && cw.b === 0 && d20s === '20',
+      `Chance's crafted windows: one shows Dice, then as Coin one coin, Tap to flip, and Heads 0 Tails 0. The other shows one D20 on 20 (${c0}; ${JSON.stringify(cw)}; ${d20s})`);
     const shown = await Promise.all([
       inFrame('name-picker', () => { const n = [...document.querySelectorAll('.bn-name')]; return [n.map(e => e.textContent).join(), n.reduce((k, e) => k + e.children.length, 0), document.getElementById('status').textContent].join(' | '); }),
       inFrame('notes', () => document.getElementById('view').textContent),
@@ -321,9 +434,691 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Reduce motion: the board and the widgets calm down with the device’s own setting off (Dice wobbles with no roll, Name Picker draws at once, Zones Check-In’s +1 fades in place, a title bar asking for attention holds the accent and its name reads under the pointer, the Widget Picker’s pill scrolls at once, a Timer that starts calm fits as one that doesn’t), and the start-up error card shows at once while the device asks', async (browser) => {
+  ['Chance: an old Dice window, a new window, the menu in each mode, Reset…, and Pin…', async (browser) => {
+    const { ctx, page, errors, k } = await chBoard(browser, { w: 360, h: 240 });
+    // An old Dice window: its content and config as Dice saved them, then a reload.
+    await page.evaluate(k => { const B = window.__board21; B.writer.put(`data:${B.state.boardId}:${k}`, 'data', { values: [5, 6, 1] }); B.writer.put(`conf:${B.state.boardId}:${k}`, 'conf', { count: 3, showTotal: true }); }, k);
+    await page.evaluate(() => window.__board21.writer.settled(3000));
+    const recs = () => page.evaluate(k => window.__board21.store.getAll().then(all => { const B = window.__board21; return all.filter(r => r.key === `data:${B.state.boardId}:${k}` || r.key === `conf:${B.state.boardId}:${k}`).map(r => JSON.stringify(r)).sort().join(' '); }), k);
+    const before = await recs();
+    await page.reload(); await boardUp(page);
+    await chMust(chUp(page, k), 'the old window connecting after a reload');
+    await page.waitForTimeout(1200);   // (anything it would save, saved)
+    let x = await chLook(page, k);
+    const rect = await page.evaluate(k => window.__board21.state.insts.get(k).rect, k);
+    const name = await page.locator(`.win[data-ikey="${k}"] .win-label`).innerText();
+    ok(x.dice.join() === '5,6,1' && x.total === '= 12' && await chTitle(page, k) === 'Dice' && /^Chance/.test(name.trim()) && rect.w === 360 && rect.h === 280
+      && await chMenu(page, k) === '[Use] | ✓ Dice | ☐ Coin | ☐ D20 | — | [Number of dice] | {1 2 ✓3 4 5 6} | — | ✓ Show total' && await recs() === before && before.includes('[5,6,1]'),
+    `an old Dice window opens as Chance · Dice with its three dice on 5, 6, and 1, = 12, at 360 × 280, its menu with Use, Dice, 3, and Show total checked, and its records as they were (${x.dice}; ${x.total}; ${name.replace(/\s+/g, ' ')}; ${rect.w} × ${rect.h}; ${await chMenu(page, k)})`);
+
+    // A new window: 420 × 380, Dice, two dice.
+    const k2 = await addWin(page, 'dice');
+    await chMust(chUp(page, k2), 'a new Chance window');
+    x = await chLook(page, k2);
+    const r2 = await page.evaluate(k => window.__board21.state.insts.get(k).rect, k2);
+    ok(r2.w === 420 && r2.h === 420 && x.dice.length === 2 && await chTitle(page, k2) === 'Dice' && !(await chConf(page, k2)), `a new window opens at 420 × 380 as Chance · Dice with 2 dice, and saves nothing (${r2.w} × ${r2.h - 40}; ${x.dice}; ${await chTitle(page, k2)})`);
+    await page.evaluate(k => window.__board21.closeWin(k, { quiet: true }), k2); await page.waitForTimeout(300);
+
+    // Each mode's menu. Dice, Coin, and D20 keep it open and change the rows below in place.
+    await chSize(page, k, 420, 380);
+    ok(await chPick(page, k, 'mode:coin', { keep: true }) === true, 'Coin keeps the menu open');
+    const coinMenu = await page.$$eval('#menu.open [data-act="widget"]', els => els.map(e => e.dataset.id).join(' '));
+    await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+    ok(await chMenu(page, k) === '[Use] | ☐ Dice | ✓ Coin | ☐ D20 | — | [Number of coins] | {✓1 2 3} | — | ✓ Show counts | Start over (off) | ✓ Sound' && /coins:1/.test(coinMenu) && await chTitle(page, k) === 'Coin',
+      `Coin: Number of coins 1 to 3, Show counts, Start over greyed at 0, and Sound, shown in the open menu at once, titled Chance · Coin (${await chMenu(page, k)}; ${coinMenu})`);
+    ok(await chMode(page, k, 'd20') === true && await chMenu(page, k) === '[Use] | ☐ Dice | ☐ Coin | ✓ D20 | — | [Number of dice] | {✓1 2 3} | — | ✓ Show total' && await chTitle(page, k) === 'D20',
+      `D20 keeps the menu open: Number of dice 1 to 3, and Show total, titled Chance · D20 (${await chMenu(page, k)})`);
+    const shuts = [await chPick(page, k, 'd20:2'), await chPick(page, k, 'total')];
+    await chMode(page, k, 'coin');
+    shuts.push(await chPick(page, k, 'coins:2'), await chPick(page, k, 'counts'), await chPick(page, k, 'sound'));
+    ok(shuts.every(s => s === false), `a number, Show total, Show counts, and Sound each close the menu (${shuts})`);
+    await chPick(page, k, 'counts'); await chPick(page, k, 'sound');
+    ok(await chThrow(page, k), '(a flip)');
+    ok(/Start over \|/.test(await chMenu(page, k)) && await chPick(page, k, 'startOver') === false && /Start over \(off\)/.test(await chMenu(page, k)), `after a flip, Start over works and closes the menu, and is greyed again at 0 (${await chMenu(page, k)})`);
+    // The title hides in a window 250 px wide, as every window's does.
+    await chSize(page, k, 250, 300);
+    const sub = await page.evaluate(k => { const s = document.querySelector(`.win[data-ikey="${k}"] .win-label .sub`); return s ? s.getClientRects().length > 0 && getComputedStyle(s).display !== 'none' && getComputedStyle(s).visibility !== 'hidden' : false; }, k);
+    await chSize(page, k, 420, 380);
+    ok(!sub && await chTitle(page, k) === 'Coin', `in a window 250 px wide the title bar hides Coin (${sub})`);
+    // Dice, Coin, and back: the dice show their saved faces again. The mode is saved as a key.
+    await chMode(page, k, 'dice');
+    ok(await chThrow(page, k), '(a roll)');
+    const rolled = (await chSaved(page, k)).values.join();
+    await chMode(page, k, 'coin');
+    const asKey = (await chConf(page, k)).mode;
+    await chMode(page, k, 'dice');
+    x = await chLook(page, k);
+    ok(asKey === 'coin' && x.dice.join() === rolled && (await chConf(page, k)).mode === 'dice', `Dice, Coin, then Dice: the dice show ${rolled} again, and config saves the mode as a key (${asKey}; ${x.dice})`);
+    // Reset… on a Coin window: Dice, 2 dice, 420 × 380.
+    await chMode(page, k, 'coin');
+    await chSize(page, k, 300, 260);
+    await page.click(`.win[data-ikey="${k}"] .win-label`); await page.click('#menu [data-act="reset"]'); await page.click('#menu [data-act="reset-yes"]');
+    await chMust(chUp(page, k), 'the window starting again after Reset…');
+    await page.waitForTimeout(600);
+    x = await chLook(page, k);
+    const r3 = await page.evaluate(k => window.__board21.state.insts.get(k).rect, k);
+    ok(x.dice.length === 2 && await chTitle(page, k) === 'Dice' && r3.w === 420 && r3.h === 420, `Reset… on a Coin window gives Dice with 2 dice at 420 × 380 (${x.dice}; ${await chTitle(page, k)}; ${r3.w} × ${r3.h - 40})`);
+    // Pin… a Coin window, then open the pin on another page: Coin with its counts.
+    await chMode(page, k, 'coin');
+    ok(await chThrow(page, k), '(a flip)');
+    const counts = (await chLook(page, k)).counts;
+    const wid = await page.evaluate(k => window.__board21.pins.pin(k, 'Coin toss'), k);
+    await page.evaluate(async () => { await window.__board21.pages.create(); }); await page.waitForTimeout(700);
+    const pk = await page.evaluate(w => window.__board21.pins.open(w, { side: 'left' }), wid);
+    await chMust(pk && chUp(page, pk), 'the pin opening on the new page');
+    await page.waitForTimeout(500);
+    x = await chLook(page, pk);
+    ok(x.counts === counts && /^Heads 1 Tails 0$|^Heads 0 Tails 1$/.test(x.counts) && await chTitle(page, pk) === 'Coin', `the pinned Coin window opens on another page as Coin with its counts (${x.counts}; ${counts})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+
+  ['Chance: the coin (the penny, Tap to flip, a flip, the counts, Start over, and Number of coins)', async (browser) => {
+    const { ctx, page, errors, k } = await chBoard(browser, { init: [CH_WATCH] });
+    // Tyler's penny, byte for byte, decoded at 750 px. In Dice mode the page has no picture.
+    const penny = fs.readFileSync(path.join(ROOT, 'widgets', 'dice', 'penny.js'), 'utf8');
+    const urls = [...penny.matchAll(/data:image\/avif;base64,([A-Za-z0-9+/=]+)/g)].map(m => require('crypto').createHash('sha256').update(Buffer.from(m[1], 'base64')).digest('hex'));
+    const inDice = (await chLook(page, k)).imgs;
+    await chMode(page, k, 'coin'); await chPick(page, k, 'coins:3');
+    const faces = await chIn(page, k, () => [...document.querySelectorAll('.coin img')].map(i => `${i.complete && i.naturalWidth}`));
+    ok(urls.join() === 'd7020f72ee91426def6140c4d3f5800c4fb11fb517f9339a10b92924caa9fe2c,e4e6dd59f7b4f2001eb4e65f18c4c26531d8cfb1ed0a4be44210b46c929d3249' && inDice === 0 && faces.length === 6 && faces.every(f => f === '750'),
+      `penny.js holds Tyler's heads and tails, byte for byte. The coins show them, decoded at 750 px, and Dice mode has no picture (${urls.map(u => u.slice(0, 8))}; Dice ${inDice}; ${faces})`);
+    // Before the first flip, three coins: one grey Tap to flip, each coin named Coin, and Heads 0 Tails 0.
+    let x = await chLook(page, k);
+    const grey = await chIn(page, k, () => { const h = document.getElementById('hint'), i = document.createElement('i'); i.style.color = 'var(--b21-muted)'; document.body.append(i); const m = getComputedStyle(i).color; i.remove(); return getComputedStyle(h).color === m && document.querySelectorAll('#hint').length === 1; });
+    ok(x.hint === 'Tap to flip' && grey && x.coins.join() === 'Coin,Coin,Coin' && x.words.every(w => !w) && x.counts === 'Heads 0 Tails 0' && x.roll === 'Flip',
+      `three coins before the first flip: one grey Tap to flip, each coin named Coin, and Heads 0 Tails 0 beside Flip (${JSON.stringify(x)})`);
+    // A flip of three: each named Flipping in the air, its word hidden, then Heads or Tails, with its word above it.
+    const id0 = (await chSaved(page, k) || {}).throwId;
+    await chIn(page, k, () => { document.getElementById('said').textContent = ''; });
+    await chF(page, k).locator('#roll').click(); await page.waitForTimeout(250);
+    const air = await chLook(page, k);
+    ok(await eventually(async () => !!(await chLook(page, k)).said, 4000), '(the flip lands)');
+    x = await chLook(page, k);
+    const s = await chSaved(page, k);
+    const above = await chIn(page, k, () => [...document.querySelectorAll('.cell')].every(c => { const w = c.querySelector('.label span').getBoundingClientRect(), o = c.querySelector('.coin').getBoundingClientRect(); return w.bottom <= o.top + 1 && Math.abs((w.left + w.right) / 2 - (o.left + o.right) / 2) < 2; }));
+    ok(air.coins.join() === 'Flipping,Flipping,Flipping' && air.words.every(w => !w) && !air.hint && x.coins.join() === s.coins.map(c => c === 'heads' ? 'Heads' : 'Tails').join() && x.words.join() === x.coins.join() && above
+      && s.heads + s.tails === 3 && s.throwId !== id0 && x.said === x.coins.join(', ') && x.counts === `Heads ${s.heads} Tails ${s.tails}`,
+    `three coins: Flipping in the air, then each shows its side in a word above it, the counts grow by 3, and a screen reader hears “${x.said}” (${air.coins}; ${x.words}; ${JSON.stringify(s)})`);
+    // The next flip starts once every word shows.
+    const id1 = s.throwId;
+    await chF(page, k).locator('#roll').click(); await page.waitForTimeout(200);
+    ok((await chSaved(page, k)).throwId !== id1 && (await chLook(page, k)).coins[0] === 'Flipping', 'once every word shows, Flip flips again');
+    ok(await eventually(async () => !!(await chLook(page, k)).said, 4000), '(it lands)');
+    // Counts beside Flip, on one row. Show counts hides them. At 999,999, a flip leaves them there.
+    const row = await chIn(page, k, () => { const a = document.getElementById('roll').getBoundingClientRect(), b = document.getElementById('counts').getBoundingClientRect(); return Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 4 && b.left >= a.right; });
+    await chPick(page, k, 'counts');
+    const off = (await chLook(page, k)).counts;
+    await chPick(page, k, 'counts');
+    await chPut(page, k, { coins: [], heads: 999999, tails: 7, throwId: '' });
+    await page.waitForTimeout(300);
+    ok(await chThrow(page, k), '(a flip)');
+    const big = await chSaved(page, k);
+    ok(row && off === '' && big.heads === 999999 && big.tails >= 7 && /^Heads 999,999 Tails \d/.test((await chLook(page, k)).counts),
+      `the counts sit beside Flip, Show counts off hides them, and heads stop at 999,999 (${off}; ${JSON.stringify(big)}; ${(await chLook(page, k)).counts})`);
+    // Start over: counts 0, Tap to flip again, “Counts cleared”, and another open copy doesn't flip.
+    const page2 = await ctx.newPage(); page2.on('pageerror', e => errors.push('tab 2: ' + e.message));
+    await page2.goto(BASE); await boardUp(page2);
+    await chMust(chUp(page2, k), 'the window in a second tab');
+    await page2.waitForTimeout(500);
+    const air0 = await chAir(page2, k);
+    await chPick(page, k, 'startOver');
+    await page.waitForTimeout(1200);   // (a flip in the other tab would be in the air by now)
+    x = await chLook(page, k);
+    const y = await chLook(page2, k);
+    ok(x.counts === 'Heads 0 Tails 0' && x.hint === 'Tap to flip' && x.said === 'Counts cleared' && x.coins.join() === 'Coin,Coin,Coin' && y.counts === 'Heads 0 Tails 0' && y.hint === 'Tap to flip' && await chAir(page2, k) === air0,
+      `Start over: Heads 0 Tails 0, Tap to flip, and “Counts cleared”, and the other tab shows the same with no flip (${JSON.stringify(x)}; tab 2 ${y.counts}, ${y.hint})`);
+    await page2.close();
+    // 1 to 3 coins. A new number shows fresh coins and keeps the counts.
+    ok(await chThrow(page, k), '(a flip)');
+    const kept = (await chLook(page, k)).counts, fresh = [];
+    for (const n of [2, 3, 2, 1]) { await chPick(page, k, 'coins:' + n); const l = await chLook(page, k); fresh.push(`${l.coins.length}:${l.coins.every(c => c === 'Coin') && l.hint === 'Tap to flip' && l.counts === kept}`); }
+    ok(fresh.join() === '2:true,3:true,2:true,1:true' && (await chConf(page, k)).coinCount === 1, `2, 3, 2, then 1 coin: each shows fresh coins with Tap to flip and keeps the counts, ${kept} (${fresh})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+
+  ['Chance: in the air (the coin tosses straight up and down, the dice and D20s stay inside the window)', async (browser) => {
+    const { ctx, page, errors, k } = await chBoard(browser, { viewport: { width: 1920, height: 1080 } });
+    // Each coin and its shadow, sampled every frame of a toss, and the hook's x: where each rests, and what went wrong.
+    const toss = () => chIn(page, k, async () => {
+      const coins = [...document.querySelectorAll('.coin')], shadows = [...document.querySelectorAll('.shadow')], mid = e => { const r = e.getBoundingClientRect(); return (r.left + r.right) / 2; };
+      const rest = coins.map(mid), restS = shadows.map(mid), f = document.querySelector('footer'), floor = f && f.getClientRects().length ? f.getBoundingClientRect().top : innerHeight, bad = new Set();
+      document.getElementById('said').textContent = '';
+      document.getElementById('roll').click();
+      for (const end = performance.now() + 1900; performance.now() < end;) {
+        await new Promise(r => requestAnimationFrame(r));
+        const box = coins.map(c => c.getBoundingClientRect());
+        box.forEach((b, i) => {
+          if (Math.abs((b.left + b.right) / 2 - rest[i]) > 1) bad.add(`coin ${i} moved sideways`);
+          if (Math.abs(mid(shadows[i]) - restS[i]) > 1) bad.add(`shadow ${i} moved sideways`);
+          if (b.top < -0.5) bad.add(`coin ${i} above the window`);
+          if (b.bottom > floor + 0.5) bad.add(`coin ${i} below the footer`);
+          if (getComputedStyle(coins[i]).opacity !== '1') bad.add(`coin ${i} faded`);
+          for (let j = i + 1; j < box.length; j++) if (Math.min(b.right, box[j].right) - Math.max(b.left, box[j].left) > 0.5 && Math.min(b.bottom, box[j].bottom) - Math.max(b.top, box[j].top) > 0.5) bad.add(`coins ${i} and ${j} overlap`);
+        });
+        if (window.__chance.coins().some(c => c.x !== 0)) bad.add('the hook’s x moved');
+      }
+      return { bad: [...bad], said: document.getElementById('said').textContent, size: innerWidth + ' × ' + innerHeight };
+    });
+    await chMode(page, k, 'coin');
+    for (const [w, h, n] of [[200, 160, 3], [420, 380, 1], [420, 380, 3], [280, 480, 3], [0, 0, 3]]) {
+      if (w) await chSize(page, k, w, h); else await chFill(page, k);
+      await chPick(page, k, 'coins:' + n);
+      const t = await toss();
+      ok(!t.bad.length && !!t.said, `${n} coin${n > 1 ? 's' : ''} at ${t.size}: straight up and down, inside the window and above the footer, apart, and never faded (${t.bad.join(', ')})`);
+    }
+    // Dice and D20s: every die as drawn stays inside the window and above the footer.
+    const roll = () => chIn(page, k, async () => {
+      const f = document.querySelector('footer'), floor = f && f.getClientRects().length ? f.getBoundingClientRect().top : innerHeight, bad = new Set();
+      document.getElementById('said').textContent = '';
+      document.getElementById('roll').click();
+      let up = 0;
+      for (const end = performance.now() + 2200; performance.now() < end;) {
+        await new Promise(r => requestAnimationFrame(r));
+        const fb = f && f.getClientRects().length ? f.getBoundingClientRect() : null;
+        for (const [i, d] of window.__chance.state().entries()) {
+          up = Math.max(up, d.h);
+          if (d.rect.x < -0.5 || d.rect.y < -0.5 || d.rect.x + d.rect.w > innerWidth + 0.5 || d.rect.y + d.rect.h > innerHeight + 0.5) bad.add(`die ${i} outside the window`);
+          // (the footer under the dice: beside them, in a wide D20 window, it's no floor)
+          if (fb && d.rect.x < fb.right && d.rect.x + d.rect.w > fb.left && d.rect.y + d.rect.h > floor + 0.5) bad.add(`die ${i} below the footer`);
+        }
+      }
+      return { bad: [...bad], up, said: document.getElementById('said').textContent, size: innerWidth + ' × ' + innerHeight };
+    });
+    for (const [mode, n] of [['dice', 'count:6'], ['d20', 'd20:3']]) {
+      await chMode(page, k, mode); await chPick(page, k, n);
+      for (const at of [[200, 160], null]) {
+        if (at) await chSize(page, k, ...at); else await chFill(page, k);
+        const r = await roll();
+        ok(!r.bad.length && r.up > 0.5 && !!r.said, `${mode === 'dice' ? 'six dice' : 'three D20s'} at ${r.size}: they hop, and stay inside the window and above the footer (${r.bad.join(', ')}; hop ${r.up.toFixed(2)})`);
+      }
+    }
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+
+  ['Chance: the coin’s sound (higher and lighter, only when this window’s throw lands, and Sound in the menu)', async (browser) => {
+    const { ctx, page, errors, k } = await chBoard(browser, { init: [CH_AUDIO, CH_WATCH] });
+    await chMode(page, k, 'coin');
+    await page.waitForTimeout(600);
+    const quiet = await chHeard(page, k);
+    // A tap in the window, then a flip: it plays as the coin lands, high and short, with no low filter.
+    const t0 = await chIn(page, k, () => performance.now());
+    ok(await chThrow(page, k), '(a flip)');
+    const plan = await chIn(page, k, () => window.__chance.plan());
+    const a = await chHeard(page, k, t0);
+    ok(quiet.n === 0 && a.n > 0 && a.first - t0 >= plan.lands[0] * 0.7 && a.low >= 2900 && a.long <= 0.25 && a.band.every(f => f >= 2000) && a.low8 === 0,
+      `nothing plays on load. A flip plays as the coin lands, at ${Math.round(a.first - t0)} ms of a landing at ${Math.round(plan.lands[0])}: its lowest note ${Math.round(a.low)} Hz, each over within ${a.long.toFixed(3)} s, bandpass at ${a.band.map(Math.round)} Hz, no lowpass under 8 kHz`);
+    // After a reload, nothing plays until the next flip.
+    await page.reload(); await boardUp(page); await chMust(chUp(page, k), 'the window after a reload');
+    await page.waitForTimeout(1500);   // (nothing lands after a reload)
+    const r = await chHeard(page, k);
+    ok(r.n === 0, `after a reload, nothing plays (${r.n})`);
+    // Sound off: a flip plays nothing, and the row is unchecked.
+    await chPick(page, k, 'sound');
+    const t1 = await chIn(page, k, () => performance.now());
+    ok(await chThrow(page, k), '(a flip)');
+    await page.waitForTimeout(300);
+    ok((await chHeard(page, k, t1)).n === 0 && /☐ Sound$/.test(await chMenu(page, k)) && (await chConf(page, k)).sound === false, `Sound off: a flip plays nothing, and Sound is unchecked (${await chMenu(page, k)})`);
+    // Checking Sound plays it once, after a tap in the window.
+    const t2 = await chIn(page, k, () => performance.now());
+    await chPick(page, k, 'sound'); await page.waitForTimeout(400);
+    const once = await chHeard(page, k, t2);
+    ok(once.n > 0 && once.last - once.first < 300 && once.low >= 2900, `after a tap in the window, checking Sound plays it once (${once.n} notes in ${Math.round(once.last - once.first)} ms)`);
+    // With no tap since the window opened, checking it plays nothing, and nothing goes wrong. (The board sends the pick,
+    // and the window says it hasn't been tapped: the test's browser counts the window as tapped from the start.)
+    await page.reload(); await boardUp(page); await chMust(chUp(page, k), 'the window after a reload');
+    await page.waitForTimeout(400);
+    await chIn(page, k, () => Object.defineProperty(navigator, 'userActivation', { configurable: true, get: () => ({ hasBeenActive: false, isActive: false }) }));
+    for (let i = 0; i < 2; i++) { await page.evaluate(k => window.__board21.state.wins.get(k).post('menu', { id: 'sound' }), k); await page.waitForTimeout(300); }
+    ok((await chHeard(page, k)).n === 0 && /✓ Sound$/.test(await chMenu(page, k)) && !errors.length, `with no tap in the window since it opened, checking Sound plays nothing (${(await chHeard(page, k)).n}; ${errors.join(' | ')})`);
+    // Another tab's copy flips in silence. A hidden tab's flip plays nothing. The thrower's plays.
+    const page2 = await ctx.newPage(); page2.on('pageerror', e => errors.push('tab 2: ' + e.message));
+    await page2.goto(BASE); await boardUp(page2); await chMust(chUp(page2, k), 'the window in a second tab');
+    await page2.waitForTimeout(500);
+    const t3 = await chIn(page, k, () => performance.now()), air = await chAir(page2, k);
+    ok(await chThrow(page, k), '(a flip)');
+    await page.waitForTimeout(2000);   // (the other tab's flip lands too)
+    const mine = await chHeard(page, k, t3), theirs = await chHeard(page2, k);
+    await chIn(page, k, () => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+    const t4 = await chIn(page, k, () => performance.now());
+    ok(await chThrow(page, k), '(a flip in a hidden tab)');
+    await page.waitForTimeout(300);
+    const hidden = await chHeard(page, k, t4);
+    ok(mine.n > 0 && mine.low >= 2900 && theirs.n === 0 && await chAir(page2, k) > air && hidden.n === 0,
+      `the thrower's flip plays at ${Math.round(mine.low)} Hz, the other tab's copy flips in silence (${theirs.n}), and a hidden tab's flip plays nothing (${hidden.n})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+
+  ['Chance: the D20 and the dice in 3D, and fair draws', async (browser) => {
+    const { ctx, page, errors, k } = await chBoard(browser);
+    const hook = (fn, arg) => chIn(page, k, fn, arg);
+    // Draws from a known list: crypto.getRandomValues stubbed in the window.
+    const draws = list => hook(list => {
+      const q = list.slice(), real = window.__realDraw || (window.__realDraw = crypto.getRandomValues.bind(crypto));
+      crypto.getRandomValues = a => { if (!q.length) return real(a); for (let i = 0; i < a.length; i++) a[i] = q.length ? q.shift() : 0; return a; };   // (then the real ones again)
+    }, list);
+    // The D20 before its first roll: 20 on top, and Tap to roll in grey.
+    await chMode(page, k, 'd20');
+    let x = await chLook(page, k);
+    const top20 = (await hook(() => window.__chance.state())).map(d => d.top).join();
+    const grey = await hook(() => { const h = document.querySelector('#readout .hint'), i = document.createElement('i'); i.style.color = 'var(--b21-muted)'; document.body.append(i); const m = getComputedStyle(i).color; i.remove(); return !!h && getComputedStyle(h).color === m; });
+    ok(top20 === '20' && x.readout === 'Tap to roll' && grey && x.dice.join() === '20', `before the first roll the D20 shows 20 on top, and Tap to roll in grey (${top20}; ${x.readout})`);
+    // 1 to 3 D20s, and the number under them: 7 + 15 + 3 = 25, or the numbers in a row, or one D20's number.
+    await chPick(page, k, 'd20:3');
+    await draws([4294967290, 6, 14, 22]);
+    ok(await chThrow(page, k), '(a roll)');
+    x = await chLook(page, k);
+    const sum = x.readout, said = x.said;
+    await chPick(page, k, 'total');
+    const row = (await chLook(page, k)).readout;
+    await chPick(page, k, 'total'); await chPick(page, k, 'd20:1');
+    await draws([16]);
+    ok(await chThrow(page, k), '(a roll)');
+    const one = (await chLook(page, k)).readout;
+    ok(sum.replace(/\s+/g, '') === '7+15+3=25' && row.replace(/\s+/g, ' ') === '7 15 3' && one === '17' && said === 'Rolled 7, 15, 3. Total 25' && (await chSaved(page, k)).d20.join() === '17',
+      `three D20s on 7, 15, and 3: “${sum}”, or “${row}” with Show total off. One D20 shows its number, ${one}. A screen reader hears “${said}”`);
+    // Ten rolls of three D20s: each lands on its saved face, all within 2 s.
+    await chPick(page, k, 'd20:3');
+    const tops = [];
+    for (let i = 0; i < 10; i++) {
+      ok(await chThrow(page, k), '(a roll)');
+      const st = await hook(() => ({ s: window.__chance.state().map(d => d.top), p: window.__chance.plan() }));
+      tops.push(st.s.join() === (await chSaved(page, k)).d20.join() && Math.max(...st.p.lands) <= 2000 && st.p.said >= Math.max(...st.p.lands) ? 'ok' : `${st.s} / ${JSON.stringify(st.p)}`);
+    }
+    const faces20 = await hook(() => window.__chance.faces());
+    const near = (a, b) => a.n[0] * b.n[0] + a.n[1] * b.n[1] + a.n[2] * b.n[2];
+    const opp20 = faces20.every(f => faces20.some(g => near(f, g) < -0.999 && f.num + g.num === 21));
+    const touch20 = faces20.every(f => faces20.filter(g => g !== f && near(f, g) > 0.7).every(g => Math.abs(f.num - g.num) !== 1));
+    ok(tops.every(t => t === 'ok') && faces20.length === 20 && opp20 && touch20, `ten rolls of three D20s land on their saved faces within 2 s, opposite faces add up to 21, and no faces that touch are one apart (${tops.filter(t => t !== 'ok').join(' | ')})`);
+    // Dice: ten rolls of six land on their saved faces within 1.6 s.
+    await chMode(page, k, 'dice'); await chPick(page, k, 'count:6');
+    tops.length = 0;
+    for (let i = 0; i < 10; i++) {
+      ok(await chThrow(page, k), '(a roll)');
+      const st = await hook(() => ({ s: window.__chance.state().map(d => d.top), p: window.__chance.plan() }));
+      tops.push(st.s.join() === (await chSaved(page, k)).values.join() && Math.max(...st.p.lands) <= 1600 ? 'ok' : `${st.s} / ${JSON.stringify(st.p)}`);
+    }
+    const f6 = await hook(() => window.__chance.faces()), by = n => f6.find(f => f.num === n).n;
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    ok(tops.every(t => t === 'ok') && f6.length === 6 && f6.every(f => f6.some(g => dot(f.n, g.n) < -0.999 && f.num + g.num === 7)) && dot(cross(by(1), by(2)), by(3)) > 0.5,
+      `ten rolls of six dice land on their saved faces within 1.6 s, opposite faces add up to 7, and 1, 2, and 3 go counterclockwise (${tops.filter(t => t !== 'ok').join(' | ')})`);
+    // Fair draws: 200,000 of each within chi-square bounds.
+    const chi = await hook(() => [2, 6, 20].map(n => { const c = new Array(n).fill(0), N = 200000; for (let i = 0; i < N; i++) c[window.__chance.randInt(n)]++; return c.reduce((a, o) => a + (o - N / n) ** 2 / (N / n), 0); }));
+    ok(chi[0] < 15 && chi[1] < 25 && chi[2] < 50, `randInt(2), randInt(6), and randInt(20), 200,000 times each, stay within chi-square bounds (${chi.map(c => c.toFixed(1))})`);
+    // One draw per die, coin, and D20, in order, skipping a draw at or above the limit.
+    await chPick(page, k, 'count:3');
+    await draws([4294967295, 0, 7, 2]);
+    ok(await chThrow(page, k), '(a roll)');
+    const d = (await chSaved(page, k)).values.join(), ds = (await chLook(page, k)).dice.join();
+    await chMode(page, k, 'coin'); await chPick(page, k, 'coins:3');
+    await draws([1, 0, 3]);
+    ok(await chThrow(page, k), '(a flip)');
+    const c = (await chSaved(page, k)).coins.join(), cs = (await chLook(page, k)).words.join();
+    await chMode(page, k, 'd20');
+    const same = [];
+    for (const q of [[4294967290, 6, 14, 22], [4294967290, 6, 14, 22], [1, 2, 3]]) { await draws(q); ok(await chThrow(page, k), '(a roll)'); same.push((await chSaved(page, k)).d20.join() + '/' + (await hook(() => window.__chance.state().map(d => d.top).join()))); }
+    ok(d === '1,2,3' && ds === d && c === 'tails,heads,tails' && cs === 'Tails,Heads,Tails' && same[0] === '7,15,3/7,15,3' && same[1] === same[0] && same[2] === '2,3,4/2,3,4',
+      `each draw makes one die, coin, or D20, in order, and a draw at the limit is skipped: dice ${d} (${ds}), coins ${c} (${cs}), D20s ${same.join(' then ')}`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+
+  ['Chance: during a throw (a second tap, a mode change, a new size, Reduce motion, a hidden tab)', async (browser) => {
+    const { ctx, page, errors, k } = await chBoard(browser, { init: [CH_AUDIO] });
+    const id = async () => ((await chSaved(page, k)) || {}).throwId;
+    // A second tap on Flip, and on the D20s, throws nothing more.
+    await chMode(page, k, 'coin');
+    let id0 = await id();
+    await chF(page, k).locator('#roll').click(); await page.waitForTimeout(150); await chF(page, k).locator('#roll').click();
+    const coinOnce = (await id()) !== id0 && (await id()) === (await chSaved(page, k)).throwId;
+    const id1 = await id();
+    await page.waitForTimeout(200); await chF(page, k).locator('#roll').click();
+    const coinStill = (await id()) === id1;
+    ok(await eventually(async () => !!(await chLook(page, k)).said, 4000), '(the flip lands)');
+    await chMode(page, k, 'd20');
+    id0 = await id();
+    await chF(page, k).locator('#tray').click(); await page.waitForTimeout(200); await chF(page, k).locator('#tray').click();
+    const d20Once = (await id()) !== id0;
+    const id2 = await id();
+    await page.waitForTimeout(150); await chF(page, k).locator('#tray').click();
+    ok(coinOnce && coinStill && d20Once && (await id()) === id2, 'a second tap on Flip, or on the D20s, while one is in the air changes throwId once');
+    ok(await eventually(async () => !!(await chLook(page, k)).said, 4000), '(the roll lands)');
+    // Picking D20 mid-flip lands the flip at once, with its counts saved and shown, then switches. No sound after.
+    await chMode(page, k, 'coin');
+    await chIn(page, k, () => { document.getElementById('said').textContent = ''; });
+    await chF(page, k).locator('#roll').click(); await page.waitForTimeout(300);
+    const s = await chSaved(page, k);
+    await chMode(page, k, 'coin');   // (no change: still flipping)
+    await page.click(`.win[data-ikey="${k}"] .win-label`); await page.waitForSelector('#menu.open');
+    const tSwitch = await chIn(page, k, () => performance.now());
+    await page.click('#menu [data-act="widget"][data-id="mode:d20"]'); await page.waitForTimeout(100);
+    const said = (await chLook(page, k)).said;
+    await page.keyboard.press('Escape'); await page.waitForTimeout(1600);   // (the flip would have landed by now)
+    await chMode(page, k, 'coin');
+    const back = await chLook(page, k);
+    ok(said === s.coins.map(c => c === 'heads' ? 'Heads' : 'Tails').join(', ') && back.counts === `Heads ${s.heads} Tails ${s.tails}` && (await chHeard(page, k, tSwitch)).n === 0,
+      `D20 picked mid-flip: the flip lands at once (“${said}”), its counts saved and shown (${back.counts}), and no sound starts after (${(await chHeard(page, k, tSwitch)).n})`);
+    // A new size mid-roll keeps the result and when it shows.
+    await chMode(page, k, 'd20'); await chPick(page, k, 'd20:3');
+    await chIn(page, k, () => { document.getElementById('said').textContent = ''; });
+    await chF(page, k).locator('#roll').click(); await page.waitForTimeout(300);
+    const p0 = await chIn(page, k, () => JSON.stringify(window.__chance.plan())), v0 = (await chSaved(page, k)).d20.join();
+    await chSize(page, k, 260, 200);
+    ok(await eventually(async () => !!(await chLook(page, k)).said, 4000), '(the roll lands)');
+    const st = await chIn(page, k, () => window.__chance.state().map(d => d.top).join());
+    ok(await chIn(page, k, () => JSON.stringify(window.__chance.plan())) === p0 && st === v0 && (await chSaved(page, k)).d20.join() === v0, `260 × 200 mid-roll: the same result, ${v0}, at the same times (${st})`);
+    // Reduce motion turned on mid-roll lands it at once.
+    await chSize(page, k, 420, 380);
+    await chIn(page, k, () => { document.getElementById('said').textContent = ''; });
+    await chF(page, k).locator('#roll').click(); await page.waitForTimeout(200);
+    const t0 = await chIn(page, k, () => performance.now()), plan = await chIn(page, k, () => window.__chance.plan());
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const early = await eventually(async () => !!(await chLook(page, k)).said, 400);
+    const at = await chIn(page, k, () => performance.now());
+    ok(early && at - t0 + 200 < plan.said, `Reduce motion turned on mid-roll: the result shows at once, ${Math.round(at - t0 + 200)} ms after the tap, before ${Math.round(plan.said)}`);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    // A hidden tab mid-roll still gets the result.
+    await chIn(page, k, () => { document.getElementById('said').textContent = ''; });
+    await chF(page, k).locator('#roll').click(); await page.waitForTimeout(150);
+    await chIn(page, k, () => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+    ok(await eventually(async () => !!(await chLook(page, k)).said, 4000) && (await chLook(page, k)).said.startsWith('Rolled'), `a hidden tab mid-roll: a screen reader still hears “${(await chLook(page, k)).said}”`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+
+  ['Chance: WebGL and the canvas (one context, released in Coin mode and while hidden, and canvas when WebGL is off or lost)', async (browser) => {
+    // Every frame: counts each webgl context made and each one let go (WEBGL_lose_context), and asks for frames.
+    const COUNT = () => {
+      const w = window.__gl = { made: 0, asked: [], lost: 0, frames: 0 }, get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, ...a) {
+        w.asked.push(type);
+        const c = window.__noGL && /webgl/.test(type) ? null : get.call(this, type, ...a);
+        if (c && type === 'webgl' && !this.__counted) { this.__counted = true; w.made++; const ext = c.getExtension.bind(c); c.getExtension = n => { const e = ext(n); if (e && n === 'WEBGL_lose_context' && !e.__w) { const lose = e.loseContext.bind(e); e.loseContext = () => { w.lost++; lose(); }; e.__w = 1; } return e; }; }
+        return c;
+      };
+      const raf = window.requestAnimationFrame; window.requestAnimationFrame = f => { w.frames++; return raf.call(window, f); };
+    };
+    const { ctx, page, errors, k } = await chBoard(browser, { init: [COUNT], viewport: { width: 1920, height: 1080 } });
+    const gl = () => chIn(page, k, () => Object.assign({}, window.__gl, { renderer: window.__chance.renderer, px: (c => c ? c.width * c.height : 0)(document.querySelector('#layer canvas')) }));
+    let g = await gl();
+    if (g.renderer !== 'webgl') { skip(`no WebGL in this browser (${g.renderer}; asked ${g.asked})`); await ctx.close(); return; }
+    await chMode(page, k, 'd20');
+    const d20 = (await gl()).renderer;
+    await chMode(page, k, 'dice');
+    g = await gl();
+    ok(g.renderer === 'webgl' && d20 === 'webgl' && g.made === 1 && !g.asked.includes('experimental-webgl'), `at 420 × 380 Dice and D20 draw with WebGL, in one context (${JSON.stringify(g)})`);
+    await chMode(page, k, 'coin');
+    const coin = await gl();
+    await chMode(page, k, 'd20');
+    const again = await gl();
+    await chIn(page, k, () => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+    const hid = await gl();
+    await chIn(page, k, () => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
+    await page.waitForTimeout(300);
+    const shown = await gl();
+    ok(coin.renderer === '' && coin.lost === 1 && again.made === 2 && hid.lost === 2 && shown.made === 3 && shown.renderer === 'webgl',
+      `Coin mode lets the context go, D20 makes one again, a hidden tab lets it go, and shown again it makes one new WebGL context (${[coin, again, hid, shown].map(x => `${x.renderer || 'none'} ${x.made}/${x.lost}`).join(', ')})`);
+    // Still: no frame asked for and no animation once a throw has landed.
+    ok(await chThrow(page, k), '(a roll)');
+    await page.waitForTimeout(1000);   // (a second after it lands)
+    const f0 = (await gl()).frames;
+    await page.waitForTimeout(600);
+    const still = await chIn(page, k, () => document.getAnimations().length);
+    ok((await gl()).frames === f0 && still === 0, `still: no frame asked for and no animation running after the throw lands (${(await gl()).frames - f0} frames; ${still} animations)`);
+    // Lost mid-throw, by the test's own WEBGL_lose_context: canvas from then on, landing on the saved faces.
+    await chPick(page, k, 'd20:3');
+    await chIn(page, k, () => { document.getElementById('said').textContent = ''; document.getElementById('roll').click(); });
+    await page.waitForTimeout(300);
+    await chIn(page, k, () => { const c = document.querySelector('#layer canvas'); c.getContext('webgl').getExtension('WEBGL_lose_context').loseContext(); });
+    ok(await eventually(async () => !!(await chLook(page, k)).said, 4000), '(the roll lands)');
+    const lost = await chIn(page, k, () => ({ r: window.__chance.renderer, tops: window.__chance.state().map(d => d.top).join() }));
+    ok(lost.r === 'canvas' && lost.tops === (await chSaved(page, k)).d20.join(), `lost mid-throw: canvas from then on, landing on the saved faces (${JSON.stringify(lost)})`);
+    // Maximized at 1920 × 1080 with three D20s: at most 2.3 million pixels, on canvas and on WebGL.
+    await chFill(page, k);
+    const big = await gl();
+    await page.reload(); await boardUp(page); await chMust(chUp(page, k), 'the window after a reload');
+    await page.waitForTimeout(600);
+    const bigGL = await gl();
+    ok(big.renderer === 'canvas' && big.px > 0 && big.px <= 2.3e6 && bigGL.renderer === 'webgl' && bigGL.px > 0 && bigGL.px <= 2.3e6,
+      `filling a 1920 × 1080 board with three D20s, the drawing is ${big.px} px on canvas and ${bigGL.px} px on WebGL`);
+    // No WebGL: canvas, the same results, no message, and no page error.
+    await page.evaluate(() => window.__board21.setMaximized('dice:1', false));
+    const ctx2 = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    await ctx2.addInitScript(COUNT); await ctx2.addInitScript(() => { window.__noGL = true; });
+    const p2 = await ctx2.newPage(), e2 = []; p2.on('pageerror', e => e2.push(e.message));
+    await p2.goto(BASE); await boardUp(p2); await freeBoard(p2);
+    const k2 = await addWin(p2, 'dice');
+    await chMust(chUp(p2, k2), 'a window with no WebGL');
+    ok(await chThrow(p2, k2), '(a roll)');
+    const no = await chIn(p2, k2, () => ({ r: window.__chance.renderer, tops: window.__chance.state().map(d => d.top).join(), text: ['tray', 'readout'].map(id => document.getElementById(id).innerText).concat(document.querySelector('footer').innerText).join(' ').replace(/\s+/g, ' ').trim() }));
+    const v = (await chSaved(p2, k2)).values.join();
+    ok(no.r === 'canvas' && no.tops === v && no.text === `Roll = ${v.split(',').reduce((a, b) => a + +b, 0)}` && !e2.length, `with no WebGL: canvas, the saved faces (${no.tops}), no message (${no.text}), and no page error (${e2.join(' | ')})`);
+    await ctx2.close();
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+
+  ['Chance: every size, light and dark, and the board’s corners', async (browser) => {
+    const { ctx, page, errors, k } = await chBoard(browser, { viewport: { width: 1920, height: 1080 }, motion: 'reduce' });
+    let dark = false;
+    const sizes = [[200, 160], [420, 380], [280, 480], [640, 360], null];
+    for (const [mode, rows] of [['dice', ['count:1', 'count:6']], ['coin', ['coins:1', 'coins:3']], ['d20', ['d20:1', 'd20:3']]]) {
+      await chMode(page, k, mode);
+      for (const n of rows) {
+        await chPick(page, k, n);
+        for (const at of sizes) {
+          dark = !dark;
+          await setTheme(page, dark ? 'dark' : 'light');
+          if (at) await chSize(page, k, ...at); else await chFill(page, k);
+          ok(await chThrow(page, k), '(a throw)');
+          await page.waitForTimeout(350);   // (Reduce motion: everything has shown)
+          const x = await chBoxes(page, k), bad = chProblems(x);
+          const many = /:[36]$/.test(n), want = at && at[0] === 420 ? (mode === 'coin' ? (many ? x.word >= 32 : x.word >= 48) : mode === 'd20' ? x.big >= 80 : true) : true;
+          ok(!bad.length && !x.cut.length && want, `${mode} ${n.split(':')[1]} at ${x.w} × ${x.h}, ${x.theme}: nothing cut off, outside the window, or overlapping${at && at[0] === 420 && mode !== 'dice' ? `, ${mode === 'coin' ? 'its word ' + x.word : 'its number ' + x.big} px` : ''} (${bad.concat(x.cut).join(', ')})`);
+        }
+      }
+    }
+    // Filling the board in full screen, with the clock: nothing under ▦, the clock, or (locked) the padlocks.
+    await setCornerClock(page, 'on');
+    for (const locked of [false, true]) {
+      if (locked) await lockBoard(page, 'widgets');
+      for (const mode of ['dice', 'coin', 'd20']) {
+        await chMode(page, k, mode); await chFill(page, k);
+        ok(await chThrow(page, k), '(a throw)');
+        await page.waitForTimeout(350);   // (Reduce motion: everything has shown)
+        const x = await chBoxes(page, k), bad = chProblems(x, { corners: true });
+        ok(!bad.length && x.corners && x.corners.height > 0 && (!locked || (x.corners.top && x.corners.top.height > 0)), `${mode} filling the board${locked ? ', locked' : ''}: nothing under the board's buttons, clock, or padlocks (${bad.join(', ')}; ${JSON.stringify(x.corners)})`);
+      }
+    }
+    // Locked, a Coin window at the board's top-left, 200 × 160 with three coins: nothing in the padlocks' corners.
+    await page.evaluate(k => { const b = window.__board21; b.setMaximized(k, false); b.setRect(k, { x: 0, y: 0, w: 200, h: 200 }); }, k); await page.waitForTimeout(500);
+    await chMode(page, k, 'coin'); await chPick(page, k, 'coins:3');
+    const x = await chBoxes(page, k), t = x.corners && x.corners.top;
+    const inTop = t ? x.boxes.filter(b => /^coin|^word|#hint/.test(b.name) && ((b.l < t.left && b.t < t.height) || (b.r > x.w - t.right && b.t < t.height))) : [];
+    ok(!!t && t.height > 0 && !inTop.length, `locked, 200 × 160 at the board's top-left with three coins: no coin, word, or Tap to flip in the padlocks' corners (${inTop.map(b => b.name).join(', ')}; ${JSON.stringify(t)})`);
+    await unlockBoard(page);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+
+  ['Chance: Español, Русский, and Українська', async (browser) => {
+    const { ctx, page, errors, k } = await chBoard(browser, { motion: 'reduce' });
+    const rows = [];
+    for (const lang of ['es', 'ru', 'uk']) {
+      const W0 = wordsOf('dice', lang), W = { t: (k, v) => W0.t(k, v).replace(/\s+/g, ' ') };   // (a no-break space reads as a space)
+      await chMust(setLanguage(page, k, lang), 'the window in ' + lang);
+      await chMode(page, k, 'coin'); await chPick(page, k, 'coins:2');
+      let x = await chLook(page, k);
+      const s0 = await chSaved(page, k) || { heads: 0, tails: 0 };
+      const before = x.hint === W.t('coin.tap') && x.roll === W.t('flip') && x.counts === `${W.t('heads')} ${s0.heads || 0} ${W.t('tails')} ${s0.tails || 0}`;
+      ok(await chThrow(page, k), '(a flip)');
+      await page.waitForTimeout(300);
+      x = await chLook(page, k);
+      const s = await chSaved(page, k), side = c => W.t(c);
+      const after = x.words.join() === s.coins.map(side).join() && x.said === s.coins.map(side).join(', ');
+      await chMode(page, k, 'd20'); await chPick(page, k, 'd20:1');   // (a number of D20s shows them fresh)
+      x = await chLook(page, k);
+      const d20 = x.readout === W.t('d20.tap') && x.roll === W.t('roll');
+      ok(await chThrow(page, k), '(a roll)');
+      const said = (await chLook(page, k)).said === W.t('say.rolled', { values: String((await chSaved(page, k)).d20[0]) });
+      const menu = await chMenu(page, k);
+      rows.push(`${lang} ${before}/${after}/${d20}/${said}/${menu.startsWith('[Use] | ☐ Dice | ☐ Coin | ✓ D20')}`);
+      await chMode(page, k, 'dice');
+    }
+    ok(rows.every(r => !r.includes('false')), `in Español, Русский, and Українська the window's words come from its table, and its menu stays English (${rows.join('; ')})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+
+  ['Chance: other copies and Board Sync (a throw, a mode, Start over, two at once, an old throw, offline, and an older release)', async (browser) => {
+    const errors = [];
+    // Two tabs: two flips within 0.3 s end on one result, the saved one. An old throw, or a throw with no flip in it,
+    // redraws with no throw.
+    {
+      const { ctx, page, k } = await chBoard(browser, { init: [CH_WATCH] });
+      await chMode(page, k, 'coin'); await chPick(page, k, 'coins:3');
+      const page2 = await ctx.newPage(); page2.on('pageerror', e => errors.push('tab 2: ' + e.message));
+      await page2.goto(BASE); await boardUp(page2); await chMust(chUp(page2, k), 'the window in a second tab');
+      await page2.waitForTimeout(500);
+      // A flip's save goes to the board before its toss is built: the tap's own task builds nothing. A flip in the other
+      // tab 150 ms later then ends on the saved flip too.
+      const [built] = await Promise.all([chIn(page, k, () => { document.getElementById('roll').click(); return document.getAnimations().length; }),
+        page2.waitForTimeout(150).then(() => chF(page2, k).locator('#roll').click())]);
+      await page.waitForTimeout(3600);   // (both flips, and the later one again in the other tab, land)
+      const a = await chLook(page, k), b = await chLook(page2, k), s = await chSaved(page, k), shows = s.coins.map(c => c === 'heads' ? 'Heads' : 'Tails').join();
+      ok(built === 0 && a.words.join() === shows && b.words.join() === shows && a.counts === b.counts && a.counts === `Heads ${s.heads} Tails ${s.tails}`,
+        `two tabs flip within 0.3 s: the tap's own task builds no toss (${built} animations), and both end on the saved flip, ${shows}, ${a.counts} (${a.words} / ${b.words} / ${b.counts})`);
+      const air = await chAir(page2, k);
+      await chPut(page, k, Object.assign({}, s, { coins: ['tails', 'tails', 'tails'], throwId: (Date.now() - 20000).toString(36) + '-abcd-coin' }));
+      await page.waitForTimeout(800);
+      ok((await chLook(page, k)).words.join() === 'Tails,Tails,Tails', '(an old throw saved)');
+      const air2 = await chAir(page2, k);
+      ok(air2 === air && (await chLook(page2, k)).words.join() === 'Tails,Tails,Tails', `content from another copy whose throw is 20 s old redraws with no throw (${air} → ${air2})`);
+      // A fresh throwId with no flip or roll in it, as when one sync brings a flip and then Start over: no throw.
+      await chPut(page, k, { values: [], coins: [], heads: 0, tails: 0, d20: [], throwId: Date.now().toString(36) + '-abce-coin' });
+      await page.waitForTimeout(1600);   // (a flip would have landed)
+      const air3 = await chAir(page, k), c = await chLook(page, k);
+      await chMode(page, k, 'd20'); await chIn(page, k, () => { document.getElementById('said').textContent = ''; });
+      await chPut(page, k, { values: [], coins: [], heads: 0, tails: 0, d20: [], throwId: Date.now().toString(36) + '-abcf-d20' });
+      await page.waitForTimeout(1600);   // (a roll would be showing)
+      const d = await chLook(page, k);
+      ok(air3 === await chAir(page, k) && c.hint === 'Tap to flip' && c.coins.join() === 'Coin,Coin,Coin' && c.words.join() === ',,' && d.readout === 'Tap to roll' && d.dice.join() === '20' && !d.said,
+        `a fresh throw with no flip in it shows Tap to flip, and with no roll Tap to roll, with no throw (${JSON.stringify(c)}; ${JSON.stringify(d)})`);
+      await ctx.close();
+    }
+    // Two devices on one folder.
+    const A = await syncDev(browser, 'the laptop', errors), B = await syncDev(browser, 'the smartboard', errors);
+    for (const d of [A, B]) { await d.c.addInitScript(CH_AUDIO); await d.c.addInitScript(CH_WATCH); }
+    await A.p.reload(); await boardUp(A.p); await B.p.reload(); await boardUp(B.p);
+    const k = await A.p.evaluate(() => window.__board21.openWidget('dice'));
+    await chMust(k && chUp(A.p, k), 'Chance on the laptop');
+    await chSize(A.p, k, 420, 380);
+    await linkFolder(A.p); await deliver(A.p, B.p); await linkFolder(B.p); await exchange(A, B);
+    const bk = await B.p.evaluate(() => { for (const [k, i] of window.__board21.state.insts) if (i.widgetId === 'dice' && i.open) return k; return null; });
+    await chMust(bk && chUp(B.p, bk), 'the window on the smartboard');
+    await B.p.waitForTimeout(600);
+    const was = await chTitle(B.p, bk), airB = await chAir(B.p, bk);
+    await chMode(A.p, k, 'coin'); await chPick(A.p, k, 'coins:2');
+    await exchange(A, B); await B.p.waitForTimeout(600);
+    ok(was === 'Dice' && await chTitle(B.p, bk) === 'Coin' && (await chLook(B.p, bk)).coins.length === 2 && await chAir(B.p, bk) === airB, `Coin picked on the laptop: the smartboard shows Coin, with no throw (${was} → ${await chTitle(B.p, bk)})`);
+    // A flip on the laptop shows on the smartboard: thrown there, the same sides and counts, in silence.
+    ok(await chThrow(A.p, k), '(a flip on the laptop)');
+    await exchange(A, B); await B.p.waitForTimeout(2500);   // (the flip lands on the smartboard too)
+    let a = await chLook(A.p, k), b = await chLook(B.p, bk);
+    ok(b.words.join() === a.words.join() && b.counts === a.counts && await chAir(B.p, bk) > airB && (await chHeard(B.p, bk)).n === 0,
+      `a flip on the laptop shows on the smartboard: thrown there, ${b.words} and ${b.counts}, with no sound (${(await chHeard(B.p, bk)).n})`);
+    // Start over on one device redraws the other at once, with no throw.
+    const air1 = await chAir(B.p, bk);
+    await chPick(A.p, k, 'startOver');
+    await exchange(A, B); await B.p.waitForTimeout(1200);   // (a flip would be in the air)
+    b = await chLook(B.p, bk);
+    ok(b.counts === 'Heads 0 Tails 0' && b.hint === 'Tap to flip' && await chAir(B.p, bk) === air1, `Start over on the laptop: the smartboard shows Heads 0 Tails 0 and Tap to flip, with no throw (${b.counts})`);
+    // Both flip at once while offline, then sync: both show the later device's flip, with no copy, and no sound for it.
+    // The laptop's flip is heads twice, and the smartboard's tails twice.
+    await A.p.context().setOffline(true); await B.p.context().setOffline(true);
+    const t0 = [await chIn(A.p, k, () => performance.now()), await chIn(B.p, bk, () => performance.now())];
+    const draws = (p, ik, list) => chIn(p, ik, list => { const real = crypto.getRandomValues.bind(crypto); crypto.getRandomValues = a => { if (!list.length) return real(a); for (let i = 0; i < a.length; i++) a[i] = list.length ? list.shift() : 0; return a; }; }, list);
+    await draws(A.p, k, [0, 0]); await draws(B.p, bk, [1, 1]);
+    ok(await chThrow(A.p, k), '(a flip on the laptop)');
+    await A.p.waitForTimeout(300);
+    ok(await chThrow(B.p, bk), '(a flip on the smartboard)');
+    const later = await chSaved(B.p, bk), heardA = (await chHeard(A.p, k, t0[0])).n, heardB = (await chHeard(B.p, bk, t0[1])).n;
+    await A.p.context().setOffline(false); await B.p.context().setOffline(false);
+    for (let i = 0; i < 3; i++) { await exchange(A, B); await A.p.waitForTimeout(1500); }   // (both devices settle)
+    a = await chLook(A.p, k); b = await chLook(B.p, bk);
+    const want = later.coins.map(c => c === 'heads' ? 'Heads' : 'Tails').join();
+    // (the laptop's Board history keeps its own flip, Heads 2, Tails 0, in the version before the smartboard's)
+    const hist = await A.p.evaluate(async k => { const H = window.__board21.history; await H.reload(); return H.metas.filter(m => m.reason === 'merge').map(m => (m.wins && m.wins[k] && m.wins[k][5]) || ''); }, k);
+    ok(want === 'Tails,Tails' && a.words.join() === want && b.words.join() === want && a.counts === `Heads ${later.heads} Tails ${later.tails}` && b.counts === a.counts && !(await copiesOf(A.p)).length && !(await copiesOf(B.p)).length
+      && (await chHeard(A.p, k, t0[0])).n === heardA && (await chHeard(B.p, bk, t0[1])).n === heardB && hist.includes('Heads 2, Tails 0'),
+    `two devices flip at once offline, then sync: both show the later flip, ${want} and ${a.counts}, with no copy window, neither plays the other's sound, and the laptop's Board history keeps its own flip (${a.words} / ${b.words}; ${b.counts}; versions ${JSON.stringify(hist)})`);
+    await A.c.close(); await B.c.close();
+    // An older release on one device: a Coin window shows there as Dice. A roll there leaves this device in Coin with
+    // counts 0, no throw, and no sound. A Number of dice change there turns this window into Dice at once.
+    const OLD = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'dice-2026.12.12-4.html'));
+    const N = await syncDev(browser, 'the new laptop', errors), O = await syncDev(browser, 'the old board', errors);
+    await N.c.addInitScript(CH_AUDIO); await N.c.addInitScript(CH_WATCH);
+    await O.c.route(/\/widgets\/dice\/index\.html(\?.*)?$/, route => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: OLD }));
+    await N.p.reload(); await boardUp(N.p); await O.p.reload(); await boardUp(O.p);
+    const nk = await N.p.evaluate(() => window.__board21.openWidget('dice'));
+    await chMust(nk && chUp(N.p, nk), 'Chance on the new laptop');
+    await chSize(N.p, nk, 420, 380);
+    await chMode(N.p, nk, 'coin');
+    ok(await chThrow(N.p, nk), '(a flip)');
+    await linkFolder(N.p); await deliver(N.p, O.p); await linkFolder(O.p); await exchange(N, O);
+    const ok2 = await O.p.evaluate(() => { for (const [k, i] of window.__board21.state.insts) if (i.widgetId === 'dice' && i.open) return k; return null; });
+    await chMust(ok2 && chUp(O.p, ok2), 'the window on the old board');
+    await O.p.waitForTimeout(600);
+    const old = await chIn(O.p, ok2, () => ({ dice: document.querySelectorAll('.die').length, roll: document.getElementById('roll').textContent }));
+    ok(old.dice === 2 && old.roll === 'Roll', `the older release shows the Coin window as Dice (${JSON.stringify(old)})`);
+    const air3 = await chAir(N.p, nk), tN = await chIn(N.p, nk, () => performance.now());
+    await chF(O.p, ok2).locator('#roll').click(); await O.p.waitForTimeout(1800);   // (the old dice land)
+    await exchange(N, O); await N.p.waitForTimeout(1200);   // (a throw would show)
+    let n = await chLook(N.p, nk);
+    ok(await chTitle(N.p, nk) === 'Coin' && n.counts === 'Heads 0 Tails 0' && await chAir(N.p, nk) === air3 && (await chHeard(N.p, nk, tN)).n === 0, `a roll on the older release leaves this window in Coin, at Heads 0 Tails 0, with no throw and no sound (${n.counts})`);
+    await O.p.click(`.win[data-ikey="${ok2}"] .win-label`); await O.p.click('#menu [data-id="count:3"]'); await O.p.waitForTimeout(400);
+    await exchange(N, O); await N.p.waitForTimeout(1000);   // (the change arrives)
+    n = await chLook(N.p, nk);
+    ok(await chTitle(N.p, nk) === 'Dice' && n.dice.length === 3 && await chAir(N.p, nk) === air3, `3 dice picked on the older release turn this window into Dice at once, with no throw (${n.dice})`);
+    await N.c.close(); await O.c.close();
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+
+  ['Chance: a template, an export, and no outside requests', async (browser) => {
+    const { ctx, page, errors, k } = await chBoard(browser, { init: [CH_AUDIO] });
+    const asked = new Set(); page.on('request', r => { const u = new URL(r.url()); if (!/^(data|blob):/.test(r.url())) asked.add(u.origin); });
+    // Every mode, a throw in each, with Sound on.
+    for (const mode of ['dice', 'd20', 'coin']) { await chMode(page, k, mode); ok(await chThrow(page, k), `(a throw in ${mode})`); }
+    ok(await chThrow(page, k), '(another flip)');
+    const s = await chSaved(page, k);
+    const outside = [...asked].filter(o => o !== new URL(BASE).origin);
+    ok(!outside.length, `every request goes to 21Board's own address (${outside.join(', ')})`);
+    // A template keeps the mode and drops the flips.
+    const tpl = await page.evaluate(() => window.__board21.buildExport('template')), ti = tpl.instances.find(i => i.widgetId === 'dice');
+    await page.evaluate(f => window.__board21.applyImport(f, 'add'), tpl);
+    await chMust(chUp(page, 'dice:2'), 'the template’s window');
+    await page.waitForTimeout(500);
+    const t = await chLook(page, 'dice:2');
+    ok(!!ti && ti.data === null && await chTitle(page, 'dice:2') === 'Coin' && t.counts === 'Heads 0 Tails 0' && t.hint === 'Tap to flip', `a template of a Coin window opens as Coin with no flips (${t.counts}; ${t.hint})`);
+    await page.evaluate(() => window.__board21.closeWin('dice:2', { quiet: true }));
+    // A full export and back keeps the mode, the counts, the last flip, and the D20s.
+    const full = await page.evaluate(() => window.__board21.buildExport('full'));
+    await page.evaluate(f => window.__board21.applyImport(f, 'replace'), full);
+    await chMust(chUp(page, k), 'the window after the import');
+    await page.waitForTimeout(600);
+    const x = await chLook(page, k), back = await chSaved(page, k);
+    ok(await chTitle(page, k) === 'Coin' && back.heads === s.heads && back.tails === s.tails && back.coins.join() === s.coins.join() && back.d20.join() === s.d20.join() && x.counts === `Heads ${s.heads} Tails ${s.tails}`,
+      `a full export and back keeps Coin, ${x.counts}, the last flip, and the D20s (${JSON.stringify(back)})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  ['Reduce motion: the board and the widgets calm down with the device’s own setting off (Chance dims and changes with no turn, Name Picker draws at once, Zones Check-In’s +1 fades in place, a title bar asking for attention holds the accent and its name reads under the pointer, the Widget Picker’s pill scrolls at once, a Timer that starts calm fits as one that doesn’t), and the start-up error card shows at once while the device asks', async (browser) => {
     const errors = [];
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'no-preference' });
+    await ctx.addInitScript(`if (/\\/widgets\\/dice\\//.test(location.pathname)) (${CH_AUDIO})();`);
     const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await boardUp(page); await freeBoard(page);
     const fr = ik => page.frameLocator(`.win[data-ikey="${ik}"] iframe`);
@@ -334,15 +1129,42 @@ module.exports = T => {
     const fit1 = await timerFit(tk1);
     await openSettings(page, ['advanced']); await page.click('#settings [data-act="motion"]');
     await page.waitForFunction(() => window.__board21.state.settings.motion === 'less'); await page.keyboard.press('Escape');
-    // Dice: a gentle wobble while the dice are blank, never the tumble, and no bounce as they land.
+    // Chance: Dice and D20s dim, change, and come back, with no turn and no hop. Everything shows 150 ms after the tap.
     const dk = await addWin(page, 'dice');
-    const dice = await fr(dk).locator('html').evaluate(async () => {
+    const calmRoll = () => fr(dk).locator('html').evaluate(async () => {
+      const layer = document.getElementById('layer'), before = window.__chance.state().map(d => d.top), seen = new Set();
+      let dim = 1, hop = 0;
       document.getElementById('roll').click();
-      const s = getComputedStyle(document.querySelector('.die')), rolling = { name: s.animationName, secs: parseFloat(s.animationDuration) };
-      await new Promise(r => setTimeout(r, 1400));
-      return { rolling, landed: getComputedStyle(document.querySelector('.die')).animationName, shown: !!document.querySelector('.die circle') };
+      for (const end = performance.now() + 700; performance.now() < end;) {
+        await new Promise(r => requestAnimationFrame(r));
+        dim = Math.min(dim, +getComputedStyle(layer).opacity);
+        window.__chance.state().forEach((d, i) => { hop = Math.max(hop, d.h); seen.add(i + ':' + d.top); });
+      }
+      const after = window.__chance.state().map(d => d.top), plan = window.__chance.plan();
+      return { dim, hop, plan, only: [...seen].every(x => { const [i, t] = x.split(':').map(Number); return t === before[i] || t === after[i]; }), said: document.getElementById('said').textContent };
     });
-    ok(dice.rolling.name === 'wobble' && dice.rolling.secs >= 0.3 && dice.landed === 'none' && dice.shown, `Dice: a gentle wobble with no roll, then the dice land with no bounce (${JSON.stringify(dice)})`);
+    const calmDice = [await calmRoll()];
+    await page.click(`.win[data-ikey="${dk}"] .win-label`); await page.click('#menu [data-act="widget"][data-id="mode:d20"]'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    calmDice.push(await calmRoll());
+    ok(calmDice.every(c => c.only && c.hop === 0 && c.dim <= 0.2 && c.plan.lands.every(t => t === 150) && c.plan.said === 150 && !!c.said),
+      `Chance: Dice and D20s show only the old face or the new one, never hop, and dim to 0.2 or less, with everything at 150 ms (${JSON.stringify(calmDice)})`);
+    // The coin: its box dims and it shows its new side, with no turn. The word fades in with no pop. One tap plays.
+    for (const id of ['mode:coin', 'coins:3']) { await page.click(`.win[data-ikey="${dk}"] .win-label`); await page.click(`#menu [data-act="widget"][data-id="${id}"]`); await page.waitForTimeout(300); }
+    const [coin] = await Promise.all([fr(dk).locator('html').evaluate(async () => {
+      const coins = [...document.querySelectorAll('.coin')], boxes = coins.map(c => c.closest('.arena') || c.parentElement), bad = new Set(), t0 = performance.now();
+      let dim = 1;
+      for (const end = performance.now() + 900; performance.now() < end;) {
+        await new Promise(r => requestAnimationFrame(r));
+        for (const c of window.__chance.coins()) { if (![0, 180].includes(((Math.round(c.angle) % 360) + 360) % 360)) bad.add('turned ' + c.angle); if (c.x !== 0 || c.y !== 0) bad.add('moved'); }
+        coins.forEach(c => { if (getComputedStyle(c).opacity !== '1') bad.add('the coin faded'); });
+        document.querySelectorAll('.label span').forEach(s => { if (getComputedStyle(s).transform !== 'none') bad.add('the word popped'); });
+        dim = Math.min(dim, ...boxes.map(b => +getComputedStyle(b).opacity));
+      }
+      const a = (window.__audio || { oscs: [] }).oscs.filter(o => o.at >= t0);
+      return { bad: [...bad], dim, taps: a.length ? Math.max(...a.map(o => o.at)) - Math.min(...a.map(o => o.at)) : -1, said: document.getElementById('said').textContent, words: [...document.querySelectorAll('.label span')].map(s => s.textContent).join() };
+    }), page.waitForTimeout(60).then(() => fr(dk).locator('#roll').click())]);
+    ok(!coin.bad.length && coin.dim <= 0.2 && coin.taps >= 0 && coin.taps < 30 && !!coin.said && coin.words.split(',').length === 3,
+      `Chance's coins: each shows only heads or tails, never moves, its box dims to ${coin.dim.toFixed(2)} while the coin itself never fades, the word fades in with no pop, and one tap plays (${JSON.stringify(coin)})`);
     // Name Picker: no show, the winner at once.
     const nk = await addWin(page, 'name-picker');
     await fr(nk).locator('#list').fill('Ava\nLeo\nMia\nNoah\nZoe'); await fr(nk).locator('#done').click(); await page.waitForTimeout(300);
@@ -2943,7 +3765,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     const subs = () => B(() => Object.fromEntries(Array.from(document.querySelectorAll('.win')).map(w => [w.dataset.ikey, w.querySelector('.sub').textContent])));
     await ctx.setOffline(true); await page.waitForTimeout(800);
     let s = await subs();
-    ok(s['21sketch:1'] === 'Offline' && s['21doccam:1'] === 'Offline' && s['dice:1'] === '', 'offline, each district app’s title bar says Offline (not other widgets’): ' + JSON.stringify(s));
+    ok(s['21sketch:1'] === 'Offline' && s['21doccam:1'] === 'Offline' && s['dice:1'] !== 'Offline', 'offline, each district app’s title bar says Offline (not other widgets’): ' + JSON.stringify(s));
     const told = page.locator('.toast', { hasText: 'work only if they’re saved on this device' });
     const toldText = await told.count() === 1 ? await told.locator('span').innerText() : '';
     ok(Object.values(APPS).every(([name]) => toldText.includes(name)) && / and /.test(toldText) && /^You’re offline\. .+ work only if they’re saved on this device\.$/.test(toldText), 'and one toast says you’re offline, and they work only if they’re saved on this device: ' + toldText);
@@ -2951,7 +3773,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     await page.screenshot({ path: OUT + '91-district-apps-offline.png' });
     await ctx.setOffline(false); await page.waitForTimeout(800);
     s = await subs();
-    ok(Object.values(s).every(v => v === ''), 'back online, the hint goes');
+    ok(s['21sketch:1'] === '' && s['21doccam:1'] === '' && s['dice:1'] !== 'Offline', 'back online, the hint goes: ' + JSON.stringify(s));
 
     // ---- Not part of 21Board's offline copy or its release stamp. (Their addresses are on ccsd21.org. CCSD21's school
     // years, widgets/ccsd21.js, are in both, as they should be.)
@@ -3236,7 +4058,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
         return i < 0 || j < 0 ? [] : Array.from(guide.slice(j, k).matchAll(/<li><span class="grade">([^<]*)<\/span><span>([^<]*)<\/span><\/li>/g)).map(m => [m[1], m[2]]); };
       const want = {
         'w-calculator': [['K–2', 'Choral count. Type 10 + 10, then press = again and again. Grade 2 can try 5 + 5.'], ['3–6', 'Order of operations. Type 2 + 3 × 4, then Next step. Each step lights its rule.'], ['4–5', 'Remainders. Pick With remainders in the Calculator ⌄ menu, then type 17 ÷ 5.'], ['6–7', 'Percent. Turn on Advanced keys in the Calculator ⌄ menu, then type 15 % 80. It shows 15% of 80 = 12.']],
-        'w-dice': [['K–2', 'Turn off Show total. Students add, then turn it on to check.'], ['2–3', 'Roll 3 dice. Who can make the biggest three-digit number?'], ['4–5', 'Roll 6 dice. Who can make the biggest six-digit number?'], ['6–7', 'Predict the most common total. Then roll 2 dice 30 times and tally.']]
+        'w-dice': [['K–2', 'Turn off Show total. Students add, then turn it on to check.'], ['2–3', 'Roll 3 dice. Who can make the biggest three-digit number?'], ['4', 'Roll a D20. Is the number prime, composite, or neither?'], ['4–5', 'Roll 6 dice. Who can make the biggest six-digit number?'], ['6–7', 'Predict the most common total. Then roll 2 dice 30 times and tally.'], ['7', 'Flip 2 coins 30 times. How often do you get one of each?']]
       };
       for (const [id, list] of Object.entries(want)) { const got = ideas(id); ok(same(got, list), `the guide’s ${id.slice(2)} ideas: ${got.map(g => g[0] + ' ' + g[1]).join(' / ')}`); }
       const clock = ideas('w-clock'), hour = clock.find(c => c[1] === 'Teaching with Hour hand only. Read the hour first, then add the minute hand.');

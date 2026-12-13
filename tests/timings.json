@@ -208,7 +208,6 @@
   "Name Picker: two windows of one pin (the second shows a pick only after the first reveals it, one show and one sound, another tab saves nothing, and Reduce motion)": 12,
   "Player: Google link files (.gdoc, .gsheet, .gslides, .gdraw, and .gform from Drive for desktop: with an id, with a link only, with // lines, empty, too big, slow, and a kind it can’t show; dropped and pasted on the window and the board; Select file… takes them off ChromeOS only; the owner’s email goes nowhere)": 12,
   "Player: video files (Select file… with a picture and a video; a video waits on its first frame with Play, takes its shape, plays from where it is, and only its name, size, and shape are saved; its file handle kept on this device and asked for again after a reload; moved; another device; Incognito; no file handles; dropped; small windows; Start over, Loop video, and Remove video)": 12,
-  "Reduce motion: the board and the widgets calm down with the device’s own setting off (Dice wobbles with no roll, Name Picker draws at once, Zones Check-In’s +1 fades in place, a title bar asking for attention holds the accent and its name reads under the pointer, the Widget Picker’s pill scrolls at once, a Timer that starts calm fits as one that doesn’t), and the start-up error card shows at once while the device asks": 12,
   "Task Timer filling the board: clear of the corner buttons and padlocks, and moved by its face": 12,
   "Welcome: Open an old board (a file that isn’t a board, a one-page file, a backup of every page dropped, no questions and no Undo, only the language chosen wins)": 12,
   "Zones Check-In: a Blank template, Board history, offline": 12,
@@ -267,5 +266,19 @@
   "Waits: the Node check of the tests’ long waits (tests/waits.js)": 1,
   "Calendar: the Node test of its date engine, .ics reader, links, and CCSD21 data (tests/calendar-engine.js)": 0,
   "Docs: the Node check of the docs that follow the code (tests/docs.js)": 0,
-  "Third-party files: every one listed, with its hash (tools/vendor.js --check)": 0
+  "Third-party files: every one listed, with its hash (tools/vendor.js --check)": 0,
+  "Lock: Chance (Widgets still work flips, rolls, and takes a tap on the coin, with Start over greyed. Lock everything doesn’t flip)": 8,
+  "Chance: an old Dice window, a new window, the menu in each mode, Reset…, and Pin…": 24,
+  "Chance: the coin (the penny, Tap to flip, a flip, the counts, Start over, and Number of coins)": 17,
+  "Chance: in the air (the coin tosses straight up and down, the dice and D20s stay inside the window)": 33,
+  "Chance: the D20 and the dice in 3D, and fair draws": 60,
+  "Chance: WebGL and the canvas (one context, released in Coin mode and while hidden, and canvas when WebGL is off or lost)": 16,
+  "Chance: every size, light and dark, and the board’s corners": 76,
+  "Chance: Español, Русский, and Українська": 12,
+  "Chance: other copies and Board Sync (a throw, a mode, Start over, two at once, an old throw, offline, and an older release)": 35,
+  "Chance: a template, an export, and no outside requests": 12,
+  "Reduce motion: the board and the widgets calm down with the device’s own setting off (Chance dims and changes with no turn, Name Picker draws at once, Zones Check-In’s +1 fades in place, a title bar asking for attention holds the accent and its name reads under the pointer, the Widget Picker’s pill scrolls at once, a Timer that starts calm fits as one that doesn’t), and the start-up error card shows at once while the device asks": 15,
+  "Board history: a Chance window goes back to a flip with no throw and no sound, and another tab shows no throw for Go back or its Undo": 13,
+  "Chance: the coin’s sound (higher and lighter, only when this window’s throw lands, and Sound in the menu)": 17,
+  "Chance: during a throw (a second tap, a mode change, a new size, Reduce motion, a hidden tab)": 18
 }
