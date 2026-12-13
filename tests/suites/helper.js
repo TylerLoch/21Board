@@ -13,7 +13,7 @@ module.exports = T => {
 
   // One server for every stand-in site; the Host header picks the site. board.test serves 21Board at /app/ (the base
   // path) with the fixtures at /app/__helper/, and a sibling app at /sib/.
-  let server = null, PORT = 0, stuck = 0;
+  let server = null, PORT = 0, stuck = 0, held = [];
   const start = () => server ? Promise.resolve() : new Promise(res => {
     server = http.createServer((req, rs) => {
       const host = (req.headers.host || '').replace(/:\d+$/, ''), u = new URL(req.url, 'http://x'), p = decodeURIComponent(u.pathname);
@@ -22,6 +22,7 @@ module.exports = T => {
       if (host === 'board.test' || host === 'board.test.evil.test') {
         if (p.startsWith('/app/__helper/')) return fixture(p.slice('/app/__helper/'.length));
         if (p === '/sib/' || p === '/sib/board.html') return fixture('board.html');
+        if (p === '/sib/held') { held.push(() => fixture('board.html')); return; }   // (answered when a check lets it go)
         if (host === 'board.test' && p.startsWith('/app/')) {
           let f = p.slice('/app'.length);
           if (f.endsWith('/')) f += 'index.html';
@@ -344,6 +345,38 @@ module.exports = T => {
         await go(`${S()}/towww`);
         for (let i = 0; i < 30 && stuck < 4; i++) await sleep(100);
         ok(!await shown(p, 'www.site.test') && stuck === 4, `F15: and after a redirect to www: ${stuck - 2} loads`);
+        // F15: a frame beside a refused one keeps the page the teacher went to.
+        const add = (src, ms = 0) => p.frames().find(f => f.url().includes('/__helper/widget.html'))
+          .evaluate(([src, ms]) => { setTimeout(() => { const f = document.createElement('iframe'); f.src = src; document.body.appendChild(f); }, ms); }, [src, ms]);
+        const siteFrame = path => p.frames().find(f => f.url().startsWith(S() + path));
+        await go(`${S()}/plain`);
+        await shown(p, 'site.test', 'PLAIN');
+        await siteFrame('/plain').evaluate(() => { location.href = '/target?k=on'; });
+        await shown(p, 'site.test', 'TARGET-on');
+        let n = stuck;
+        await add(`${S()}/towww`);
+        for (let i = 0; i < 30 && stuck < n + 1; i++) await sleep(100);
+        await sleep(1000);   // (the worker's turn to load the refused one again)
+        ok(!!siteFrame('/target?k=on'), 'F15: a frame beside a refused one keeps the page the teacher went to');
+        // F15: a page the teacher goes to inside a site, refused with the help in, loads once more. The window stays on it.
+        await go(`${S()}/plain`);
+        await shown(p, 'site.test', 'PLAIN');
+        n = stuck;
+        await siteFrame('/plain').evaluate(() => { location.href = '/stuck'; });
+        for (let i = 0; i < 30 && stuck < n + 2; i++) await sleep(100);
+        ok(stuck === n + 2 && !await shown(p, 'site.test', 'PLAIN', 5), `F15: a page the teacher goes to loads once more, and the window never goes back to its start: ${stuck - n} loads`);
+        // F14 and F15: a board tab on its way to the sibling page stays without the help there, even when a worker that
+        // woke since hears a refusal in the board it leaves. The sibling page's answer is held, so the board stays meanwhile.
+        await go(`${S()}/plain`);
+        await add(`${S()}/deny`, 3000);   // (3 s: after the worker stops)
+        await p.evaluate(u => { setTimeout(() => { location.href = u; }, 50); }, `${B()}/sib/held?w=${encodeURIComponent(widget(`${S()}/deny`))}`);
+        for (let i = 0; i < 50 && !held.length; i++) await sleep(100);
+        await stopWorker();
+        for (let i = 0; i < 60 && !p.frames().some(f => f.url().startsWith(`${S()}/deny`) || f.url().startsWith('chrome-error:')); i++) await sleep(100);
+        await sleep(1500);   // (the woken worker's turn, as a fresh tab's takes)
+        while (held.length) held.shift()();
+        await p.waitForURL(/\/sib\/held/, { timeout: 5000 }).catch(() => {});
+        ok(!await shown(p), 'F14: a board tab that left while the worker slept refuses on the sibling page');
         // F9: the real board: a listed site in a frame added inside a built-in widget's page. (The board's own page
         // allows frames from its site only, so the site goes inside a widget, as the Mini Browser's will.)
         await p.goto(`${B()}/app/`);

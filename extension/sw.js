@@ -40,6 +40,7 @@ const store = B21Store.make({ sync: chrome.storage.sync, local: chrome.storage.l
 // this worker between events.
 let TABS = null, FRAMES = { on: false, rules: 0 };
 const AGAIN = new Map();   // tab → the frames loaded again in it (refused before its rules were in)
+const HEARD = new Set();   // tabs whose own navigation this worker heard, kept in storage.session too
 async function tabs() {
   if (!TABS) { try { TABS = new Set(((await chrome.storage.session.get('tabs')).tabs || []).filter(Number.isInteger)); } catch (e) { TABS = new Set(); } }
   return TABS;
@@ -125,8 +126,9 @@ const fromBoard = s => s.id === chrome.runtime.id && s.frameId === 0 && s.origin
 let policyRead = null;
 const started = (async () => {
   let s = {};
-  try { s = await chrome.storage.session.get(['tabs', 'policy']); } catch (e) { /* none */ }
+  try { s = await chrome.storage.session.get(['tabs', 'policy', 'heard']); } catch (e) { /* none */ }
   if (!TABS) TABS = new Set((s.tabs || []).filter(Number.isInteger));
+  for (const t of (s.heard || []).filter(Number.isInteger)) HEARD.add(t);
   const kept = s.policy || null;
   if (kept) POLICY = B21Store.policyOf(kept, kept, true);
   policyRead = readPolicy().then(p => { if (kept && JSON.stringify(p) !== JSON.stringify(kept)) policyChanged(); return p; });
@@ -171,11 +173,11 @@ async function policyChanged() {
 // be refused before the tab's rules are in. Then it loads once more, after them. navs: the tabs' navigations in order,
 // so a refusal is handled after the navigation that made its tab 21Board's.
 let navs = Promise.resolve();
-const HEARD = new Set();   // tabs whose own navigation this worker heard
+const keepHeard = () => started.then(() => chrome.storage.session.set({ heard: Array.from(HEARD) })).catch(() => {});
 if (!NARROW) {
   chrome.webNavigation.onBeforeNavigate.addListener(d => {
     if (d.frameId !== 0) return;
-    HEARD.add(d.tabId);
+    if (!HEARD.has(d.tabId)) { HEARD.add(d.tabId); keepHeard(); }
     navs = navs.then(() => started).then(() => setTab(d.tabId, ON_BOARD(d.url))).catch(() => {});
   });
   chrome.webNavigation.onErrorOccurred.addListener(d => {
@@ -188,11 +190,15 @@ async function again(d, before) {
   await started;
   await before;
   // At a browser's start, the board tab can load before this worker hears it, and IT's list can still be on its way.
+  // A tab whose navigation it never heard is checked by its top frame, in turn with the navigations. A tab on its way
+  // off the board still shows the board there, so a heard tab is never taken back, even by a worker that woke since.
   if (!(await tabs()).has(d.tabId)) {
-    if (HEARD.has(d.tabId)) return;   // (it left the board, or never was)
-    const top = await chrome.webNavigation.getFrame({ tabId: d.tabId, frameId: 0 }).catch(() => null);
-    if (!top || !ON_BOARD(top.url)) return;
-    await (navs = navs.then(() => setTab(d.tabId, true)).catch(() => {}));
+    await (navs = navs.then(async () => {
+      if (HEARD.has(d.tabId)) return;   // (it left the board, or never was)
+      const top = await chrome.webNavigation.getFrame({ tabId: d.tabId, frameId: 0 }).catch(() => null);
+      if (top && ON_BOARD(top.url)) await setTab(d.tabId, true);
+    }).catch(() => {}));
+    if (!(await tabs()).has(d.tabId)) return;
   }
   const listed = () => B21Frames.siteOf({ url: d.url, sites: POLICY.frameSites, host: B21.host });
   let site = listed();
@@ -201,8 +207,10 @@ async function again(d, before) {
   if (!site || done.has(d.frameId)) return;   // (once: a site refused with the rules in stays refused)
   AGAIN.set(d.tabId, done.add(d.frameId));
   await applyFrames();   // (the tab's rules, with IT's list as it is now)
+  const now = await chrome.webNavigation.getFrame({ tabId: d.tabId, frameId: d.frameId }).catch(() => null);
+  if (!now || !now.errorOccurred || now.url !== d.url) return;   // (it went on since: left as it is)
   const target = d.parentDocumentId ? { tabId: d.tabId, documentIds: [d.parentDocumentId] } : { tabId: d.tabId, frameIds: [d.parentFrameId] };
-  await chrome.scripting.executeScript({ target, func: loadAgain, args: [d.url, site] }).catch(() => {});
+  await chrome.scripting.executeScript({ target, func: loadAgain, args: [d.url] }).catch(() => {});
 }
 // A board tab can load before this worker hears anything: Chrome restoring it as it starts, or the Helper arriving or
 // updating with it open. What it refused loads once more too.
@@ -213,16 +221,14 @@ async function reloadRefused() {
     for (const f of all) if (f.frameId > 0 && f.errorOccurred) await again(Object.assign({ tabId }, f), navs).catch(() => {});
   }
 }
-// In the page above a refused frame: load it again. Found by its address, or after a redirect, by the listed site, so
-// pbskids.org that went on to www.pbskids.org is found too.
-function loadAgain(url, site) {
-  const all = Array.from(document.querySelectorAll('iframe, frame')).filter(f => f.contentWindow);
-  const on = s => { try { const h = new URL(s).hostname; return h === site || h.endsWith('.' + site); } catch (e) { return false; } };
-  let hit = all.filter(f => f.src === url);
-  if (!hit.length) hit = all.filter(f => on(f.src));
-  for (const f of hit) f.contentWindow.location.replace(f.src);
+// In the page above a refused frame: load it again, at the address it was refused at, so pbskids.org that went on to
+// www.pbskids.org loads www.pbskids.org. The refused frame is the page's only frame, or one at that address. A page
+// can't tell its other frames apart, so they are never touched.
+function loadAgain(url) {
+  if (window.length === 1) { window[0].location.replace(url); return; }
+  for (const f of document.querySelectorAll('iframe, frame')) if (f.src === url && f.contentWindow) f.contentWindow.location.replace(url);
 }
-chrome.tabs.onRemoved.addListener(async id => { HEARD.delete(id); await started; await setTab(id, false); });
+chrome.tabs.onRemoved.addListener(async id => { if (HEARD.delete(id)) keepHeard(); await started; await setTab(id, false); });
 
 // A board open before the Helper came (at sign-in) or before an update: cs.js goes into it, and says ready.
 async function inject() {
