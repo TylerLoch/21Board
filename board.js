@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.12-4';
-  const BOARD_BUILD = 'c27e73b8';
+  const BOARD_BUILD = 'eee6cc89';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -8324,6 +8324,7 @@
         this.files.clear(); this.listed = new Set(); this.peers = {}; this.badPhotos.clear(); this.waiting.clear(); this.histWait.clear(); this.histPics.clear(); this.histFailAt = 0; this.notedAt = 0;
         this.trouble = this.failed = this.newer = null; this.checkedAt = 0; this.unsent = false;
         if (this.started) this.refresh(); else FolderNote.update();
+        Live.autoBeat();   // (Live sync's second's check starts with a folder: 13f)
       } else if (name === 'state') {
         const v = value && typeof value === 'object' ? value : {};
         this.st = { device: v.device && UID_RE.test(v.device.id || '') ? v.device : null, tidy: v.tidy && typeof v.tidy === 'object' ? v.tidy : {}, shown: v.shown && typeof v.shown === 'object' ? v.shown : {} };
@@ -14150,7 +14151,7 @@
       this.hi = h; this.ext = h.ext.slice(0, 20);
       const st = this.rec(), now = Date.now();
       if (!st.startAt || !st.readyAt) this.save({ startAt: st.startAt || now, readyAt: st.readyAt || now });
-      if (first) { this.welcomeAt = Math.max(this.welcomeAt, now); this.redraw(); }
+      if (first) { this.welcomeAt = Math.max(this.welcomeAt, now); this.redraw(); setInterval(() => { if (document.visibilityState === 'visible') this.look(); }, 1000 * 5); }   // (a look each 5 s once the Helper is here)
       this.soon(0);
     },
     start() {
@@ -14159,7 +14160,6 @@
       window.addEventListener('message', e => this.hear(e));
       this.welcomeAt = Date.now();
       this.hello();   // (a Helper already here doesn't say ready again)
-      setInterval(() => { if (document.visibilityState === 'visible' && this.ext) this.look(); }, 1000 * 5);
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && this.ext) this.soon(0); });
     },
     soon(ms) { clearTimeout(this.timer); this.timer = setTimeout(() => this.look(), ms); },
@@ -15548,7 +15548,7 @@
     byes: new Map(),     // dev -> its record's version when it said bye: never knocked until that changes
     pending: null,       // a loss event while live or healing: {kind, at}, acted on if the link then drops
     lossAt: 0, pausedTo: 0, netRetryAt: 0, reopenAt: 0, netFail: false, tryAt: 0, healUntil: 0, askedAt: 0,
-    lookAt: 0, looking: null, lookPosted: 0, lookAsked: 0, lastTick: 0, wokeAt: 0, hiddenAt: 0, leftDir: null, viewOnly: null,
+    lookAt: 0, looking: null, lookPosted: 0, lookAsked: 0, lastTick: 0, autoT: 0, wokeAt: 0, hiddenAt: 0, leftDir: null, viewOnly: null,
     wRun: null, wNext: null, wLast: -1e9, wTimes: [], wCapT: 0, wFailAt: -1e9, wFailT: 0, wLeaving: false, wroteDial: true, wroteAt: 0, copies: [],
     trips: [],           // the last 20 Drive trips measured (seen − at, ms): their median goes to the console
 
@@ -15626,6 +15626,14 @@
       if (this.wroteAt && now - this.wroteAt >= this.waits.refresh && !this.wRun) this.writeLive();   // (a device open all day stays fresh)
       if (mono >= this.lookAt && !this.looking) this.look().catch(e => console.warn('21Board: Live sync couldn’t look at the folder', e));
       else this.decide();
+    },
+    // The second's check runs while Board Sync has a folder here, or auto still runs. With no folder there's nothing to look
+    // at, so it rests until one is linked (Link.applyRecord calls this).
+    autoBeat() {
+      if (!this.started) return;
+      const on = !!Link.dir || this.autoRun;
+      if (on && !this.autoT) this.autoT = setInterval(() => { this.autoCheck(); this.autoBeat(); }, 1000);
+      else if (!on && this.autoT) { clearInterval(this.autoT); this.autoT = 0; this.lastTick = 0; }   // (resting isn't sleeping: no wake after)
     },
     event(kind) {
       if (!this.started) return;
@@ -16318,8 +16326,9 @@
       // (Safari and the iPad: Board Sync's start doesn't run there, so the hide send is here too)
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && this.open() && !Link.supported) { Link.urgent = true; Link.round('send'); } });
       window.addEventListener('pagehide', () => { if (this.conn) this.send({ op: 'bye', why: 'away' }); this.closeWrite(); });   // (the other device sees the drop at once; the live file says closed)
-      // Through the folder: the switch, the folder, and the lock looked at each second; the network back, and the page shown.
-      setInterval(() => this.autoCheck(), 1000);
+      // Through the folder: the switch, the folder, and the lock looked at each second (autoBeat); the network back, and the
+      // page shown.
+      this.autoBeat();
       window.addEventListener('online', () => this.event('online'));
       document.addEventListener('visibilitychange', () => this.event(document.visibilityState === 'hidden' ? 'hidden' : 'visible'));
     },
