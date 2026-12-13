@@ -374,20 +374,21 @@ module.exports = T => {
     ok(sizes.every(s => s.good), `each face sits in ▦’s column at the padlock’s side, 5 px × --ui from the top, its size and tap target as the spec’s table says (${sizes.map(s => `${s.at}: ${s.g}${s.good ? '' : ' WRONG'}`).join('; ')})`);
 
     // ---- Down, each face rests with its bottom on ▦'s bottom line. Under a 30 px status bar the faces sit 30 px lower,
-    // and down they rest above a 20 px bottom inset.
+    // and down they rest above a 20 px bottom inset, also when the bar comes while it's down, with no new screen size.
     await p.setViewportSize({ width: 1600, height: 900 }); await p.evaluate(() => window.__board21.setBoardScale(0.8)); await p.waitForTimeout(300);
     const bottoms = () => p.evaluate(() => ['left', 'right'].map(s => { const f = document.querySelector(`.shade-tab.${s} .face`), w = document.querySelector(`.picker-btn.${s}`); return f ? { b: f.getBoundingClientRect().bottom, wb: w.getBoundingClientRect().bottom, ih: innerHeight } : null; }));
     await setShade(p, 'down');
     const d0 = await bottoms();
-    await setShade(p, 'up');
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 30, left: 0, right: 0, bottom: 20 } }); await p.waitForTimeout(300);
+    const d2 = await bottoms();
+    await setShade(p, 'up');
     const gs = await geo();
     await setShade(p, 'down');
     const d1 = await bottoms();
     await setShade(p, 'up');
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: {} }); await p.waitForTimeout(200);
-    ok(d0.every(d => d && near(d.b, d.wb)) && ['left', 'right'].every(s => gs[s] && near(gs[s].top, 30 + 5 * gs.ui)) && d1.every(d => d && near(d.b, d.wb) && d.b <= d.ih - 20),
-      `down, each face rests on ▦’s bottom line; under a 30 px status bar the faces sit 30 px lower, and down they rest above a 20 px bottom inset (${JSON.stringify([d0, gs.left && gs.left.top, d1])})`);
+    ok(d0.every(d => d && near(d.b, d.wb)) && ['left', 'right'].every(s => gs[s] && near(gs[s].top, 30 + 5 * gs.ui)) && [d1, d2].every(ds => ds.every(d => d && near(d.b, d.wb) && d.b <= d.ih - 20)),
+      `down, each face rests on ▦’s bottom line; under a 30 px status bar the faces sit 30 px lower, and down they rest above a 20 px bottom inset, also when the bar comes while it’s down (${JSON.stringify([d0, gs.left && gs.left.top, d1, d2])})`);
 
     // ---- What covers what: a window in a top corner goes under the pull tab; the Widget Picker, a window menu, and a
     // dialog open over it.
@@ -621,9 +622,10 @@ module.exports = T => {
     const own = () => s.evaluate(() => JSON.stringify((window.__audio || []).map(r => r.notes.length)));
     const own0 = await own();
     // Its own sound: none during a pull, a tap, or a slide.
-    h = await hand(s, sc, 'left', [[0, .026], [300, .5]], { end: 'hold' }); await lift(h); await rests(s);
-    await tapTab(s, sc, 'left'); await rests(s);
-    await setShade(s, 'down');
+    h = await hand(s, sc, 'left', [[0, .026], [300, .5]], { end: 'hold' }); await lift(h);
+    const byHand = [await rests(s)];
+    await tapTab(s, sc, 'left'); byHand.push(await rests(s));
+    byHand.push(await setShade(s, 'down'));
     const own1 = await own();
     await s.evaluate(([ik]) => window.__board21.state.wins.get(ik).post('data', { data: { duration: 300000, remaining: 300000, endsAt: Date.now() + 1500 }, reason: 'remote' }), [tk]);
     const ringing = () => tf.evaluate(() => { const r = typeof ring !== 'undefined' ? ring : typeof phase === 'function' && phase() === 'up' ? alarm : null; return !!(r && audio && audio.state === 'running' && audio.currentTime < r.end); }).catch(() => false);
@@ -633,7 +635,7 @@ module.exports = T => {
     const stopped = await eventually(async () => !(await ringing()), 2000);
     const ticks = await cf.evaluate(() => window.__ticks), src1 = await vSrc(), st = ((await state(s)) || {}).resting;
     ok(rang && notes > 0 && stopped && st === 'down', `under the shade a Timer rings at its end (${notes} notes), and a press on the shade stops it (${rang}, ${stopped}, ${st})`);
-    ok(ticks >= 3 && src1 && src1 === src0 && yt.embeds() === embeds0 && own1 === own0 && (await own()) === own0, `a Clock ticks under it (${ticks} ticks), a stubbed video plays on (${src1 === src0}, ${yt.embeds() - embeds0} loads since), and the board makes no sound of its own (${own0} → ${await own()})`);
+    ok(byHand.join() === 'down,up,down' && st === 'down' && ticks >= 3 && src1 && src1 === src0 && yt.embeds() === embeds0 && own1 === own0 && (await own()) === own0, `a Clock ticks under it (${ticks} ticks), a stubbed video plays on (${src1 === src0}, ${yt.embeds() - embeds0} loads since), and the board makes no sound of its own through a pull, a tap, and a slide down (${byHand.join(', ')}; ${own0} → ${await own()})`);
     await c2.close();
     ok(!away.length, `nothing reaches another site (${away.slice(0, 5).join(', ') || 'none'})`);
     noErrors(errors);
@@ -680,7 +682,8 @@ module.exports = T => {
     await lockBoard(p, 'widgets'); await p.waitForTimeout(400);
     const lockTop = ((await info()) || {}).corners, lockWant = await p.evaluate(ik => { const l = document.querySelector('.lock-pad.left').getBoundingClientRect(), r = document.querySelector('.lock-pad.right').getBoundingClientRect(), f = document.querySelector(`.win[data-ikey="${ik}"] iframe`).getBoundingClientRect(), s = window.__board21.zoom.s; return { left: Math.ceil((l.right - f.left) / s), right: Math.ceil((f.right - r.left) / s), height: Math.ceil((Math.max(l.bottom, r.bottom) - f.top) / s) }; }, nk);
     await unlockBoard(p); await p.waitForTimeout(300);
-    ok(offTop && !offTop.top.height && !offTop.top.left && lockTop && JSON.stringify(lockTop.top) === JSON.stringify(lockWant), `Screen shade off, corners.top is all 0 (${offTop && JSON.stringify(offTop.top)}); locked, it’s the padlocks (${lockTop && JSON.stringify(lockTop.top)})`);
+    const onTop = reach[reach.length - 1].top;
+    ok(onTop && onTop.height > 0 && offTop && !offTop.top.height && !offTop.top.left && lockTop && JSON.stringify(lockTop.top) === JSON.stringify(lockWant), `Screen shade on, corners.top reaches past the title bar (${JSON.stringify(onTop)}); off, it’s all 0 (${offTop && JSON.stringify(offTop.top)}); locked, it’s the padlocks (${lockTop && JSON.stringify(lockTop.top)})`);
 
     // ---- The tap target over a full window: a tap 1 px below corners.top.height in its top left corner reaches the
     // widget. Two taps in the middle of the title bar still restore the window.
@@ -719,6 +722,19 @@ module.exports = T => {
       await p.evaluate(ik => window.__board21.closeWin(ik), ik); await p.waitForTimeout(200);
     }
     ok(clear.every(c => c.good), `filling the board at 1366 × 768, Size 80%, the Calculator’s keys, the Name Picker’s Done, the Player’s video, the First/Then Board’s cards, and the Task Timer editor’s Done keep clear of the pull tabs’ targets (${clear.map(c => c.said).join('; ')}; ${stub.embeds()} video loads)`);
+
+    // ---- A full window, then a page with none: a new page, and the window deleted. The target is 44 px tall again.
+    const tgt = () => p.evaluate(() => { const t = document.querySelector('.shade-tab.left'); return { h: t ? +t.getBoundingClientRect().height.toFixed(1) : 0, full: document.body.classList.contains('full-window') }; });
+    const fk = await addWin(p, 'clock');   // (a widget not opened yet: Notes would reopen the closed one)
+    await p.evaluate(ik => window.__board21.setMaximized(ik, true), fk); await p.waitForTimeout(500);
+    const pg1 = await p.evaluate(() => window.__board21.state.boardId), tg = [await tgt()];
+    await p.evaluate(() => window.__board21.pages.add());
+    await p.waitForFunction(b => window.__board21.state.boardId !== b && !window.__board21.pages.busy, pg1, { timeout: 5000 }).catch(() => {});
+    tg.push(await tgt());
+    await p.evaluate(b => window.__board21.pages.go(b), pg1); tg.push(await tgt());
+    await p.evaluate(ik => window.__board21.deleteInstance(ik), fk); tg.push(await tgt());
+    const t44 = t => !t.full && Math.abs(t.h - 44) < 0.6;
+    ok(tg[0].full && tg[0].h < 43 && t44(tg[1]) && tg[2].full && t44(tg[3]), `a full window, then a new page, and that window deleted: the pull tab’s target is 44 tall again each time (${tg.map(t => `${t.h}${t.full ? ' full' : ''}`).join(' → ')})`);
     noErrors(errors);
     await ctx.close();
   }],
@@ -792,6 +808,18 @@ module.exports = T => {
       if (less) await choose(p, 'motion', null, ['advanced']);
     }
     ok(ways2.every(w => w.good), `a lock from another browser tab while it’s down, being pulled, or sliding down sends it up: a slide, or with Reduce motion a jump; the padlocks show; the finger’s later moves and lift change nothing (${ways2.map(w => `${w.how}: ${w.said}${w.good ? '' : ' WRONG'}`).join('; ')})`);
+    // The same lock during a pull held above the top, with nothing covered. Unlocked again, nothing of the moving shade
+    // stays: no cover, and the pull tab at its resting place.
+    await setShade(p, 'up');
+    const hTop = await hand(p, cdp, 'left', [[0, .026], [200, .2], [400, -.05]], { end: 'hold' });
+    const pulledTop = await state(p);
+    await lockBoard(p2, 'widgets');
+    await p.waitForFunction(() => !!document.querySelector('.lock-pad:not([hidden])'), null, { timeout: 3000 }).catch(() => {});
+    await lift(hTop);
+    await unlockBoard(p2);
+    await p.waitForFunction(() => !!document.querySelector('.shade-tab.left:not([hidden])'), null, { timeout: 3000 }).catch(() => {});
+    const top0 = await p.evaluate(() => { const t = document.querySelector('.shade-tab.left'); return { cover: document.body.classList.contains('shade-on') || !document.getElementById('shade').hidden, z: t ? getComputedStyle(t).zIndex : null }; });
+    ok(!!pulledTop && pulledTop.pulling === 'left' && !top0.cover && top0.z === '997', `a lock during a pull held above the top: unlocked, no cover stays and the pull tab rests at z-index 997 (${JSON.stringify(pulledTop)}, ${JSON.stringify(top0)})`);
 
     // ---- A reload with the key still saved on a locked board starts up, with the padlocks, and the key goes.
     await lockBoard(p2, 'widgets');

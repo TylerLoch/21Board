@@ -3680,7 +3680,7 @@ self.BOARD21_WORDS = {
       uk: 'Сильно' },
     'shade.release.back': { note: 'The same row. With this one, a hand that stops before letting go puts the shade back where it was. A choice, not a Back button.', max: 10,
       en: 'Back',
-      es: 'Regresa',
+      es: 'Regreso',
       ru: 'Возврат',
       uk: 'Повернення' },
     'shade.release.gentleHint': { note: 'Grey line under Screen shade in Settings › Advanced while Gentle is chosen. A pull is the teacher’s hand moving the shade.',
@@ -5611,4 +5611,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.', 'history.line.tot.']
 };
-self.BOARD21_WORDS_BUILD = '4e417b60';
+self.BOARD21_WORDS_BUILD = '9b77ca85';

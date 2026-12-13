@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.13-1';
-  const BOARD_BUILD = '4e417b60';
+  const BOARD_BUILD = '9b77ca85';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -1408,6 +1408,7 @@
     applySettings(); applyBoard();
     // Another page is shown now (opts.pick): board history is that page's.
     if (S.boardId !== was) { BoardHistory.switched(); await BoardHistory.reload(); HistorySheet.refresh(); updateHint(); Picker.renderControls(); }
+    fullWindow();   // (a page with no window lays none out)
     Timers.soon();
   }
   // Every page has a unique id (board.uid): Board Sync matches pages by it on every device.
@@ -1512,6 +1513,7 @@
   }
 
   function afterBulkApply() {
+    fullWindow();   // (windows gone: Delete, a pin closed, a merge)
     Timers.soon();
     updateFocus();
     Pages.follow();   // another tab went to another page
@@ -6346,6 +6348,13 @@
       window.addEventListener('pointerup', e => { this.ended(e); this.up(e); }, true);
       window.addEventListener('pointercancel', e => { this.ended(e); if (this.pull && e.pointerId === this.pull.id) this.cut(); }, true);
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && this.pull) this.cut(); });
+      // An iPad's status bar that comes or goes with no new screen size moves where the pull tabs rest. A box sized by
+      // the safe area tells (insets).
+      const inset = document.createElement('div');
+      inset.setAttribute('aria-hidden', 'true');
+      inset.style.cssText = 'position:fixed;top:0;left:0;width:env(safe-area-inset-top,0px);height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
+      document.body.append(inset);
+      if (window.ResizeObserver) new ResizeObserver(() => this.insets()).observe(inset);
       // The Widget Picker, Settings, and Board history coming and going (and growing to their full size): a pull tab they
       // cover hides (cover).
       if (window.MutationObserver) {
@@ -6482,9 +6491,15 @@
       if (!this.ready) return;
       const g = this.geo;
       if (g && g.vw === window.innerWidth && g.vh === window.innerHeight && g.ui === (this.bare ? 1 : Zoom.ui || 1) && g.sc === boardScale()) { this.look(); return; }
-      if (this.pull && !this.pull.played && g) this.cut();
+      if (this.pull && g) this.cut();
       if (this.sliding) this.settle();
       this.measure(); this.draw(); this.look();
+    },
+    // The safe area changed with no new screen size: the pull tabs move to their new places (a slide ends where it was
+    // heading first, so it's measured at rest).
+    insets() {
+      if (this.sliding) this.settle();
+      this.measure(); this.draw();
     },
 
     // ---- A pull. A press on a pull tab (the main button for a mouse) starts one. It moves past the tap slop, then the
@@ -6506,7 +6521,7 @@
     },
     moved(e) {
       const d = this.pull;
-      if (!d || d.played || e.pointerId !== d.id) return;
+      if (!d || e.pointerId !== d.id) return;
       const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
       for (const c of list.length ? list : [e]) this.track(c.clientX, c.clientY, c.timeStamp);
     },
@@ -6525,7 +6540,7 @@
     },
     up(e) {
       const d = this.pull;
-      if (!d || d.played || e.pointerId !== d.id) return;
+      if (!d || e.pointerId !== d.id) return;
       this.end(e.clientX, e.clientY, e.timeStamp);
     },
     // Let go: the release's place counts too. A tap drops it or raises it. Otherwise the last move decides (MOVING), or
@@ -6616,7 +6631,7 @@
     locked() {
       if (!this.ready) return;
       if (this.pull) { this.draw(); this.stopPull(this.pull); }
-      if (this.to === 0 && (this.at === 0 || this.sliding)) return;   // (up, or a slide up that keeps going)
+      if (this.to === 0 && (this.at === 0 || this.sliding)) { if (!this.sliding) this.sync(); return; }   // (up, or a slide up that keeps going)
       if (!Store.loaded) { this.at = this.to = 0; this.covering = false; this.keep(false); this.label(); this.draw(); this.settle(); return; }
       this.go(0, { kind: 'lock' });
     },
@@ -6644,23 +6659,6 @@
       this.used = side;
       closePopups();
       this.go(drop ? 1 : 0, { kind: 'key' });
-    },
-
-    // ---- For tests: a hand on that pull tab through the same code a pointer uses, at the times given, never the wall
-    // clock. path: [[ms, covered]]: it starts on the face's middle, and each later key moves it by the change in covered.
-    play(side, path, opts = {}) {
-      if (!this.ready || this.pull || !this.tabs[side] || this.tabs[side].hidden || !Array.isArray(path) || !path.length) return null;
-      const H = window.innerHeight, g = this.measure(), y0 = g ? Math.min(Math.max(this.at * H, g.up), g.down) : 0, c0 = path[0][1], t0 = performance.now(), at = c => y0 + (c - c0) * H;
-      this.begin(side, 0, y0, t0, opts.pointerType || 'touch', 'play');
-      this.pull.played = true;
-      for (let i = 1; i < path.length; i++) {
-        const [a, ca] = path[i - 1], [b, cb] = path[i];
-        for (let ms = a + 16; ms < b; ms += 16) this.track(0, at(ca + (cb - ca) * (ms - a) / (b - a)), t0 + ms);
-        this.track(0, at(cb), t0 + b);
-      }
-      const [lt, lc] = path[path.length - 1];
-      if (opts.cancel) this.cut(); else this.end(0, at(lc), t0 + lt);
-      return this.res;
     }
   };
 
@@ -16184,8 +16182,8 @@
     catalog: () => Array.from(catalog.values()), link: Link, history: BoardHistory, historySheet: HistorySheet, historyPlan, pages: Pages, updateBoard,
     merge: Merge, mergeUI: MergeUI, applyMerged, placeCopy, zTop, raced: Raced, writer: Writer, accentNow, lock: Lock,
     // The screen shade (section 12b): state() { at, resting, pulling, sliding }, last() (the last release, tap, key, click,
-    // or lock), and play(side, path, opts), a hand at the times given.
-    shade: { state: () => Shade.state(), last: () => Shade.res && Object.assign({}, Shade.res), play: (side, path, opts) => Shade.play(side, path, opts) },
+    // or lock).
+    shade: { state: () => Shade.state(), last: () => Shade.res && Object.assign({}, Shade.res) },
     lockNotice: LockNotice, lockNoticeMs: LOCK_NOTICE_MS, lockNoticeWaitMs: LOCK_NOTICE_WAIT_MS, welcome: Welcome, updateWaits: UPDATE_WAITS,
     // A window in the pseudo language (tests, Developer mode or the dev window only): never saved, kept while the window
     // is open. And the language a window shows.
