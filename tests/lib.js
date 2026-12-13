@@ -1922,19 +1922,26 @@ function helperBuild(origin, base, opts = {}) {
 }
 // A Chrome profile of its own with the Helper in ext (or none). opts.late: CDP may load and remove extensions
 // (Extensions.loadUnpacked, Extensions.uninstall). Returns { ctx, outside (requests that left the tests' sites), sw(),
-// cdp(), close() }. close() deletes the profile's folder too.
+// cdp(), restart(more), close() }. restart() closes Chrome and opens it again on the same profile, as a browser restart
+// does, with more flags if given, and gives a new ctx. close() deletes the profile's folder too.
 async function helperProfile(ext, opts = {}) {
   const os = require('os');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'b21prof-'));
   const args = HELPER_NET.concat(ext ? [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`] : [], opts.late ? ['--enable-unsafe-extension-debugging'] : [], opts.args || []);
-  const ctx = await chromium.launchPersistentContext(dir, Object.assign({ channel: 'chromium', headless: true, args, viewport: opts.viewport || { width: 1100, height: 760 } },
-    opts.late ? { ignoreDefaultArgs: ['--disable-extensions'] } : {}));
   const outside = [];
-  ctx.on('request', r => { const u = r.url(); if (/^(chrome|chrome-extension|data|about|blob|devtools|mailto):/.test(u)) return; const h = new URL(u).hostname; if (!/\.test$/.test(h) && !/(^|\.)ccsd21\.org$/.test(h) && h !== 'accounts.google.com') outside.push(u); });
+  const launch = async (more = []) => {
+    const c = await chromium.launchPersistentContext(dir, Object.assign({ channel: 'chromium', headless: true, args: args.concat(more), viewport: opts.viewport || { width: 1100, height: 760 } },
+      opts.late ? { ignoreDefaultArgs: ['--disable-extensions'] } : {}));
+    c.on('request', r => { const u = r.url(); if (/^(chrome|chrome-extension|data|about|blob|devtools|mailto):/.test(u)) return; const h = new URL(u).hostname; if (!/\.test$/.test(h) && !/(^|\.)ccsd21\.org$/.test(h) && h !== 'accounts.google.com') outside.push(u); });
+    return c;
+  };
   let cdpS = null;
-  const sw = async (ms = 10000) => ctx.serviceWorkers().find(w => w.url().startsWith('chrome-extension://')) || ctx.waitForEvent('serviceworker', { timeout: ms });
-  const cdp = async () => cdpS || (cdpS = await ctx.browser().newBrowserCDPSession());
-  return { ctx, dir, outside, sw, cdp, close: async () => { await ctx.close().catch(() => {}); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* left */ } } };
+  const P = { ctx: await launch(), dir, outside };
+  P.sw = async (ms = 10000) => P.ctx.serviceWorkers().find(w => w.url().startsWith('chrome-extension://')) || P.ctx.waitForEvent('serviceworker', { timeout: ms });
+  P.cdp = async () => cdpS || (cdpS = await P.ctx.browser().newBrowserCDPSession());
+  P.restart = async more => { await P.ctx.close(); cdpS = null; P.ctx = await launch(more); return P.ctx; };
+  P.close = async () => { await P.ctx.close().catch(() => {}); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* left */ } };
+  return P;
 }
 // Whether full Chromium is here to run the Helper: '' if so, or why not.
 async function helperMissing() {

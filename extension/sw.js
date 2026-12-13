@@ -171,34 +171,58 @@ async function policyChanged() {
 // be refused before the tab's rules are in. Then it loads once more, after them. navs: the tabs' navigations in order,
 // so a refusal is handled after the navigation that made its tab 21Board's.
 let navs = Promise.resolve();
+const HEARD = new Set();   // tabs whose own navigation this worker heard
 if (!NARROW) {
   chrome.webNavigation.onBeforeNavigate.addListener(d => {
     if (d.frameId !== 0) return;
+    HEARD.add(d.tabId);
     navs = navs.then(() => started).then(() => setTab(d.tabId, ON_BOARD(d.url))).catch(() => {});
   });
-  chrome.webNavigation.onErrorOccurred.addListener(async d => {
-    if (!(d.frameId > 0) || d.error !== 'net::ERR_BLOCKED_BY_RESPONSE') return;
-    const before = navs;
-    await started;
-    await before;
-    await framesQueue.catch(() => {});
-    if (!(await tabs()).has(d.tabId) || !B21Frames.helps({ url: d.url, sites: POLICY.frameSites, host: B21.host })) return;
-    const done = AGAIN.get(d.tabId) || new Set();
-    if (done.has(d.frameId)) return;   // (once: a site refused with the rules in stays refused)
-    AGAIN.set(d.tabId, done.add(d.frameId));
-    const target = d.parentDocumentId ? { tabId: d.tabId, documentIds: [d.parentDocumentId] } : { tabId: d.tabId, frameIds: [d.parentFrameId] };
-    await chrome.scripting.executeScript({ target, func: loadAgain, args: [d.url] }).catch(() => {});
+  chrome.webNavigation.onErrorOccurred.addListener(d => {
+    if (d.frameId > 0 && d.error === 'net::ERR_BLOCKED_BY_RESPONSE') again(d, navs).catch(() => {});
   });
 }
-// In the page above a refused frame: load it again. Found by its address, or after a redirect, by its site's host.
-function loadAgain(url) {
+// A frame refused in a tab (d: from webNavigation). A listed site in one of 21Board's tabs loads once more, after the
+// navigations before it and the tab's rules.
+async function again(d, before) {
+  await started;
+  await before;
+  // At a browser's start, the board tab can load before this worker hears it, and IT's list can still be on its way.
+  if (!(await tabs()).has(d.tabId)) {
+    if (HEARD.has(d.tabId)) return;   // (it left the board, or never was)
+    const top = await chrome.webNavigation.getFrame({ tabId: d.tabId, frameId: 0 }).catch(() => null);
+    if (!top || !ON_BOARD(top.url)) return;
+    await (navs = navs.then(() => setTab(d.tabId, true)).catch(() => {}));
+  }
+  const listed = () => B21Frames.siteOf({ url: d.url, sites: POLICY.frameSites, host: B21.host });
+  let site = listed();
+  if (!site) { await policyRead; site = listed(); }
+  const done = AGAIN.get(d.tabId) || new Set();
+  if (!site || done.has(d.frameId)) return;   // (once: a site refused with the rules in stays refused)
+  AGAIN.set(d.tabId, done.add(d.frameId));
+  await applyFrames();   // (the tab's rules, with IT's list as it is now)
+  const target = d.parentDocumentId ? { tabId: d.tabId, documentIds: [d.parentDocumentId] } : { tabId: d.tabId, frameIds: [d.parentFrameId] };
+  await chrome.scripting.executeScript({ target, func: loadAgain, args: [d.url, site] }).catch(() => {});
+}
+// A board tab can load before this worker hears anything: Chrome restoring it as it starts, or the Helper arriving or
+// updating with it open. What it refused loads once more too.
+async function reloadRefused() {
+  if (NARROW) return;
+  for (const tabId of Array.from(await tabs())) {
+    const all = await chrome.webNavigation.getAllFrames({ tabId }).catch(() => null) || [];
+    for (const f of all) if (f.frameId > 0 && f.errorOccurred) await again(Object.assign({ tabId }, f), navs).catch(() => {});
+  }
+}
+// In the page above a refused frame: load it again. Found by its address, or after a redirect, by the listed site, so
+// pbskids.org that went on to www.pbskids.org is found too.
+function loadAgain(url, site) {
   const all = Array.from(document.querySelectorAll('iframe, frame')).filter(f => f.contentWindow);
-  const host = s => { try { return new URL(s).host; } catch (e) { return ''; } };
+  const on = s => { try { const h = new URL(s).hostname; return h === site || h.endsWith('.' + site); } catch (e) { return false; } };
   let hit = all.filter(f => f.src === url);
-  if (!hit.length) hit = all.filter(f => host(f.src) === host(url));
+  if (!hit.length) hit = all.filter(f => on(f.src));
   for (const f of hit) f.contentWindow.location.replace(f.src);
 }
-chrome.tabs.onRemoved.addListener(async id => { await started; await setTab(id, false); });
+chrome.tabs.onRemoved.addListener(async id => { HEARD.delete(id); await started; await setTab(id, false); });
 
 // A board open before the Helper came (at sign-in) or before an update: cs.js goes into it, and says ready.
 async function inject() {
@@ -212,6 +236,7 @@ chrome.runtime.onInstalled.addListener(async d => {
   await rebuildTabs();
   await store.clearOnce();
   await applyFrames();
+  await reloadRefused();
   if (d.reason === 'install' || d.reason === 'update') await inject();
 });
 chrome.runtime.onStartup.addListener(async () => {
@@ -220,5 +245,6 @@ chrome.runtime.onStartup.addListener(async () => {
   await rebuildTabs();
   await store.clearOnce();
   await applyFrames();
+  await reloadRefused();
 });
 started.then(() => policyRead).then(() => store.clearOnce()).then(() => store.sweep()).catch(() => {});

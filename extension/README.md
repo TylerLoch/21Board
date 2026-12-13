@@ -63,8 +63,8 @@ same key, same ID.
 - **Only the Helper's background page reads the board.** Its scripts in websites can't.
 - **School sites** act only in 21Board's own tabs. A listed site loses its frame and script protections there. A
   policy with `frame-ancestors` goes whole. The help reaches every frame in a 21Board tab that loads a listed site,
-  test widgets and frames other sites make too. Sign-in pages, Drive, Docs, Clever, ClassLink, and `ccsd21.org` are
-  never helped.
+  test widgets and frames other sites make too. A listed site refused before the help reached its tab loads once more.
+  Sign-in pages, Drive, Docs, Clever, ClassLink, and `ccsd21.org` are never helped.
 - **Chrome Sync** is a Core Service of Workspace for Education. Workspace data regions list Drive, not Chrome Sync.
   In the Admin console, under **Devices › Chrome › Settings › Users & browsers**, turn on **Chrome Sync**, and leave
   **Extensions** out of the sync types turned off (`SyncTypesListDisabled`). Leave shared accounts out of the group.

@@ -30,7 +30,7 @@ module.exports = T => {
           return send(fs.readFileSync(file), {}, TYPES[path.extname(file)] || 'application/octet-stream');
         }
       }
-      if (['site.test', 'site2.test', 'sketchapp.ccsd21.org', 'accounts.google.com'].includes(host)) {
+      if (['site.test', 'www.site.test', 'site2.test', 'sketchapp.ccsd21.org', 'accounts.google.com'].includes(host)) {
         if (p === '/deny') return send(page('SHOWN', 'deny'), { 'x-frame-options': 'DENY' });
         if (p === '/same') return send(page('SHOWN', 'same'), { 'x-frame-options': 'SAMEORIGIN' });
         if (p === '/fa') return send(page('SHOWN', 'fa'), { 'content-security-policy': "frame-ancestors 'none'" });
@@ -40,6 +40,7 @@ module.exports = T => {
         if (p === '/okcsp') return send(page('KEPT', '<script>document.title = "RAN"</script>'), { 'content-security-policy': `frame-ancestors http://board.test:${PORT}; script-src 'none'` });
         // A CSP that names the board and still refuses every frame: kept whole, so it stays refused. Counts its loads.
         if (p === '/stuck') { stuck++; return send(page('SHOWN', 'stuck'), { 'content-security-policy': `frame-ancestors 'none'; img-src http://board.test:${PORT}` }); }
+        if (p === '/towww') { rs.writeHead(302, { location: `http://www.site.test:${PORT}/stuck` }); rs.end(); return; }
         if (p === '/links') return fixture('links.html');
         if (p === '/base') return fixture('base.html');
         if (p === '/nest') return send(page('NEST', '<iframe name="_new" src="/links" style="width:700px;height:400px"></iframe>'));
@@ -59,9 +60,10 @@ module.exports = T => {
   const widget = inner => '/app/__helper/widget.html?inner=' + encodeURIComponent(inner);
   const build = (o = {}) => helperBuild(B(), '/app/', o);
   const policy = (P, pol) => P.sw().then(w => w.evaluate(p => chrome.storage.local.set({ 'test:policy': p }), pol));
-  // The site frame: whether it shows (its title), or was refused (Chrome's error page). host: the site's.
-  async function shown(p, host = 'site.test', title = 'SHOWN') {
-    for (let i = 0; i < 30; i++) {
+  // The site frame: whether it shows (its title), or was refused (Chrome's error page). host: the site's. tries: 100 ms
+  // each.
+  async function shown(p, host = 'site.test', title = 'SHOWN', tries = 30) {
+    for (let i = 0; i < tries; i++) {
       for (const f of p.frames()) {
         if (f.url().startsWith('chrome-error:')) return false;
         if (f.url().startsWith(`http://${host}:`)) { let t = ''; try { t = await f.evaluate(() => document.title); } catch (e) { /* loading */ } if (t === title) return true; }
@@ -338,6 +340,10 @@ module.exports = T => {
         await go(`${S()}/stuck`);
         for (let i = 0; i < 30 && stuck < 2; i++) await sleep(100);
         ok(!await shown(p) && stuck === 2, `F15: a listed site refused with the rules in loads once more, then stays refused: ${stuck} loads`);
+        // F15: one that went on to www first is found too.
+        await go(`${S()}/towww`);
+        for (let i = 0; i < 30 && stuck < 4; i++) await sleep(100);
+        ok(!await shown(p, 'www.site.test') && stuck === 4, `F15: and after a redirect to www: ${stuck - 2} loads`);
         // F9: the real board: a listed site in a frame added inside a built-in widget's page. (The board's own page
         // allows frames from its site only, so the site goes inside a widget, as the Mini Browser's will.)
         await p.goto(`${B()}/app/`);
@@ -364,6 +370,17 @@ module.exports = T => {
         await sleep(600);
         ok(/1 site\. On in 21Board’s tabs\./.test(await st.evaluate(() => document.body.innerText)), 'F12: status shows the site count and the rules on');
         await st.close();
+        // F15: a board tab opened as Chrome starts. The tab can load before the worker hears of it, and before IT's list
+        // is read, which here takes MANAGED_MS (1.5 s), since no policy comes. So up to 6 s.
+        await P.restart();
+        p = P.ctx.pages()[0] || await P.ctx.newPage();
+        await p.goto(`${B()}/app/__helper/inline.html?inner=${encodeURIComponent(`${S()}/deny`)}`);
+        ok(await shown(p, 'site.test', 'SHOWN', 60), 'F15: a board tab opened as Chrome starts shows the site');
+        // F15: and one Chrome restores as it starts, which can load before the worker hears anything.
+        await P.restart(['--restore-last-session']);
+        p = null;
+        for (let i = 0; i < 50 && !p; i++) { p = P.ctx.pages().find(x => x.url().includes('/inline.html')); if (!p) await sleep(100); }
+        ok(!!p && await shown(p, 'site.test', 'SHOWN', 60), 'F15: a board tab Chrome restores as it starts shows the site');
         ok(P.outside.length === 0, 'nothing left the tests\' sites: ' + JSON.stringify(P.outside.slice(0, 5)));
       } finally { await P.close(); }
     }],

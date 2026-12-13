@@ -60,16 +60,16 @@ test('N4: no rules where Chrome lacks tabIds, responseHeaders, or excludedRespon
   assert.equal(R.rules({ sites: ['pbskids.org'], host: 'b.org', tabs: [1], keys: null }).length, 2);
 });
 
-test('helps: a listed site and its subdomains, never the never list or the board', () => {
-  const h = (url, sites = ['pbskids.org', 'google.com']) => R.helps({ url, sites, host: 'board.example.org' });
-  assert.equal(h('https://pbskids.org/games'), true);
-  assert.equal(h('https://www.pbskids.org/'), true);
-  assert.equal(h('https://notpbskids.org/'), false);
-  assert.equal(h('https://accounts.google.com/'), false);
-  assert.equal(h('https://board.example.org/', ['board.example.org']), false);
-  assert.equal(h('chrome-error://chromewebdata/'), false);
-  assert.equal(h('not a url'), false);
-  assert.equal(h('https://pbskids.org/', []), false);
+test('siteOf: the listed site that covers a frame, never the never list or the board', () => {
+  const h = (url, sites = ['pbskids.org', 'google.com']) => R.siteOf({ url, sites, host: 'board.example.org' });
+  assert.equal(h('https://pbskids.org/games'), 'pbskids.org');
+  assert.equal(h('https://www.pbskids.org/'), 'pbskids.org');
+  assert.equal(h('https://notpbskids.org/'), '');
+  assert.equal(h('https://accounts.google.com/'), '');
+  assert.equal(h('https://board.example.org/', ['board.example.org']), '');
+  assert.equal(h('chrome-error://chromewebdata/'), '');
+  assert.equal(h('not a url'), '');
+  assert.equal(h('https://pbskids.org/', []), '');
 });
 
 test('state: what status and hello report', () => {
