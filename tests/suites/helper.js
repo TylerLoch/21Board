@@ -416,6 +416,24 @@ module.exports = T => {
         ok(!!p && await shown(p, 'site.test', 'SHOWN', 60), 'F15: a board tab Chrome restores as it starts shows the site');
         ok(P.outside.length === 0, 'nothing left the tests\' sites: ' + JSON.stringify(P.outside.slice(0, 5)));
       } finally { await P.close(); }
+      // F15: IT moves from the narrow Helper to the whole one with a board open. A listed site the narrow one refused loads
+      // once more, after the whole one reads IT's list (MANAGED_MS, 1.5 s, here). So up to 6 s. A sibling page it never
+      // heard of stays without the help.
+      const L = await helperProfile(null, { late: true });
+      try {
+        const dir = build({ version: '0.1.0', parts: 'chrome' }), cdp = await L.cdp();
+        await cdp.send('Extensions.loadUnpacked', { path: dir });
+        await policy(L, { frameSites: ['site.test'] });
+        const p = await L.ctx.newPage(), sib = await L.ctx.newPage();
+        await p.goto(top('?w=' + encodeURIComponent(widget(`${S()}/deny`))));
+        await sib.goto(`${B()}/sib/?w=${encodeURIComponent(`${S()}/deny`)}`);
+        ok(!await shown(p), 'F15: with the narrow Helper, a listed site refuses');
+        fs.cpSync(build(), dir, { recursive: true });
+        await cdp.send('Extensions.loadUnpacked', { path: dir });
+        ok(await shown(p, 'site.test', 'SHOWN', 60), 'F15: updated to the whole Helper with the board open, the site shows');
+        await sib.evaluate(src => { document.getElementById('w').src = src; }, `${S()}/deny?again`);
+        ok(!await shown(sib), 'F13: a sibling page the whole Helper never heard of still refuses');
+      } finally { await L.close(); }
     }],
 
     ['21Board Helper, real: new-tab links kept in a website window (L1 to L12)', async browser => {
