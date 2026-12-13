@@ -542,6 +542,9 @@ add(C, 'partner voice (voice level)', 'Voz en pareja', 'Голос в паре',
 add(C, 'group voice (voice level)', 'Voz de grupo', 'Голос в группе', 'Голос у групі', [], 'Talking in a small group.')
 add(C, 'quiet check', 'prueba de silencio', 'проверка тишины', 'перевірка тиші', [], 'Five seconds of quiet that set the room\'s quiet. "Stay quiet for 5 seconds.": "Quédense en silencio 5 segundos.", "Посидите тихо 5 секунд.", "Посидьте тихо 5 секунд."')
 
+C = 'The board'
+add(C, 'screen shade', 'cortina de pantalla', 'шторка экрана', 'шторка екрана', [], 'The board\'s cover, pulled down from a tab in a top corner. Board words show English for now. "Pull it down to cover the board": "Bájala para cubrir el tablero", "Потяните её вниз, чтобы скрыть доску", "Потягніть її вниз, щоб сховати дошку".')
+
 C = 'Pictures and files'
 add(C, 'show (button or heading)', 'Mostrar', 'Показать', 'Показати', [],
     'The heading of an empty Picture window names what to do, like a button: "Mostrar una imagen", "Показать картинку", "Показати картинку". The Player\'s link box has the button "Show": "Mostrar", "Показать", "Показати". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases. Clock\'s Read the clock: "Mostrar la hora", "Показать время", "Показати час".')

@@ -78,6 +78,10 @@ device only. Never synced or exported, and not in Board history.
 before the settings load, so a dark board starts dark. This device only. Never synced or exported, and not in Board
 history.
 
+`sessionStorage["21board-shade"]` is `"down"` while the screen shade covers the board in this browser tab, and gone once
+it's up. A reload keeps it, so the board stays covered. A lock removes it, and so does any other start. This browser tab
+only. Never synced or exported, and not in Board history.
+
 The emoji picker keeps two things in `localStorage` too, shared by every widget, window, and 21Board app on this
 device. `21board-emoji-recent` holds the last 24 emoji picked, newest first, such as `["🌈","📚"]`. `21board-emoji-tone`
 holds the skin tone, from `0` for yellow to `5`. This device only. Never in a board, Board Sync, a file, or Board
@@ -114,6 +118,11 @@ history. A widget saves the emoji itself in its own content, never its name. See
   locked: false,           // Lock in the Widget Picker: false | "all" (Lock everything) | "widgets" (Widgets still work)
   awake: "off",            // Settings → Classroom → Stay awake: "off" | "on" (the screen is kept on while 21Board is showing)
   clock: "auto",           // Settings → Advanced → Clock in the corner: "on" | "off" | "auto" (the default: only in full screen)
+  shade: "on",             // Settings → Appearance → Screen shade: "on" (the default) | "off"
+  shadeColor: "board",     // Settings → Appearance → Color, under Screen shade: "board" (the page's background, the
+                           //   default) | "black"
+  shadeRelease: "gentle",  // Settings → Advanced → Screen shade, which way it goes when let go: "gentle" (the
+                           //   default) | "firm" | "back"
   welcome: "open",         // the welcome on a brand-new board: "open" | "synced" | "done"; missing on a device from before 2026.11.29-4
   letters: "standard",     // the text style, shown and chosen only by releases up to 2026.11.28-1: "standard" | "legible" | "early". Later releases never choose one. They keep it, and take a later one from an older device through Board Sync.
   widgetLanguage: "en",    // Settings → Classroom → Default widget language: "en" | "es" | "ru" | "uk", the language new windows start in
@@ -139,8 +148,11 @@ file without `widgetLanguage` leaves the default widget language as it is. Its
 Undo puts back the values it replaced, again as a choice made here, so that syncs too. *Open an old board* on a new
 board's welcome takes them the same way, with no Undo. A default widget language chosen while the welcome showed is
 then chosen again. The other ways to import, and going back in Board history, never change them. `locked`, `awake`,
-`clock`, and `welcome` belong to this device. They are never in exports, Board history, or the Google Drive folder,
-and an import leaves them as they are.
+`clock`, `shade`, `shadeColor`, `shadeRelease`, and `welcome` belong to this device. They are never in exports, Board
+history, or the Google Drive folder, and an import leaves them as they are.
+
+`shade`, `shadeColor`, and `shadeRelease` are new in 2026.12.13-1. Any other value reads as the default. An older
+release ignores them.
 
 `motion`, Reduce motion, is new in 2026.12.11-8. With Board Sync it's on every device, like `theme`. It's never in an
 export or Board history, and an import leaves it as it is. While the device asks for less motion, Reduce motion is on

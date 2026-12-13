@@ -3,7 +3,7 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, addWin, addNote, noteOf, hear, heard, eventually, release, boardUp, contrast, rgbOf, setLanguage,
-    wordsOf, pictureCards, leftovers, BASE, hexOf, mixOf, hslOf, hueGap, setTheme, setCornerClock, lockBoard, unlockBoard, frameNamed, contentOf
+    wordsOf, pictureCards, leftovers, BASE, hexOf, mixOf, hslOf, hueGap, setTheme, setCornerClock, lockBoard, unlockBoard, frameNamed, contentOf, RING_SPY
   } = T;
   // The Task Timer's suites: its frame, its content as the board keeps it, content set as another tab would set it (no
   // check waits on the clock), a schedule (Reading, Writing, and Clean up unless given), and where things are on screen.
@@ -57,25 +57,6 @@ module.exports = T => {
     if (await ttFrame(p, ik).locator('#view-edit:not(.hidden)').count()) await ttFrame(p, ik).locator('label.keep').click();
     else if (await ttChoose(p, ik, 'autoNext') && await p.locator('#menu.open').count()) await p.keyboard.press('Escape');
     ok(await eventually(() => p.evaluate(ik => (window.__board21.state.conf.get(ik) || {}).autoNext === false, ik)), '(Keep going off: time’s up waits for Start)');
-  };
-  // Every frame of a page, the board's too, notes each note it plays (window.__audio, one entry for each AudioContext): when
-  // it was set (wall, the wall clock), and its start (s) and stop (e) on the sound's clock, in seconds from then.
-  const RING_SPY = () => {
-    const Real = window.AudioContext || window.webkitAudioContext;
-    if (!Real) return;
-    window.__audio = [];
-    window.AudioContext = function () {
-      const c = new Real(), rec = { notes: [] };
-      window.__audio.push(rec);
-      const mk = c.createOscillator.bind(c);
-      c.createOscillator = () => {
-        const o = mk(), start = o.start.bind(o), stop = o.stop.bind(o), n = { wall: Date.now(), s: 0, e: 0 };
-        o.start = at => { n.s = at - c.currentTime; rec.notes.push(n); return start(at); };
-        o.stop = at => { n.e = at - c.currentTime; return stop(at); };
-        return o;
-      };
-      return c;
-    };
   };
   const meets = (a, b) => a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
   // Six activities, as the brief's scenes: five of 12 minutes and Clean up at 3, in the calm colors. Running: Writing with

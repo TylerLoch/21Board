@@ -2264,6 +2264,14 @@
   "note": "Five seconds of quiet that set the room's quiet. \"Stay quiet for 5 seconds.\": \"Quédense en silencio 5 segundos.\", \"Посидите тихо 5 секунд.\", \"Посидьте тихо 5 секунд.\""
  },
  {
+  "en": "screen shade",
+  "es": "cortina de pantalla",
+  "ru": "шторка экрана",
+  "uk": "шторка екрана",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The board's cover, pulled down from a tab in a top corner. Board words show English for now. \"Pull it down to cover the board\": \"Bájala para cubrir el tablero\", \"Потяните её вниз, чтобы скрыть доску\", \"Потягніть її вниз, щоб сховати дошку\"."
+ },
+ {
   "en": "show (button or heading)",
   "es": "Mostrar",
   "ru": "Показать",

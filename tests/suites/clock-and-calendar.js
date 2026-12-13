@@ -1268,12 +1268,12 @@ module.exports = T => {
         fontPx: t ? t.getBoundingClientRect().height : 0 };
     });
     const setClock = async (page, mode) => { await page.keyboard.press('Escape'); await setCornerClock(page, mode); };   // (through Settings, as a teacher would)
-    // Settings → Advanced → Clock in the corner: the group it's in, the row before it, its choices and the lines under its name.
+    // Settings → Advanced → Clock in the corner: the group it's in, the rows above it, its choices and the lines under its name.
     const clockRow = page => page.evaluate(() => {
       const b = document.querySelector('#settings [data-act="clock"]'), r = b && b.closest('.row'), g = r && r.closest('.drawer');
       if (!r) return null;
       const rows = g ? [...g.children].filter(e => e.matches('.row') && e.querySelector('.lbl')).map(e => e.querySelector('.lbl').textContent) : [];
-      return { group: g ? g.id : '(none)', before: rows[rows.indexOf('Clock in the corner') - 1] || '(first)', label: r.querySelector('.lbl').textContent, name: r.querySelector('[role="radiogroup"]').getAttribute('aria-label'),
+      return { group: g ? g.id : '(none)', above: rows.slice(0, rows.indexOf('Clock in the corner')).join(', ') || '(first)', label: r.querySelector('.lbl').textContent, name: r.querySelector('[role="radiogroup"]').getAttribute('aria-label'),
         choices: [...r.querySelectorAll('[data-act="clock"]')].map(x => x.textContent + (x.classList.contains('on') ? ' (chosen)' : '')).join(', '),
         hints: [...r.querySelectorAll('.hint')].map(h => h.textContent).filter(Boolean) };
     });
@@ -1298,8 +1298,8 @@ module.exports = T => {
       'Auto by default: in a tab (not full screen) there’s no clock, and toasts have the whole bottom');
     await openSettings(page, ['advanced']);
     let row = await clockRow(page);
-    ok(row && row.group === 'grp-advanced' && row.before === 'Widget Picker' && row.label === 'Clock in the corner' && row.choices === 'On, Off, Auto (chosen)',
-      `Settings → Advanced → “Clock in the corner”, after Widget Picker: ${row && `${row.group}, after ${row.before}: ${row.choices}`}`);
+    ok(row && row.group === 'grp-advanced' && row.above === 'Widget Picker, Screen shade' && row.label === 'Clock in the corner' && row.choices === 'On, Off, Auto (chosen)',
+      `Settings → Advanced → “Clock in the corner”, after Widget Picker and Screen shade: ${row && `${row.group}, after ${row.above}: ${row.choices}`}`);
     ok(row && row.name === 'Clock in the corner', `a screen reader hears which setting its On, Off and Auto belong to (${row && row.name})`);
     ok(row && row.hints.join(' | ') === AUTO_HINT, `under it, what Auto does, and nothing about room while it isn’t meant to show (${row && row.hints.join(' | ')})`);
     await page.keyboard.press('Escape');

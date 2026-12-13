@@ -63,7 +63,7 @@ const DATA_T = /\bdata-t(-aria-label|-title|-placeholder|-alt|-aria-description)
 // The board's own words: one table, all four languages. A key starts with its area, one of these, from board.js's sections.
 const BOARD_WORDS = 'board-words.js';
 const BOARD_AREAS = ['common', 'desk', 'window', 'menu', 'picker', 'emoji', 'pages', 'settings', 'look', 'shape', 'about', 'pin', 'apps',
-  'lock', 'awake', 'clock', 'font', 'timers', 'quit', 'fullscreen', 'photo', 'paste', 'dev', 'export', 'import', 'sync', 'save', 'backup',
+  'lock', 'shade', 'awake', 'clock', 'font', 'timers', 'quit', 'fullscreen', 'photo', 'paste', 'dev', 'export', 'import', 'sync', 'save', 'backup',
   'setup', 'history', 'merge', 'chrome', 'live', 'dialog', 'toast', 'update', 'offline', 'startup', 'welcome', 'error'];
 
 // ---- Files, with changes held in memory (opts.files: { 'path': text, or null for none }).

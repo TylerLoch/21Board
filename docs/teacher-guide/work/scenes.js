@@ -981,6 +981,35 @@ SCENES.lock = async () => {
   await ctx.close();
 };
 
+// ---- shade.jpg: the hero's board on a school morning, the screen shade held about halfway down from the left pull tab
+SCENES.shade = async () => {
+  const { ctx, p } = await newBoard();
+  const ik = {};
+  for (const id of ['clock', 'calendar', 'notes', 'name-picker', 'traffic-light', 'timer']) ik[id] = await addWin(p, id);
+  await setRect(p, ik.clock, { x: 60, y: 50, w: 470, h: 510 });
+  await setRect(p, ik.calendar, { x: 60, y: 600, w: 470, h: 600 });
+  await setRect(p, ik.notes, { x: 570, y: 50, w: 820, h: 1150 });
+  await setRect(p, ik['name-picker'], { x: 1430, y: 690, w: 910, h: 510 });
+  await setRect(p, ik.timer, { x: 1430, y: 50, w: 620, h: 470 });
+  await setRect(p, ik['traffic-light'], { x: 2090, y: 50, w: 250, h: 599 });
+  await wait(p, 800);
+  await typeNote(p, ik.notes, AGENDA_LONG);
+  await addNames(p, ik['name-picker']);
+  await light(p, ik['traffic-light'], 'green');
+  await startTimer(p, ik.timer);
+  await deselect(p);
+  // The mouse pulls the left pull tab down to about 55% of the screen and holds it there.
+  const f = await p.locator('.shade-tab.left .face').boundingBox();
+  if (!f) throw new Error('no pull tab');
+  await p.mouse.move(f.x + f.width / 2, f.y + f.height / 2); await p.mouse.down();
+  await p.mouse.move(f.x + f.width / 2, 768 * 0.55, { steps: 12 });
+  await wait(p, 400);
+  log('  shade', JSON.stringify(await p.evaluate(() => window.__board21.shade.state())));
+  await shot(p, 'shade.jpg');
+  await p.mouse.up();
+  await ctx.close();
+};
+
 // ---- welcome.jpg: a new board, the first thing a teacher sees (the welcome, close enough to read)
 SCENES.welcome = async () => {
   const { ctx, p } = await newBoard({ welcome: true });

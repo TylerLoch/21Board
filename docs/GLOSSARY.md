@@ -3,7 +3,7 @@
 The words CCSD21 uses in Spanish, Russian, and Ukrainian. The Spanish is US Spanish with Mexican words. For
 everyone who writes or reviews 21Board's words tables. [TRANSLATING.md](TRANSLATING.md) says how.
 
-The same 344 entries are in tools/glossary.json, which `node tools/words.js --glossary <id>` reads. Both come from
+The same 345 entries are in tools/glossary.json, which `node tools/words.js --glossary <id>` reads. Both come from
 one list in tools/make-glossary.py. Change the list there, then run `python3 tools/make-glossary.py`.
 
 How to read a row: the words to use on the board, in the form a widget shows them. "a; b" means two forms, such as
@@ -476,6 +476,12 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | partner voice (voice level) | Voz en pareja | Голос в паре | Голос у парі | — | Talking with one partner. |
 | group voice (voice level) | Voz de grupo | Голос в группе | Голос у групі | — | Talking in a small group. |
 | quiet check | prueba de silencio | проверка тишины | перевірка тиші | — | Five seconds of quiet that set the room's quiet. "Stay quiet for 5 seconds.": "Quédense en silencio 5 segundos.", "Посидите тихо 5 секунд.", "Посидьте тихо 5 секунд." |
+
+### The board
+
+| English | Español (MX/US) | Русский | Українська | Source | Note |
+| --- | --- | --- | --- | --- | --- |
+| screen shade | cortina de pantalla | шторка экрана | шторка екрана | — | The board's cover, pulled down from a tab in a top corner. Board words show English for now. "Pull it down to cover the board": "Bájala para cubrir el tablero", "Потяните её вниз, чтобы скрыть доску", "Потягніть її вниз, щоб сховати дошку". |
 
 ### Pictures and files
 
