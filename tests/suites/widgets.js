@@ -274,7 +274,7 @@ module.exports = T => {
   // What the stand-in heard, from time `since` (performance.now() in the window): its oscillators, and every filter.
   const chHeard = (p, k, since = 0) => chIn(p, k, since => { const a = window.__audio || { oscs: [], filters: [] }, o = a.oscs.filter(x => x.at >= since);
     return { n: o.length, low: o.length ? Math.min(...o.map(x => x.f)) : 0, long: o.length ? Math.max(...o.map(x => (x.end || 0) - x.t)) : 0, first: o.length ? Math.min(...o.map(x => x.at)) : 0,
-      last: o.length ? Math.max(...o.map(x => x.at)) : 0, band: a.filters.filter(f => f.type === 'bandpass').map(f => f.frequency.value), low8: a.filters.filter(f => f.type === 'lowpass' && f.frequency.value < 8000).length }; }, since);
+      last: o.length ? Math.max(...o.map(x => x.at)) : 0, band: a.filters.filter(f => f.type === 'bandpass').map(f => f.frequency.value), high: a.filters.filter(f => f.type === 'highpass').map(f => f.frequency.value), low8: a.filters.filter(f => f.type === 'lowpass' && f.frequency.value < 8000).length }; }, since);
   const chAir = (p, k) => chIn(p, k, () => window.__air || 0);
   // Every box that shows in the window now, in its CSS px: each die or D20 as drawn (__chance), each coin, each coin's
   // word, Tap to flip, the D20s' number, and the footer's button, total, and counts.
@@ -643,13 +643,14 @@ module.exports = T => {
     await chMode(page, k, 'coin');
     await page.waitForTimeout(600);
     const quiet = await chHeard(page, k);
-    // A tap in the window, then a flip: it plays as the coin lands, high and short, with no low filter.
+    // A tap in the window, then a flip: it plays as the coin lands, a short, high dink. Its ring is 4,500 Hz or more, and
+    // its tap comes through a high-pass filter, with nothing low.
     const t0 = await chIn(page, k, () => performance.now());
     ok(await chThrow(page, k), '(a flip)');
     const plan = await chIn(page, k, () => window.__chance.plan());
     const a = await chHeard(page, k, t0);
-    ok(quiet.n === 0 && a.n > 0 && a.first - t0 >= plan.lands[0] * 0.7 && a.low >= 2900 && a.long <= 0.25 && a.band.every(f => f >= 2000) && a.low8 === 0,
-      `nothing plays on load. A flip plays as the coin lands, at ${Math.round(a.first - t0)} ms of a landing at ${Math.round(plan.lands[0])}: its lowest note ${Math.round(a.low)} Hz, each over within ${a.long.toFixed(3)} s, bandpass at ${a.band.map(Math.round)} Hz, no lowpass under 8 kHz`);
+    ok(quiet.n === 0 && a.n > 0 && a.first - t0 >= plan.lands[0] * 0.7 && a.low >= 4500 && a.long <= 0.25 && !a.band.length && a.high.length > 0 && a.high.every(f => f >= 6000) && a.low8 === 0,
+      `nothing plays on load. A flip plays as the coin lands, at ${Math.round(a.first - t0)} ms of a landing at ${Math.round(plan.lands[0])}: its lowest note ${Math.round(a.low)} Hz, each over within ${a.long.toFixed(3)} s, high-pass at ${a.high.map(Math.round)} Hz, bandpass at ${a.band.map(Math.round)} Hz, no lowpass under 8 kHz`);
     // After a reload, nothing plays until the next flip.
     await page.reload(); await boardUp(page); await chMust(chUp(page, k), 'the window after a reload');
     await page.waitForTimeout(1500);   // (nothing lands after a reload)
@@ -665,7 +666,7 @@ module.exports = T => {
     const t2 = await chIn(page, k, () => performance.now());
     await chPick(page, k, 'sound'); await page.waitForTimeout(400);
     const once = await chHeard(page, k, t2);
-    ok(once.n > 0 && once.last - once.first < 300 && once.low >= 2900, `after a tap in the window, checking Sound plays it once (${once.n} notes in ${Math.round(once.last - once.first)} ms)`);
+    ok(once.n > 0 && once.last - once.first < 300 && once.low >= 4500, `after a tap in the window, checking Sound plays it once (${once.n} notes in ${Math.round(once.last - once.first)} ms)`);
     // With no tap since the window opened, checking it plays nothing, and nothing goes wrong. (The board sends the pick,
     // and the window says it hasn't been tapped: the test's browser counts the window as tapped from the start.)
     await page.reload(); await boardUp(page); await chMust(chUp(page, k), 'the window after a reload');
@@ -686,7 +687,7 @@ module.exports = T => {
     ok(await chThrow(page, k), '(a flip in a hidden tab)');
     await page.waitForTimeout(300);
     const hidden = await chHeard(page, k, t4);
-    ok(mine.n > 0 && mine.low >= 2900 && theirs.n === 0 && await chAir(page2, k) > air && hidden.n === 0,
+    ok(mine.n > 0 && mine.low >= 4500 && theirs.n === 0 && await chAir(page2, k) > air && hidden.n === 0,
       `the thrower's flip plays at ${Math.round(mine.low)} Hz, the other tab's copy flips in silence (${theirs.n}), and a hidden tab's flip plays nothing (${hidden.n})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
