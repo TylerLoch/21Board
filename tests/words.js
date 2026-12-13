@@ -1078,15 +1078,15 @@ test('the common words: b21.start, b21.pause, b21.reset, and b21.now in all four
 // edit to a number row changes its case in the same change. null: that language isn't checked at that time.
 const TIME_IN_WORDS = {
   '12-hour': {
-    '17:27': ['five twenty-seven p.m.', 'las cinco veintisiete p.m.', 'пять двадцать семь дня', 'п’ята двадцять сім дня'],
-    '17:05': ['five oh five p.m.', 'las cinco y cinco p.m.', 'пять ноль пять дня', 'п’ята нуль п’ять дня'],
-    '5:10': ['five ten a.m.', null, null, null],
-    '17:00': ['five o’clock p.m.', 'las cinco en punto p.m.', 'пять часов дня', 'п’ята година дня'],
+    '17:27': ['five twenty-seven p.m.', 'las cinco veintisiete de la tarde', 'пять двадцать семь дня', 'п’ята двадцять сім дня'],
+    '17:05': ['five oh five p.m.', 'las cinco y cinco de la tarde', 'пять ноль пять дня', 'п’ята нуль п’ять дня'],
+    '5:10': ['five ten a.m.', 'las cinco diez de la mañana', null, null],
+    '17:00': ['five o’clock p.m.', 'las cinco en punto de la tarde', 'пять часов дня', 'п’ята година дня'],
     '12:00': ['noon', null, null, null],
     '0:00': ['midnight', null, null, null],
     '0:30': ['twelve thirty a.m.', null, null, null],
-    '1:00': [null, 'la una en punto a.m.', 'час ночи', 'перша година ночі'],
-    '22:41': [null, null, 'десять сорок одна вечера', 'десята сорок одна вечора']
+    '1:00': [null, 'la una en punto de la madrugada', 'час ночи', 'перша година ночі'],
+    '22:41': [null, 'las diez cuarenta y uno de la noche', 'десять сорок одна вечера', 'десята сорок одна вечора']
   },
   '24-hour': {
     '17:27': ['seventeen twenty-seven', 'las diecisiete veintisiete', 'семнадцать двадцать семь', 'сімнадцята двадцять сім'],
@@ -1260,7 +1260,7 @@ const WX_SENT = {
   'note at 11': ['High·of·40°·at·11·AM. High·of·40°·at·11·PM.', 'Máxima·de·40°·a·las·11·a.m. Máxima·de·40°·a·las·11·p.m.', 'Максимум·40°·в·11·утра. Максимум·40°·в·11·вечера.', 'Максимум·40°·об·11·ранку. Максимум·40°·об·11·вечора.'],
   'advice lead': ['“Dress for” | cold weather. | Dress for cold weather. Bring a rain jacket. Wear boots.', '“Vístete para un día” | muy frío. | Vístete para un día muy frío. Lleva un impermeable. Ponte botas.',
     '“Одевайся по погоде:” | холодно. | Одевайся по погоде: холодно. Возьми дождевик. Надень сапоги.', '“Одягайся як на” | холодну погоду. | Одягайся як на холодну погоду. Візьми дощовик. Взуй чоботи.'],
-  simple: ['Cold and sunny. | Very cold and snowy. | Warm and stormy.', 'Muy frío y soleado. | Muy, muy frío y con nieve. | Caluroso y con tormenta.', 'Холодно и солнечно. | Очень холодно и снежно. | Жарко и гроза.', 'Холодно й сонячно. | Дуже холодно й сніжно. | Спекотно й грозово.'],
+  simple: ['Cold and sunny. | Very cold and snowy. | Warm and stormy.', 'Muy frío y soleado. | Muy, muy frío y con nieve. | Caluroso y con tormenta.', 'Холодно и солнечно. | Очень холодно и снежно. | Жарко и гроза.', 'Холодно та сонячно. | Дуже холодно та сніжно. | Спекотно та грозово.'],
   amounts: ['0·inches | 0.4·inches | 1·inch | 1.5·inches | 2·inches | 5·inches | 21·inches | 2.5 cm', '0·pulgadas | 0.4·pulgadas | 1·pulgada | 1.5·pulgadas | 2·pulgadas | 5·pulgadas | 21·pulgadas | 2.5 cm',
     '0·дюймов | 0.4·дюйма | 1·дюйм | 1.5·дюйма | 2·дюйма | 5·дюймов | 21·дюйм | 2.5 см', '0·дюймів | 0.4·дюйма | 1·дюйм | 1.5·дюйма | 2·дюйми | 5·дюймів | 21·дюйм | 2.5 см'],
   daylight: ['9 hr 5 min of daylight | 45% lit', '9 h 5 min de luz del día | 45% iluminada', 'Световой день 9 ч 5 мин | Освещена на 45%', 'Світловий день 9 год 5 хв | Освітлений на 45%'],

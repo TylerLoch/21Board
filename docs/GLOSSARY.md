@@ -174,7 +174,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | now | ahora | сейчас | зараз | — | Clock "Now" button and Weather "Now" column. uk "зараз", never "сейчас". |
 | morning | mañana; por la mañana | утро; утром | ранок; вранці | CAL-ES p2, CAL-UK p2 | Greeting: "Buenos días", "Доброе утро", "Доброго ранку". CAL-ES p2 "Clases solo por la Mañana". CAL-UK p2 writes "до обіду" (before lunch) for AM. |
 | afternoon | tarde; por la tarde | день; после обеда | день; після обіду | CAL-UK p2 | Greeting: "Buenas tardes", "Добрый день", "Добрий день". CAL-UK p2 "(після обіду)" for PM. CAL-RU p2 leaves "AM" and "PM" in English. |
-| a.m. / p.m. | a.m.; p.m. | ночи; утра; дня; вечера | ночі; ранку; дня; вечора | CAL-ES p1, NL-2023-10-ES p6, CAL-RU p2 | Spanish as Intl es-US and es-MX write it ("2:50 p.m.") and as CAL-ES p1 prints it ("9 a.m. to 3:30 p.m."). With no space it never breaks across a line on the Clock's Teaching face. RAE and NL-2023-10-ES p6 space it, a. m. Russian and Ukrainian say the part of the day after a 12-hour time: ночи and ночі 0:00-3:59, утра and ранку 4:00-11:59, дня 12:00-17:59, вечера and вечора 18:00-23:59 ("2:50 дня", "9:05 ранку"). Only the Clock's LCD and LED lights keep AM and PM, in Latin letters, as CAL-RU p2 prints them. |
+| a.m. / p.m. | a.m.; p.m. | ночи; утра; дня; вечера | ночі; ранку; дня; вечора | CAL-ES p1, NL-2023-10-ES p6, CAL-RU p2 | Spanish as Intl es-US and es-MX write it ("2:50 p.m.") and as CAL-ES p1 prints it ("9 a.m. to 3:30 p.m."). With no space it never breaks across a line on the Clock's Teaching face. RAE and NL-2023-10-ES p6 space it, a. m. The Clock's Time in words says it in full: de la madrugada 0:00-3:59, de la mañana, de la tarde, and de la noche, as Russian and Ukrainian split the day. Russian and Ukrainian say the part of the day after a 12-hour time: ночи and ночі 0:00-3:59, утра and ранку 4:00-11:59, дня 12:00-17:59, вечера and вечора 18:00-23:59 ("2:50 дня", "9:05 ранку"). Only the Clock's LCD and LED lights keep AM and PM, in Latin letters, as CAL-RU p2 prints them. |
 | hour / hours | hora; horas | час; часа; часов | година; години; годин | HB-ES p15, HB-RU p9, NL-2023-11-UK p6 | ru/uk need four plural forms: one (1, 21), few (2-4), many (5-20, 0), other (1.5): ru час/часа/часов/часа, uk година/години/годин/години. Short: "h", "ч", "год". uk "час" means time and "годинник" means clock. |
 | minute / minutes | minuto; minutos | минута; минуты; минут | хвилина; хвилини; хвилин | NL-2024-02-ES p4, NL-2024-02-RU p4, NL-2024-02-UK p4 | After "for" ru/uk take the accusative: "1 минуту", "1 хвилину" ("Sit quietly for 2 minutes": "Siéntate en silencio 2 minutos", "Посиди тихо 2 минуты", "Посидь тихо 2 хвилини"). Other (1.5): "минуты", "хвилини". Short: "min", "мин", "хв" (uk is not "мин"). |
 | second / seconds | segundo; segundos | секунда; секунды; секунд | секунда; секунди; секунд | — | Short: "s", "с", "с". Same four plural slots as minute. With hundredths, such as 3.45 or 1.00: segundos, секунды, секунди (the decimal form). |
@@ -236,7 +236,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | let go (of a button) | suelta | отпусти; отпустишь | відпусти; відпустиш | — | "Let go to stop": "Suelta para detener", "Отпустишь — и стоп", "Стоп, коли відпустиш". Speaks to the one holding it (tú, ты, ти). |
 | record; best time | récord; mejor tiempo | рекорд; лучшее время | рекорд; найкращий час | — | "New record": "¡Nuevo récord!", "Новый рекорд!", "Новий рекорд!". uk "найкращий", not "лучший". |
 | total (time) | total | всего | усього | ADM3-ES p3 | Stopwatch "Total" beside a lap time. Dice total is "Suma"/"Сумма"/"Сума" (see Games). |
-| holiday (no school) | día festivo (no hay clases) | праздник (школы нет) | свято (занять немає) | CAL-ES p1, CAL-RU p1, CAL-UK p1 | Calendar legends: "Día Festivo (No hay Clases)", "праздничный день (Школы нет)", "Свято (занять немає)". Write Spanish in sentence case, not the calendar's Title Case. |
+| holiday (no school) | día festivo (no hay clases) | праздник (занятий нет) | свято (занять немає) | CAL-ES p1, CAL-RU p1, CAL-UK p1 | Calendar legends: "Día Festivo (No hay Clases)", "праздничный день (Школы нет)", "Свято (занять немає)". The board says ru "Занятий нет", as Spanish and Ukrainian say no classes. Write Spanish in sentence case, not the calendar's Title Case. |
 | first day of school | primer día de clases | первый день занятий | перший день навчання | CAL-ES p1, CAL-RU p1, CAL-UK p1 |  |
 | break (days off) | vacaciones | каникулы | канікули | CAL-ES p2, CAL-RU p2, CAL-UK p1 | "Winter break": "Vacaciones de invierno", "Зимние каникулы", "Зимові канікули". ru/uk are plural only (CAL-RU p1 "осенний каникул" is a grammar error). |
 | school year | año escolar | учебный год | навчальний рік | CAL-ES p2, CAL-RU p2, CAL-UK p2 |  |
@@ -308,7 +308,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | nurse; nurse’s office | enfermería | медпункт | медпункт | — | A picture card names the place: "Enfermería", "Медпункт". The person: "enfermera", "медсестра", "медсестра". |
 | clean up | Recoger | Уборка | Прибирання | — | Mexican teachers: "¡A recoger!". "Limpiar" means to wipe clean. |
 | line up | Hacer fila | Построиться | Шикуватися | — | Mexican classrooms say "Formarse" ("¡Fórmense!"); "hacer fila" is understood everywhere. |
-| quiet | silencio | тишина | тиша | — | "Quiet corner": "Rincón tranquilo", "Тихий уголок", "Тихий куточок". "Calm corner": "Rincón de la calma", "Уголок спокойствия", "Куточок спокою". Sending a student there: "Ve al rincón de la calma", "Сходи в уголок спокойствия", "Піди в куточок спокою". Not ru "Иди в уголок…", which echoes the punishment "Иди в угол!". |
+| quiet | silencio | тишина | тиша | — | "Quiet corner": "Rincón tranquilo", "Тихий уголок", "Тихий куточок". "Calm corner": "Rincón de la calma", "Уголок спокойствия", "Куточок спокою". Sending a student there: "Ve al rincón de la calma", "Сходи в уголок спокойствия", "Сходи в куточок спокою". Not ru "Иди в уголок…", which echoes the punishment "Иди в угол!". |
 | listen | escuchar | слушать | слухати | — | uk "слухати", not "слушати". |
 | wash hands | Lavarse las manos | Помыть руки | Помити руки | — |  |
 | bathroom | baño | туалет | туалет | — | Mexico "baño"; "sanitario" is formal signage. |
@@ -342,19 +342,19 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | English | Español (MX/US) | Русский | Українська | Source | Note |
 | --- | --- | --- | --- | --- | --- |
 | Zones of Regulation | Zonas de Regulación | Зоны регуляции | Зони регуляції | COBB-ES p2 | Zone names: "Zona azul/verde/amarilla/roja"; "Синяя/Зелёная/Жёлтая/Красная зона"; "Синя/Зелена/Жовта/Червона зона". Feelings below follow widgets/zones-check-in/words.js. |
-| sad | Triste | Грусть | Сум | BMC-ES p1 | Pattern: Spanish adjectives in the masculine, as Mexican classroom posters do; ru/uk nouns, as Russian and Ukrainian emotion cards do. Nouns keep ru/uk free of gender, which the board cannot know. Adjectives if wanted: ru грустный/грустная, uk сумний/сумна. |
-| tired | Cansado | Усталость | Втома | BMC-ES p1 |  |
-| sick | Enfermo | Болею | Хворію | BMC-ES p1 | ru/uk first-person verbs are gender-free. |
-| slow | Lento | Вялость | Млявість | — | The turtle chip. |
-| ready to learn | Listo para aprender | Готовность учиться | Готовність учитися | BMC-ES p1 |  |
-| calm | Tranquilo | Спокойствие | Спокій | BMC-ES p1 | Mexico "tranquilo"; "calmado" is fine too. |
+| sad | Triste | Грусть | Сум | BMC-ES p1 | Pattern: words with no gender, since a student picks one for themselves and the board cannot know who. Spanish uses nouns and short phrases, not the masculine adjectives of Mexican classroom posters; ru/uk use nouns, as Russian and Ukrainian emotion cards do. Adjectives if wanted: ru грустный/грустная, uk сумний/сумна. |
+| tired | Con sueño | Усталость | Втома | — | BMC-ES p1 says "Cansado". |
+| sick | Me siento mal | Болею | Хворію | — | First-person verbs are gender-free. BMC-ES p1 says "Enfermo". |
+| slow | Sin energía | Вялость | Млявість | — | The turtle chip. |
+| ready to learn | Ganas de aprender | Готовность учиться | Готовність учитися | — | BMC-ES p1 says "Listo para aprender". |
+| calm | En calma | Спокойствие | Спокій | — | BMC-ES p1 says "Tranquilo". |
 | happy | Feliz | Радость | Радість | — | BMC-ES p1 also lists "Contento". |
-| elevated | Acelerado | Много энергии | Багато енергії | — | Avoid es "excitado", ru "возбуждение", uk "збудження": all carry a sexual sense. |
-| silly | Juguetón | Балуюсь | Пустую | — | Boston Medical Center's BMC-ES p1 says "Tonto", which means dumb; use "juguetón". Nouns if wanted: "Озорство", "Пустощі". |
-| frustrated | Frustrado | Досада | Досада | BMC-ES p1 | ru/uk "фрустрация/фрустрація" is clinical. |
-| angry | Enojado | Злость | Злість | BMC-ES p1 | Mexico "enojado" (Spain "enfadado"). |
-| intense | Alterado | Напряжение | Напруга | — | es "intenso" describes a personality, not a feeling. |
-| overwhelmed | Abrumado | Перегрузка | Перевантаження | — | BMC-ES p1 also lists "Agobiado". |
+| elevated | Mucha energía | Много энергии | Багато енергії | — | Avoid es "excitado", ru "возбуждение", uk "збудження": all carry a sexual sense. |
+| silly | Ganas de jugar | Дурачусь | Пустую | — | Boston Medical Center's BMC-ES p1 says "Tonto", which means dumb. Elsewhere use "juguetón". Not ru "Балуюсь", which reads as misbehaving. Nouns if wanted: "Озорство", "Пустощі". |
+| frustrated | Frustración | Досада | Досада | — | BMC-ES p1 says "Frustrado". ru/uk "фрустрация/фрустрація" is clinical. |
+| angry | Enojo | Злость | Злість | — | BMC-ES p1 says "Enojado". Mexico "enojo" (Spain "enfado"). |
+| intense | Tensión | Напряжение | Напруга | — | es "intenso" describes a personality, not a feeling. |
+| overwhelmed | Es demasiado | Перегрузка | Перевантаження | — | A child's own words. BMC-ES p1 says "Abrumado" and "Agobiado". |
 | worried | Preocupado | Тревога | Тривога | BMC-ES p1 |  |
 | excited | Emocionado | Восторг | Захват | — | Never es "excitado". BMC-ES p1 has "Entusiasmado". |
 | Drink water (an idea line) | Toma agua | Попей воды | Попий води | — | Sample of the "you" form for one student: tú (es), ты (ru), ти (uk). Mexico "tomar agua" (Spain "beber"). |
@@ -411,7 +411,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | Dress for … weather (tier words) | helado, muy frío, frío, fresco, templado, caluroso | очень холодно, холодно, прохладно, свежо, тепло, жарко | дуже холодно, холодно, прохолодно, свіжо, тепло, спекотно | — | Tiers very cold, cold, chilly, cool, mild, warm: Weather's advice.* and simple.* rows. Each sentence is whole, to one student: "Vístete para un día frío.", "Одевайся по погоде: прохладно.", "Одягайся як на прохолодну погоду." Simple words' es very cold is "muy, muy frío". |
 | forecast | pronóstico | прогноз | прогноз | — | "Hourly forecast": "Pronóstico por hora", "Почасовой прогноз", "Погодинний прогноз". "7-day forecast": "Pronóstico de 7 días", "Прогноз на 7 дней", "Прогноз на 7 днів". Mexico "pronóstico", not "previsión". |
 | What to wear | Qué ponerse | Что надеть | Що вдягнути | — | Weather's card. The advice is one whole sentence per tier, to one student: "Vístete para un día frío.", "Одевайся по погоде: прохладно.", "Одягайся як на прохолодну погоду." ru puts the tier word after "Одевайся по погоде:", because an adjective inside the idiom ("по прохладной погоде") reads as a copy of English. |
-| moon; moon phases | Luna; Luna nueva, Luna creciente, Cuarto creciente, Gibosa creciente, Luna llena, Gibosa menguante, Cuarto menguante, Luna menguante | Луна; Новолуние, Растущий серп, Первая четверть, Растущая луна, Полнолуние, Убывающая луна, Последняя четверть, Убывающий серп | Місяць; Молодик, Молодий місяць, Перша чверть, Прибуваючий місяць, Повня, Спадний місяць, Остання чверть, Старий місяць | — | New moon to waning crescent, in order. uk "місяць" is also a month. |
+| moon; moon phases | Luna; Luna nueva, Luna creciente, Cuarto creciente, Gibosa creciente, Luna llena, Gibosa menguante, Cuarto menguante, Luna menguante | Луна; Новолуние, Растущий серп, Первая четверть, Растущая луна, Полнолуние, Убывающая луна, Последняя четверть, Убывающий серп | Місяць; Молодик, Молодий місяць, Перша чверть, Місяць, що росте, Повня, Спадний місяць, Остання чверть, Старий місяць | — | New moon to waning crescent, in order. uk "Місяць, що росте" is one name, with no -ючий word. uk "місяць" is also a month. |
 | from the north …; N … NW | Del norte …; N NE E SE S SO O NO | С севера …; С СВ В ЮВ Ю ЮЗ З СЗ | З півночі …; Пн ПнСх Сх ПдСх Пд ПдЗх Зх ПнЗх | — | Where the wind comes from. es west is "oeste" (O). uk "зі сходу", "із заходу". |
 | gusts | ráfagas | порывы | пориви | — | "Gusts 30 mph": "Ráfagas de 30 mph", "Порывы до 48 км/ч", "Пориви до 48 км/год". |
 | mph; km/h; inch; cm | mph; km/h; pulgada; cm | миль/ч; км/ч; дюйм; см | миль/год; км/год; дюйм; см | — | With English digits: "0.4 дюйма", "5 дюймов"; uk "2 дюйми", "5 дюймів", "0.4 дюйма". |

@@ -356,13 +356,13 @@ Board21.words({
     'idea.fiction.name': { note: 'Kinds of books: made up, or true.', max: 26, to: 'teacher',
       en: 'Fiction or nonfiction',
       es: 'Ficción o no ficción',
-      ru: 'Вымысел или реальность',
-      uk: 'Вигадка чи реальність' },
+      ru: 'Вымысел или факты',
+      uk: 'Вигадка чи факти' },
     'idea.fiction.q': { max: 60,
       en: 'Is a fairy tale fiction or nonfiction?',
       es: '¿Un cuento de hadas es ficción o no ficción?',
-      ru: 'Сказка — вымысел или реальность?',
-      uk: 'Казка — вигадка чи реальність?' },
+      ru: 'Сказка — вымысел или факты?',
+      uk: 'Казка — вигадка чи факти?' },
     'idea.fiction.a': { max: 14,
       en: 'Fiction',
       es: 'Ficción',
@@ -371,8 +371,8 @@ Board21.words({
     'idea.fiction.b': { max: 14,
       en: 'Nonfiction',
       es: 'No ficción',
-      ru: 'Реальность',
-      uk: 'Реальність' }
+      ru: 'Факты',
+      uk: 'Факти' }
   },
   board: {
     'title.votes': { note: 'Title bar beside the name once the class has voted: all votes on both cards. {count} has a comma for thousands.', fill: { count: '9,999' },

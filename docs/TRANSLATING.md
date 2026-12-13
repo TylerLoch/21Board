@@ -61,8 +61,11 @@ where your language needs it.
 - Buttons in the infinitive: Iniciar, Pausar, and Restablecer.
 - Sentence case, never Title Case.
 - Open questions with ¿ and exclamations with ¡.
+- A time in numbers ends with a.m. or p.m. In words it ends with de la madrugada, de la mañana, de la tarde, or
+  de la noche.
 - Never "excitado". Use "emocionado".
-- Never "tonto", in any form. It means dumb. Use "juguetón" for silly.
+- A feeling a student picks for themselves shows no gender: Con sueño, Enojo, and Ganas de jugar.
+- Never "tonto", in any form. It means dumb. Use "juguetón" for silly everywhere else.
 
 ## Russian
 

@@ -233,15 +233,18 @@
   const hm = T => { const t = mod(Math.round(T), DAY); return [Math.floor(t / 60), t % 60]; };
   const nowMinutes = d => d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60 + d.getMilliseconds() / 60000;
   // The time of day after a 12-hour time: a.m. or p.m. (AM or PM on a digital clock), or in Russian and Ukrainian the
-  // part of the day in words (утра, дня). dots: the Teaching face's style, what a screen reader hears, and Time in words.
+  // part of the day in words (утра, дня). dots: the Teaching face's style and what a screen reader hears. Time in words
+  // has its own rows (WORDS_PART).
   // t: the words' language (Board21.ui for English's). (dayPart is in the Time in words region below.)
   const apOf = (hh, dots, t = Board21.t) => t((dots ? 'ap.' : 'apCaps.') + dayPart(hh));
   const dayWords = (dots, t) => [0, 4, 12, 18].map(h => apOf(h, dots, t));   // (night, morning, afternoon, evening)
   const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
   // #region Time in words
-  // The part of the day an hour is in, for its ap. and apCaps. rows.
+  // The part of the day an hour is in, for its ap., apCaps., and words rows.
   const dayPart = hh => hh < 4 ? 'night' : hh < 12 ? 'morning' : hh < 18 ? 'afternoon' : 'evening';
+  // Time in words' own rows for the part of the day. Spanish says de la tarde there, and p.m. on the face.
+  const WORDS_PART = { night: 'words.night', morning: 'words.morning', afternoon: 'words.afternoon', evening: 'words.evening' };
   // The time as a digital clock says it: 5:27 p.m. is "five twenty-seven p.m.", 5:05 "five oh five p.m.", 5:00 "five
   // o'clock p.m.", and 12:00 "noon" or "midnight". h24: 24-hour time, with the hour as its 24-hour number and no part of
   // the day, as in "seventeen twenty-seven" and "seventeen hundred". Every word is in words.js, so one builder serves all
@@ -251,7 +254,7 @@
     if (mm === 0 && hh % 12 === 0 && !bare) return t(hh ? 'words.noon' : 'words.midnight');
     const n = h24 && !bare ? hh : hh % 12 || 12, h = t(h24 && !bare ? `hour24.h${n}` : `hour.h${n}`);
     const time = mm === 0 ? t(h24 && !bare ? (n < 10 ? 'words.ohHundred' : 'words.hundred') : 'words.oclock', { n, h }) : t(mm < 10 ? 'words.oh' : 'words.time', { h, m: t(`min.m${mm}`) });
-    return h24 || bare ? time : t('words.ap', { time, ap: t('ap.' + dayPart(hh)) });
+    return h24 || bare ? time : t('words.ap', { time, ap: t(WORDS_PART[dayPart(hh)]) });
   }
   // #endregion Time in words
 
