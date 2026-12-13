@@ -137,6 +137,9 @@ setTimeout(() => { throw new Error('boom from the widget'); }, 400);
 const AWAY = [];
 const DEV_ROUTES = {
   '/__dev/away.html': q => { AWAY.push(q.toString()); return `<!doctype html><body>away<script>parent.postMessage({ b21: 1, type: 'hello' }, '*');</script>`; },
+  // A page of this site that isn't the board: a Live sync suite takes a device there to leave the board and keep its
+  // storage. Not counted in AWAY, which the Developer mode suite checks after the Live sync suites in its part.
+  '/__dev/elsewhere.html': () => '<!doctype html><body>elsewhere',
   '/__dev/widget.html': () => DEV_WIDGET(BASE + 'sdk/board21.js'),
   '/__dev/late.html': () => DEV_WIDGET(BASE + 'sdk/board21.js').replace(/<script src="[^"]*board21\.js"><\/script>/, '').replace('<body>', `<body><script src="${BASE}sdk/board21.js"></script>`),
   '/__dev/quirks.html': () => DEV_WIDGET(BASE + 'sdk/board21.js').replace('<!DOCTYPE html>', ''),

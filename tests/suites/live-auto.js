@@ -328,7 +328,7 @@ module.exports = T => {
       `A2: through the knock, release, refresh, and their writes: no seq, device file, Board history, or backup changes, and the peer runs no round (${await roundsRun(P.p)} rounds)`);
     // the close: the laptop's page goes, and its close write (if it lands) reaches the smartboard
     const kName = await liveName(K.p);
-    await K.p.close(); const away = await K.c.newPage(); await away.goto(BASE + '__dev/away.html');
+    await K.p.close(); const away = await K.c.newPage(); await away.goto(BASE + '__dev/elsewhere.html');
     let closeRec = null;
     try { closeRec = JSON.parse(await fileText(away, kName)); } catch (e) { /* none */ }
     await deliver(away, P.p, { files: [kName] }); await P.p.waitForTimeout(3000);
@@ -619,7 +619,7 @@ module.exports = T => {
     await bringAll(B, S); await S.p.waitForTimeout(3000);
     const untried = await dials(server, S) === dS && await isLive(S) && await isLive(L);
     ok(up8 && bKnocks && untried, `A9: a third device knocks the smartboard while it’s live: left untried (knocked ${bKnocks}, untried ${untried})`);
-    if (up8 && bKnocks) await L.p.goto(BASE + '__dev/away.html');
+    if (up8 && bKnocks) await L.p.goto(BASE + '__dev/elsewhere.html');
     const sb = up8 && bKnocks && await bothLive(S, B, 10000);
     ok(sb && !server.frames.some(f => f.to === S.label && /already in use/.test(f.text)) && server.wrong() === 0,
       `A9: the laptop leaves: the smartboard dials the waiting knock: 0 “in use”, 0 wrong (live ${sb}, wrong ${server.wrong()})`);
@@ -731,7 +731,7 @@ module.exports = T => {
     await deliver(R.p, S.p);
     const rLive = ignored && await bothLive(S, R, 8000);
     ok(ignored && rLive, `A11: a live file with no device file is ignored, and counts once the device file arrives (ignored ${ignored}, then live ${rLive})`);
-    if (rLive) await R.p.goto(BASE + '__dev/away.html');
+    if (rLive) await R.p.goto(BASE + '__dev/elsewhere.html');
     await S.p.waitForTimeout(1500);
     // the switch off, Unlink, or Erase everything right after a knock: its code lingers, so the knock Drive brings before
     // the delete gets a busy dial, not a wrong one
@@ -841,7 +841,7 @@ module.exports = T => {
     ok(day, `A13: the laptop reloads: live again (${day})`);
     const wrong = server.wrong() + await ownWrong(S) + await ownWrong(L);
     lw += await liveWrites(L.p) + 1; sw = await liveWrites(S.p) + 1;
-    await L.p.goto(BASE + '__dev/away.html'); await S.p.goto(BASE + '__dev/away.html');
+    await L.p.goto(BASE + '__dev/elsewhere.html'); await S.p.goto(BASE + '__dev/elsewhere.html');
     ok(day && lw <= 8 && sw <= 2 && wrong <= 1, `A13: a school day: ${lw} live-file writes on the laptop, ${sw} on the smartboard, ${wrong} wrong`);
     await S.c.close(); await L.c.close();
 
@@ -863,7 +863,7 @@ module.exports = T => {
     await bringAll(N, T);
     const tKnocks = await knocks(T, await devId(N)), tn = tKnocks && await pump(T, N);
     ok(capped && capped.dial === false && nQuiet && tKnocks && tn, `A13: a new laptop doesn’t knock it; it knocks the laptop instead, and they go live (laptop quiet ${nQuiet}, knocked ${tKnocks}, live ${tn})`);
-    if (tn) await N.p.goto(BASE + '__dev/away.html');
+    if (tn) await N.p.goto(BASE + '__dev/elsewhere.html');
     await tick(T.p, 24 * 36e5);
     const next = await eventually(async () => { const r = await liveRecord(T.p); return !!r && r.dial === true; }, 10000);
     const M = await autoDev(browser, 'Room 14 laptop 6', errors, server, { link: false });
