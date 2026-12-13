@@ -123,7 +123,8 @@ widget.
 | **Paste** | Ctrl+V or ⌘V opens a copied picture, PDF, or link to a video or Google file in a new Player. Dropping one on the board does the same. Other text goes to the selected window. In To Do, each line becomes an item. An animation copied from a web page pastes as a still. Open or drop its file to keep it moving. |
 | **Different screens** | The board is 16:9 and scales like a picture to fit any screen, so your layout looks the same on a laptop and the smartboard. In Settings, *Fill* lets the board take any window's shape, and you can change the size of windows and menus. |
 | **Board history** | Undo a big change, or recover from a curious student. Settings → Classroom → **Board history…** lists earlier versions in a column beside Settings. Tap one to see it in a third column, with a small preview and what changed. *Go back* restores the whole board, and can be undone. *Put back* brings back one window. Undo also appears after Reset, Delete, Close all, and Import. An empty board offers *Go back to an earlier version*. Each window's menu has *Go back…*, for that window's earlier versions. |
-| **Lock** | Tap **Lock** in the Widget Picker, then choose. *Lock everything*: nothing on the board responds. Timers and videos keep going. *Widgets still work*: windows can't move, resize, or close, and widgets can still be used. A widget can hold back its own editing, as the Calendar does with marks and First/Then with its cards. Either way ▦ stays put and won't open. A tap says “The board is locked.” A 🔒 sits in the top corner above each ▦. To unlock, hold 🔒 for 2 seconds. Right after you lock, a notice shows this for 3 seconds. Tap *Cancel* on it to undo the lock. A quick tap on 🔒 shows *Hold to unlock*. On a keyboard, press Enter on 🔒, then *Unlock*. Every tab on this device locks and unlocks together. Messages show without their buttons or links. Links in Notes and window menus don't open a tab either. A video's own player can still link out. Under *Widgets still work*, a file dropped on the board asks to unlock first. *Lock everything* refuses it. |
+| **Lock** | Tap **Lock** in the Widget Picker, then choose. *Lock everything*: nothing on the board responds. Timers and videos keep going. *Widgets still work*: windows can't move, resize, or close, and widgets can still be used. A widget can hold back its own editing, as the Calendar does with marks and First/Then with its cards. Either way ▦ stays put and won't open. A tap says “The board is locked.” A 🔒 sits in the top corner above each ▦, in the screen shade's pull tab's place. To unlock, hold 🔒 for 2 seconds. Right after you lock, a notice shows this for 3 seconds. Tap *Cancel* on it to undo the lock. A quick tap on 🔒 shows *Hold to unlock*. On a keyboard, press Enter on 🔒, then *Unlock*. Every tab on this device locks and unlocks together. Messages show without their buttons or links. Links in Notes and window menus don't open a tab either. A video's own player can still link out. Under *Widgets still work*, a file dropped on the board asks to unlock first. *Lock everything* refuses it. |
+| **Screen shade** | A pull tab in each top corner, above ▦, pulls a shade down over the whole board. It shows the page's background, or black, with nothing on it. It follows your hand and stops only all the way down or all the way up. Let go, and it goes the way you last moved it. A tap drops it or raises it. On a keyboard, press Tab to reach a pull tab. Down or End drops it, Up or Home raises it, and Enter or Space drops it or raises it. Timers and videos keep going behind it, with sound. Nothing on the board takes a tap while it's down, and paste and drops do nothing. The pull tabs follow the Widget Picker's corners and sit below an iPad's status bar. On a locked board the padlocks take their place, and the shade stays up. A lock from another browser tab raises it. A reload keeps it down. Any other start shows the board. Each browser tab has its own. |
 | **Kiosk mode** | For a ChromeOS kiosk with no sign-in, add `?kiosk=yes` to the address. Full screen and Board Sync go away, and a red ✕ Quit follows the Settings gear. See [Kiosk mode](#kiosk-mode). |
 | **Several tabs** | 21Board tabs and windows on one computer stay in sync. |
 | **Updates** | A new version installs itself when 21Board starts, or when the board is seen again after an hour out of sight. It waits while a timer runs, a Player shows a video or slides, a dialog is open, or another 21Board tab is open. Until then, *Update now* is at the top of Settings. A board open 3 days or more says so, with *What’s new?*, *Update*, and *Later*. *What’s new?* opens the list of changes in a new tab and updates in the same tap. *Update* takes a second or two, and the board and its content stay as they are. After an update, the board says “Updated to …” once, with *What’s new?*. Settings → About shows the version in use. A 21Board app updates the same way, with *Update* in its Settings. |
@@ -173,6 +174,8 @@ time Settings opens.
     *Photo* shows it again. While it shows, tap its picture to choose what stays in view, and choose *Fill the
     board* or *Whole photo*, the fade, *Change…*, or *Remove*. The device and full backups keep the photo. Templates
     don't.
+  - **Screen shade:** on by default. *Color*: *Board background*, the default, shows the page's color or photo, as an
+    empty page does. *Black* is plain black. Color hides while Screen shade is off. This device only.
   - **Accent color:** Blue, Purple, Rose, Orange, Green, Slate, or *Custom…* for any color. A custom color adjusts to
     stay readable in Light and Dark. The accent colors widgets and tints every title bar. With Board Sync, on all
     your devices. A board that had Pink or Teal is now Blue.
@@ -183,6 +186,10 @@ time Settings opens.
   this device's file. Whether the browser will keep 21Board's data shows inside, under *Protected storage*, not as
   a dot.
   - **Widget Picker:** both corners, or only left or right.
+  - **Screen shade:** which way it goes when you let go. *Gentle*, the default: even a slow pull counts, from about 1½
+    inches a second on a 76-inch panel, and a hand that stops sends it to the nearer end. *Firm*: only a quick pull
+    counts, from about a foot a second. Slower goes to the nearer end. *Back*: as Gentle, but a hand that stops puts it
+    back where it was. A hand that rests 0.4 s has stopped. Shown while Screen shade is on. This device only.
   - **Clock in the corner:** *On*, *Off*, or *Auto*, the default. It shows the time and date beside the bottom right
     ▦, or beside the only ▦ when the Widget Picker is in one corner. *Auto* shows it only in full screen, where the
     device's own clock is hidden. That's ⛶ Full screen, F11, the Chromebook's full screen key, and kiosk mode.
@@ -540,10 +547,10 @@ being typed in, is due again.
   is linked again, and of two made apart, the later wins on every device. Board history never changes them, and neither
   does Undo on an "Updated from…" message. A device on 2026.11.28-1 or earlier keeps its own text style. It shares it only with your other devices on those
   releases. A device on a release before 2026.11.18-2 shows Blue
-  for a custom accent color until it updates. The page shown, Lock, Stay awake, the clock, and the Widget Picker's
-  corners stay on each device. Settings says "On all your devices." beside Theme, Accent color, Default widget
-  language, and Reduce motion, "This device only." beside Stay awake and the clock, and "This page, on all your devices." beside the
-  page's own settings.
+  for a custom accent color until it updates. The page shown, Lock, Stay awake, the clock, the screen shade, and the
+  Widget Picker's corners stay on each device. Settings says "On all your devices." beside Theme, Accent color, Default
+  widget language, and Reduce motion, "This device only." beside Stay awake, the clock, and the screen shade, and "This
+  page, on all your devices." beside the page's own settings.
 
 **Settings → Board Sync** has three rows:
 

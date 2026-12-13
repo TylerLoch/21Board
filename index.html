@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="b3d815f9">
+<html lang="en" data-build="4e417b60">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -1137,6 +1137,47 @@
     body.windows-locked #empty-hint > .small:not(.lock-hint), body.windows-locked #empty-hint .rescue { display: none; }
     body.windows-locked #empty-hint .lock-hint { display: block; font-size: clamp(16px, 1.4vw, 22px); font-weight: 500; line-height: 1.3; }   /* (as the line it stands in for) */
     body.has-photo #empty-hint .lock-hint { padding: 8px 20px; border-radius: 999px; }
+
+    /* The screen shade (board.js: Shade). A pull tab in each top corner, in the padlock's spot: a face 56 × 26 at Size
+       100%, never under 44 × 20, 5 px below the top and an iPad's status bar. Its button is its tap target, which fills
+       the corner, 44 px tall, or down to a full window's title bar (body.full-window). Its spot is the same box, never
+       moving, for what windows hear. Resting up, over windows at 997; the Widget Picker, sheets, menus, dialogs, and
+       messages open over it. Moving or down, the shade covers the board at 1040, with the pull tabs over it at 1045,
+       each target 44 × 44 around its face. (One line a rule: a test leaves them out to stand in for a page from an
+       earlier build.) */
+    .shade-tab, .shade-spot { position: fixed; top: calc(env(safe-area-inset-top) / var(--ui, 1)); z-index: 997; zoom: var(--ui, 1); padding: 0; border: 0; border-radius: 0; background: none; --fw: max(56px, calc(44px / var(--ui, 1))); --fh: max(26px, calc(20px / var(--ui, 1))); width: max(calc(44px / var(--ui, 1)), calc(16px + var(--sx) + var(--fw))); height: max(calc(44px / var(--ui, 1)), calc(5px + var(--fh))); touch-action: none; -webkit-touch-callout: none; }
+    .shade-tab.left, .shade-spot.left { left: 0; --sx: env(safe-area-inset-left, 0px); }
+    .shade-tab.right, .shade-spot.right { right: 0; --sx: env(safe-area-inset-right, 0px); }
+    body.full-window:not(.shade-on) .shade-tab, body.full-window .shade-spot { height: max(calc(5px + var(--fh)), min(calc(44px / var(--ui, 1)), calc((var(--title-px, 40px) - env(safe-area-inset-top)) / var(--ui, 1)))); }
+    .shade-spot { visibility: hidden; pointer-events: none; }
+    .shade-tab[hidden], .shade-spot[hidden], #shade[hidden], #shade-hem[hidden] { display: none; }
+    .shade-tab { cursor: grab; }
+    .shade-tab:hover { background: none; }
+    .shade-tab.held { cursor: grabbing; }
+    .shade-tab.covered { visibility: hidden; }
+    .shade-tab:focus-visible { outline: none; }
+    .shade-tab .face { position: absolute; top: 5px; width: var(--fw); height: var(--fh); display: flex; align-items: center; justify-content: center; border-radius: calc(var(--fh) / 2); background: var(--toolbar-bg); border: 1px solid var(--border); box-shadow: var(--shadow); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: var(--icon-color); pointer-events: none; }
+    .shade-tab.left .face { left: calc(16px + var(--sx)); }
+    .shade-tab.right .face { right: calc(16px + var(--sx)); }
+    .shade-tab .face svg { width: calc(var(--fh) * 22 / 26); height: calc(var(--fh) * 22 / 26); stroke-width: 2.1; }
+    .shade-tab:focus-visible .face { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .shade-tab.held .face { background: var(--active-bg); color: var(--primary); }
+    body.shade-on .shade-tab { z-index: 1045; width: var(--fw); height: max(var(--fh), calc(44px / var(--ui, 1))); top: calc(5px + env(safe-area-inset-top) / var(--ui, 1) + (var(--fh) - max(var(--fh), calc(44px / var(--ui, 1)))) / 2); }
+    body.shade-on .shade-tab.left { left: calc(16px + var(--sx)); }
+    body.shade-on .shade-tab.right { right: calc(16px + var(--sx)); }
+    body.shade-on .shade-tab .face { top: calc((max(var(--fh), calc(44px / var(--ui, 1))) - var(--fh)) / 2); }
+    body.shade-on .shade-tab.left .face { left: 0; }
+    body.shade-on .shade-tab.right .face { right: 0; }
+    body.shade-on.shade-black .shade-tab .face { border-color: #6b6b6b; }
+    #shade { position: fixed; inset: 0; z-index: 1040; overflow: hidden; transform: translateY(-100%); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    #shade .shade-look { position: absolute; inset: 0; background-color: var(--board-bg); transform: translateY(100%); }
+    #shade .shade-photo { position: absolute; background-repeat: no-repeat; background-color: var(--fade-color, transparent); }
+    #shade .shade-photo::after { content: ""; position: absolute; inset: 0; background: var(--fade-color, var(--board-bg)); opacity: var(--fade, 0); }
+    #shade .shade-frame { position: absolute; left: 0; top: 0; box-shadow: 0 0 0 100vmax var(--margin-shade, rgba(0, 0, 0, 0.05)); }
+    #shade .shade-photo[hidden], #shade .shade-frame[hidden] { display: none; }
+    body.welcoming #shade .shade-frame { box-shadow: none; }
+    #shade-hem { position: fixed; left: 0; right: 0; top: -6px; height: 6px; z-index: 1040; pointer-events: none; box-shadow: 0 8px 22px rgba(0, 0, 0, .22), 0 2px 5px rgba(0, 0, 0, .1); }
+    body.shade-slide #shade, body.shade-slide #shade .shade-look, body.shade-slide #shade-hem, body.shade-slide .shade-tab { transition: transform .32s cubic-bezier(.2, .8, .2, 1); }
 
     /* The notice after a Lock choice (board.js LockNotice): in the middle of the screen, with how to unlock and Cancel.
        Taps outside its card work as the lock allows. It fades in and out as a whole, so the zoomed card never has a

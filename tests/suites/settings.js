@@ -423,17 +423,17 @@ module.exports = T => {
     let sh = await shape();
     ok(sh.heads.join() === 'Board Sync,Classroom,This page,Appearance' && sh.last === 'grp-about' && sh.theme === 'Auto',
       `Settings: ${sh.heads.join(', ')}, then Advanced and About at the bottom; Theme shows Auto`);
-    // Appearance: Theme, Background, Accent color, Board shape. (Clock in the corner is in Advanced.)
+    // Appearance: Theme, Background, Screen shade, Color, Accent color, Board shape. (Clock in the corner is in Advanced.)
     const looks = await page.evaluate(() => { const h = [...document.querySelectorAll('#settings .sheet-body > h3')].find(x => x.textContent === 'Appearance'), out = [];
       for (let e = h.nextElementSibling; e && e.tagName !== 'H3' && !e.classList.contains('gap'); e = e.nextElementSibling) if (e.matches('.row')) out.push(e.querySelector('.lbl').textContent);
       return out; });
-    ok(looks.join() === 'Theme,Background,Accent color,Board shape', `Appearance: ${looks.join(', ')}`);
-    // Advanced: Widget Picker, then Clock in the corner (On, Off, Auto: Auto chosen on a new device), then Size; its row's
-    // grey line says the clock is in it.
+    ok(looks.join() === 'Theme,Background,Screen shade,Color,Accent color,Board shape', `Appearance: ${looks.join(', ')}`);
+    // Advanced: Widget Picker, Screen shade, then Clock in the corner (On, Off, Auto: Auto chosen on a new device); its
+    // row's grey line says the shade and the clock are in it.
     const adv = await page.evaluate(() => ({ rows: [...document.getElementById('grp-advanced').children].filter(e => e.matches('.row') && e.querySelector('.lbl')).slice(0, 3).map(e => e.querySelector('.lbl').textContent),
       clock: [...document.querySelectorAll('#grp-advanced [data-act="clock"]')].map(b => b.textContent + (b.classList.contains('on') ? ' (chosen)' : '')).join(', '),
       sub: document.querySelector('#settings [data-act="group"][data-val="advanced"] .hint').textContent }));
-    ok(adv.rows.join() === 'Widget Picker,Clock in the corner,Size of windows and menus' && adv.clock === 'On, Off, Auto (chosen)' && adv.sub === 'Widget Picker, clock, size, motion, moving windows, history, backups, developer, erase',
+    ok(adv.rows.join() === 'Widget Picker,Screen shade,Clock in the corner' && adv.clock === 'On, Off, Auto (chosen)' && adv.sub === 'Widget Picker, screen shade, clock, size, motion, moving windows, history, backups, developer, erase',
       `Advanced: ${adv.rows.join(', ')}…, the clock ${adv.clock}; its row says “${adv.sub}”`);
     // Every set of choices says which setting it is, for a screen reader: Theme's Auto isn't the clock's Auto.
     const named = await page.evaluate(() => [...document.querySelectorAll('#settings [role="radiogroup"]')].map(g => `${g.getAttribute('aria-label') || '(no name)'}: ${[...g.querySelectorAll('[role="radio"]')].map(r => r.textContent).join('/')}`));
@@ -710,7 +710,7 @@ module.exports = T => {
       `About is a group of its own, the last row, directly below Advanced, closed when Settings opens (${a ? a.groups.join(', ') : 'no About'})`);
     ok(!!a && a.sub === `Version ${VERSION}` && !a.value, `closed, its grey line says the version (“${a && a.sub}”)`);
     const adv = await page.evaluate(() => (document.querySelector('#settings [data-act="group"][data-val="advanced"] .hint') || {}).textContent);
-    ok(!!a && !a.inAdvanced && adv === 'Widget Picker, clock, size, motion, moving windows, history, backups, developer, erase',
+    ok(!!a && !a.inAdvanced && adv === 'Widget Picker, screen shade, clock, size, motion, moving windows, history, backups, developer, erase',
       `the version and the storage line are no longer in Advanced, and Advanced’s grey line lists what it did (“${adv}”)`);
 
     // ---- What’s new? beside the version: a link to the What’s New page in a new tab, beside the row’s button, never

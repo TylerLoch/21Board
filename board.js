@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.12-6';
-  const BOARD_BUILD = 'b3d815f9';
+  const BOARD_VERSION = '2026.12.13-1';
+  const BOARD_BUILD = '4e417b60';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -123,6 +123,10 @@
 
     clock: 'auto',           // Clock in the corner: 'on' | 'off' | 'auto' (only in full screen). An older 'date' (Time and
                              // date, the old default) reads as 'auto', 'time' as 'on' (clockMode).
+
+    shade: 'on',             // Screen shade: 'on' | 'off'. Any other value reads as on (shadeOn).
+    shadeColor: 'board',     // its Color: 'board' (the page's background) | 'black' (shadeColor)
+    shadeRelease: 'gentle',  // Settings › Advanced: which way it goes when let go: 'gentle' | 'firm' | 'back' (shadeRelease)
 
     // welcome (no default: missing on a device from before the welcome): 'open' | 'synced' | 'done'. The welcome on a
     // brand-new board, this device only: see Welcome.
@@ -338,6 +342,7 @@
     export: '<path d="M6 3h10l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M8 3v4.5h7V3"/><path d="M7 21v-6.5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1V21"/>', // floppy disk: Save (also Settings > Back up now)
     import: '<path d="M3 18V7a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v1.5"/><path d="M3 18a2 2 0 0 0 2 2h12.5a2 2 0 0 0 1.9-1.4L22 11H7.6a2 2 0 0 0-1.9 1.4z"/>', // open folder: Open
     lock: '<rect x="5" y="10.5" width="14" height="10.5" rx="2.2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',   // a padlock: Lock (section 12b)
+    shade: '<path d="M3 3.5h18"/><path d="M5 3.5V14h14V3.5"/><path d="M12 14v2.6"/><circle cx="12" cy="18.9" r="2.2"/>',   // a shade with its pull: the screen shade's pull tabs (section 12b)
     gear: '<path d="M19.23 9.66L19.41 10.30L21.92 10.75L21.92 13.25L19.41 13.70L18.77 15.46L18.44 16.04L19.90 18.13L18.13 19.90L16.04 18.44L14.34 19.23L13.70 19.41L13.25 21.92L10.75 21.92L10.30 19.41L8.54 18.77L7.96 18.44L5.87 19.90L4.10 18.13L5.56 16.04L4.77 14.34L4.59 13.70L2.08 13.25L2.08 10.75L4.59 10.30L5.23 8.54L5.56 7.96L4.10 5.87L5.87 4.10L7.96 5.56L9.66 4.77L10.30 4.59L10.75 2.08L13.25 2.08L13.70 4.59L15.46 5.23L16.04 5.56L18.13 4.10L19.90 5.87L18.44 7.96Z"/><circle cx="12" cy="12" r="3.2"/>',
     fullscreen: '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
     fullscreenExit: '<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>',
@@ -1637,6 +1642,7 @@
     const meta = $('meta[name="theme-color"]');
     if (meta) meta.content = bg.color || (resolvedTheme() === 'dark' ? '#121212' : '#f3f4f6');
     BoardPhoto.render();
+    Shade.look();   // (section 12b: the page's look, down or moving too)
   }
 
   // ---------------------------------------------------------------------
@@ -1690,7 +1696,7 @@
       const n = ++this.renders, im = this.settings(), m = this.media();
       const show = !!(im && im.on && m);
       document.body.classList.toggle('has-photo', show);
-      if (!show) { el.hidden = true; el.style.backgroundImage = ''; return; }
+      if (!show) { el.hidden = true; el.style.backgroundImage = ''; Shade.look(); return; }
       let url;
       try { url = await this.objectUrl(m); } catch (e) { el.hidden = true; return; }
       if (n !== this.renders) return;   // changed while loading (another photo, or hidden): the newer render wins
@@ -1701,6 +1707,7 @@
       el.style.setProperty('--fade-color', (S.board.background && S.board.background.color) || 'var(--board-bg)');
       el.hidden = false;
       this.place();
+      Shade.look();
     },
     // The photo covers the board: the 16:9 board (not the shaded margins), or the whole window.
     place() {
@@ -1798,6 +1805,16 @@
     Welcome.check();   // (a window opened, any way, ends the welcome)
   }
 
+  // body.full-window while a window fills the page shown: the screen shade's pull tabs' targets then stop at its title bar
+  // (index.html), so they reach no further into it than their faces do.
+  function fullWindow() {
+    let on = false;
+    for (const w of S.wins.values()) if (w && w.inst && w.inst.maximized) { on = true; break; }
+    if (document.body.classList.contains('full-window') === on) return;
+    document.body.classList.toggle('full-window', on);
+    notifyCorners();
+  }
+
   // Create, update or remove the window for an instance so it matches S.insts.
   function reconcileWin(ikey) {
     const inst = S.insts.get(ikey);
@@ -1812,6 +1829,7 @@
       w.destroy();
       S.wins.delete(ikey);
       if (Menu.win === w) Menu.close();
+      fullWindow();
     }
     Timers.soon();   // (a Timer window opened or closed)
   }
@@ -1877,6 +1895,7 @@
     }
     Zoom.ui = uiAt(sc);
     document.documentElement.style.setProperty('--ui', String(Zoom.ui));
+    document.documentElement.style.setProperty('--title-px', TITLE_H * Zoom.s + 'px');   // (a full window's title bar on the screen: the shade's pull tabs, index.html)
     if (SetupUI.on) requestAnimationFrame(() => SetupUI.fit());   // (Board Sync's set-up, at its new size)
     if (Welcome.on) requestAnimationFrame(() => Welcome.fit());   // (the welcome, too)
     // Resize handles and the focus ring stay at the board's scale even when the board is drawn
@@ -1902,6 +1921,7 @@
     CornerClock.place();   // section 12b: beside a Widget Picker button, at --ui
     HistorySheet.place();  // section 13c: Board history's columns, at --ui
     EmojiSheet.place();    // section 11a: beside its window, at --ui
+    Shade.resized();       // section 12b: a pull is cut off, and the shade and its pull tabs drawn again
   }
 
   // The visible screen expressed in layout space (may extend past the 16:9 board on one axis).
@@ -2493,6 +2513,7 @@
       const c = this.constraints();
       const r = inst.maximized ? { x: view.x, y: view.y, w: view.w, h: view.h } : fitRect(inst.rect, c, boundsRect());
       this.el.classList.toggle('maximized', !!inst.maximized);
+      fullWindow();   // (before the windows hear their corners)
       this.el.classList.toggle('no-resize', !c.resizable);
       this.el.style.zIndex = Math.max(1, Math.round(inst.z || 1));
       this.applyRect(r, animate);
@@ -4384,11 +4405,12 @@
       if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { this.fitRow(); this.fitNames(); });
     },
 
-    // Locked (section 12b), ▦ stays where it is but doesn't open: a tap says the board is locked.
-    toggle(side) { if (Lock.refuse()) return; if (this.side === side) this.close(); else this.open(side); },
+    // Locked (section 12b), ▦ stays where it is but doesn't open: a tap says the board is locked. Under the screen shade,
+    // moving or down, nothing opens, without a word.
+    toggle(side) { if (Shade.blocks() || Lock.refuse()) return; if (this.side === side) this.close(); else this.open(side); },
 
     open(side) {
-      if (Lock.on()) return;
+      if (Lock.on() || Shade.blocks()) return;
       closePopups();
       this.side = this.last = side;
       this.pinned = null;   // (drawn afresh now, then held while open: decision 19)
@@ -4736,6 +4758,7 @@
     toggle(win) { if (this.win === win) this.close(); else this.open(win); },
 
     open(win) {
+      if (Shade.blocks()) return;   // (section 12b)
       closePopups();
       this.win = win;
       this.confirming = false;
@@ -5183,13 +5206,13 @@
     },
     async open(win, m) {
       const answer = r => win.ack(m.reqId, true, r);
-      if (Lock.on() || S.wins.get(win.ikey) !== win) { answer({ emoji: null, focus: false }); return; }
+      if (Lock.on() || Shade.blocks() || S.wins.get(win.ikey) !== win) { answer({ emoji: null, focus: false }); return; }
       closePopups();   // (the menus, and the sheet if another window, or this one, asked before)
       const req = this.req = { win, reqId: m.reqId };
       let E;
       try { E = await this.load(); } catch (e) { E = null; }
       if (this.req !== req) return;   // (closed while it loaded: answered then)
-      if (!E || Lock.on() || S.wins.get(win.ikey) !== win) { this.req = null; answer({ emoji: null, focus: !!E }); return; }
+      if (!E || Lock.on() || Shade.blocks() || S.wins.get(win.ikey) !== win) { this.req = null; answer({ emoji: null, focus: !!E }); return; }
       const host = this.host = document.createElement('div');
       host.id = 'emoji-sheet';
       host.style.cssText = 'position:fixed;z-index:1100;left:0;top:0;zoom:var(--ui, 1)';
@@ -5610,7 +5633,7 @@
     },
     toggleMenu() { if (this.open) this.closeMenu(); else this.openMenu(); },
     openMenu() {
-      if (!this.menuEl) return;
+      if (!this.menuEl || Shade.blocks()) return;
       Menu.close();
       const ids = this.ids(), i = ids.indexOf(S.boardId);
       const item = (act, icon, label, extra = '', cls = '') =>
@@ -5699,15 +5722,16 @@
   // Settings → Appearance → Background: one set of choices (the theme's, colors, Custom…, the photo). It's this
   // page's background (board.background, and its photo in media:<b>:background*).
   // =====================================================================
-  // 12b. Classroom features: lock, stay awake, clock in the corner, the board's font
+  // 12b. Classroom features: lock, the screen shade, stay awake, clock in the corner, the board's font
   // ---------------------------------------------------------------------
   // Each feature keeps its code in its own part below and is wired in through these hooks:
   // applySettings() calls applyClassroom(); Settings.render shows the rows; Settings.act passes actions on. (Lock is
   // the Widget Picker's, not Settings'.)
-  // Lock, Stay awake and the clock belong to this device (DEFAULT_SETTINGS, "Classroom features").
+  // Lock, the screen shade, Stay awake and the clock belong to this device (DEFAULT_SETTINGS, "Classroom features").
 
   function applyClassroom() {
     applyLock();
+    applyShade();   // (after the lock: a lock sends the shade up)
     applyAwake();
     applyClock();
   }
@@ -5912,9 +5936,9 @@
       window.addEventListener('pointerup', e => { this.ended(e); this.release(e, false); }, true);
       window.addEventListener('pointercancel', e => { this.ended(e); this.release(e, true); }, true);
       // Lock everything: a tap anywhere else says so. (Not in a dialog: "Unlock the board?" is one. Nor in Board Sync's
-      // set-up, opened from the folder note on a locked board.)
+      // set-up, opened from the folder note on a locked board. Nor on the screen shade as a lock sends it up.)
       document.addEventListener('pointerdown', e => {
-        if (this.mode() === 'all' && e.isTrusted && !(e.target.closest && e.target.closest('.lock-pad, #modal, #sync-setup'))) this.refuse();
+        if (this.mode() === 'all' && e.isTrusted && !(e.target.closest && e.target.closest('.lock-pad, #modal, #sync-setup, #shade'))) this.refuse();
       }, true);
       // When a finger, pen or mouse last pressed or let go: a Lock chosen without one came from the keyboard
       // (LockNotice.kbd). (Let go too: a slow press on a choice is still a press.)
@@ -5985,7 +6009,7 @@
       this.hold = null;
       if (h.state !== 'done') this.stop(h);
       if (h.state === 'holding' && !cancelled) this.tip(h.btn, true);   // let go sooner: how to unlock
-      if (h.state === 'done') setTimeout(() => { this.stop(h); if (this.keep === h.btn) this.keep = null; this.place(); notifyCorners(); }, 300);
+      if (h.state === 'done') setTimeout(() => { this.stop(h); if (this.keep === h.btn) this.keep = null; this.place(); Shade.place(); notifyCorners(); }, 300);
     },
     // A press on a padlock has ended. Its click, if the browser makes one, comes now: it was answered (eat). (None comes
     // after a long touch: the next click is one of its own.)
@@ -6179,7 +6203,7 @@
     document.body.classList.toggle('windows-locked', !!mode);
     document.body.classList.toggle('lock-everything', all);
     // Lock everything: nothing on the board takes a tap, focus or key (inert). The padlocks and ▦ are outside it.
-    for (const el of $$('#desk, #shape-hint, .save-note, .folder-note')) if (el.inert !== all) el.inert = all;
+    boardInert();
     Lock.place();
     if (mode === Lock.was) return;
     Lock.was = mode;
@@ -6212,6 +6236,467 @@
   function closeAllRow() {
     const hint = SaveNote.state() ? ui.html('window.closeAll.hintUnsaved') : ui.html('window.closeAll.hint');
     return `<div class="row"><div><div class="lbl">${ui.html('window.closeAll.title')}</div><div class="hint">${hint}</div></div><button class="btn" data-act="close-all">${svg('windows')}${ui.html('window.closeAll.button')}</button></div>`;
+  }
+
+  // ---- Screen shade
+  // A pull tab in each top corner, in ▦'s column where a locked board's padlocks show, pulls a plain cover down over the
+  // whole board and pushes it back up. It shows the page's look with nothing on it (Board background: the page's color,
+  // photo, and margins, as an empty page shows them), or black. It follows the hand one to one and stops only all the
+  // way down or all the way up: the hand's last move decides, by Settings › Advanced's Gentle, Firm, or Back
+  // (SHADE_TUNE, from the round 2 page), and a hand that stopped lets the position decide. A tap drops it or raises it.
+  // - Down, the board is out of reach: everything it covers is inert (boardInert), and nothing opens over it but dialogs
+  //   and messages (blocks). Windows keep running under it, with sound. They hear only where the pull tabs rest (the
+  //   spots, in CORNER_TOP), never the shade.
+  // - Only a hand, a key, or a lock raises it. A lock raises it at once (locked), and the padlocks take the pull tabs'
+  //   place. A locked board shows no pull tabs.
+  // - Each browser tab keeps its own, in sessionStorage, through a reload only (init). The three settings belong to this
+  //   device (DEFAULT_SETTINGS, "Classroom features"). Not in the widget dev window.
+  const SHADE_KEY = '21board-shade';
+  const SHADE_MS = 320;   // the slide, as index.html's transition
+  // Letting go: the speed that counts as moving (screens a second, the last move's quickest tenth of a second), and what
+  // a slow or still hand does: 'near', the nearer end (half covered or more goes down); 'back', back where it was.
+  const SHADE_TUNE = { gentle: { min: 0.04, still: 'near' }, firm: { min: 0.30, still: 'near' }, back: { min: 0.04, still: 'back' } };
+  // The last move is the last run of 2% of the screen or more one way. A hand that rests 0.4 s after it is still.
+  const SHADE_MOVE = 0.02, SHADE_REST = 400;
+  const shadeOn = () => !LAB && S.settings.shade !== 'off';
+  const shadeColor = () => (S.settings.shadeColor === 'black' ? 'black' : 'board');
+  const shadeRelease = () => (Object.prototype.hasOwnProperty.call(SHADE_TUNE, S.settings.shadeRelease) ? S.settings.shadeRelease : 'gentle');
+  // The hand's last move, from samples { t, y } (y: the shade's lower edge, screen px; t: ms): its way (1 down, -1 up),
+  // where it starts (a) and ends (e), when the hand got to its end (arrive), and its speed (screens a second). null with
+  // no run of SHADE_MOVE. A turn back of less than SHADE_MOVE doesn't end a run.
+  function shadeLastMove(sm, H) {
+    const MOVE = SHADE_MOVE * H;
+    let dir = 0, a = 0, e = 0, lo = 0, hi = 0;
+    for (let i = 1; i < sm.length; i++) {
+      const y = sm[i].y;
+      if (!dir) {
+        if (y - sm[lo].y >= MOVE) { dir = 1; a = lo; e = i; }
+        else if (sm[hi].y - y >= MOVE) { dir = -1; a = hi; e = i; }
+        else { if (y < sm[lo].y) lo = i; if (y > sm[hi].y) hi = i; }
+      } else if ((y - sm[e].y) * dir > 0) e = i;
+      else if ((sm[e].y - y) * dir >= MOVE) { a = e; e = i; dir = -dir; }
+    }
+    if (!dir) return null;
+    const tol = Math.max(0.005 * H, 2);
+    let arrive = sm[e].t;
+    for (let j = a; j <= e; j++) if ((sm[e].y - sm[j].y) * dir <= tol) { arrive = sm[j].t; break; }
+    // (where the hand was at time t, between samples)
+    const yAt = t => { for (let i = 1; i < sm.length; i++) if (sm[i].t >= t) { const p = sm[i - 1], q = sm[i]; return q.t > p.t ? p.y + (q.y - p.y) * Math.min(1, Math.max(0, (t - p.t) / (q.t - p.t))) : q.y; } return sm[sm.length - 1].y; };
+    let v = 0;
+    for (let i = a + 1; i <= e; i++) {
+      const tA = Math.max(sm[a].t, sm[i].t - 100);
+      if (sm[i].t - tA >= 40) v = Math.max(v, (sm[i].y - yAt(tA)) * dir / (sm[i].t - tA));
+    }
+    if (!v) v = (sm[e].y - sm[a].y) * dir / Math.max(16, sm[e].t - sm[a].t);
+    return { dir, a, e, arrive, v: v * 1000 / H };
+  }
+  const Shade = {
+    ready: false,
+    bare: false,      // a page from before the shade: no styles for it (init)
+    el: null, lookEl: null, photo: null, edge: null, hem: null,
+    tabs: {}, spots: {},
+    at: 0,            // how much of the screen is covered, 0 to 1 (during a slide: where it's heading)
+    to: 0,            // where it rests or is heading: 0 up, 1 down
+    sliding: false, slideT: 0, raf: 0,
+    covering: false,  // all the way down: the board is out of reach (boardInert)
+    pull: null,       // a hand on a pull tab: { id, side, type, x0, y0, e0, from, moved, samples }
+    res: null,        // the last release, tap, key, click, or lock (the test hook's last())
+    used: null,       // the side last pressed, keyed, or clicked: the keyboard goes there once the board is covered
+    eat: false, pressId: null, eatT: 0,   // the browser's click after a press, as for the padlocks
+    geo: null,        // the faces' middles at rest, up and down, on the screen: { up, down, ui, sc, vw, vh }
+    ty: 0,            // how far the pull tabs are moved now (their own px)
+
+    init() {
+      if (this.ready || LAB) return;
+      this.ready = true;
+      const el = this.el = document.createElement('div');
+      el.id = 'shade'; el.hidden = true; el.setAttribute('aria-hidden', 'true');
+      el.innerHTML = '<div class="shade-look"><div class="shade-photo" hidden></div><div class="shade-frame" hidden></div></div>';
+      this.lookEl = el.firstChild; this.photo = $('.shade-photo', el); this.edge = $('.shade-frame', el);
+      const hem = this.hem = document.createElement('div');
+      hem.id = 'shade-hem'; hem.hidden = true; hem.setAttribute('aria-hidden', 'true');
+      document.body.append(el, hem);
+      el.addEventListener('contextmenu', e => e.preventDefault());   // (a long press: no menu)
+      for (const side of ['left', 'right']) {
+        const b = this.tabs[side] = document.createElement('button');
+        b.type = 'button'; b.className = 'shade-tab ' + side; b.hidden = true;
+        b.innerHTML = `<span class="face">${svg('shade')}</span>`;
+        const s = this.spots[side] = document.createElement('div');
+        s.className = 'shade-spot ' + side; s.hidden = true; s.setAttribute('aria-hidden', 'true');
+        document.body.append(b, s);
+        b.addEventListener('pointerdown', e => this.press(e, side));
+        b.addEventListener('contextmenu', e => e.preventDefault());
+        b.addEventListener('lostpointercapture', e => { if (this.pull && e.pointerId === this.pull.id) this.cut(); });   // (the browser took the pull away)
+        b.addEventListener('click', e => this.clicked(e, side));
+        b.addEventListener('keydown', e => this.key(e, side));
+      }
+      // A page from before the shade has no styles for it (for a launch or two after an update). A covered board must
+      // stay covered, and its pull tab must still raise it: the essentials, inline, with no slide.
+      if (getComputedStyle(this.tabs.left).position !== 'fixed') {
+        this.bare = true;
+        el.style.cssText = 'position:fixed;inset:0;z-index:1040;overflow:hidden;touch-action:none';
+        this.lookEl.style.cssText = 'position:absolute;inset:0;background:var(--board-bg,#f3f4f6)';
+        for (const side of ['left', 'right']) {
+          this.tabs[side].style.cssText = `position:fixed;z-index:1045;top:5px;${side}:16px;width:56px;height:30px;padding:0;border-radius:15px;border:1px solid #d1d5db;background:#fff;color:#4b5563;touch-action:none`;
+          $('svg', this.tabs[side]).style.cssText = 'width:22px;height:22px';
+        }
+      }
+      // (On the window: the pulled tab holds the pointer, and a release elsewhere must still be heard.)
+      window.addEventListener('pointermove', e => this.moved(e), true);
+      window.addEventListener('pointerup', e => { this.ended(e); this.up(e); }, true);
+      window.addEventListener('pointercancel', e => { this.ended(e); if (this.pull && e.pointerId === this.pull.id) this.cut(); }, true);
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && this.pull) this.cut(); });
+      // The Widget Picker, Settings, and Board history coming and going (and growing to their full size): a pull tab they
+      // cover hides (cover).
+      if (window.MutationObserver) {
+        const mo = new MutationObserver(() => this.cover());
+        for (const id of ['panel', 'settings', 'history', 'history-detail']) {
+          const x = document.getElementById(id);
+          if (!x) continue;
+          mo.observe(x, { attributes: true, attributeFilter: ['class', 'style'] });
+          x.addEventListener('animationend', () => this.cover());
+        }
+      }
+      // A reload keeps it down. Any other start shows the board: a new tab, or one the browser duplicated, reopened, or
+      // restored with this tab's storage. (A lock drops it at start too, once the settings are read: locked.)
+      let saved = null;
+      try { saved = sessionStorage.getItem(SHADE_KEY); } catch (e) { /* none: it starts up */ }
+      const nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
+      if (saved === 'down' && nav.type === 'reload') { this.at = this.to = 1; this.covering = true; }
+      else this.keep(false);
+      this.label();
+      this.draw();
+      this.sync();
+    },
+    // The words init sets, and boardPseudo again: each pull tab's name and tooltip, and whether it's down.
+    label() {
+      if (!this.ready) return;
+      for (const b of Object.values(this.tabs)) {
+        b.setAttribute('aria-label', ui('shade.title'));
+        b.title = ui('shade.title');
+        b.setAttribute('aria-pressed', String(this.to === 1));
+      }
+    },
+    // This tab's saved down: set when the end is decided, gone once it's up.
+    keep(down) { try { if (down) sessionStorage.setItem(SHADE_KEY, 'down'); else sessionStorage.removeItem(SHADE_KEY); } catch (e) { /* none */ } },
+    active() { return this.at > 0 || this.to > 0 || this.sliding || !!(this.pull && this.pull.moved); },
+    // Moving or down: nothing opens over it (Picker.toggle, Menu.open, Settings.open and the rest), and paste, drops,
+    // and files opened with 21Board do nothing.
+    blocks() { return this.ready && (this.at > 0 || this.to > 0 || this.sliding || !!(this.pull && this.pull.moved)); },
+    down() { return this.ready && this.covering; },
+    state() {
+      const d = this.pull;
+      return { at: Math.round(this.at * 1e4) / 1e4, resting: d || this.sliding ? null : this.at >= 1 ? 'down' : this.at <= 0 ? 'up' : null, pulling: d ? d.side : null, sliding: this.sliding };
+    },
+
+    // ---- Where things are. The faces' middles, resting up and resting down (its bottom on ▦'s bottom line), read from a
+    // pull tab that shows: its face now, less how far it's moved. Kept from the last time one showed.
+    measure() {
+      const b = ['left', 'right'].map(s => this.tabs[s]).find(t => t && !t.hidden && t.offsetWidth), w = [Picker.btns.left, Picker.btns.right].find(x => x && !x.hidden && x.offsetWidth);
+      if (!b || !w) return this.geo;
+      const ui = this.bare ? 1 : Zoom.ui || 1, f = (this.bare ? b : $('.face', b)).getBoundingClientRect(), top = f.top - this.ty * ui;
+      return (this.geo = { up: top + f.height / 2, down: w.getBoundingClientRect().bottom - f.height / 2, ui, sc: boardScale(), vw: window.innerWidth, vh: window.innerHeight });
+    },
+    // The shade and the pull tabs where at says: the shade's edge at at × the screen, the look inside it still on the
+    // screen, the hem on its edge, and each face's middle on the edge between its two places. Transforms only.
+    draw() {
+      if (!this.ready) return;
+      const H = window.innerHeight, at = this.at, g = this.geo;
+      this.el.style.transform = `translateY(${((at - 1) * 100).toFixed(3)}%)`;
+      this.lookEl.style.transform = `translateY(${((1 - at) * 100).toFixed(3)}%)`;
+      this.hem.style.transform = `translateY(${(at * H).toFixed(2)}px)`;
+      if (this.bare) return;   // (its pull tabs rest at the top or the bottom: sync)
+      this.ty = g ? (Math.min(Math.max(at * H, g.up), g.down) - g.up) / g.ui : 0;
+      for (const b of Object.values(this.tabs)) b.style.transform = this.ty ? `translateY(${this.ty.toFixed(2)}px)` : '';
+    },
+    frame() { if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.draw(); }); },   // (once a frame, during a pull)
+    // What shows: the shade and the hem only while it's moving or down (the hem not all the way down), and the pull tabs
+    // over it then.
+    sync() {
+      const act = this.active(), moving = this.sliding || !!(this.pull && this.pull.moved);
+      document.body.classList.toggle('shade-on', act);
+      if (this.el.hidden === act) this.el.hidden = !act;
+      const hem = !act || (!moving && this.at >= 1);
+      if (this.hem.hidden !== hem) this.hem.hidden = hem;
+      if (this.bare) for (const side of ['left', 'right']) { const s = this.tabs[side].style; s.top = this.to === 1 && !moving ? 'auto' : '5px'; s.bottom = this.to === 1 && !moving ? '16px' : 'auto'; s.transform = ''; }
+    },
+    // The look: the page's color (none: the theme's board, index.html's --board-bg), its photo and the margins past a
+    // Widescreen board, copied from the board's own (applyBoard, BoardPhoto, updateZoom). Or black. And the hem: the
+    // page's color 12% toward black, or 10% toward white on a dark board. Drawn again on every change to them.
+    look() {
+      if (!this.ready) return;
+      const black = shadeColor() === 'black', bg = S.board.background || {}, L = this.lookEl, ph = $('#board-bg'), fr = $('#layout-frame');
+      document.body.classList.toggle('shade-black', black);
+      L.style.backgroundColor = black ? '#000' : bg.color || '';
+      const photo = !black && !!ph && !ph.hidden, frame = !black && !!fr && !fr.hidden;
+      if (photo) { if (this.photo.style.cssText !== ph.style.cssText) this.photo.style.cssText = ph.style.cssText; }
+      if (this.photo.hidden === photo) this.photo.hidden = !photo;
+      if (frame) { if (this.edge.style.cssText !== fr.style.cssText) this.edge.style.cssText = fr.style.cssText; }
+      if (this.edge.hidden === frame) this.edge.hidden = !frame;
+      L.style.setProperty('--margin-shade', $('#desk').style.getPropertyValue('--margin-shade'));
+      const color = bg.color || (resolvedTheme() === 'dark' ? '#121212' : '#f3f4f6'), dark = bgInk(bg.color).dark;
+      this.hem.style.backgroundColor = black ? '#262626' : mixHex(color, dark ? '#ffffff' : '#000000', dark ? 0.1 : 0.12);
+    },
+    // Which pull tabs show (where ▦ shows, unlocked, and with Screen shade on or the shade moving or down), with their
+    // spots. Then the board's inert parts, and the keyboard, if its pull tab went.
+    place() {
+      if (!this.ready) return;
+      const locked = Lock.on(), act = this.active();
+      let changed = false, lost = null;
+      for (const side of ['left', 'right']) {
+        const b = this.tabs[side], show = !locked && !Lock.keep && !Picker.btns[side].hidden && (shadeOn() || act);
+        if (b.hidden === !show) continue;
+        if (!show && document.activeElement === b) lost = side;
+        if (!show && this.pull && this.pull.side === side) this.cut();   // (its side turned off: the pull is cut off)
+        b.hidden = !show; this.spots[side].hidden = !show; changed = true;
+      }
+      if (changed) {
+        notifyCorners();
+        if (Welcome.on) Welcome.fit();
+        this.measure(); this.draw();
+      }
+      boardInert();
+      // The keyboard on a pull tab that went: the other pull tab, then that side's padlock and the other one, then that
+      // side's ▦ and the other one (as Lock.clicked and LockNotice pick).
+      if (lost) {
+        const o = lost === 'left' ? 'right' : 'left';
+        const to = [this.tabs[o], Lock.pads[lost], Lock.pads[o], Picker.btns[lost], Picker.btns[o]].find(x => x && !x.hidden && !x.inert);
+        if (to) to.focus({ preventScroll: true });
+      }
+      this.cover();
+    },
+    // A pull tab that the Widget Picker, Settings, or Board history covers any part of hides while that's open, as the
+    // clock does under the Widget Picker (CornerClock.cover). Its spot stays.
+    cover() {
+      if (!this.ready) return;
+      const open = $$('#panel.open, #settings.open, #history.open, #history-detail.open').map(e => e.getBoundingClientRect()).filter(r => r.width);
+      for (const b of Object.values(this.tabs)) {
+        let hit = false;
+        if (!b.hidden && !this.active() && open.length) { const r = b.getBoundingClientRect(); hit = open.some(p => r.left < p.right && p.left < r.right && r.top < p.bottom && p.top < r.bottom); }
+        if (b.classList.contains('covered') !== hit) b.classList.toggle('covered', hit);
+      }
+    },
+    // After each layout. The screen or Size changed: a pull is cut off, a slide ends where it was heading, and all is
+    // drawn again. Otherwise only the look.
+    resized() {
+      if (!this.ready) return;
+      const g = this.geo;
+      if (g && g.vw === window.innerWidth && g.vh === window.innerHeight && g.ui === (this.bare ? 1 : Zoom.ui || 1) && g.sc === boardScale()) { this.look(); return; }
+      if (this.pull && !this.pull.played && g) this.cut();
+      if (this.sliding) this.settle();
+      this.measure(); this.draw(); this.look();
+    },
+
+    // ---- A pull. A press on a pull tab (the main button for a mouse) starts one. It moves past the tap slop, then the
+    // shade's edge follows the hand from where the face's middle was. One hand at a time: another press is ignored.
+    press(e, side) {
+      if (!e.isTrusted) return;   // (a script's press is no pull)
+      this.eat = true; this.pressId = e.pointerId; clearTimeout(this.eatT);
+      closePopups();
+      if (this.pull || Lock.on() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      try { this.tabs[side].setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      this.begin(side, e.clientX, e.clientY, e.timeStamp, e.pointerType, e.pointerId);
+    },
+    begin(side, x, y, t, type, id) {
+      if (this.sliding) this.catch();
+      const g = this.measure(), H = window.innerHeight, mid = g ? Math.min(Math.max(this.at * H, g.up), g.down) : this.at * H;
+      this.used = side;
+      this.pull = { id, side, type: TAP_SLOP[type] ? type : 'mouse', x0: x, y0: y, e0: mid, from: this.to, moved: false, samples: [{ t, y: mid }] };
+      this.tabs[side].classList.add('held');
+    },
+    moved(e) {
+      const d = this.pull;
+      if (!d || d.played || e.pointerId !== d.id) return;
+      const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+      for (const c of list.length ? list : [e]) this.track(c.clientX, c.clientY, c.timeStamp);
+    },
+    track(x, y, t) {
+      const d = this.pull;
+      if (!d) return;
+      if (!d.moved) {
+        if (Math.hypot(x - d.x0, y - d.y0) <= TAP_SLOP[d.type]) return;
+        d.moved = true;
+        this.sync();
+      }
+      const H = window.innerHeight, edge = Math.min(Math.max(d.e0 + y - d.y0, 0), H);
+      this.at = edge / H;
+      d.samples.push({ t, y: edge });
+      this.frame();
+    },
+    up(e) {
+      const d = this.pull;
+      if (!d || d.played || e.pointerId !== d.id) return;
+      this.end(e.clientX, e.clientY, e.timeStamp);
+    },
+    // Let go: the release's place counts too. A tap drops it or raises it. Otherwise the last move decides (MOVING), or
+    // for a slow or still hand, the behavior chosen now: the nearer end, or back where it was.
+    end(x, y, t) {
+      const d = this.pull;
+      if (!d) return;
+      this.track(x, y, t);
+      this.stopPull(d);
+      if (!d.moved) { this.go(d.from ? 0 : 1, { kind: 'tap' }); return; }
+      const m = shadeLastMove(d.samples, window.innerHeight), T = SHADE_TUNE[shadeRelease()];
+      const rest = m ? t - m.arrive : 0, kind = !m || rest >= SHADE_REST ? 'still' : m.v < T.min ? 'slow' : 'moving';
+      const to = kind === 'moving' ? (m.dir > 0 ? 1 : 0) : T.still === 'back' ? d.from : this.at >= 0.5 ? 1 : 0;
+      this.go(to, { kind, dir: m ? m.dir : 0, speed: m ? Math.round(m.v * 1000) / 1000 : 0, rest: Math.max(0, Math.round(rest)) });
+    },
+    // A pull cut off (a cancel, the browser taking it away, the screen or Size changing, the page hidden, its pull tab
+    // gone) goes back where it was.
+    cut() {
+      const d = this.pull;
+      if (!d) return;
+      this.stopPull(d);
+      this.go(d.from, { kind: 'cancel' });
+    },
+    stopPull(d) {
+      this.pull = null;
+      this.tabs[d.side].classList.remove('held');
+      try { this.tabs[d.side].releasePointerCapture(d.id); } catch (e) { /* not held */ }   // (its lostpointercapture finds no pull)
+      cancelAnimationFrame(this.raf); this.raf = 0;
+    },
+    // A slide caught where it's drawn (a press, a key, or a lock during it).
+    catch() {
+      const H = window.innerHeight;
+      let at = this.at;
+      try { at = Math.min(1, Math.max(0, 1 + new DOMMatrixReadOnly(getComputedStyle(this.el).transform).m42 / H)); } catch (e) { /* where it was heading */ }
+      clearTimeout(this.slideT);
+      this.sliding = false;
+      document.body.classList.remove('shade-slide');
+      this.at = at;
+      this.draw();
+    },
+    // To an end: up (0) or down (1). The saved down and aria-pressed change now. It slides the rest of the way, or with
+    // Reduce motion (or no styles) it's there at once.
+    go(to, res) {
+      to = to ? 1 : 0;
+      if (this.sliding) this.catch();
+      this.measure();   // (where its pull tabs rest now: an iPad's status bar can come and go)
+      this.to = to;
+      if (res) this.res = Object.assign({ to: to ? 'down' : 'up', kind: '', dir: 0, speed: 0, rest: 0 }, res);
+      if (!to) this.covering = false;
+      this.keep(to === 1);
+      this.label();
+      cancelAnimationFrame(this.raf); this.raf = 0;
+      if (lessMotion() || this.bare || this.at === to) { this.at = to; this.draw(); this.settle(); return; }
+      this.draw();
+      this.sliding = true;
+      this.sync();
+      if (!this.geo) this.measure();
+      void getComputedStyle(this.el).transform;   // (where it starts, so the slide runs from there)
+      document.body.classList.add('shade-slide');
+      this.at = to;
+      this.draw();
+      this.slideT = setTimeout(() => this.settle(), SHADE_MS);
+    },
+    // At an end. All the way down, the board goes out of reach: what's moving goes back, a widget in full screen leaves
+    // it, everything under it goes inert, and the keyboard goes to the pull tab that was used.
+    settle() {
+      clearTimeout(this.slideT);
+      this.sliding = false;
+      document.body.classList.remove('shade-slide');
+      this.sync();
+      if (this.at >= 1 && !this.covering) {
+        this.covering = true;
+        closePopups();
+        for (const key of Array.from(Inter.map.keys())) Inter.end({ pointerId: key }, true);
+        const d = document, fe = d.fullscreenElement || d.webkitFullscreenElement;
+        if (fe && fe !== d.documentElement) { try { (d.exitFullscreen || d.webkitExitFullscreen).call(d); } catch (e) { /* stays */ } }
+        boardInert();
+        const f = d.activeElement;
+        if (!f || f === d.body || (f.closest && f.closest('[inert]'))) {
+          const b = [this.tabs[this.used], this.tabs.left, this.tabs.right].find(x => x && !x.hidden);
+          if (b) b.focus({ preventScroll: true });
+        }
+      }
+      this.place();
+    },
+    // A lock: it goes up at once, from wherever it is, as Tyler chose (a pull ends where it's drawn, and its hand's later
+    // moves and lift do nothing). A reload on a locked board starts up, with no slide.
+    locked() {
+      if (!this.ready) return;
+      if (this.pull) { this.draw(); this.stopPull(this.pull); }
+      if (this.to === 0 && (this.at === 0 || this.sliding)) return;   // (up, or a slide up that keeps going)
+      if (!Store.loaded) { this.at = this.to = 0; this.covering = false; this.keep(false); this.label(); this.draw(); this.settle(); return; }
+      this.go(0, { kind: 'lock' });
+    },
+
+    // ---- A click, a key. A press's own click is swallowed (eat), so a tap never counts twice. A click with no press
+    // before it (Enter, Space, a screen reader, Switch Access) drops it or raises it. A script's click does nothing.
+    ended(e) {
+      if (e.pointerId !== this.pressId) return;
+      this.pressId = null;
+      clearTimeout(this.eatT); this.eatT = setTimeout(() => { this.eat = false; }, 800);
+    },
+    clicked(e, side) {
+      if (this.eat) { this.eat = false; e.preventDefault(); return; }
+      if (!e.isTrusted || this.pull || Lock.on()) return;
+      this.used = side;
+      closePopups();
+      this.go(this.to ? 0 : 1, { kind: 'click' });
+    },
+    // Down or End drops it, Up or Home raises it (and the page doesn't scroll). While a hand pulls, keys do nothing.
+    key(e, side) {
+      const k = e.key, drop = k === 'ArrowDown' || k === 'End', raise = k === 'ArrowUp' || k === 'Home';
+      if (!drop && !raise) { if (this.pull && (k === 'Enter' || k === ' ')) e.preventDefault(); return; }
+      e.preventDefault();
+      if (this.pull || Lock.on()) return;
+      this.used = side;
+      closePopups();
+      this.go(drop ? 1 : 0, { kind: 'key' });
+    },
+
+    // ---- For tests: a hand on that pull tab through the same code a pointer uses, at the times given, never the wall
+    // clock. path: [[ms, covered]]: it starts on the face's middle, and each later key moves it by the change in covered.
+    play(side, path, opts = {}) {
+      if (!this.ready || this.pull || !this.tabs[side] || this.tabs[side].hidden || !Array.isArray(path) || !path.length) return null;
+      const H = window.innerHeight, g = this.measure(), y0 = g ? Math.min(Math.max(this.at * H, g.up), g.down) : 0, c0 = path[0][1], t0 = performance.now(), at = c => y0 + (c - c0) * H;
+      this.begin(side, 0, y0, t0, opts.pointerType || 'touch', 'play');
+      this.pull.played = true;
+      for (let i = 1; i < path.length; i++) {
+        const [a, ca] = path[i - 1], [b, cb] = path[i];
+        for (let ms = a + 16; ms < b; ms += 16) this.track(0, at(ca + (cb - ca) * (ms - a) / (b - a)), t0 + ms);
+        this.track(0, at(cb), t0 + b);
+      }
+      const [lt, lc] = path[path.length - 1];
+      if (opts.cancel) this.cut(); else this.end(0, at(lc), t0 + lt);
+      return this.res;
+    }
+  };
+
+  // Lock and the screen shade take turns (section 12b): after applyLock, in applyClassroom. A lock sends it up and hides
+  // the pull tabs in the same frame Lock.place shows the padlocks.
+  function applyShade() {
+    Shade.init();
+    if (!Shade.ready) return;
+    if (Lock.on()) Shade.locked();
+    Shade.look();
+    Shade.place();
+  }
+  // What a locked or covered board keeps from taps, the keyboard, and screen readers (inert, not a see-through cover: Tab
+  // and keys would still reach what's behind one). Lock everything: the windows, the shape tip, and the notes above ▦.
+  // The screen shade all the way down: those, ▦, the clock, and the welcome. The padlocks, the pull tabs, dialogs, and
+  // messages are outside it.
+  function boardInert() {
+    const all = Lock.mode() === 'all', down = Shade.down();
+    for (const el of $$('#desk, #shape-hint, .save-note, .folder-note')) if (el.inert !== (all || down)) el.inert = all || down;
+    for (const el of $$('.picker-btn, .corner-clock, #welcome')) if (el.inert !== down) el.inert = down;
+  }
+
+  // Settings › Appearance, after Background: Screen shade, and its Color while it's on. This device only.
+  function shadeSettings(sw, seg) {
+    if (LAB) return '';
+    const on = shadeOn();
+    return `<div class="row"><div><div class="lbl">${ui.html('shade.title')}</div>${deviceOnly() ? `<div class="hint">${deviceOnly()}</div>` : ''}<div class="hint">${ui.html('shade.hint')}</div></div>${sw('shade', on, ui('shade.title'))}</div>` +
+      (on ? `<div class="row"><div class="lbl">${ui.html('shade.color')}</div>${seg('shade-color', shadeColor(), [['black', ui.html('look.bg.black')], ['board', ui.html('shade.board')]], false, ui('shade.color'))}</div>` : '');
+  }
+  // Settings › Advanced, after Widget Picker, while Screen shade is on: which way it goes when let go, with the chosen
+  // one's line. A trial: a later release keeps the one Tyler picks and removes the row.
+  function shadeReleaseSettings(seg) {
+    if (LAB || !shadeOn()) return '';
+    const v = shadeRelease(), line = { gentle: ui.html('shade.release.gentleHint'), firm: ui.html('shade.release.firmHint'), back: ui.html('shade.release.backHint') }[v];
+    return `<div class="row"><div><div class="lbl">${ui.html('shade.title')}</div>${deviceOnly() ? `<div class="hint">${deviceOnly()}</div>` : ''}<div class="hint" id="set-shade-release">${line}</div></div>
+      ${seg('shade-release', v, [['gentle', ui.html('shade.release.gentle')], ['firm', ui.html('shade.release.firm')], ['back', ui.html('shade.release.back')]], false, ui('shade.title'), 'set-shade-release')}</div>`;
   }
 
   // ---- Stay awake
@@ -6475,14 +6960,16 @@
 
   function applyClock() { CornerClock.apply(); }
 
-  // The board's own buttons over windows: ▦, and the clock beside one, in the bottom corners, and the padlocks in the top
-  // corners while the board is locked (section 12b).
-  const CORNER_LOW = '.picker-btn:not([hidden]), .corner-clock:not([hidden])', CORNER_TOP = '.lock-pad:not([hidden])';
+  // The board's own buttons over windows: ▦, and the clock beside one, in the bottom corners, and in the top corners the
+  // padlocks while the board is locked, or else the screen shade's pull tabs, as their spots (section 12b): each a box
+  // where its pull tab's tap target rests up, which never moves. So a pull or a slide changes nothing a window hears.
+  const CORNER_LOW = '.picker-btn:not([hidden]), .corner-clock:not([hidden])', CORNER_TOP = '.lock-pad:not([hidden]), .shade-spot:not([hidden])';
   // What a window that fills the board is told about its corners (its info's `corners`): how far in from its left and
   // right edges, and up from its bottom, the board's own buttons there reach (▦, and the clock beside one), in its CSS
   // px. corners.top: the same for its top corners, down from the top of its content: the padlocks while the board is
-  // locked, else all 0. Such a window's content ends at the bottom of the screen, its sides are the screen's sides, and
-  // its title bar runs along the top (the padlocks sit over its ends, which only drag: refused).
+  // locked, or the pull tabs, else all 0. Such a window's content ends at the bottom of the screen, its sides are the
+  // screen's sides, and its title bar runs along the top (the padlocks and the pull tabs sit over its ends, which only
+  // drag).
   function cornerReach() {
     const vw = window.innerWidth, vh = window.innerHeight, s = Zoom.s || 1;
     const reach = (sel, from) => {   // (from: the content's top on screen, for the top corners)
@@ -6593,8 +7080,9 @@
 
   // Settings' controls: a segmented choice (radio buttons) and an on/off switch. (label: the setting's name, for a screen
   // reader, which otherwise hears only "Auto" or "Off".)
-  const segHTML = (act, cur, opts, disabled, label) => `<div class="seg${disabled ? ' disabled' : ''}" role="radiogroup"${label ? ` aria-label="${esc(label)}"` : ''}>${opts.map(([v, l]) =>
-    `<button role="radio" aria-checked="${v === cur}" data-act="${act}" data-val="${v}" class="${v === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  // (describedBy: the id of the line that says what the chosen one does, as for switchHTML.)
+  const segHTML = (act, cur, opts, disabled, label, describedBy) => `<div class="seg${disabled ? ' disabled' : ''}" role="radiogroup"${label ? ` aria-label="${esc(label)}"` : ''}>${opts.map(([v, l]) =>
+    `<button role="radio" aria-checked="${v === cur}" data-act="${act}" data-val="${v}" class="${v === cur ? 'on' : ''}"${describedBy ? ` aria-describedby="${describedBy}"` : ''}>${l}</button>`).join('')}</div>`;
   // (describedBy: the id of a line a screen reader reads with the switch, such as a warning that comes with it on.)
   const switchHTML = (act, on, label, disabled, describedBy) => `<button class="switch${on ? ' on' : ''}" role="switch" aria-checked="${!!on}" aria-label="${esc(label)}"${describedBy ? ` aria-describedby="${describedBy}"` : ''} data-act="${act}"${disabled ? ' disabled' : ''}></button>`;
 
@@ -7026,7 +7514,7 @@
     // Board history's columns beside it (moved too, as they are). Otherwise it opens at the top (the browser keeps where
     // it was scrolled to while it's hidden). The keyboard goes into it, as into those columns.
     open(side, opts = {}) {
-      if (Lock.on()) return;   // (section 12b)
+      if (Lock.on() || Shade.blocks()) return;   // (section 12b)
       const groups = new Set(this.groups), top = this.body.scrollTop, keep = !!opts.again && HistorySheet.beside;
       closePopups({ keepSettings: keep, keepHistory: keep });
       this.side = side === 'right' ? 'right' : 'left';
@@ -7096,6 +7584,7 @@
       const dev = !LAB && !KIOSK;
       const advanced = `
         <div class="row"><div class="lbl">${ui.html('common.widgetPicker')}</div>${seg('corners', st.pickerCorners, [['both', ui.html('settings.corners.both')], ['left', ui.html('settings.corners.left')], ['right', ui.html('settings.corners.right')]], false, ui('common.widgetPicker'))}</div>
+        ${shadeReleaseSettings(seg)}
         ${clockSettings(sw, seg)}
         ${scaleSettingsRow()}
         ${motionSettings(sw)}
@@ -7121,7 +7610,7 @@
       // The keyboard stays on the control it was on (a group's row, a choice): Settings is drawn afresh below.
       const was = this.body.contains(document.activeElement) && document.activeElement.dataset.act ? document.activeElement : null;
       const link = this.linkShown = Link.supported ? linkSettings(sw, seg) : !LAB && !KIOSK ? noSyncSettings() : '';   // (see linkChanged)
-      const inside = [ui.html('common.widgetPicker')].concat(LAB ? [] : [ui.html('settings.advanced.clock')], [ui.html('settings.advanced.size')], LAB ? [] : [ui.html('settings.advanced.motion')], [ui.html('settings.advanced.movingWindows')],
+      const inside = [ui.html('common.widgetPicker')].concat(LAB || !shadeOn() ? [] : [ui.html('settings.advanced.shade')], LAB ? [] : [ui.html('settings.advanced.clock')], [ui.html('settings.advanced.size')], LAB ? [] : [ui.html('settings.advanced.motion')], [ui.html('settings.advanced.movingWindows')],
         !LAB && BoardHistory.enabled() ? [ui.html('settings.advanced.history')] : [], LAB ? [] : [ui.html('settings.advanced.backups')], dev ? [ui.html('settings.advanced.developer')] : [], [ui.html('settings.advanced.erase')]);   // (the Widget Picker's name first: its row has its own capital)
 
       const html = `
@@ -7138,6 +7627,7 @@
         <h3>${ui.html('settings.appearance.title')}</h3>
         <div class="row">${labelled(ui.html('look.theme.title'))}${seg('theme', st.theme, [['light', ui.html('look.theme.light')], ['dark', ui.html('look.theme.dark')], ['system', ui.html('look.theme.auto')]], false, ui('look.theme.title'))}</div>
         ${backgroundSettings()}
+        ${shadeSettings(sw, seg)}
         ${accentSettings()}
         ${shapeSettingsRow(seg)}
 
@@ -7276,6 +7766,10 @@
         }
         case 'dragcontent': updateSettings({ dragFromContent: S.settings.dragFromContent === false }); break;
         case 'motion': if (!deviceMotion()) updateSettings({ motion: S.settings.motion === 'less' ? 'auto' : 'less' }); break;   // (Reduce motion)
+        // The screen shade (section 12b): on or off, its Color, and which way it goes when let go. This device only.
+        case 'shade': if (!LAB) updateSettings({ shade: shadeOn() ? 'off' : 'on' }); break;
+        case 'shade-color': if (val === 'black' || val === 'board') updateSettings({ shadeColor: val }); break;
+        case 'shade-release': if (Object.prototype.hasOwnProperty.call(SHADE_TUNE, val)) updateSettings({ shadeRelease: val }); break;
         case 'scale-down': case 'scale-up': scaleStep(act === 'scale-up' ? 1 : -1); this.render(); break;
         case 'shape': setBoardShape(val); this.render(); break;
         case 'corners': updateSettings({ pickerCorners: val }); if (val !== 'both' && val !== this.side) this.open(val, { again: true }); break;
@@ -11612,7 +12106,7 @@
     // opts: ikey (one window's versions), beside (from Settings, which stays open), back (a function: what the
     // keyboard goes back to afterwards; otherwise where it was).
     async open(side, opts = {}) {
-      if (Lock.on()) return;   // (section 12b)
+      if (Lock.on() || Shade.blocks()) return;   // (section 12b)
       const from = document.activeElement;
       closePopups({ keepHistory: true, keepSettings: !!opts.beside });
       this.side = side === 'right' ? 'right' : 'left';
@@ -14743,7 +15237,7 @@
   function setupFileLaunch() {
     if ('launchQueue' in window && window.launchQueue && window.launchQueue.setConsumer) {
       window.launchQueue.setConsumer(async params => {
-        if (!params.files || !params.files.length) return;
+        if (!params.files || !params.files.length || Shade.blocks()) return;   // (under the screen shade: nothing, without a word)
         try { await importFile(await params.files[0].getFile()); } catch (e) { console.warn(e); }
       });
     }
@@ -14995,7 +15489,7 @@
     init() {
       document.addEventListener('paste', e => {
         const t = e.target;
-        if (e.defaultPrevented || $('#modal.open') || SetupUI.on || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return;
+        if (e.defaultPrevented || $('#modal.open') || SetupUI.on || Shade.blocks() || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return;   // (the screen shade, section 12b: nothing, without a word)
         const dt = e.clipboardData, into = S.focused && S.wins.get(S.focused);
         if (this.open(dt && dt.files, 'paste', null, into) || (dt && this.openLink(dt.getData('text/plain'), 'paste', null, into))) { e.preventDefault(); return; }
         // Other text, with a window selected: that window's, as if pasted into it (the SDK's 'paste'). To Do makes an item of
@@ -15107,6 +15601,10 @@
       const btn = [Picker.btns.right, Picker.btns.left].find(b => b && !b.hidden && b.offsetWidth);
       const top = btn ? btn.getBoundingClientRect().top : H;
       this.el.style.bottom = Math.max(0, Math.round(H - top + 8 * zoom)) + 'px';
+      // And its top 8 px below the screen shade's pull tabs' targets, while they show (their spots, which never move).
+      // (The card sits 16 px in from the welcome's own edge.)
+      const tabs = $$('.shade-spot:not([hidden])').map(e => e.getBoundingClientRect().bottom);
+      this.el.style.top = tabs.length ? Math.max(0, Math.round(Math.max(...tabs) + 8 * zoom - 16)) + 'px' : '';
       this.el.classList.toggle('narrow', W / zoom < (this.acts().length > 2 ? 620 : 460) || H > W * 1.15);
       this.el.classList.remove('short', 'tiny', 'scroll');
       const wc = $('.wc', this.el), grown = () => { const t = getComputedStyle(wc).transform; return t && t !== 'none' ? new DOMMatrixReadOnly(t).a || 1 : 1; };
@@ -15373,6 +15871,7 @@
     applyWords(document);   // (index.html's words first, before anything draws over them)
     applyFont();   // (section 12b: before the Widget Picker, Settings, and the clock in the corner first draw)
     Picker.init();
+    Shade.init();   // (section 12b: before the first applyClassroom, so a reload with the shade down never shows the board)
     EmptyHint.init();
     Pages.initMenu();
     Menu.init();
@@ -15467,8 +15966,9 @@
     // #endregion
     window.addEventListener('drop', e => {
       const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0], at = () => toLayout({ left: e.clientX, top: e.clientY, width: 0, height: 0 });
-      // Board Sync's set-up open: nothing opens, as while a dialog is open. (Still taken: the browser would open it.)
-      if (SetupUI.on) { if (f || !field(e.target)) e.preventDefault(); return; }
+      // Board Sync's set-up open, or the screen shade moving or down (section 12b): nothing opens, as while a dialog is
+      // open, without a word. (Still taken: the browser would open it.)
+      if (SetupUI.on || Shade.blocks()) { if (f || !field(e.target)) e.preventDefault(); return; }
       // Lock everything (section 12b): nothing opens, and the board says why. (Still taken: the browser would open it.)
       if (Lock.mode() === 'all' && (f || (dropped(e, 'text/uri-list') && !field(e.target)))) { e.preventDefault(); Lock.refuse(); return; }
       if (!f && dropped(e, 'text/uri-list')) {
@@ -15683,19 +16183,22 @@
     buildExport, applyImport: (obj, mode) => applyImport(parseBoardFile(JSON.stringify(obj)), mode), reloadAll, rebuildAll,
     catalog: () => Array.from(catalog.values()), link: Link, history: BoardHistory, historySheet: HistorySheet, historyPlan, pages: Pages, updateBoard,
     merge: Merge, mergeUI: MergeUI, applyMerged, placeCopy, zTop, raced: Raced, writer: Writer, accentNow, lock: Lock,
+    // The screen shade (section 12b): state() { at, resting, pulling, sliding }, last() (the last release, tap, key, click,
+    // or lock), and play(side, path, opts), a hand at the times given.
+    shade: { state: () => Shade.state(), last: () => Shade.res && Object.assign({}, Shade.res), play: (side, path, opts) => Shade.play(side, path, opts) },
     lockNotice: LockNotice, lockNoticeMs: LOCK_NOTICE_MS, lockNoticeWaitMs: LOCK_NOTICE_WAIT_MS, welcome: Welcome, updateWaits: UPDATE_WAITS,
     // A window in the pseudo language (tests, Developer mode or the dev window only): never saved, kept while the window
     // is open. And the language a window shows.
     pseudo: (ikey, on) => { const w = S.wins.get(ikey); if (!w || !(S.settings.devMode || LAB)) return; w.pseudo = !!on; Lang.apply(w); },
     // The board's own words in the pseudo language, and what ui() missed (a row, or a {name}'s value). The page's words
     // go first: drawn after them, the labels code sets (Exit full screen, a new version ready) stay. Open windows' title
-    // bars switch too, and so do the words set once: the padlocks, Not saved, Board Sync's note, the shape hint, the
-    // welcome, and set-up (each one's label()), Board history, and a test widget's tile. Dialogs and messages opened
-    // afterwards follow it.
+    // bars switch too, and so do the words set once: the padlocks, the screen shade's pull tabs, Not saved, Board Sync's
+    // note, the shape hint, the welcome, and set-up (each one's label()), Board history, and a test widget's tile.
+    // Dialogs and messages opened afterwards follow it.
     boardPseudo: on => {
       if (!(S.settings.devMode || LAB)) return;
       ui.pseudo(on); applyWords(document); Picker.renderControls(); S.wins.forEach(w => w.renderTitle());
-      Lock.label(); SaveNote.label(); FolderNote.label(); ShapeHint.label(); ShapeHint.update(); Welcome.label(); SetupUI.label();
+      Lock.label(); Shade.label(); SaveNote.label(); FolderNote.label(); ShapeHint.label(); ShapeHint.update(); Welcome.label(); SetupUI.label();
       rebuildCatalog(); Picker.render();
       if (HistorySheet.isOpen) HistorySheet.render();
       if (Settings.isOpen) Settings.render();

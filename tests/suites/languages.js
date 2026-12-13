@@ -617,6 +617,9 @@ module.exports = T => {
 
     // ---- The desk, empty.
     await look('The desk, empty', 1, { sel: '#desk, #empty-hint, .picker-btn' });
+    // The screen shade's pull tabs: their names and tooltips. (Its rows in Appearance and Advanced: Settings, below.)
+    const tabs = await B(() => Array.from(document.querySelectorAll('.shade-tab'), b => [b.getAttribute('aria-label'), b.getAttribute('title')]));
+    ok(tabs.length === 2 && tabs.every(t => t.every(v => /^［[^A-Za-z］]+］$/.test(v || ''))), `the screen shade’s pull tabs: their names and tooltips (${JSON.stringify(tabs)})`);
 
     // ---- The shape hint, in a window much taller than the 16:9 board.
     await page.setViewportSize({ width: 1024, height: 1000 });

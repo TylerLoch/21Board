@@ -1408,6 +1408,26 @@ const WXT = {
   }, null, k)
 };
 
+// Every frame of a page, the board's too, notes each note it plays (window.__audio, one entry for each AudioContext): when
+// it was set (wall, the wall clock), and its start (s) and stop (e) on the sound's clock, in seconds from then.
+const RING_SPY = () => {
+  const Real = window.AudioContext || window.webkitAudioContext;
+  if (!Real) return;
+  window.__audio = [];
+  window.AudioContext = function () {
+    const c = new Real(), rec = { notes: [] };
+    window.__audio.push(rec);
+    const mk = c.createOscillator.bind(c);
+    c.createOscillator = () => {
+      const o = mk(), start = o.start.bind(o), stop = o.stop.bind(o), n = { wall: Date.now(), s: 0, e: 0 };
+      o.start = at => { n.s = at - c.currentTime; rec.notes.push(n); return start(at); };
+      o.stop = at => { n.e = at - c.currentTime; return stop(at); };
+      return o;
+    };
+    return c;
+  };
+};
+
 // A pick in a window menu: the menu then closes, as every pick did before choices kept it open, so a suite that picks a
 // row and opens the menu again for the next needs no change. Every context runs it (tests/run.js, ownProfile). A suite that
 // checks a menu staying open calls keepMenu(page) first. Closed as a tap on the window's name closes it; from the
@@ -1451,5 +1471,5 @@ module.exports = {
   ytMenu, ytData, ytChoose, ytShow, ytBox, ytHistory, ytPick, picWin, picLook, vfLook, vfData, PICKER, putFile, dropFile, ownProfile, picData, picConf, picMenu, picOpen, picFile, makePdf, pdfLook, pdfData,
   FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, setLanguage, defaultLanguage,
   oneFile, leftovers, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, CH_AUDIO, CH_WATCH, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
-  stubWeather, WXT, TESTS_DIR, MENU_PICKS, keepMenu, MIC_LISTED, setBase, setSuite, counts, RUNNING
+  stubWeather, WXT, TESTS_DIR, RING_SPY, MENU_PICKS, keepMenu, MIC_LISTED, setBase, setSuite, counts, RUNNING
 };

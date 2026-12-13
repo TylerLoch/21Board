@@ -24,6 +24,8 @@ const waf = `<svg class="waf" viewBox="0 0 24 24" role="img" aria-label="the Wid
 t = t.split('[W]').join(waf);
 // [L] is the padlock (Lock, and the padlocks in the top corners while the board is locked).
 t = t.split('[L]').join('<svg class="padlock" viewBox="0 0 24 24" role="img" aria-label="the padlock"><rect x="5" y="10.5" width="14" height="10.5" rx="2.2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>');
+// [S] is the screen shade's pull tab, its picture.
+t = t.split('[S]').join('<svg class="shadetab" viewBox="0 0 24 24" role="img" aria-label="the screen shade’s pull tab"><path d="M3 3.5h18"/><path d="M5 3.5V14h14V3.5"/><path d="M12 14v2.6"/><circle cx="12" cy="18.9" r="2.2"/></svg>');
 // [H] is Help, the circled question mark in the Widget Picker's bottom row.
 t = t.split('[H]').join('<svg class="helpq" viewBox="0 0 24 24" role="img" aria-label="Help"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.4a2.7 2.7 0 1 1 3.8 2.5c-.7.3-1.2 1-1.2 1.8v.5"/><path d="M12 17.2h.01"/></svg>');
 
