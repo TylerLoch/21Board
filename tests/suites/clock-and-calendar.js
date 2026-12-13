@@ -2604,7 +2604,7 @@ module.exports = T => {
           px: sp ? parseFloat(getComputedStyle(sp).fontSize) : 0, lines: sp ? sb.height / parseFloat(getComputedStyle(sp).fontSize) : 0, top: [wb.top, wb.bottom, sb && sb.top, sb && sb.bottom],
           size: innerWidth + ' × ' + innerHeight, cut: Board21.__audit().cut, words2: Board21.__words() };
       });
-      const phrase = R.t('words.ap', { time: R.t('words.time', { h: R.t('hour.h11'), m: R.t('min.m58') }), ap: R.t('ap.evening') }), label = R.t('face.showing', { time: '11:58 ' + R.t('ap.evening') });
+      const phrase = R.t('words.ap', { time: R.t('words.time', { h: R.t('hour.h11'), m: R.t('min.m58') }), ap: R.t('words.evening') }), label = R.t('face.showing', { time: '11:58 ' + R.t('ap.evening') });
       for (const [w, h] of [[300, 300], [140, 140]]) {
         await size(page, ik, w, h); await page.waitForTimeout(500);
         const l = await seen();

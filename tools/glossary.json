@@ -213,7 +213,7 @@
   "ru": "ночи; утра; дня; вечера",
   "uk": "ночі; ранку; дня; вечора",
   "source": "CAL-ES p1 (https://ccsd21.org/wp-content/uploads/2026/04/2026-2027-Academic-Calendar-SPA-1.pdf); NL-2023-10-ES p6 (https://drive.google.com/file/d/1kF_RBmMaYG7osDDYSBVjl7au_G3iJ5em/view); CAL-RU p2 (https://ccsd21.org/wp-content/uploads/2026/02/2026-2027-Academic-Calendar-RUS.pdf)",
-  "note": "Spanish as Intl es-US and es-MX write it (\"2:50 p.m.\") and as CAL-ES p1 prints it (\"9 a.m. to 3:30 p.m.\"). With no space it never breaks across a line on the Clock's Teaching face. RAE and NL-2023-10-ES p6 space it, a. m. Russian and Ukrainian say the part of the day after a 12-hour time: ночи and ночі 0:00-3:59, утра and ранку 4:00-11:59, дня 12:00-17:59, вечера and вечора 18:00-23:59 (\"2:50 дня\", \"9:05 ранку\"). Only the Clock's LCD and LED lights keep AM and PM, in Latin letters, as CAL-RU p2 prints them."
+  "note": "Spanish as Intl es-US and es-MX write it (\"2:50 p.m.\") and as CAL-ES p1 prints it (\"9 a.m. to 3:30 p.m.\"). With no space it never breaks across a line on the Clock's Teaching face. RAE and NL-2023-10-ES p6 space it, a. m. The Clock's Time in words says it in full: de la madrugada 0:00-3:59, de la mañana, de la tarde, and de la noche, as Russian and Ukrainian split the day. Russian and Ukrainian say the part of the day after a 12-hour time: ночи and ночі 0:00-3:59, утра and ранку 4:00-11:59, дня 12:00-17:59, вечера and вечора 18:00-23:59 (\"2:50 дня\", \"9:05 ранку\"). Only the Clock's LCD and LED lights keep AM and PM, in Latin letters, as CAL-RU p2 prints them."
  },
  {
   "en": "hour / hours",
@@ -1125,7 +1125,7 @@
   "ru": "тишина",
   "uk": "тиша",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "\"Quiet corner\": \"Rincón tranquilo\", \"Тихий уголок\", \"Тихий куточок\". \"Calm corner\": \"Rincón de la calma\", \"Уголок спокойствия\", \"Куточок спокою\". Sending a student there: \"Ve al rincón de la calma\", \"Сходи в уголок спокойствия\", \"Піди в куточок спокою\". Not ru \"Иди в уголок…\", which echoes the punishment \"Иди в угол!\"."
+  "note": "\"Quiet corner\": \"Rincón tranquilo\", \"Тихий уголок\", \"Тихий куточок\". \"Calm corner\": \"Rincón de la calma\", \"Уголок спокойствия\", \"Куточок спокою\". Sending a student there: \"Ve al rincón de la calma\", \"Сходи в уголок спокойствия\", \"Сходи в куточок спокою\". Not ru \"Иди в уголок…\", which echoes the punishment \"Иди в угол!\"."
  },
  {
   "en": "listen",
@@ -1317,27 +1317,27 @@
   "ru": "Грусть",
   "uk": "Сум",
   "source": "BMC-ES p1 (https://www2.bmc.org/sites/default/files/Patient_Care/Specialty_Care/Pediatrics%20-%20Autism/resources/Zonas%20de%20regulaci%C3%B3n%20emocional.pdf)",
-  "note": "Pattern: Spanish adjectives in the masculine, as Mexican classroom posters do; ru/uk nouns, as Russian and Ukrainian emotion cards do. Nouns keep ru/uk free of gender, which the board cannot know. Adjectives if wanted: ru грустный/грустная, uk сумний/сумна."
+  "note": "Pattern: words with no gender, since a student picks one for themselves and the board cannot know who. Spanish uses nouns and short phrases, not the masculine adjectives of Mexican classroom posters; ru/uk use nouns, as Russian and Ukrainian emotion cards do. Adjectives if wanted: ru грустный/грустная, uk сумний/сумна."
  },
  {
   "en": "tired",
-  "es": "Cansado",
+  "es": "Con sueño",
   "ru": "Усталость",
   "uk": "Втома",
-  "source": "BMC-ES p1 (https://www2.bmc.org/sites/default/files/Patient_Care/Specialty_Care/Pediatrics%20-%20Autism/resources/Zonas%20de%20regulaci%C3%B3n%20emocional.pdf)",
-  "note": ""
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "BMC-ES p1 says \"Cansado\"."
  },
  {
   "en": "sick",
-  "es": "Enfermo",
+  "es": "Me siento mal",
   "ru": "Болею",
   "uk": "Хворію",
-  "source": "BMC-ES p1 (https://www2.bmc.org/sites/default/files/Patient_Care/Specialty_Care/Pediatrics%20-%20Autism/resources/Zonas%20de%20regulaci%C3%B3n%20emocional.pdf)",
-  "note": "ru/uk first-person verbs are gender-free."
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "First-person verbs are gender-free. BMC-ES p1 says \"Enfermo\"."
  },
  {
   "en": "slow",
-  "es": "Lento",
+  "es": "Sin energía",
   "ru": "Вялость",
   "uk": "Млявість",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
@@ -1345,19 +1345,19 @@
  },
  {
   "en": "ready to learn",
-  "es": "Listo para aprender",
+  "es": "Ganas de aprender",
   "ru": "Готовность учиться",
   "uk": "Готовність учитися",
-  "source": "BMC-ES p1 (https://www2.bmc.org/sites/default/files/Patient_Care/Specialty_Care/Pediatrics%20-%20Autism/resources/Zonas%20de%20regulaci%C3%B3n%20emocional.pdf)",
-  "note": ""
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "BMC-ES p1 says \"Listo para aprender\"."
  },
  {
   "en": "calm",
-  "es": "Tranquilo",
+  "es": "En calma",
   "ru": "Спокойствие",
   "uk": "Спокій",
-  "source": "BMC-ES p1 (https://www2.bmc.org/sites/default/files/Patient_Care/Specialty_Care/Pediatrics%20-%20Autism/resources/Zonas%20de%20regulaci%C3%B3n%20emocional.pdf)",
-  "note": "Mexico \"tranquilo\"; \"calmado\" is fine too."
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "BMC-ES p1 says \"Tranquilo\"."
  },
  {
   "en": "happy",
@@ -1369,7 +1369,7 @@
  },
  {
   "en": "elevated",
-  "es": "Acelerado",
+  "es": "Mucha energía",
   "ru": "Много энергии",
   "uk": "Багато енергії",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
@@ -1377,31 +1377,31 @@
  },
  {
   "en": "silly",
-  "es": "Juguetón",
-  "ru": "Балуюсь",
+  "es": "Ganas de jugar",
+  "ru": "Дурачусь",
   "uk": "Пустую",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Boston Medical Center's BMC-ES p1 says \"Tonto\", which means dumb; use \"juguetón\". Nouns if wanted: \"Озорство\", \"Пустощі\"."
+  "note": "Boston Medical Center's BMC-ES p1 says \"Tonto\", which means dumb. Elsewhere use \"juguetón\". Not ru \"Балуюсь\", which reads as misbehaving. Nouns if wanted: \"Озорство\", \"Пустощі\"."
  },
  {
   "en": "frustrated",
-  "es": "Frustrado",
+  "es": "Frustración",
   "ru": "Досада",
   "uk": "Досада",
-  "source": "BMC-ES p1 (https://www2.bmc.org/sites/default/files/Patient_Care/Specialty_Care/Pediatrics%20-%20Autism/resources/Zonas%20de%20regulaci%C3%B3n%20emocional.pdf)",
-  "note": "ru/uk \"фрустрация/фрустрація\" is clinical."
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "BMC-ES p1 says \"Frustrado\". ru/uk \"фрустрация/фрустрація\" is clinical."
  },
  {
   "en": "angry",
-  "es": "Enojado",
+  "es": "Enojo",
   "ru": "Злость",
   "uk": "Злість",
-  "source": "BMC-ES p1 (https://www2.bmc.org/sites/default/files/Patient_Care/Specialty_Care/Pediatrics%20-%20Autism/resources/Zonas%20de%20regulaci%C3%B3n%20emocional.pdf)",
-  "note": "Mexico \"enojado\" (Spain \"enfadado\")."
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "BMC-ES p1 says \"Enojado\". Mexico \"enojo\" (Spain \"enfado\")."
  },
  {
   "en": "intense",
-  "es": "Alterado",
+  "es": "Tensión",
   "ru": "Напряжение",
   "uk": "Напруга",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
@@ -1409,11 +1409,11 @@
  },
  {
   "en": "overwhelmed",
-  "es": "Abrumado",
+  "es": "Es demasiado",
   "ru": "Перегрузка",
   "uk": "Перевантаження",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "BMC-ES p1 also lists \"Agobiado\"."
+  "note": "A child's own words. BMC-ES p1 says \"Abrumado\" and \"Agobiado\"."
  },
  {
   "en": "worried",
@@ -1827,9 +1827,9 @@
   "en": "moon; moon phases",
   "es": "Luna; Luna nueva, Luna creciente, Cuarto creciente, Gibosa creciente, Luna llena, Gibosa menguante, Cuarto menguante, Luna menguante",
   "ru": "Луна; Новолуние, Растущий серп, Первая четверть, Растущая луна, Полнолуние, Убывающая луна, Последняя четверть, Убывающий серп",
-  "uk": "Місяць; Молодик, Молодий місяць, Перша чверть, Прибуваючий місяць, Повня, Спадний місяць, Остання чверть, Старий місяць",
+  "uk": "Місяць; Молодик, Молодий місяць, Перша чверть, Місяць, що росте, Повня, Спадний місяць, Остання чверть, Старий місяць",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "New moon to waning crescent, in order. uk \"місяць\" is also a month."
+  "note": "New moon to waning crescent, in order. uk \"Місяць, що росте\" is one name, with no -ючий word. uk \"місяць\" is also a month."
  },
  {
   "en": "from the north …; N … NW",

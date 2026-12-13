@@ -42,7 +42,7 @@ Board21.words({
       en: 'Sticky note',
       es: 'Nota adhesiva',
       ru: 'Стикер',
-      uk: 'Стікер' },
+      uk: 'Стикер' },
     'theme.chalkboard': { note: 'Menu row with a check and a picture. Chalk letters on a green board.',
       en: 'Chalkboard',
       es: 'Pizarrón',
@@ -66,7 +66,7 @@ Board21.words({
       uk: 'Колір крейди' },
     'swatches.whiteboard': { note: 'Menu heading over the marker colors in the Whiteboard look. A screen reader also names the row of colors with it.',
       en: 'Marker color',
-      es: 'Color del marcador',
+      es: 'Color del plumón',
       ru: 'Цвет маркера',
       uk: 'Колір маркера' },
 

@@ -368,7 +368,7 @@ var BOARD21_CARDS = [
     uk: 'Зліпити сніговика' },
   { key: 'mittens', word: 'card.mittens', pic: '🧤', group: 'Seasonal', note: 'Ukrainian: рукавиці are mittens, рукавички are gloves.',
     en: 'Warm mittens',
-    es: 'Guantes calientes',
+    es: 'Guantes calientitos',
     ru: 'Тёплые варежки',
     uk: 'Теплі рукавиці' },
   { key: 'plant-seed', word: 'card.plantSeed', pic: '🌱', group: 'Seasonal',
