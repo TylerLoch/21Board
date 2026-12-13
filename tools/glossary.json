@@ -706,10 +706,10 @@
  {
   "en": "holiday (no school)",
   "es": "día festivo (no hay clases)",
-  "ru": "праздник (занятий нет)",
+  "ru": "праздник (школы нет)",
   "uk": "свято (занять немає)",
   "source": "CAL-ES p1 (https://ccsd21.org/wp-content/uploads/2026/04/2026-2027-Academic-Calendar-SPA-1.pdf); CAL-RU p1 (https://ccsd21.org/wp-content/uploads/2026/02/2026-2027-Academic-Calendar-RUS.pdf); CAL-UK p1 (https://ccsd21.org/wp-content/uploads/2026/02/2026-2027-Academic-Calendar-UKR.pdf)",
-  "note": "Calendar legends: \"Día Festivo (No hay Clases)\", \"праздничный день (Школы нет)\", \"Свято (занять немає)\". The board says ru \"Занятий нет\", as Spanish and Ukrainian say no classes. Write Spanish in sentence case, not the calendar's Title Case."
+  "note": "Calendar legends: \"Día Festivo (No hay Clases)\", \"праздничный день (Школы нет)\", \"Свято (занять немає)\". Write Spanish in sentence case, not the calendar's Title Case."
  },
  {
   "en": "first day of school",

@@ -225,8 +225,8 @@ add(C, 'record; best time', 'récord; mejor tiempo', 'рекорд; лучшее
     '"New record": "¡Nuevo récord!", "Новый рекорд!", "Новий рекорд!". uk "найкращий", not "лучший".')
 add(C, 'total (time)', 'total', 'всего', 'усього', ['ADM3-ES p3'],
     'Stopwatch "Total" beside a lap time. Dice total is "Suma"/"Сумма"/"Сума" (see Games).')
-add(C, 'holiday (no school)', 'día festivo (no hay clases)', 'праздник (занятий нет)', 'свято (занять немає)', ['CAL-ES p1', 'CAL-RU p1', 'CAL-UK p1'],
-    'Calendar legends: "Día Festivo (No hay Clases)", "праздничный день (Школы нет)", "Свято (занять немає)". The board says ru "Занятий нет", as Spanish and Ukrainian say no classes. Write Spanish in sentence case, not the calendar\'s Title Case.')
+add(C, 'holiday (no school)', 'día festivo (no hay clases)', 'праздник (школы нет)', 'свято (занять немає)', ['CAL-ES p1', 'CAL-RU p1', 'CAL-UK p1'],
+    'Calendar legends: "Día Festivo (No hay Clases)", "праздничный день (Школы нет)", "Свято (занять немає)". Write Spanish in sentence case, not the calendar\'s Title Case.')
 add(C, 'first day of school', 'primer día de clases', 'первый день занятий', 'перший день навчання', ['CAL-ES p1', 'CAL-RU p1', 'CAL-UK p1'], '')
 add(C, 'break (days off)', 'vacaciones', 'каникулы', 'канікули', ['CAL-ES p2', 'CAL-RU p2', 'CAL-UK p1'],
     '"Winter break": "Vacaciones de invierno", "Зимние каникулы", "Зимові канікули". ru/uk are plural only (CAL-RU p1 "осенний каникул" is a grammar error).')

@@ -1567,7 +1567,7 @@ self.BOARD21_WORDS = {
     'history.line.kindNoSchool': { note: 'A Calendar mark’s kind, in a window’s line in Board history. Use the Calendar’s kind.noschool.',
       en: 'No school',
       es: 'No hay clases',
-      ru: 'Занятий нет',
+      ru: 'Школы нет',
       uk: 'Занять немає' },
     'history.line.kindEvent': { note: 'A Calendar mark’s kind, in a window’s line in Board history. Use the Calendar’s kind.event.',
       en: 'Event',
@@ -5611,4 +5611,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.', 'history.line.tot.']
 };
-self.BOARD21_WORDS_BUILD = 'e877f686';
+self.BOARD21_WORDS_BUILD = 'e387a2b6';
