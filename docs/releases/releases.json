@@ -220,5 +220,6 @@
 {"v": "2026.12.12-4", "s": "a new Reduce motion switch in Settings turns off animations on the board and every widget, on all your devices", "k": "new"},
 {"v": "2026.12.12-5", "s": "the Name Picker is now Picker, and picks from any list, such as spelling words or class jobs", "k": "better"},
 {"v": "2026.12.12-6", "s": "the Dice widget is now Chance, and rolls dice, flips a coin, or rolls a D20, all in 3D", "k": "new"},
-{"v": "2026.12.13-1", "s": "a screen shade covers the board when you pull a tab down from a top corner, and a push sends it back up", "k": "new"}
+{"v": "2026.12.13-1", "s": "a screen shade covers the board when you pull a tab down from a top corner, and a push sends it back up", "k": "new"},
+{"v": "2026.12.13-2", "s": "Chance’s coin lands with a light, high ding, and its icon is a single die again", "k": "better"}
 ]

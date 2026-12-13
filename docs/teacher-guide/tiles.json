@@ -80,7 +80,7 @@
   "id": "dice",
   "name": "Chance",
   "color": "#a16207",
-  "icon": "<svg viewBox=\"0 0 24 24\"><rect x=\"2.5\" y=\"9.5\" width=\"12\" height=\"12\" rx=\"3\"/><circle cx=\"6.5\" cy=\"13.5\" r=\"1.1\" fill=\"currentColor\"/><circle cx=\"10.5\" cy=\"17.5\" r=\"1.1\" fill=\"currentColor\"/><circle cx=\"17.5\" cy=\"6.5\" r=\"4\"/><circle cx=\"17.5\" cy=\"6.5\" r=\"1.6\"/></svg>",
+  "icon": "<svg viewBox=\"0 0 24 24\"><rect x=\"3.5\" y=\"3.5\" width=\"17\" height=\"17\" rx=\"3.5\"/><circle cx=\"8.5\" cy=\"8.5\" r=\"1.2\" fill=\"currentColor\"/><circle cx=\"15.5\" cy=\"15.5\" r=\"1.2\" fill=\"currentColor\"/><circle cx=\"12\" cy=\"12\" r=\"1.2\" fill=\"currentColor\"/></svg>",
   "description": "Roll dice, flip a coin, or roll a D20."
  },
  {

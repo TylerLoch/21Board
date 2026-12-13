@@ -12,23 +12,23 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.13-1';
+const VERSION = '2026.12.13-2';
 // Written by tools/release.js --urgent, never by hand: a device on a release older than this one installs this copy at
 // the first quiet moment (board.js, section 15). '' for none. A normal stamp keeps it.
 const URGENT_BELOW = '';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '9b77ca85';
+const BUILD = 'e877f686';
 const FILES = {
-  './': '0d059f268dd9b32d',
-  'index.html': '0d059f268dd9b32d',
-  'board.js': '669037e770c659fa',
-  'board-words.js': '8db47600b47875b7',
+  './': '502e8d364c00e44d',
+  'index.html': '502e8d364c00e44d',
+  'board.js': '4dd9080181ea296e',
+  'board-words.js': '02168113ee4ebf62',
   'sdk/board21.js': '03dd147faa395f22',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '6e7c40de015794fa',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': 'ca87ad797e98fce2',
+  'widgets/registry.js': 'b189ada640426d89',
   'widgets/cards.js': '926d1814a853eadd',
   'widgets/ccsd21.js': '76d68de35734d70a',
   'widgets/pictures.js': 'd3f3cfe41f7171fe',
@@ -42,7 +42,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': 'e16d981bf65ac083',
+  'sdk/app.js': '2d505e473f7abee8',
   'sdk/app-words.js': '290b93e79d1a1d86',
   'sdk/emoji/picker.js': '43d07df42b9cf870',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -110,7 +110,7 @@ const FILES = {
   'widgets/zones-check-in/words.js': 'b4c4d77329d53c9d',
   'widgets/this-or-that/index.html': 'e2e1bb9055169928',
   'widgets/this-or-that/words.js': 'f3c170f5b7909816',
-  'widgets/dice/index.html': '9d4c39ef3254ed05',
+  'widgets/dice/index.html': 'b61510ae3fcc1fe1',
   'widgets/dice/words.js': '1bdb6dc631a59175',
   'widgets/dice/penny.js': '4446a62602d10149',
   'widgets/dice/solid.js': 'aa543e783e2cdeb0',
