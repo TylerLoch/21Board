@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.12-4';
-  const BOARD_BUILD = '7039194b';
+  const BOARD_BUILD = 'c27e73b8';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -16220,25 +16220,25 @@
       const sw = this.switchShown();
       if (sw && this.auto) return this.autoSettings('');
       const btn = (act, label, primary) => `<button class="btn small${primary ? ' primary' : ''}" data-act="${act}">${label}</button>`;
-      const board = Link.guess() === 'the smartboard', name = esc(this.peerName());
+      const board = Link.guess() === 'the smartboard', live = ui.html('live.status.live', { name: this.peerName() });
       // (a group of its own, as Board Sync's: its h3 beside its row, so each group reads up to the next h3)
       const txt = (lbl, hint, btns) => `<div class="live-txt"><div class="lbl" translate="no">${lbl}</div><div class="hint" translate="no">${hint}</div></div>${btns ? `<div class="btns">${btns}</div>` : ''}`;
       const row = (lbl, hint, btns) => sw ? this.autoSettings(`<div class="row live-row">${txt(lbl, hint, btns)}</div>`)
         : `<h3 id="live-h">${ui.html('live.title')}</h3><div class="row live-row live-group" role="group" aria-labelledby="live-h">${txt(lbl, hint, btns)}</div>`;
       if (!this.held && (this.claiming || (this.remote && this.remote.state && this.remote.state !== 'off'))) {
         const r = this.remote;
-        return row(r && r.state === 'live' ? `Live with ${esc(r.name)}` : r && r.pair ? 'Not connected' : 'Connect another device', ui.html('live.hint.otherTab'), '');
+        return row(r && r.state === 'live' ? ui.html('live.status.live', { name: r.name || '' }) : ui.html(r && r.pair ? 'live.manual.notConnected' : 'live.manual.connect'), ui.html('live.hint.otherTab'), '');
       }
-      const code = `${btn('live-show', 'Show code', !board)}${btn('live-enter', 'Enter code', board)}`;
+      const code = `${btn('live-show', ui.html('live.manual.showCode'), !board)}${btn('live-enter', ui.html('live.manual.enterCode'), board)}`;
       if (this.conn && this.state === 'live') {
         const hint = this.newer ? ui.html('live.hint.newer', { name: this.newer, Name: cap(this.newer) }) : this.big ? ui.html('live.hint.tooBig')
           : Link.dir && Link.perm !== 'granted' ? ui.html('live.hint.paused')   // (rounds wait for the folder: nothing merges or goes)
-          : !this.met ? (Link.sync && Link.sync.mode ? ui.html('live.hint.getting', { name: this.peerName() }) : 'Connecting…') : 'Up to date.';
-        return row(`Live with ${name}`, hint, btn('live-stop', 'Stop'));
+          : !this.met ? (Link.sync && Link.sync.mode ? ui.html('live.hint.getting', { name: this.peerName() }) : ui.html('live.manual.connecting')) : ui.html('live.manual.upToDate');
+        return row(live, hint, btn('live-stop', ui.html('live.manual.stop')));
       }
-      if (this.pair && this.state === 'lost') return row(`Live with ${name}`, 'Reconnecting…', btn('live-stop', 'Stop'));
-      if (this.pair) return row('Not connected', `Last connected to ${name} ${esc(when(this.pair.seenAt || this.pair.at || Date.now()))}. Show or enter a code to connect again.`, code + btn('live-forget', 'Forget'));
-      return row('Connect another device', 'Changes show on both in about a\u00a0second.', code);
+      if (this.pair && this.state === 'lost') return row(live, ui.html('live.manual.reconnecting'), btn('live-stop', ui.html('live.manual.stop')));
+      if (this.pair) return row(ui.html('live.manual.notConnected'), ui.html('live.manual.lastConnected', { name: this.peerName(), when: when(this.pair.seenAt || this.pair.at || Date.now()) }), code + btn('live-forget', ui.html('live.manual.forget')));
+      return row(ui.html('live.manual.connect'), ui.html('live.manual.hint'), code);
     },
 
     // ---- the card over the board (Show code, Enter code, Allow?)
