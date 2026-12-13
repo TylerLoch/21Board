@@ -57,9 +57,9 @@ same key, same ID.
 - **Never remove it to stop it.** Removing it should delete every copy in Chrome. Try that on a real Chromebook before
   you count on it. To retire it, set `clearBoardInChrome` true, wait a day, then remove it.
 - **Permissions:** `storage` and `enterprise.deviceAttributes` for Board in Chrome, `scripting` to reach a board open
-  before the Helper arrived, `webNavigation` for the frame checks, `declarativeNetRequestWithHostAccess` for school
-  sites, and access to every https site, since a window can show any site. No network of its own, no sign-in, and no
-  Drive.
+  before the Helper arrived and to load a refused school site once more, `webNavigation` for the frame checks,
+  `declarativeNetRequestWithHostAccess` for school sites, and access to every https site, since a window can show any
+  site. No network of its own, no sign-in, and no Drive.
 - **Only the Helper's background page reads the board.** Its scripts in websites can't.
 - **School sites** act only in 21Board's own tabs. A listed site loses its frame and script protections there. A
   policy with `frame-ancestors` goes whole. The help reaches every frame in a 21Board tab that loads a listed site,

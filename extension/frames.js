@@ -62,8 +62,15 @@
   }
   // For status and hello: how many sites IT listed that can be helped, and whether this Chrome can help at all.
   function state({ sites, host, keys }) { return { sites: sitesOf(sites, host).length, able: able(keys) }; }
+  // Whether the rules reach a frame at this address: a listed site, and nothing the never list covers.
+  function helps({ url, sites, host }) {
+    let h = '';
+    try { const u = new URL(url); if (u.protocol === 'https:' || u.protocol === 'http:') h = u.hostname; } catch (e) { return false; }
+    host = normalizeHost(host);
+    return !!h && !!host && sitesOf(sites, host).some(d => under(h, d)) && !never(host).some(d => under(h, d));
+  }
 
-  const api = { NEVER, normalizeHost, sitesOf, rules, state };
+  const api = { NEVER, normalizeHost, sitesOf, rules, state, helps };
   root.B21Frames = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);

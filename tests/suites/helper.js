@@ -13,7 +13,7 @@ module.exports = T => {
 
   // One server for every stand-in site; the Host header picks the site. board.test serves 21Board at /app/ (the base
   // path) with the fixtures at /app/__helper/, and a sibling app at /sib/.
-  let server = null, PORT = 0;
+  let server = null, PORT = 0, stuck = 0;
   const start = () => server ? Promise.resolve() : new Promise(res => {
     server = http.createServer((req, rs) => {
       const host = (req.headers.host || '').replace(/:\d+$/, ''), u = new URL(req.url, 'http://x'), p = decodeURIComponent(u.pathname);
@@ -38,6 +38,8 @@ module.exports = T => {
         if (p === '/plaincsp') return send(page('KEPT', '<script>document.title = "RAN"</script>'), { 'content-security-policy': "script-src 'none'" });
         // A CSP that already names the board: left whole.
         if (p === '/okcsp') return send(page('KEPT', '<script>document.title = "RAN"</script>'), { 'content-security-policy': `frame-ancestors http://board.test:${PORT}; script-src 'none'` });
+        // A CSP that names the board and still refuses every frame: kept whole, so it stays refused. Counts its loads.
+        if (p === '/stuck') { stuck++; return send(page('SHOWN', 'stuck'), { 'content-security-policy': `frame-ancestors 'none'; img-src http://board.test:${PORT}` }); }
         if (p === '/links') return fixture('links.html');
         if (p === '/base') return fixture('base.html');
         if (p === '/nest') return send(page('NEST', '<iframe name="_new" src="/links" style="width:700px;height:400px"></iframe>'));
@@ -332,6 +334,10 @@ module.exports = T => {
           await q.close();
         }
         ok(fresh === 3, `F15: fresh tabs with the frame in the HTML, the worker stopped first: ${fresh} of 3 show`);
+        // F15: a refused frame loads once more, after the tab's rules. A site the rules can't help stays refused.
+        await go(`${S()}/stuck`);
+        for (let i = 0; i < 30 && stuck < 2; i++) await sleep(100);
+        ok(!await shown(p) && stuck === 2, `F15: a listed site refused with the rules in loads once more, then stays refused: ${stuck} loads`);
         // F9: the real board: a listed site in a frame added inside a built-in widget's page. (The board's own page
         // allows frames from its site only, so the site goes inside a widget, as the Mini Browser's will.)
         await p.goto(`${B()}/app/`);

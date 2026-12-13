@@ -39,13 +39,14 @@ const store = B21Store.make({ sync: chrome.storage.sync, local: chrome.storage.l
 // ---- 21Board's tabs: a tab whose top frame goes to the board's address. Kept in storage.session, since Chrome stops
 // this worker between events.
 let TABS = null, FRAMES = { on: false, rules: 0 };
+const AGAIN = new Map();   // tab → the frames loaded again in it (refused before its rules were in)
 async function tabs() {
   if (!TABS) { try { TABS = new Set(((await chrome.storage.session.get('tabs')).tabs || []).filter(Number.isInteger)); } catch (e) { TABS = new Set(); } }
   return TABS;
 }
 async function setTab(id, on) {
   const t = await tabs(), had = t.has(id);
-  if (on) t.add(id); else t.delete(id);
+  if (on) t.add(id); else { t.delete(id); AGAIN.delete(id); }
   if (had === on) return;
   const rules = applyFrames();   // (first: a fresh tab's site frame is already on its way)
   await chrome.storage.session.set({ tabs: Array.from(t) }).catch(() => {});
@@ -166,12 +167,36 @@ async function policyChanged() {
   for (const t of await tabs()) chrome.tabs.sendMessage(t, { b21ev: 'ready' }, { frameId: 0 }).catch(() => {});
 }
 
+// A fresh tab's frames don't wait for this worker: Chrome wakes it for the tab and goes on loading. So a listed site can
+// be refused before the tab's rules are in. Then it loads once more, after them. navs: the tabs' navigations in order,
+// so a refusal is handled after the navigation that made its tab 21Board's.
+let navs = Promise.resolve();
 if (!NARROW) {
-  chrome.webNavigation.onBeforeNavigate.addListener(async d => {
+  chrome.webNavigation.onBeforeNavigate.addListener(d => {
     if (d.frameId !== 0) return;
-    await started;
-    await setTab(d.tabId, ON_BOARD(d.url));
+    navs = navs.then(() => started).then(() => setTab(d.tabId, ON_BOARD(d.url))).catch(() => {});
   });
+  chrome.webNavigation.onErrorOccurred.addListener(async d => {
+    if (!(d.frameId > 0) || d.error !== 'net::ERR_BLOCKED_BY_RESPONSE') return;
+    const before = navs;
+    await started;
+    await before;
+    await framesQueue.catch(() => {});
+    if (!(await tabs()).has(d.tabId) || !B21Frames.helps({ url: d.url, sites: POLICY.frameSites, host: B21.host })) return;
+    const done = AGAIN.get(d.tabId) || new Set();
+    if (done.has(d.frameId)) return;   // (once: a site refused with the rules in stays refused)
+    AGAIN.set(d.tabId, done.add(d.frameId));
+    const target = d.parentDocumentId ? { tabId: d.tabId, documentIds: [d.parentDocumentId] } : { tabId: d.tabId, frameIds: [d.parentFrameId] };
+    await chrome.scripting.executeScript({ target, func: loadAgain, args: [d.url] }).catch(() => {});
+  });
+}
+// In the page above a refused frame: load it again. Found by its address, or after a redirect, by its site's host.
+function loadAgain(url) {
+  const all = Array.from(document.querySelectorAll('iframe, frame')).filter(f => f.contentWindow);
+  const host = s => { try { return new URL(s).host; } catch (e) { return ''; } };
+  let hit = all.filter(f => f.src === url);
+  if (!hit.length) hit = all.filter(f => host(f.src) === host(url));
+  for (const f of hit) f.contentWindow.location.replace(f.src);
 }
 chrome.tabs.onRemoved.addListener(async id => { await started; await setTab(id, false); });
 
