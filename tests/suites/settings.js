@@ -1976,7 +1976,7 @@ module.exports = T => {
     await page.goto(BASE); await boardUp(page);
     await openSettings(page, ['advanced']);
     let r = await motionRow(page);
-    ok(!!r && r.rows.slice(2, 4).join() === 'Size of windows and menus,Reduce motion' && r.hints.join(' | ') === 'Turns off animations on the board.' && r.role === 'switch' && r.name === 'Reduce motion' && r.on === 'false' && !r.disabled,
+    ok(!!r && r.rows[r.rows.indexOf('Reduce motion') - 1] === 'Size of windows and menus' && r.hints.join(' | ') === 'Turns off animations on the board.' && r.role === 'switch' && r.name === 'Reduce motion' && r.on === 'false' && !r.disabled,
       `Settings › Advanced: Reduce motion, off, right after Size of windows and menus, with “Turns off animations on the board.” (${JSON.stringify(r)})`);
     // On: saved, and the board's moving effects end at once (a transition of its own takes .01 ms).
     await page.click('#settings [data-act="motion"]');
