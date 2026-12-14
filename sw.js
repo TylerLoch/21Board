@@ -12,18 +12,18 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.13-4';
+const VERSION = '2026.12.14-1';
 // Written by tools/release.js --urgent, never by hand: a device on a release older than this one installs this copy at
 // the first quiet moment (board.js, section 15). '' for none. A normal stamp keeps it.
 const URGENT_BELOW = '';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '2b2daaae';
+const BUILD = 'fcf7db2b';
 const FILES = {
-  './': 'e4f6028db7f11e20',
-  'index.html': 'e4f6028db7f11e20',
-  'board.js': 'fae175c7c452f4a8',
-  'board-words.js': '085daab17ca95ac8',
+  './': '442b5525799c648b',
+  'index.html': '442b5525799c648b',
+  'board.js': '3512779366cb2fe0',
+  'board-words.js': '855519890b43a958',
   'sdk/board21.js': '03dd147faa395f22',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '6e7c40de015794fa',
@@ -42,7 +42,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '939ca97900373cc1',
+  'sdk/app.js': '1ac8b43b7d553168',
   'sdk/app-words.js': '290b93e79d1a1d86',
   'sdk/emoji/picker.js': '43d07df42b9cf870',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -69,12 +69,12 @@ const FILES = {
   'sdk/pdfjs/wasm/LICENSE_PDFJS_QCMS': '508a77d2e7b51d98',
   'sdk/pdfjs/iccs/CGATS001Compat-v2-micro.icc': '73e1ba37d2bad5ba',
   'sdk/pdfjs/iccs/LICENSE': '286e4fd7b447330b',
-  'widgets/timer/index.html': 'c181d90457d1fad3',
-  'widgets/timer/words.js': 'dd96a2e8c3b611b3',
+  'widgets/timer/index.html': '412729f251880b5b',
+  'widgets/timer/words.js': '92d06823d4d9735e',
   'widgets/stopwatch/index.html': '5b45def743b46bb1',
   'widgets/stopwatch/words.js': '27f182155fc7c716',
-  'widgets/task-timer/index.html': 'c20bc690f38b6505',
-  'widgets/task-timer/words.js': 'ad1c7561dcca5b8a',
+  'widgets/task-timer/index.html': '430e3e658fe3b6b2',
+  'widgets/task-timer/words.js': '1678676d7b56dae7',
   'widgets/calendar/index.html': 'b4fa015f830b984c',
   'widgets/calendar/words.js': 'c40cd3c77e03de01',
   'widgets/calendar/cal-core.js': 'a4294a005c7669ae',

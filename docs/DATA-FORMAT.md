@@ -713,7 +713,7 @@ red from it. With Keep going, the light follows the next activity. `startedOn` i
 tapped, while it runs and at time's up, as the Timer's.
 
 Its config is `{ sound, warn, warnSound, autoNext, ring }`. `sound` is `chime`, `beep`, `bell`, `marimba`, `gentle`,
-`alarm`, or `off`, and Chime when none is saved. `warn` is the warning in minutes, 0, 1, 2, or 5, and 2 when none is
+`alarm`, or `off`, and Chime when none is saved. `warn` is the warning in minutes, 0, 1, 2, 5, or 10, and 2 when none is
 saved. `warnSound` is the warning's soft tone, off at first. `ring` is how long the sound rings, *Rings for*: `0` for
 once, `10`, or `30` seconds. Missing or anything else reads as `10`. An older release keeps it and rings for 30 seconds.
 `autoNext` is Keep going. It's on unless it's saved `false`. board.js reads it the same way for a Task Timer on another
@@ -875,7 +875,7 @@ step's time left less the time that ran since, so time that has passed never com
 all the time since `at` has passed. Each step is checked when read, and one
 that doesn't fit is dropped. An older release ignores `endedAt`, `startedOn`, and `undo` and drops them when it saves.
 Its config is `{ sound, warn, warnSound, endTime, ring }`. `warn` is how many minutes before
-the end it turns amber. It's `0` for Off, `1`, `2`, or `5`, and a missing or unknown one reads as `1`. `warnSound` is
+the end it turns amber. It's `0` for Off, `1`, `2`, `5`, or `10`, and a missing or unknown one reads as `1`. `warnSound` is
 `true` for a soft tone as the warning starts, and off when missing. `endTime` is `true` while End time is on, and off
 when missing. `ring` is how long the sound rings at time's up, *Rings for*: `0` for once, `10`, or `30` seconds. Missing
 or anything else reads as `10`. An older release keeps it and rings for 30 seconds. Whether it is amber is never saved.
