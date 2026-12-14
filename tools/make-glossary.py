@@ -92,8 +92,8 @@ add(C, 'grade (school level)', 'grado', 'класс', 'клас', ['CAL-ES p2', 
     'Ordinals: es "3.er grado", "2.º grado" (Amplify style); ru "3-й класс"; uk "3-й клас". District: "Grados 1-8", "1-8 классы", "1–8 класи".')
 add(C, 'kindergarten', 'kínder', 'подготовительный класс', 'підготовчий клас', ['CAL-ES p2', 'CAL-RU p2', 'CAL-UK p2'],
     'District es writes "Kinder" (RAE: "kínder"). CAL-RU keeps the English word "Kindergarten". CAL-UK says "дитячий садок", which means daycare. On the board, "K" works in all four.')
-add(C, 'preschool / Pre-K', 'preescolar', 'Pre-K', 'Pre-K', ['CAL-ES p2', 'CAL-RU p2', 'CAL-UK p2'],
-    'ru/uk calendars keep "Pre-K" in Latin letters (CAL-RU also writes "Пре-K").')
+add(C, 'preschool / Pre-K', 'preescolar', 'дошкольная программа (Pre-K)', 'дошкільна програма (Pre-K)', ['CAL-ES p2', 'CAL-RU p2', 'CAL-UK p2'],
+    'ru/uk calendars keep "Pre-K" in Latin letters (CAL-RU also writes "Пре-K"). Keep дошкольная and дошкільна for Pre-K only, so it never reads as kindergarten. The localization guide gives these words.')
 add(C, 'parents / guardians', 'padres; tutores', 'родители; опекуны', 'батьки; опікуни', ['HB-ES p10', 'HB-RU p10', 'NL-2023-11-UK p3'],
     'District: "padres/tutores", "родителям или опекунам", "батьків/опікунів". uk "батьки" is plural only.')
 
@@ -135,7 +135,7 @@ add(C, 'o\'clock', 'en punto', 'час; часа; часов', 'година', [
 add(C, 'quarter past; half past; quarter to', 'y cuarto; y media; cuarto para', 'четверть; половина; без четверти', 'чверть на; пів на; за чверть', [],
     'Mexico says "cuarto para las once", not Spain\'s "las once menos cuarto". After the hour, ru and uk name the hour under way: 10:15 "четверть одиннадцатого", "чверть на одинадцяту"; 10:30 "половина одиннадцатого", "пів на одинадцяту"; 12:30 "половина первого". Before it: 9:45 "без четверти десять"; 10:45 "за чверть одинадцята".')
 add(C, 'five twenty-seven', 'las cinco veintisiete', 'пять двадцать семь', 'п’ята двадцять сім', [],
-    'The time as a digital clock says it, in the Clock\'s Words line. The hour, the minutes, and the part of the day: "five twenty-seven p.m.", "las cinco veintisiete p.m.", "пять двадцать семь дня", "п’ята двадцять сім дня". Minutes 1 to 9: "five oh five", "las cinco y cinco", "пять ноль пять", "п’ята нуль п’ять". ru and uk minutes take the feminine, for минута and хвилина: "час двадцать одна", "перша двадцять одна". With 24-hour time: "seventeen hundred", "las diecisiete en punto", "семнадцать часов", "сімнадцята година".')
+    'The time as a digital clock says it, in the Clock\'s Words line. The hour, the minutes, and the part of the day: "five twenty-seven p.m.", "las cinco veintisiete de la tarde", "пять двадцать семь дня", "п’ята двадцять сім дня". Minutes 1 to 9: "five oh five", "las cinco y cinco", "пять ноль пять", "п’ята нуль п’ять". ru and uk minutes take the feminine, for минута and хвилина: "час двадцать одна", "перша двадцять одна". With 24-hour time: "seventeen hundred", "las diecisiete en punto", "семнадцать часов", "сімнадцята година".')
 add(C, 'set the clock to (a time); yes!', 'pon el reloj a las; ¡Sí!', 'покажи на часах; Верно!', 'покажи на годиннику; Правильно!', [],
     'The Clock\'s Set the clock, to students: tú, ты, and ти. es takes la for 1 o\'clock: "Pon el reloj a la 1:30", "a las 4:30". The cheer, then the time: "¡Sí! El reloj marca las 4:30", "Верно! Часы показывают 4:30", "Правильно! Годинник показує 4:30".')
 add(C, 'clock hand', 'manecilla', 'стрелка', 'стрілка', [],
@@ -206,7 +206,7 @@ add(C, 'month', 'mes', 'месяц', 'місяць', [],
 add(C, 'done; finished', '¡Listo!; terminado', 'Готово!', 'Готово!', [],
     'The button is "Listo", "Готово", "Готово", with no ¡! or !: the common word b21.done. "Mark done": "Marcar como listo", "Отметить, что готово", "Позначити як готове". "All done!": "¡Todo listo!", "Всё готово!", "Усе готово!".')
 add(C, 'ready', 'listo; lista', 'готов; готова', 'готовий; готова', ['BMC-ES p1'],
-    'Gendered. Zones "Ready to Learn": "Listo para aprender" (BMC-ES p1); ru/uk gender-free nouns "Готовность учиться", "Готовність учитися".')
+    'Gendered. Zones\' Ready to learn takes no gender in any language: "Ganas de aprender", "Готовность учиться", "Готовність учитися". BMC-ES p1 says "Listo para aprender".')
 add(C, 'time\'s up', '¡Se acabó el tiempo!', 'Время вышло!', 'Час сплив!', [],
     'uk "Час сплив" is the native idiom; "Час вийшов" copies Russian.')
 add(C, 'almost done (time nearly up)', 'Queda poco tiempo', 'Осталось немного', 'Залишилося трохи', [], 'Timer warning: the time, not a task, is nearly up. Title bar stays English (Q1).')
@@ -225,8 +225,8 @@ add(C, 'record; best time', 'récord; mejor tiempo', 'рекорд; лучшее
     '"New record": "¡Nuevo récord!", "Новый рекорд!", "Новий рекорд!". uk "найкращий", not "лучший".')
 add(C, 'total (time)', 'total', 'всего', 'усього', ['ADM3-ES p3'],
     'Stopwatch "Total" beside a lap time. Dice total is "Suma"/"Сумма"/"Сума" (see Games).')
-add(C, 'holiday (no school)', 'día festivo (no hay clases)', 'праздник (школы нет)', 'свято (занять немає)', ['CAL-ES p1', 'CAL-RU p1', 'CAL-UK p1'],
-    'Calendar legends: "Día Festivo (No hay Clases)", "праздничный день (Школы нет)", "Свято (занять немає)". Write Spanish in sentence case, not the calendar\'s Title Case.')
+add(C, 'holiday (no school)', 'día festivo (no hay clases)', 'праздник (занятий нет)', 'свято (занять немає)', ['CAL-ES p1', 'CAL-RU p1', 'CAL-UK p1'],
+    'Calendar legends: "Día Festivo (No hay Clases)", "праздничный день (Школы нет)", "Свято (занять немає)". The board says ru "Занятий нет", as the localization guide asks, not the legend\'s "Школы нет". Write Spanish in sentence case, not the calendar\'s Title Case.')
 add(C, 'first day of school', 'primer día de clases', 'первый день занятий', 'перший день навчання', ['CAL-ES p1', 'CAL-RU p1', 'CAL-UK p1'], '')
 add(C, 'break (days off)', 'vacaciones', 'каникулы', 'канікули', ['CAL-ES p2', 'CAL-RU p2', 'CAL-UK p1'],
     '"Winter break": "Vacaciones de invierno", "Зимние каникулы", "Зимові канікули". ru/uk are plural only (CAL-RU p1 "осенний каникул" is a grammar error).')
@@ -361,8 +361,8 @@ FE = [
  ('angry', 'Enojo', 'Злость', 'Злість', [], 'BMC-ES p1 says "Enojado". Mexico "enojo" (Spain "enfado").'),
  ('intense', 'Tensión', 'Напряжение', 'Напруга', [], 'es "intenso" describes a personality, not a feeling.'),
  ('overwhelmed', 'Es demasiado', 'Перегрузка', 'Перевантаження', [], 'A child\'s own words. BMC-ES p1 says "Abrumado" and "Agobiado".'),
- ('worried', 'Preocupado', 'Тревога', 'Тривога', ['BMC-ES p1'], ''),
- ('excited', 'Emocionado', 'Восторг', 'Захват', [], 'Never es "excitado". BMC-ES p1 has "Entusiasmado".'),
+ ('worried', 'Preocupación', 'Тревога', 'Хвилювання', ['BMC-ES p1'], 'BMC-ES p1 says "Preocupado". Not uk "Тривога", the air-raid alert word, as the localization guide asks.'),
+ ('excited', 'Con mucha emoción', 'Восторг', 'Захват', [], 'Never es "excitado". "Emocionado" has a gender, and the localization guide offers this phrase. BMC-ES p1 has "Entusiasmado".'),
 ]
 for i, (en, es, ru, uk, s, n) in enumerate(FE):
     if i == 0:

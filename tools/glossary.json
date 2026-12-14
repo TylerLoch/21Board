@@ -122,10 +122,10 @@
  {
   "en": "preschool / Pre-K",
   "es": "preescolar",
-  "ru": "Pre-K",
-  "uk": "Pre-K",
+  "ru": "дошкольная программа (Pre-K)",
+  "uk": "дошкільна програма (Pre-K)",
   "source": "CAL-ES p2 (https://ccsd21.org/wp-content/uploads/2026/04/2026-2027-Academic-Calendar-SPA-1.pdf); CAL-RU p2 (https://ccsd21.org/wp-content/uploads/2026/02/2026-2027-Academic-Calendar-RUS.pdf); CAL-UK p2 (https://ccsd21.org/wp-content/uploads/2026/02/2026-2027-Academic-Calendar-UKR.pdf)",
-  "note": "ru/uk calendars keep \"Pre-K\" in Latin letters (CAL-RU also writes \"Пре-K\")."
+  "note": "ru/uk calendars keep \"Pre-K\" in Latin letters (CAL-RU also writes \"Пре-K\"). Keep дошкольная and дошкільна for Pre-K only, so it never reads as kindergarten. The localization guide gives these words."
  },
  {
   "en": "parents / guardians",
@@ -309,7 +309,7 @@
   "ru": "пять двадцать семь",
   "uk": "п’ята двадцять сім",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "The time as a digital clock says it, in the Clock's Words line. The hour, the minutes, and the part of the day: \"five twenty-seven p.m.\", \"las cinco veintisiete p.m.\", \"пять двадцать семь дня\", \"п’ята двадцять сім дня\". Minutes 1 to 9: \"five oh five\", \"las cinco y cinco\", \"пять ноль пять\", \"п’ята нуль п’ять\". ru and uk minutes take the feminine, for минута and хвилина: \"час двадцать одна\", \"перша двадцять одна\". With 24-hour time: \"seventeen hundred\", \"las diecisiete en punto\", \"семнадцать часов\", \"сімнадцята година\"."
+  "note": "The time as a digital clock says it, in the Clock's Words line. The hour, the minutes, and the part of the day: \"five twenty-seven p.m.\", \"las cinco veintisiete de la tarde\", \"пять двадцать семь дня\", \"п’ята двадцять сім дня\". Minutes 1 to 9: \"five oh five\", \"las cinco y cinco\", \"пять ноль пять\", \"п’ята нуль п’ять\". ru and uk minutes take the feminine, for минута and хвилина: \"час двадцать одна\", \"перша двадцять одна\". With 24-hour time: \"seventeen hundred\", \"las diecisiete en punto\", \"семнадцать часов\", \"сімнадцята година\"."
  },
  {
   "en": "set the clock to (a time); yes!",
@@ -621,7 +621,7 @@
   "ru": "готов; готова",
   "uk": "готовий; готова",
   "source": "BMC-ES p1 (https://www2.bmc.org/sites/default/files/Patient_Care/Specialty_Care/Pediatrics%20-%20Autism/resources/Zonas%20de%20regulaci%C3%B3n%20emocional.pdf)",
-  "note": "Gendered. Zones \"Ready to Learn\": \"Listo para aprender\" (BMC-ES p1); ru/uk gender-free nouns \"Готовность учиться\", \"Готовність учитися\"."
+  "note": "Gendered. Zones' Ready to learn takes no gender in any language: \"Ganas de aprender\", \"Готовность учиться\", \"Готовність учитися\". BMC-ES p1 says \"Listo para aprender\"."
  },
  {
   "en": "time's up",
@@ -706,10 +706,10 @@
  {
   "en": "holiday (no school)",
   "es": "día festivo (no hay clases)",
-  "ru": "праздник (школы нет)",
+  "ru": "праздник (занятий нет)",
   "uk": "свято (занять немає)",
   "source": "CAL-ES p1 (https://ccsd21.org/wp-content/uploads/2026/04/2026-2027-Academic-Calendar-SPA-1.pdf); CAL-RU p1 (https://ccsd21.org/wp-content/uploads/2026/02/2026-2027-Academic-Calendar-RUS.pdf); CAL-UK p1 (https://ccsd21.org/wp-content/uploads/2026/02/2026-2027-Academic-Calendar-UKR.pdf)",
-  "note": "Calendar legends: \"Día Festivo (No hay Clases)\", \"праздничный день (Школы нет)\", \"Свято (занять немає)\". Write Spanish in sentence case, not the calendar's Title Case."
+  "note": "Calendar legends: \"Día Festivo (No hay Clases)\", \"праздничный день (Школы нет)\", \"Свято (занять немає)\". The board says ru \"Занятий нет\", as the localization guide asks, not the legend's \"Школы нет\". Write Spanish in sentence case, not the calendar's Title Case."
  },
  {
   "en": "first day of school",
@@ -1417,19 +1417,19 @@
  },
  {
   "en": "worried",
-  "es": "Preocupado",
+  "es": "Preocupación",
   "ru": "Тревога",
-  "uk": "Тривога",
+  "uk": "Хвилювання",
   "source": "BMC-ES p1 (https://www2.bmc.org/sites/default/files/Patient_Care/Specialty_Care/Pediatrics%20-%20Autism/resources/Zonas%20de%20regulaci%C3%B3n%20emocional.pdf)",
-  "note": ""
+  "note": "BMC-ES p1 says \"Preocupado\". Not uk \"Тривога\", the air-raid alert word, as the localization guide asks."
  },
  {
   "en": "excited",
-  "es": "Emocionado",
+  "es": "Con mucha emoción",
   "ru": "Восторг",
   "uk": "Захват",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Never es \"excitado\". BMC-ES p1 has \"Entusiasmado\"."
+  "note": "Never es \"excitado\". \"Emocionado\" has a gender, and the localization guide offers this phrase. BMC-ES p1 has \"Entusiasmado\"."
  },
  {
   "en": "Drink water (an idea line)",

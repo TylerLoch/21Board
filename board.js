@@ -10505,11 +10505,16 @@
       setInterval(() => { if (document.visibilityState === 'visible') this.check(true); }, LINK_CHECK_MS);
     }
   };
-  // "at 7:42 PM", or "on Nov 9 at 7:42 PM" for another day.
+  // "at 7:42 PM", or "on Nov 9 at 7:42 PM" for another day. The count is the hour as shown, so Spanish says a la 1 and
+  // Ukrainian об 11. In 12-hour time, 11 a.m. and 11 p.m. take об, as 11:xx does in 24-hour time. 23:xx keeps о, and
+  // 13 and 21 take Spanish las.
   function when(t) {
     const d = new Date(t), now = new Date();
-    const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    return d.toDateString() === now.toDateString() ? ui('sync.when.today', { time }) : ui('sync.when.day', { day: d.toLocaleDateString([], { month: 'short', day: 'numeric' }), time });
+    const parts = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' }).formatToParts(d);
+    const time = parts.map(p => p.value).join(''), n = +((parts.find(p => p.type === 'hour') || {}).value) || 0;
+    const today = d.toDateString() === now.toDateString(), eleven = n === 11;
+    const key = today ? (eleven ? 'sync.when.todayEleven' : 'sync.when.today') : (eleven ? 'sync.when.dayEleven' : 'sync.when.day');
+    return ui(key, { n, time, day: d.toLocaleDateString([], { month: 'short', day: 'numeric' }) });
   }
 
   // ---- Board Sync set-up: one window, a step at a time (Link.setup, choose and welcome draw their steps here)

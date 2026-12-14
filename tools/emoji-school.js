@@ -24,7 +24,7 @@ module.exports = {
     ['➕', 'math, plus, add', 'matemáticas, más, sumar', 'математика, плюс, сложить', 'математика, плюс, додати'],
     ['🧮', 'math, counting', 'matemáticas, contar', 'математика, счёт', 'математика, лічба'],
     ['📐', 'math, geometry, shapes', 'matemáticas, geometría, figuras', 'математика, геометрия, фигуры', 'математика, геометрія, фігури'],
-    ['🔬', 'science, STEM', 'ciencias, STEM', 'естествознание, наука, STEM', 'природознавство, наука, STEM'],
+    ['🔬', 'science, STEM', 'ciencias, STEM', 'естествознание, окружающий мир, наука, STEM', 'природознавство, наука, я досліджую світ, STEM'],
     ['🧪', 'science, experiment', 'ciencias, experimento', 'естествознание, опыт', 'природознавство, дослід'],
     ['🌱', 'science, plant, garden', 'ciencias, planta, jardín', 'естествознание, растение, сад', 'природознавство, рослина, сад'],
     ['🌎', 'social studies, geography, world', 'estudios sociales, geografía, mundo', 'обществознание, окружающий мир, география, мир', 'суспільствознавство, я досліджую світ, географія, світ'],
@@ -39,7 +39,7 @@ module.exports = {
   ],
   supplies: [
     ['🖍️', 'crayons, coloring', 'crayolas, crayones, colorear', 'мелки, раскраска', 'воскова крейда, розмальовка'],
-    ['🖊️', 'pen, marker', 'pluma, plumón', 'ручка, фломастер', 'ручка, фломастер'],
+    ['🖊️', 'pen, marker', 'pluma, plumón, marcador', 'ручка, фломастер', 'ручка, фломастер'],
     ['🖌️', 'paint, paintbrush, art', 'pintar, pincel, arte', 'краски, кисточка, рисование', 'фарби, пензлик, малювання'],
     ['✂️', 'scissors, cut, craft', 'tijeras, recortar, manualidad', 'ножницы, вырезать, поделка', 'ножиці, вирізати, виріб'],
     ['📏', 'ruler, measure', 'regla, medir', 'линейка, измерять', 'лінійка, вимірювати'],
@@ -83,12 +83,12 @@ module.exports = {
     ['🙂', 'calm, okay, ready to learn', 'en calma, ganas de aprender, tranquilo, listo para aprender', 'спокойствие, готовность учиться', 'спокій, готовність учитися'],
     ['😌', 'calm', 'en calma, tranquilo', 'спокойствие', 'спокій'],
     ['🤩', 'excited', 'emocionado', 'восторг', 'захват'],
-    ['🤪', 'silly', 'ganas de jugar, juguetón', 'дурачусь, балуюсь', 'пустую'],
+    ['🤪', 'silly', 'ganas de jugar, juguetón', 'дурачусь', 'пустую'],
     ['😐', 'so-so, okay, meh', 'más o menos, regular', 'так себе, нормально', 'так собі, нормально'],
     ['🤔', 'thinking', 'pensar', 'думать', 'думати'],
     ['😮', 'surprised', 'sorprendido', 'удивление', 'здивування'],
     ['😢', 'sad', 'triste', 'грусть', 'сум'],
-    ['😟', 'worried', 'preocupado', 'тревога', 'тривога'],
+    ['😟', 'worried', 'preocupado', 'тревога', 'хвилювання'],
     ['😤', 'frustrated', 'frustración, frustrado', 'досада', 'досада'],
     ['😠', 'angry, mad', 'enojo, enojado', 'злость', 'злість'],
     ['😴', 'tired, sleepy, rest', 'con sueño, cansado, descansar', 'усталость, отдых', 'втома, відпочинок'],
@@ -106,7 +106,7 @@ module.exports = {
     ['🍓', 'fruit', 'fruta', 'фрукты', 'фрукти'],
     ['🥕', 'vegetable', 'verdura', 'овощи', 'овочі'],
     ['🥪', 'sandwich, lunch', 'sándwich, torta, almuerzo, lonche', 'бутерброд, обед', 'бутерброд, обід'],
-    ['🍽️', 'lunch, cafeteria', 'almuerzo, cafetería, comedor', 'обед, столовая', 'обід, їдальня'],
+    ['🍽️', 'lunch, cafeteria', 'almuerzo, cafetería, comedor, lonche', 'обед, столовая', 'обід, їдальня'],
     ['🥣', 'breakfast', 'desayuno', 'завтрак', 'сніданок'],
     ['🍕', 'pizza party', 'fiesta de pizza', 'пицца', 'піца'],
     ['🌮', 'taco', 'taco', 'тако', 'тако'],
@@ -136,7 +136,7 @@ module.exports = {
     ['🎭', 'drama, theater', 'teatro', 'театр', 'театр'],
     ['🎬', 'video, movie, watch video', 'video, película, ver un video', 'видео, фильм, смотреть видео', 'відео, фільм, дивитися відео'],
     ['🎉', 'party, celebrate', 'fiesta, celebrar', 'праздник', 'свято'],
-    ['⭐', 'reward, star sticker, good job', 'premio, estampa de estrella, buen trabajo', 'награда, наклейка-звёздочка, молодец', 'нагорода, наліпка-зірочка, молодець'],
+    ['⭐', 'reward, star sticker, good job', 'premio, estampa de estrella, buen trabajo, calcomanía', 'награда, наклейка-звёздочка, молодец', 'нагорода, наліпка-зірочка, молодець'],
     ['🏆', 'winner, prize', 'ganador, premio', 'победитель, награда', 'переможець, нагорода']
   ],
   places: [
@@ -174,7 +174,7 @@ module.exports = {
     ['🧑‍🍳', 'cook, chef', 'cocinero', 'повар', 'кухар'],
     ['🧑‍🔬', 'scientist', 'científico', 'учёный', 'науковець'],
     ['🧑‍🎨', 'artist', 'artista', 'художник', 'художник'],
-    ['🧑‍🚒', 'firefighter, fire drill', 'bombero, simulacro de incendio', 'пожарный, учебная тревога', 'пожежник, навчальна тривога'],
+    ['🧑‍🚒', 'firefighter, fire drill', 'bombero, simulacro de incendio', 'пожарный, пожарная тренировка', 'пожежник, пожежне тренування'],
     ['🤝', 'share, take turns, helping', 'compartir, tomar turnos, ayudar', 'делиться, по очереди, помогать', 'ділитися, по черзі, допомагати'],
     ['👍', 'good job, yes', 'buen trabajo, sí', 'молодец, да', 'молодець, так'],
     ['👏', 'clap, good job', 'aplaudir, buen trabajo', 'хлопать, молодец', 'плескати, молодець'],
@@ -204,6 +204,6 @@ module.exports = {
     ['🧴', 'glue, glue stick', 'pegamento, resistol, lápiz adhesivo', 'клей', 'клей'],
     ['🤧', 'tissue, tissues', 'pañuelo, pañuelos, kleenex', 'салфетки, носовой платок', 'серветки, носова хустинка'],
     ['🧠', 'brain break', 'descanso cerebral', 'перерыв для мозга, разминка для ума', 'перерва для мозку'],
-    ['🎤', 'show and tell, presentation', 'mostrar y contar, exposición', 'покажи и расскажи, выступление', 'покажи і розкажи, виступ']
+    ['🎤', 'show and tell, presentation', 'mostrar y contar, exposición', 'покажи и расскажи, выступление', 'покажи й розкажи, виступ']
   ]
 };
