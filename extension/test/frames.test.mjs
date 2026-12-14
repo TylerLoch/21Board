@@ -78,3 +78,27 @@ test('state: what status and hello report', () => {
   assert.deepEqual(R.state({ sites: [], host: 'b.org', keys: KEYS }), { sites: 0, able: true });
   assert.deepEqual(R.state({ sites: ['pbskids.org'], host: 'b.org', keys: ['tabIds'] }), { sites: 1, able: false });
 });
+
+test('Chrome 140 and older, by Chrome\'s version: no rules, and status says it needs 141, with or without a board', () => {
+  const ua = v => `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${v} Safari/537.36`;
+  assert.equal(R.chromeMajor(ua('140.0.0.0')), 140);
+  assert.equal(R.chromeMajor(ua('141.0.7390.37')), 141);
+  assert.equal(R.chromeMajor('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.0.0 Safari/537.36'), 153);
+  assert.equal(R.chromeMajor(ua('141.0.0.0') + ' Edg/141.0.0.0'), 141);
+  assert.equal(R.chromeMajor(''), null);
+  assert.equal(R.chromeMajor(undefined), null);
+  const at = (major, keys = null) => R.rules({ sites: ['pbskids.org'], host: 'b.org', tabs: [1], keys, major });
+  assert.deepEqual(at(140), []);
+  assert.deepEqual(at(120), []);
+  assert.deepEqual(at(140, KEYS), []);
+  assert.equal(at(141).length, 2);
+  assert.equal(at(159, KEYS).length, 2);
+  assert.equal(at(null).length, 2, 'a version it can\'t read: tried, as before');
+  const able = (major, sites = ['pbskids.org'], keys = null) => R.state({ sites, host: 'b.org', keys, major }).able;
+  assert.equal(able(140), false);
+  assert.equal(able(140, []), false);
+  assert.equal(able(141), true);
+  assert.equal(able(159, ['pbskids.org'], KEYS), true);
+  assert.equal(able(159, ['pbskids.org'], KEYS.filter(x => x !== 'topDomains')), false);
+  assert.equal(able(null), true);
+});

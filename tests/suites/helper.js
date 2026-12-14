@@ -41,6 +41,7 @@ module.exports = T => {
           return send(fs.readFileSync(file), {}, TYPES[path.extname(file)] || 'application/octet-stream');
         }
       }
+      if (host === 'sub.board.test' && p === '/opener') return send(page('OPENER', 'opener'));   // (a page under the board's host)
       if (['site.test', 'www.site.test', 'site2.test', 'sketchapp.ccsd21.org', 'accounts.google.com'].includes(host)) {
         if (p === '/deny') return send(page('SHOWN', 'deny'), { 'x-frame-options': 'DENY' });
         if (p === '/same') return send(page('SHOWN', 'same'), { 'x-frame-options': 'SAMEORIGIN' });
@@ -466,6 +467,41 @@ module.exports = T => {
         await sib.evaluate(src => { document.getElementById('w').src = src; }, `${S()}/deny?again`);
         ok(!await shown(sib), 'F13: a sibling page the whole Helper never heard of still refuses');
       } finally { await L.close(); }
+      // F12: Chrome 140 and older get no school sites, and status says so whether or not a board is open. Simulated: Chrome
+      // says it's 140, lists no keys, and refuses a rule with topDomains.
+      {
+        const dir = build(), f = path.join(dir, 'sw.js'), src = fs.readFileSync(f, 'utf8');
+        const keysAt = 'const keys = chrome.declarativeNetRequest.RuleConditionKeys ? Object.values(chrome.declarativeNetRequest.RuleConditionKeys) : null;';
+        const loadAt = "importScripts('origin.js', 'format.js', 'store.js', 'frames.js');";
+        const refuse = "{ const real = chrome.declarativeNetRequest.updateSessionRules.bind(chrome.declarativeNetRequest); chrome.declarativeNetRequest.updateSessionRules = o => (o.addRules || []).some(r => r.condition && r.condition.topDomains) ? Promise.reject(new Error(\"Unexpected property: 'topDomains'.\")) : real(o); }";
+        const patched = src.includes(keysAt) && src.includes(loadAt);
+        fs.writeFileSync(f, src.replace(keysAt, 'const keys = null;').replace(loadAt, loadAt + '\n' + refuse));
+        const O = await helperProfile(dir, { args: ['--user-agent=Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36'] });
+        try {
+          const sw = await O.sw(), id = await sw.evaluate(() => chrome.runtime.id), ua = await sw.evaluate(() => navigator.userAgent);
+          await policy(O, { frameSites: ['site.test'] });
+          const st = await O.ctx.newPage();
+          await st.goto(`chrome-extension://${id}/status.html`);
+          const board = async want => { for (let i = 0; i < 50; i++) { const n = await st.evaluate(async () => ((await chrome.storage.session.get('tabs')).tabs || []).length); if (n === want) return true; await sleep(100); } return false; };
+          // What status says, and what the worker noted (frames.able), which status reads.
+          const said = async () => {
+            await sleep(800);   // (the worker writes what it did)
+            await st.reload();
+            await st.waitForFunction(() => /Sites that open/.test(document.querySelector('#parts').innerText), null, { timeout: 5000 }).catch(() => {});
+            return st.evaluate(async () => document.querySelector('#parts').innerText.replace(/\s+/g, ' ') + ' (able: ' + ((await chrome.storage.session.get('frames')).frames || {}).able + ')');
+          };
+          await sleep(1000);   // (IT's list read)
+          const none = await said();
+          const q = await O.ctx.newPage();
+          await q.goto(top('?w=' + encodeURIComponent(widget(`${S()}/deny`))));
+          const came = await board(1), open = await said();
+          await q.close();
+          const went = await board(0), after = await said();
+          const needs = s => s.includes('1 site. Needs Chrome 141 or newer.') && s.endsWith('(able: false)');
+          ok(patched && /Chrome\/140\./.test(ua) && came && went && needs(none) && needs(open) && needs(after),
+            `F12: on Chrome 140 (simulated, ${patched && /Chrome\/140\./.test(ua)}), status says school sites need Chrome 141 with no board open (${none}), with one open (${came}: ${open}), and after it closes (${went}: ${after})`);
+        } finally { await O.close(); }
+      }
     }],
 
     ['21Board Helper, real: a refused school site loads once more only in a board, only in its own frame, and when IT\'s list comes late (F13 and F15)', async browser => {
@@ -943,28 +979,42 @@ module.exports = T => {
         }
         ok(P.outside.length === 0, 'nothing left the tests\' sites: ' + JSON.stringify(P.outside.slice(0, 5)));
       } finally { letGo(); await P.close(); }
-      // F13: the Helper arrives, or updates, while a sibling page holds a blank window it opened before. The page sends that
-      // window to the board, whose answer is held, and keeps putting listed sites in the blank page. None shows.
-      for (const [name, update] of [['arrives', false], ['updates', true]]) {
+      // F13: the Helper arrives, updates, or loads again at the same version, while a page on the board's host holds a blank
+      // window it opened before. The page sends that window to the board, whose answer is held, and keeps putting listed
+      // sites in the blank page. None shows. (Loading again clears storage.session, and keeps storage.local.) A Chrome page
+      // open at the update isn't counted as one a page opened: no page can reach it.
+      for (const [name, how] of [['arrives', 'arrive'], ['updates', 'update'], ['loads again at the same version', 'again']]) {
         const L = await helperProfile(null, { late: true });
         try {
-          const dir = build({ version: '0.1.0' }), cdp = await L.cdp(), tag = 'late-' + name;
-          if (update) await cdp.send('Extensions.loadUnpacked', { path: dir });
+          const dir = build({ version: '0.1.0' }), cdp = await L.cdp(), tag = 'late-' + how;
+          if (how !== 'arrive') await cdp.send('Extensions.loadUnpacked', { path: dir });
           const op = await L.ctx.newPage();
-          await op.goto(`${B()}/sib/`);
+          await op.goto(how === 'again' ? `http://sub.board.test:${PORT}/opener` : `${B()}/sib/`);
           await op.evaluate(() => { window.__w = window.open(''); });
+          if (how === 'update') await (await L.ctx.newPage()).goto('chrome://version/').catch(() => {});
           await sleep(800);
-          if (update) fs.writeFileSync(path.join(dir, 'manifest.json'), fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8').replace('"0.1.0"', '"0.2.0"'));
+          if (how === 'update') fs.writeFileSync(path.join(dir, 'manifest.json'), fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8').replace('"0.1.0"', '"0.2.0"'));
           const { id } = await cdp.send('Extensions.loadUnpacked', { path: dir });
           await sleep(500);
           const hp = await helperPage(L, id);
           await listSite(hp);
           await sleep(500);
-          await op.evaluate(u => { window.__w.location.href = u; }, `${B()}/app/held?late-${name}`);
+          if (how === 'update') {
+            const own = await hp.evaluate(async () => {
+              const tops = (await chrome.storage.session.get('tops')).tops || {}, out = [];
+              for (const t of await chrome.tabs.query({})) {
+                const f = await chrome.webNavigation.getFrame({ tabId: t.id, frameId: 0 }).catch(() => null);
+                if (f && f.url.startsWith('chrome://')) out.push(tops[t.id] || null);
+              }
+              return out;
+            });
+            ok(own.length === 1 && own[0] === null, `F13: a Chrome page open when the Helper updates isn't counted as one a page opened (${JSON.stringify(own)})`);
+          }
+          await op.evaluate(u => { window.__w.location.href = u; }, `${B()}/app/held?late-${how}`);
           await fill(op, tag);
           await sleep(3000);   // (the page puts its frames in for 2.5 s)
-          const reach = await op.evaluate(() => window.__reach), t = await tabAt(hp, `${B()}/app/held?late-${name}`), h = shownFor(tag);
-          ok(reach > 0 && h.length === 0, `F13: the Helper ${name} while a sibling page holds a blank window: sent to the board, the blank page never shows a listed site (${reach} put in, ${h.length} shown, ${JSON.stringify(t)})`);
+          const reach = await op.evaluate(() => window.__reach), t = await tabAt(hp, `${B()}/app/held?late-${how}`), h = shownFor(tag);
+          ok(reach > 0 && h.length === 0, `F13: the Helper ${name} while a page ${how === 'again' ? 'under' : 'on'} the board's host holds a blank window: sent to the board, the blank page never shows a listed site (${reach} put in, ${h.length} shown, ${JSON.stringify(t)})`);
           letGo(); await sleep(300);
           ok(L.outside.length === 0, 'nothing left the tests\' sites: ' + JSON.stringify(L.outside.slice(0, 5)));
         } finally { letGo(); await L.close(); }

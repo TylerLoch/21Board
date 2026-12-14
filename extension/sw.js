@@ -89,22 +89,26 @@ async function rebuildTabs() {
     return inTurn(x.id, async () => { if (NARROW || await boardTop(x.id)) await setTab(x.id, true, since); });
   }));
 }
-// When the Helper arrives or updates, it never heard which of the tabs open then a page opened. So it counts each as
-// one a page opened, and as showing the board if its address says so. Once for each version, before any event's turn.
+// Each time storage.session starts empty, this worker hasn't heard which tabs a page opened. That's when the Helper
+// arrives, updates, or loads again, even at the same version, and when Chrome starts. So it counts each tab as one a page
+// opened, and as showing the board if its address says so. It leaves a tab on Chrome's own pages alone, since no page can
+// reach it. A tab with no page yet still counts, since its opener can write in it while its first page loads. This runs
+// before any event's turn.
+const CHROME_PAGE = u => /^(chrome|chrome-untrusted|chrome-search|devtools):/i.test(u || '');
 async function seed() {
-  const v = chrome.runtime.getManifest().version;
   let was = null;
-  try { was = (await chrome.storage.local.get('seeded')).seeded; } catch (e) { /* none */ }
-  if (was === v) return;
+  try { was = (await chrome.storage.session.get('seeded')).seeded; } catch (e) { /* none */ }
+  if (was) return;
   let all = [];
   try { all = await chrome.tabs.query({}); } catch (e) { /* none */ }
   for (const x of all) {
     if (!Number.isInteger(x.id) || TOPS.has(x.id)) continue;
     const top = await top0(x.id), on = !!top && ON_BOARD(top.url) && !top.errorOccurred;
+    if (top && CHROME_PAGE(top.url)) continue;
     TOPS.set(x.id, { d: on ? top.documentId || '' : '', b: on, w: !!top && WEB(top.url), o: true });
   }
   await keepTops();
-  await chrome.storage.local.set({ seeded: v }).catch(() => {});
+  await chrome.storage.session.set({ seeded: chrome.runtime.getManifest().version }).catch(() => {});
 }
 // Whether a tab's top frame shows the board: the board page this worker heard it commit, still there, and still at
 // the board's address. Never a page it's on its way to, or a page that only changed its address to the board's. For
@@ -126,7 +130,9 @@ async function fresh(tabId, top) {
 }
 
 // ---- school sites: session rules, rebuilt in one call whenever the board's tabs or IT's list change. One call at a
-// time, and one waiting at most: it reads the tabs and IT's list when its turn comes.
+// time, and one waiting at most: it reads the tabs and IT's list when its turn comes. Each call also notes whether this
+// Chrome can help at all, from its keys and its version, with a board open or not, for status.html.
+const MAJOR = B21Frames.chromeMajor(navigator.userAgent);
 let framesQueue = Promise.resolve(), framesNext = null;
 function applyFrames() {
   if (framesNext) return framesNext;
@@ -134,11 +140,11 @@ function applyFrames() {
     framesNext = null;
     if (NARROW) return;
     const keys = chrome.declarativeNetRequest.RuleConditionKeys ? Object.values(chrome.declarativeNetRequest.RuleConditionKeys) : null;
-    const add = B21Frames.rules({ sites: POLICY.frameSites, host: B21.host, tabs: Array.from(await tabs()), keys });
+    const add = B21Frames.rules({ sites: POLICY.frameSites, host: B21.host, tabs: Array.from(await tabs()), keys, major: MAJOR });
     const old = (await chrome.declarativeNetRequest.getSessionRules()).map(r => r.id);
     try {
       await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: old, addRules: add });
-      FRAMES = { on: add.length > 0, rules: add.length, able: B21Frames.state({ sites: POLICY.frameSites, host: B21.host, keys }).able };
+      FRAMES = { on: add.length > 0, rules: add.length, able: B21Frames.state({ sites: POLICY.frameSites, host: B21.host, keys, major: MAJOR }).able };
     } catch (e) {
       // (a Chrome that refuses one of the conditions: no rules, and status says the part is off)
       await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: old }).catch(() => {});

@@ -33,9 +33,11 @@
     const narrow = B21.parts === 'chrome';
     $('#ver').textContent = chrome.runtime.getManifest().version;
     const sites = B21Frames.sitesOf(pol.frameSites, B21.host).length;
+    // (the worker's last word, and this Chrome's version, which holds before the worker's first word too)
+    const able = frames.able !== false && B21Frames.state({ sites: pol.frameSites, host: B21.host, major: B21Frames.chromeMajor(navigator.userAgent) }).able;
     const parts = [
       ['Board in Chrome', !pol.boardInChrome ? 'Paused' : all[F.key.off] ? 'Off' : 'On'],
-      ['Sites that open inside 21Board', narrow ? 'Not in this build' : !sites ? 'Off' : `${sites} ${sites === 1 ? 'site' : 'sites'}. ${frames.on ? 'On in 21Board’s tabs.' : frames.able === false ? 'Needs Chrome 141 or newer.' : 'On once 21Board is open.'}`],
+      ['Sites that open inside 21Board', narrow ? 'Not in this build' : !sites ? 'Off' : `${sites} ${sites === 1 ? 'site' : 'sites'}. ${frames.on ? 'On in 21Board’s tabs.' : !able ? 'Needs Chrome 141 or newer.' : 'On once 21Board is open.'}`],
       ['New-tab links', narrow ? 'Not in this build' : pol.keepLinks ? 'On' : 'Off']
     ];
     const pt = $('#parts'); pt.textContent = '';
