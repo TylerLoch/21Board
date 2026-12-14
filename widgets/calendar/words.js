@@ -112,7 +112,7 @@ Board21.words({
       es: 'Día de los Pueblos Indígenas',
       ru: 'День коренных народов',
       uk: 'День корінних народів' },
-    'ccsd.noSchool': { note: 'As ccsd.firstDay',
+    'ccsd.noSchool': { note: 'As ccsd.firstDay. Russian says Занятий нет, as the localization guide asks, not the district calendar’s Школы нет.',
       en: 'No school',
       es: 'No hay clases',
       ru: 'Занятий нет',

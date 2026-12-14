@@ -51,8 +51,8 @@ In Russian and Ukrainian, `one` takes 21, 31, and 41 too. So a `one` form never 
 Words in braces, such as `{n}` and `{name}`, are filled in when the words show. Keep each one as it is. Move it
 where your language needs it.
 
-A row with a time takes the hour as its count, so Spanish can say a la 1 and a las 3. At 11, the time has a row of its
-own, because Ukrainian says об 11.
+When a row's note says its count is the hour, Spanish can say a la 1 and a las 3. Ukrainian says об 11, so some of
+those rows have a second row for 11 o'clock.
 
 ## Who reads it
 
@@ -132,7 +132,8 @@ you like. The words files stay the source. Edits come back to them on request.
 
 **For IT.** `node tools/words.js --sheet timer` prints the Timer's tab. `node tools/words.js --apply edits.tsv`
 brings a tab's edits back, and names any word changed in both places. tests/words.js has cases for the Clock's Time in
-words, the Calculator's problems read aloud, Weather's sentences, and the Calendar's sentences. If your edit breaks one, change it to match.
+words, the Calculator's problems read aloud, Weather's sentences, the Calendar's sentences, and Board Sync's times. If
+your edit breaks one, change it to match.
 
 ## Adding a language
 
