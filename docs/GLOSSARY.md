@@ -78,7 +78,8 @@ show English for now.
 Clock does. Russian and Ukrainian take a short noun or infinitive (Старт, Стоп, Пауза; Продолжить /
 Продовжити; Сбросить / Скинути).
 
-**Gender.** The board never knows a child's gender. Spanish uses the masculine on single words, as Mexican
+**Gender.** The board never knows a child's gender. In Spanish, a word a student picks for themselves takes no
+gender, such as Con sueño, Enojo, and Ganas de aprender. Other single words may use the masculine, as Mexican
 classroom posters do, or a gender-free word (triste, feliz). Russian and Ukrainian use nouns or
 present-tense verbs, which carry no gender: "Грусть", "Болею", "Побеждает {name}". Avoid past tense with a
 name in Russian and Ukrainian ("выиграл/выиграла").
@@ -94,10 +95,11 @@ for divide, and "·" for times; the board does not follow them. Dates: spell the
 Time is 12-hour in every language. Russian and Ukrainian give the time of day in words: "3:05 дня", "9:05 ранку".
 
 **Spanish: Mexico, not Spain.** computadora (not ordenador), celular (móvil), chamarra (chaqueta), playera
-(camiseta), enojado (enfadado), tomar agua (beber), jugo (zumo), carro (coche), pizarrón (pizarra), alberca
+(camiseta), enojado (enfadado), tomar agua (beber), jugo (zumo), carro, pizarrón (pizarra), alberca
 (piscina), plastilina, crayolas, "Alto" on stop signs (not "Stop" or "Pare"), "amarillo" light (not
 "ámbar"), "el clima" for weather (not "el tiempo"), "maestro" (not "profesor") for K-8. Never "excitado"
-for excited: use "emocionado".
+for excited: use "emocionado". Search words pair northern and central Mexican words, such as carro and coche, or
+almuerzo and lonche.
 
 **Ukrainian that never reads as Russian.** Write Ukrainian words, not Russian ones in Ukrainian letters.
 зараз (сейчас), тиждень (неделя; uk "неділя" is Sunday), годинник (часы; uk "година" is an hour, "час" is
@@ -109,8 +111,7 @@ time), хвилина (минута), секундомір (секундомер
 і, ї, є, ґ, and the apostrophe ’ do. Ukrainian also has a vocative for names ("Аню"), so don't address a
 child by a typed name.
 
-**Russian ё.** Write it in children's text (жёлтый, зелёный, всё, ещё), as HB-RU does. Young readers
-learn with ё.
+**Russian ё.** Always write it (жёлтый, зелёный, всё, ещё), as HB-RU does. Young readers learn with ё.
 
 **Words that carry a sexual sense in children's text.** es "excitado", ru "возбуждение / возбуждённый",
 uk "збудження / збуджений". Use "emocionado", "восторг", "захват" instead.
@@ -158,7 +159,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | name / names | nombre; nombres | имя; имени; имён | ім’я; імені; імен | — | ru 1 имя, 2 имени, 5 имён; uk 1 ім’я, 2 імені, 5 імен. "8 names": "8 nombres", "8 имён", "8 імен". |
 | grade (school level) | grado | класс | клас | CAL-ES p2, ADM3-ES p1, CAL-RU p2, CAL-UK p2 | Ordinals: es "3.er grado", "2.º grado" (Amplify style); ru "3-й класс"; uk "3-й клас". District: "Grados 1-8", "1-8 классы", "1–8 класи". |
 | kindergarten | kínder | подготовительный класс | підготовчий клас | CAL-ES p2, CAL-RU p2, CAL-UK p2 | District es writes "Kinder" (RAE: "kínder"). CAL-RU keeps the English word "Kindergarten". CAL-UK says "дитячий садок", which means daycare. On the board, "K" works in all four. |
-| preschool / Pre-K | preescolar | Pre-K | Pre-K | CAL-ES p2, CAL-RU p2, CAL-UK p2 | ru/uk calendars keep "Pre-K" in Latin letters (CAL-RU also writes "Пре-K"). |
+| preschool / Pre-K | preescolar | дошкольная программа (Pre-K) | дошкільна програма (Pre-K) | CAL-ES p2, CAL-RU p2, CAL-UK p2 | ru/uk calendars keep "Pre-K" in Latin letters (CAL-RU also writes "Пре-K"). Keep дошкольная and дошкільна for Pre-K only, so it never reads as kindergarten. The localization guide gives these words. |
 | parents / guardians | padres; tutores | родители; опекуны | батьки; опікуни | HB-ES p10, HB-RU p10, NL-2023-11-UK p3 | District: "padres/tutores", "родителям или опекунам", "батьків/опікунів". uk "батьки" is plural only. |
 
 ### Time and schedule
@@ -186,7 +187,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | noon; midnight | mediodía; medianoche | полдень; полночь | полудень; північ | — | The Clock's Words line, lowercase. uk північ also means north. |
 | o'clock | en punto | час; часа; часов | година | — | "las diez en punto", "la una en punto". Hours take the article: la una, las dos. ru 1:00 is "час", as in "час ночи"; два, три, четыре часа; пять to одиннадцать часов. uk uses the feminine order word: "перша година", "десята година". |
 | quarter past; half past; quarter to | y cuarto; y media; cuarto para | четверть; половина; без четверти | чверть на; пів на; за чверть | — | Mexico says "cuarto para las once", not Spain's "las once menos cuarto". After the hour, ru and uk name the hour under way: 10:15 "четверть одиннадцатого", "чверть на одинадцяту"; 10:30 "половина одиннадцатого", "пів на одинадцяту"; 12:30 "половина первого". Before it: 9:45 "без четверти десять"; 10:45 "за чверть одинадцята". |
-| five twenty-seven | las cinco veintisiete | пять двадцать семь | п’ята двадцять сім | — | The time as a digital clock says it, in the Clock's Words line. The hour, the minutes, and the part of the day: "five twenty-seven p.m.", "las cinco veintisiete p.m.", "пять двадцать семь дня", "п’ята двадцять сім дня". Minutes 1 to 9: "five oh five", "las cinco y cinco", "пять ноль пять", "п’ята нуль п’ять". ru and uk minutes take the feminine, for минута and хвилина: "час двадцать одна", "перша двадцять одна". With 24-hour time: "seventeen hundred", "las diecisiete en punto", "семнадцать часов", "сімнадцята година". |
+| five twenty-seven | las cinco veintisiete | пять двадцать семь | п’ята двадцять сім | — | The time as a digital clock says it, in the Clock's Words line. The hour, the minutes, and the part of the day: "five twenty-seven p.m.", "las cinco veintisiete de la tarde", "пять двадцать семь дня", "п’ята двадцять сім дня". Minutes 1 to 9: "five oh five", "las cinco y cinco", "пять ноль пять", "п’ята нуль п’ять". ru and uk minutes take the feminine, for минута and хвилина: "час двадцать одна", "перша двадцять одна". With 24-hour time: "seventeen hundred", "las diecisiete en punto", "семнадцать часов", "сімнадцята година". |
 | set the clock to (a time); yes! | pon el reloj a las; ¡Sí! | покажи на часах; Верно! | покажи на годиннику; Правильно! | — | The Clock's Set the clock, to students: tú, ты, and ти. es takes la for 1 o'clock: "Pon el reloj a la 1:30", "a las 4:30". The cheer, then the time: "¡Sí! El reloj marca las 4:30", "Верно! Часы показывают 4:30", "Правильно! Годинник показує 4:30". |
 | clock hand | manecilla | стрелка | стрілка | — | "Arrastra una manecilla". ru and uk also mean an arrow, so next to arrow keys say "стрелку часов", "стрілку годинника". |
 | arrow keys | teclas de flecha | клавиши со стрелками | клавіші зі стрілками | — | Clock "Drag a hand or use the arrow keys". |
@@ -225,7 +226,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | show all | Mostrar todo | Показать всё | Показати все | — | The Calculator's step button. uk все after a vowel. |
 | month | mes | месяц | місяць | — | "Previous month" and "Next month": "Mes anterior", "Mes siguiente"; "Предыдущий месяц", "Следующий месяц"; "Попередній місяць", "Наступний місяць". |
 | done; finished | ¡Listo!; terminado | Готово! | Готово! | — | The button is "Listo", "Готово", "Готово", with no ¡! or !: the common word b21.done. "Mark done": "Marcar como listo", "Отметить, что готово", "Позначити як готове". "All done!": "¡Todo listo!", "Всё готово!", "Усе готово!". |
-| ready | listo; lista | готов; готова | готовий; готова | BMC-ES p1 | Gendered. Zones "Ready to Learn": "Listo para aprender" (BMC-ES p1); ru/uk gender-free nouns "Готовность учиться", "Готовність учитися". |
+| ready | listo; lista | готов; готова | готовий; готова | BMC-ES p1 | Gendered. Zones' Ready to learn takes no gender in any language: "Ganas de aprender", "Готовность учиться", "Готовність учитися". BMC-ES p1 says "Listo para aprender". |
 | time's up | ¡Se acabó el tiempo! | Время вышло! | Час сплив! | — | uk "Час сплив" is the native idiom; "Час вийшов" copies Russian. |
 | almost done (time nearly up) | Queda poco tiempo | Осталось немного | Залишилося трохи | — | Timer warning: the time, not a task, is nearly up. Title bar stays English (Q1). |
 | lap | vuelta | круг | коло | — | "Lap 3": "Vuelta 3", "Круг 3", "Коло 3". "Fastest lap": "Vuelta rápida", "Лучший круг", "Найшвидше коло", the racing terms. Short tags: "Rápida", "Лучший", "Найшвидше". "Vuelta más rápida" (17) and "Самый быстрый круг" (18) are longer than the Lap list's tag allows (14), and the window would grow. |
@@ -236,7 +237,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | let go (of a button) | suelta | отпусти; отпустишь | відпусти; відпустиш | — | "Let go to stop": "Suelta para detener", "Отпустишь — и стоп", "Стоп, коли відпустиш". Speaks to the one holding it (tú, ты, ти). |
 | record; best time | récord; mejor tiempo | рекорд; лучшее время | рекорд; найкращий час | — | "New record": "¡Nuevo récord!", "Новый рекорд!", "Новий рекорд!". uk "найкращий", not "лучший". |
 | total (time) | total | всего | усього | ADM3-ES p3 | Stopwatch "Total" beside a lap time. Dice total is "Suma"/"Сумма"/"Сума" (see Games). |
-| holiday (no school) | día festivo (no hay clases) | праздник (школы нет) | свято (занять немає) | CAL-ES p1, CAL-RU p1, CAL-UK p1 | Calendar legends: "Día Festivo (No hay Clases)", "праздничный день (Школы нет)", "Свято (занять немає)". Write Spanish in sentence case, not the calendar's Title Case. |
+| holiday (no school) | día festivo (no hay clases) | праздник (занятий нет) | свято (занять немає) | CAL-ES p1, CAL-RU p1, CAL-UK p1 | Calendar legends: "Día Festivo (No hay Clases)", "праздничный день (Школы нет)", "Свято (занять немає)". The board says ru "Занятий нет", as the localization guide asks, not the legend's "Школы нет". Write Spanish in sentence case, not the calendar's Title Case. |
 | first day of school | primer día de clases | первый день занятий | перший день навчання | CAL-ES p1, CAL-RU p1, CAL-UK p1 |  |
 | break (days off) | vacaciones | каникулы | канікули | CAL-ES p2, CAL-RU p2, CAL-UK p1 | "Winter break": "Vacaciones de invierno", "Зимние каникулы", "Зимові канікули". ru/uk are plural only (CAL-RU p1 "осенний каникул" is a grammar error). |
 | school year | año escolar | учебный год | навчальний рік | CAL-ES p2, CAL-RU p2, CAL-UK p2 |  |
@@ -355,8 +356,8 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | angry | Enojo | Злость | Злість | — | BMC-ES p1 says "Enojado". Mexico "enojo" (Spain "enfado"). |
 | intense | Tensión | Напряжение | Напруга | — | es "intenso" describes a personality, not a feeling. |
 | overwhelmed | Es demasiado | Перегрузка | Перевантаження | — | A child's own words. BMC-ES p1 says "Abrumado" and "Agobiado". |
-| worried | Preocupado | Тревога | Тривога | BMC-ES p1 |  |
-| excited | Emocionado | Восторг | Захват | — | Never es "excitado". BMC-ES p1 has "Entusiasmado". |
+| worried | Preocupación | Тревога | Хвилювання | BMC-ES p1 | BMC-ES p1 says "Preocupado". Not uk "Тривога", the air-raid alert word, as the localization guide asks. |
+| excited | Con mucha emoción | Восторг | Захват | — | Never es "excitado". "Emocionado" has a gender, and the localization guide offers this phrase. BMC-ES p1 has "Entusiasmado". |
 | Drink water (an idea line) | Toma agua | Попей воды | Попий води | — | Sample of the "you" form for one student: tú (es), ты (ru), ти (uk). Mexico "tomar agua" (Spain "beber"). |
 | Take 3 deep breaths | Respira hondo 3 veces | Сделай 3 глубоких вдоха | Зроби 3 глибокі вдихи | — | Numbers change the case: ru "3 глубоких вдоха", uk "3 глибокі вдихи". |
 | Talk to your teacher | Habla con tu maestro | Поговори с учителем | Поговори з учителем | — | es uses the masculine as the generic. The board can't know the teacher is a woman ("tu maestra"). |

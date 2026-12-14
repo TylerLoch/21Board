@@ -5,7 +5,8 @@ common words, such as Start and Reset, are in `sdk/board21.js`. The words around
 in `sdk/app-words.js`. The board's own words are in `board-words.js`. Menus, title bars, and the board's own words show English for now,
 but they're translated too.
 
-Use the words in [GLOSSARY.md](GLOSSARY.md). They're the ones CCSD21 uses.
+Use the words in [GLOSSARY.md](GLOSSARY.md). They're the ones CCSD21 uses. CCSD21's localization guide is the standard
+behind the rules on this page.
 
 ## What to change
 
@@ -42,10 +43,16 @@ The Sheet's Hint column says which counts take each form:
 | many | 0, 5-20, 25-30. Spanish: 1000000. |
 | other | Every other count. Russian and Ukrainian: 1.5. |
 
+In Russian and Ukrainian, `one` takes 21, 31, and 41 too. So a `one` form never has a plural word, such as все or
+усі, or a pronoun for one thing, such as её or її. Read every row with `{n}` at 0, 1, 2, 5, 11, and 21.
+
 ## Placeholders
 
 Words in braces, such as `{n}` and `{name}`, are filled in when the words show. Keep each one as it is. Move it
 where your language needs it.
+
+When a row's note says its count is the hour, Spanish can say a la 1 and a las 3. Ukrainian says об 11, so some of
+those rows have a second row for 11 o'clock.
 
 ## Who reads it
 
@@ -58,24 +65,42 @@ where your language needs it.
 ## Spanish
 
 - US Spanish with Mexican words: computadora, celular, pizarrón, jugo, el clima, and maestro.
+- Mexican school words: kínder, plumón, chamarra, lonchera, refrigerio, estampa, resbaladilla, and hacer fila.
+- Search words pair northern and central Mexican words, such as carro and coche, or almuerzo and lonche.
 - Buttons in the infinitive: Iniciar, Pausar, and Restablecer.
 - Sentence case, never Title Case.
 - Open questions with ¿ and exclamations with ¡.
 - A time in numbers ends with a.m. or p.m. In words it ends with de la madrugada, de la mañana, de la tarde, or
   de la noche.
+- Before an hour, la for 1 and las for the rest: a la 1:05 and a las 3:05.
 - Never "excitado". Use "emocionado".
+- Never "coger". Use "tomar", "elegir", or "agarrar".
 - A feeling a student picks for themselves shows no gender: Con sueño, Enojo, and Ganas de jugar.
 - Never "tonto", in any form. It means dumb. Use "juguetón" for silly everywhere else.
 
 ## Russian
 
-- Write ё in children's text: жёлтый, зелёный, and всё.
+- Always write ё, as in жёлтый, зелёный, and всё.
+- Students are учащиеся, ученики, or дети. Never студенты, which means college students.
+- A feeling a student picks for themselves shows no gender. Use a noun or a present-tense verb, such as Спокойствие
+  or Болею.
+- Silly is Дурачусь. Never Балуюсь, which sounds like misbehaving.
+- A day off is Занятий нет. A drill is тренировка, never учебная тревога.
 - No past tense with a student's name. Use the present tense or a colon: Побеждает {name}, Выбрано: {names}.
 - The time of day in words: утра, дня, вечера, and ночи.
 
 ## Ukrainian
 
-- Ukrainian words, never Russian ones in Ukrainian letters: зараз, тиждень, хвилина, and Скинути.
+- Ukrainian words, never Russian ones in Ukrainian letters: зараз, тиждень, хвилина, їдальня, and Скинути.
+- Students are учні, учениці, or діти. Never студенти, which means college students.
+- A feeling a student picks for themselves shows no gender. Use a noun or a present-tense verb, such as Спокій or
+  Хворію.
+- Follow the 2019 Правопис. Write мінівікно and вебсайт with no hyphen, проєкт with є, and стикер and фрисбі with и.
+- Choose у or в, and і or й, by the sounds around them, as in картинок у віджеті and покажи й розкажи. Never put й
+  before я, ю, є, or ї.
+- Before an hour, об for 11 and о for the rest: об 11:30 and о 8:00.
+- In widgets, games, and timers, never use тривога, евакуація, вибух, or бомба. Many students know them from air-raid
+  alerts. A drill is тренування. Worried is хвилювання.
 - No ы, э, ъ, or ё.
 - The apostrophe is ’, as in п’ятниця.
 - Never call a child by a typed name. Ukrainian would change the name's ending.
@@ -107,7 +132,8 @@ you like. The words files stay the source. Edits come back to them on request.
 
 **For IT.** `node tools/words.js --sheet timer` prints the Timer's tab. `node tools/words.js --apply edits.tsv`
 brings a tab's edits back, and names any word changed in both places. tests/words.js has cases for the Clock's Time in
-words, the Calculator's problems read aloud, Weather's sentences, and the Calendar's sentences. If your edit breaks one, change it to match.
+words, the Calculator's problems read aloud, Weather's sentences, the Calendar's sentences, and Board Sync's times. If
+your edit breaks one, change it to match.
 
 ## Adding a language
 
