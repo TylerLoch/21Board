@@ -129,7 +129,7 @@ fs.writeFileSync(path.join(dir, 'manifest.json'), manifest(c));
 fs.writeFileSync(path.join(dir, 'origin.js'), originJs(c));
 if (c.id && !c.test) fs.writeFileSync(path.join(dir, 'update.xml'), updateXml(c));
 fs.writeFileSync(path.join(dir, '.origin'), JSON.stringify({ origin: c.origin, base: c.base, id: c.id, version: c.version, parts: c.parts, test: c.test }) + '\n');
-if (/(^|\.)(github\.io|pages\.dev|netlify\.app|vercel\.app)$/.test(c.host)) console.warn(`${c.host} is a shared host. 21Board needs a web address of its own, with no other pages on it.`);
+if (/(^|\.)(github\.io|pages\.dev|netlify\.app|vercel\.app)$/.test(c.host)) console.warn(`${c.host} is a shared host. Give 21Board a host of its own. No other pages on it, on any port or on http, and no sites under it.`);
 const p = problems(dir, c);
 if (p.length) fail(p.join('\n'));
 console.log(`Wrote the Helper for ${c.origin}${c.base} in ${path.relative(ROOT, dir) || '.'}.`);

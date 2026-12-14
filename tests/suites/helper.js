@@ -27,6 +27,12 @@ module.exports = T => {
         if (p === '/app/held') { waiting.push(() => fixture('board.html')); return; }
         if (p === '/app/nocontent' || p === '/sib/nocontent') { rs.writeHead(204); rs.end(); return; }   // (the tab stays where it was)
         if (p === '/app/tosib') { rs.writeHead(302, { location: '/sib/' + u.search }); rs.end(); return; }   // (a board address that goes on to the sibling app)
+        // A sibling page that puts listed pages in frames of its own: one in its HTML, then one every 25 ms for 2.5 s.
+        // Each is /pinged?<tag>-<n>, so the server hears each one that shows.
+        if (p === '/sib/spam') {
+          const tag = u.search.slice(1);
+          return send(page('SPAM', `<iframe src="${S()}/pinged?${tag}-html"></iframe><script>let i = 0; const add = () => { const f = document.createElement('iframe'); f.src = '${S()}/pinged?${tag}-' + (i++); document.body.appendChild(f); }; add(); const t = setInterval(add, 25); setTimeout(() => clearInterval(t), 2500);</script>`));
+        }
         if (host === 'board.test' && p.startsWith('/app/')) {
           let f = p.slice('/app'.length);
           if (f.endsWith('/')) f += 'index.html';
@@ -59,9 +65,16 @@ module.exports = T => {
         if (p === '/target') return send(page('TARGET-' + (u.searchParams.get('k') || ''), 'target'));
         if (p === '/plain') return send(page('PLAIN', '<a id="blank" href="/target?k=blank" target="_blank">blank</a>'));
       }
-      if (host === 'other.test' && p === '/top') {
-        const nm = u.searchParams.get('name');
-        return send(page('OTHER', `<iframe id="w" ${nm ? `name="${nm}" sandbox="${MINI}"` : `sandbox="${SANDBOX}"`} src="${u.searchParams.get('inner')}" style="width:900px;height:600px"></iframe>`));
+      if (host === 'other.test') {
+        if (p === '/top') {
+          const nm = u.searchParams.get('name');
+          return send(page('OTHER', `<iframe id="w" ${nm ? `name="${nm}" sandbox="${MINI}"` : `sandbox="${SANDBOX}"`} src="${u.searchParams.get('inner')}" style="width:900px;height:600px"></iframe>`));
+        }
+        if (p === '/nocontent') { rs.writeHead(204); rs.end(); return; }
+        // Navigations that never leave the page: a 204 every 3 ms, for the time in the query.
+        if (p === '/flood') return send(page('FLOOD', `<script>let i = 0; const t = setInterval(() => { location.href = '/nocontent?' + (i++); }, 3); setTimeout(() => clearInterval(t), ${+u.search.slice(1) || 6000});</script>`));
+        if (p === '/dl') { rs.writeHead(200, { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="x.bin"' }); rs.end('x'); return; }
+        if (p === '/held') { held.push(() => send(page('HELD', 'held'))); return; }
       }
       rs.writeHead(404, { 'content-type': 'text/plain' }); rs.end('Not found');
     });
@@ -498,7 +511,8 @@ module.exports = T => {
         ok(!await shown(q), 'F15: before IT\'s list comes, the site refuses');
         for (let i = 0; i < 50 && !(await inHelper(() => chrome.storage.session.get('policy'))).policy; i++) await sleep(100);
         await itSays({ frameSites: ['site.test'] });
-        ok(await showing(q, `${S()}/deny?late`, 'SHOWN'), 'F15: IT\'s list comes after the Helper read it: a site refused before then shows');
+        // (up to 6 s: in a profile that just started, Chrome can hold IT's list back for 5 s, and the Helper waits 1.5 s of it)
+        ok(await showing(q, `${S()}/deny?late`, 'SHOWN', 60), 'F15: IT\'s list comes after the Helper read it: a site refused before then shows');
         await q.close();
         // F13: a sibling page whose top starts for the board and never gets there keeps no help: an answer with no page
         // (a 204), and the Stop button.
@@ -600,11 +614,20 @@ module.exports = T => {
       const notes = () => hp.evaluate(() => chrome.storage.session.get(null).then(s => Object.keys(s).filter(k => k.startsWith('again:')).map(k => s[k])));
       const next = async before => { let now = before; await until(async () => (now = await notes()).length > before.length, 40); return now; };
       const loaded = list => list.filter(x => x === 'loaded').length;
-      // The tab at this address, and whether the worker keeps it as 21Board's.
+      // The tab at this address, or on its way to it, and whether the worker keeps it as 21Board's.
       const tabAt = pre => hp.evaluate(async pre => {
-        const t = (await chrome.tabs.query({})).find(x => (x.url || '').startsWith(pre));
+        const t = (await chrome.tabs.query({})).find(x => [x.url, x.pendingUrl].some(u => (u || '').startsWith(pre)));
         return t ? { id: t.id, board: ((await chrome.storage.session.get('tabs')).tabs || []).includes(t.id) } : null;
       }, pre);
+      // A board request, held in the worker until let go (a test build holds them while test:hold is set). Resolves once
+      // the worker has it.
+      const holdAsk = async q => {
+        await hp.evaluate(() => chrome.storage.session.remove('test:held').then(() => chrome.storage.session.set({ 'test:hold': true })));
+        await q.evaluate(() => { window.ask('hello', {}, 30000); });
+        await until(async () => !!(await kept('test:held')), 40);
+        return !!(await kept('test:held'));
+      };
+      const letAskGo = () => hp.evaluate(() => chrome.storage.session.remove('test:hold'));
       const offBoard = pre => until(async () => { const t = await tabAt(pre); return !!t && !t.board; }, 30);
       // A listed page (/pinged?tag): shown, the server hears its picture. Refused, its frame shows Chrome's error page.
       async function pinged(q, tag) {
@@ -631,6 +654,20 @@ module.exports = T => {
           await q.frames().find(f => f.url().includes('/__helper/widget.html')).evaluate(src => { document.getElementById('s').src = src; }, `${S()}/stuck?ps-${how}`);
           const a = await next(b);
           ok(stuck === n + 1 && loaded(a) === loaded(b), `F13: and nothing loads again in it (${name}): ${stuck - n} loads`);
+          await q.close();
+        }
+        // F13: a sibling page that changed its address to the board's, then the worker stops. Woken by a refusal there, it
+        // still knows the page isn't the board: nothing loads again in it.
+        {
+          const q = await open(`${B()}/sib/?w=${enc(widget(`${S()}/plain`))}`);
+          await showing(q, `${S()}/plain`, 'PLAIN');
+          await q.evaluate(() => history.pushState(null, '', '/app/x'));
+          await sleep(800);   // (the worker's turn)
+          const b = await notes(), n = stuck;
+          await stopWorker(q);
+          await q.frames().find(f => f.url().includes('/__helper/widget.html')).evaluate(src => { document.getElementById('s').src = src; }, `${S()}/stuck?ps-woke`);
+          const a = await next(b);
+          ok(stuck === n + 1 && loaded(a) === loaded(b), `F13: a sibling page at the board's address, the worker stopped: nothing loads again in it (${stuck - n} loads)`);
           await q.close();
         }
         // F13: a sibling page opens the board in a new window, and puts a listed site in the blank page the window shows
@@ -691,21 +728,82 @@ module.exports = T => {
           ok(!await pinged(q, '?moved'), 'F13: a board tab whose address leaves the board, with no new page, loses the help');
           await q.close();
         }
-        // F13: a board request heard as its tab goes on: the page the tab went to gets no help. (The Helper's own script in
-        // the board sends it as the board leaves.)
+        // F13: a board request held in the worker while its tab goes on to the sibling page. Let go once the worker knows
+        // the tab left, it gives the sibling page no help.
         {
           const q = await open(top());
           await q.waitForFunction(() => window.__msgs.some(m => m.data.ev === 'ready'), null, { timeout: 5000 }).catch(() => {});
-          await hp.evaluate(async () => {
-            const [t] = await chrome.tabs.query({ url: '*://board.test/app/__helper/board.html*' });
-            await chrome.scripting.executeScript({ target: { tabId: t.id, frameIds: [0] }, func: () => { addEventListener('pagehide', () => { chrome.runtime.sendMessage({ b21: 'hello' }).catch(() => {}); }); } });
-          });
-          const h0 = (await kept('helloAt')) || 0;
+          await sleep(300);   // (the board's own hello)
+          const h0 = (await kept('helloAt')) || 0, wasHeld = await holdAsk(q);
           await q.goto(`${B()}/sib/?w=${enc(widget(''))}`);
+          await offBoard(`${B()}/sib/`);
+          await letAskGo();
           await until(async () => ((await kept('helloAt')) || 0) > h0, 40);
-          const heard = ((await kept('helloAt')) || 0) > h0;
+          const heard = ((await kept('helloAt')) || 0) > h0, t = await tabAt(`${B()}/sib/`);
           await inWidget(q, `${S()}/pinged?asked`);
-          ok(!await pinged(q, '?asked'), `F13: a board request heard as its tab goes on: the page it went to gets no help (heard: ${heard})`);
+          ok(wasHeld && heard && !!t && !t.board && !await pinged(q, '?asked'), `F13: a board request held while its tab went on to the sibling page: let go, it gives that page no help (held: ${wasHeld}, heard: ${heard}, ${JSON.stringify(t)})`);
+          await q.close();
+        }
+        // F13: a board tab whose turn is held up (a test build holds it on a board request) goes on to the sibling page.
+        // The help leaves at once, ahead of the tab's turn.
+        {
+          const q = await open(top());
+          await q.waitForFunction(() => window.__msgs.some(m => m.data.ev === 'ready'), null, { timeout: 5000 }).catch(() => {});
+          await sleep(300);
+          await hp.evaluate(() => chrome.storage.session.remove('test:held').then(() => chrome.storage.session.set({ 'test:holdTurn': true })));
+          await q.evaluate(() => { window.ask('hello', {}, 30000); });
+          await until(async () => !!(await kept('test:held')), 40);
+          const wasHeld = !!(await kept('test:held')), was = await tabAt(top());
+          await q.goto(`${B()}/sib/?w=${enc(widget(''))}`);
+          let t = null;
+          await until(async () => !!(t = await tabAt(`${B()}/sib/`)) && !t.board, 30);
+          await inWidget(q, `${S()}/pinged?turn`);
+          const got = await pinged(q, '?turn');
+          await hp.evaluate(() => chrome.storage.session.remove('test:holdTurn'));
+          ok(wasHeld && !!was && was.board && !!t && !t.board && !got, `F13: a board tab whose turn is held up goes on to the sibling page: the help leaves at once (held: ${wasHeld}, ${JSON.stringify([was, t])}, shown: ${got})`);
+          await q.close();
+        }
+        // F13: a board request from before its tab's top started for another page. Let go while that page loads, it never
+        // gives the tab the help back.
+        {
+          const q = await open(top());
+          await q.waitForFunction(() => window.__msgs.some(m => m.data.ev === 'ready'), null, { timeout: 5000 }).catch(() => {});
+          await sleep(300);
+          const h0 = (await kept('helloAt')) || 0, wasHeld = await holdAsk(q), was = await tabAt(top());
+          await q.evaluate(u => { location.href = u; }, `${B()}/sib/held`);
+          await until(() => held.length);
+          await until(async () => { const t = await tabAt(top()); return !!t && !t.board; }, 30);
+          await letAskGo();
+          await until(async () => ((await kept('helloAt')) || 0) > h0, 40);
+          const heard = ((await kept('helloAt')) || 0) > h0, t = await tabAt(top());
+          ok(wasHeld && heard && !!was && was.board && !!t && !t.board, `F13: a board request from before its tab started for another page: let go while that page loads, it never gives the help back (held: ${wasHeld}, heard: ${heard}, ${JSON.stringify([was, t])})`);
+          while (held.length) held.shift()();
+          await q.waitForURL(/\/sib\/held/, { timeout: 5000 }).catch(() => {});
+          await q.close();
+        }
+        // F15: a fresh tab on its way to the board is 21Board's while it waits, so its rules are in before the board's
+        // frames load.
+        {
+          const q = await P.ctx.newPage();
+          q.goto(`${B()}/app/held?fresh`).catch(() => {});
+          await until(() => waiting.length);
+          let t = null;
+          await until(async () => !!(t = await tabAt(`${B()}/app/held?fresh`)) && t.board, 30);
+          ok(!!t && t.board, `F15: a fresh tab on its way to the board is 21Board's while it waits: ${JSON.stringify(t)}`);
+          letGo(); await q.waitForURL(/\/app\/held/, { timeout: 5000 }).catch(() => {}); await q.close();
+        }
+        // F15: a board tab whose top starts for another page and stays on the board: an answer with no page, a download,
+        // and Stop. A listed site added then still shows.
+        for (const [name, how] of [['an answer with no page', 'nocontent'], ['a download', 'dl'], ['Stop', 'held']]) {
+          const q = await open(top('?w=' + enc(widget(`${S()}/plain`))));
+          await showing(q, `${S()}/plain`, 'PLAIN');
+          await q.evaluate(([u, stop]) => { location.href = u; if (stop) setTimeout(() => window.stop(), 300); }, [`http://other.test:${PORT}/${how}`, how === 'held']);
+          if (how === 'held') await until(() => held.length);
+          await sleep(800);   // (the worker's turn: the help goes, and comes back once the board stays)
+          await until(async () => { const t = await tabAt(top()); return !!t && t.board; }, 30);
+          await inWidget(q, `${S()}/pinged?stay-${how}`);
+          ok(await pinged(q, `?stay-${how}`) && q.url().startsWith(top()), `F15: a board tab whose top started for another page and stayed (${name}) keeps the help: ${q.url()}`);
+          held.splice(0);
           await q.close();
         }
         // F15: IT's list that came while the worker was stopped, with no change event (as Chrome can give a stopped worker
@@ -726,6 +824,179 @@ module.exports = T => {
         }
         ok(P.outside.length === 0, 'nothing left the tests\' sites: ' + JSON.stringify(P.outside.slice(0, 5)));
       } finally { letGo(); held.splice(0); await P.close(); }
+    }],
+
+    ['21Board Helper, real: school sites leave a tab at once, and never reach a window a page held from before (F13)', async browser => {
+      const missing = await helperMissing();
+      if (missing) { console.log('  - skipped: ' + missing); return; }
+      await start();
+      const enc = encodeURIComponent;
+      const until = async (done, tries = 50) => { for (let i = 0; i < tries && !(await done()); i++) await sleep(100); };
+      const letGo = () => { while (waiting.length) waiting.shift()(); };
+      // The Helper's own page in a profile, and what its worker keeps (the worker can stop while it's asked).
+      const helperPage = async (X, id) => { const hp = await X.ctx.newPage(); await hp.goto(`chrome-extension://${id}/status.html`); return hp; };
+      const tabAt = (hp, pre) => hp.evaluate(async pre => {
+        const t = (await chrome.tabs.query({})).find(x => [x.url, x.pendingUrl].some(u => (u || '').startsWith(pre)));
+        return t ? { id: t.id, board: ((await chrome.storage.session.get('tabs')).tabs || []).includes(t.id) } : null;
+      }, pre);
+      const isBoard = (hp, id) => hp.evaluate(async id => ((await chrome.storage.session.get('tabs')).tabs || []).includes(id), id);
+      const listSite = async hp => {
+        await hp.evaluate(() => chrome.storage.local.set({ 'test:policy': { frameSites: ['site.test'] } }));
+        await until(async () => { const p = (await hp.evaluate(() => chrome.storage.session.get('policy'))).policy; return !!p && (p.frameSites || []).includes('site.test'); }, 80);
+      };
+      // The listed pages that showed with this tag (/pinged?<tag>-<n>: the server hears each one's picture).
+      const shownFor = tag => [...pings].filter(x => x.startsWith('?' + tag + '-'));
+      // A listed page put in this frame: shown (its picture loads) or refused (Chrome's error page), within 3 s.
+      async function pingedIn(q, tag) {
+        for (let i = 0; i < 30 && !pings.has(tag) && !q.frames().some(f => f.url().startsWith('chrome-error:')); i++) await sleep(100);
+        await sleep(200);   // (a picture on its way)
+        return pings.has(tag);
+      }
+      // A page that holds a window puts a listed page in it every 10 ms for 2.5 s, whenever it shows a blank page.
+      const fill = (op, tag) => op.evaluate(([tag, site]) => {
+        let i = 0; const t0 = Date.now(); window.__reach = 0;
+        const tick = () => {
+          let d = null;
+          try { d = window.__w.document; if (d.location.href !== 'about:blank') d = null; } catch (e) { d = null; }
+          if (d) { window.__reach++; const f = d.createElement('iframe'); f.src = site + '/pinged?' + tag + '-' + (i++); (d.body || d.documentElement).appendChild(f); }
+          if (Date.now() - t0 < 2500) setTimeout(tick, 10);
+        };
+        tick();
+      }, [tag, S()]);
+      const P = await helperProfile(build());
+      try {
+        const id = await (await P.sw()).evaluate(() => chrome.runtime.id), hp = await helperPage(P, id);
+        await listSite(hp);
+        // F13: Chrome keeps the help to the board's host (topDomains). The Helper's own rules, aimed at a tab whose top page
+        // is another site, give it none. Without topDomains, they would.
+        {
+          const q = await P.ctx.newPage();
+          await q.goto(`http://other.test:${PORT}/top?inner=${enc(`${S()}/plain`)}`);
+          const t = await tabAt(hp, `http://other.test:${PORT}/top`);
+          const aim = withTop => hp.evaluate(async ([tab, withTop]) => {
+            const r = self.B21Frames.rules({ sites: ['site.test'], host: self.B21.host, tabs: [tab], keys: null });
+            if (!withTop) for (const x of r) delete x.condition.topDomains;
+            const old = (await chrome.declarativeNetRequest.getSessionRules()).map(x => x.id);
+            await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: old, addRules: r });
+            return r.length;
+          }, [t.id, withTop]);
+          const n = await aim(true);
+          await q.evaluate(src => { document.getElementById('w').src = src; }, `${S()}/pinged?td-with`);
+          const withTop = await pingedIn(q, '?td-with');
+          await aim(false);
+          await q.evaluate(src => { document.getElementById('w').src = src; }, `${S()}/pinged?td-without`);
+          const without = await pingedIn(q, '?td-without');
+          ok(n === 2 && !withTop && without, `F13: the Helper's rules, aimed at another site's tab, give it no help (${withTop}), and would without topDomains (${without})`);
+          await hp.evaluate(async () => { const old = (await chrome.declarativeNetRequest.getSessionRules()).map(x => x.id); await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: old }); });
+          await q.close();
+        }
+        // F13: a page keeps the worker busy with navigations that never leave (a 204 every 3 ms), then sends a board window
+        // it opened to a page of its own. The help leaves that tab at once, and no listed site shows there. The flood is
+        // in another site's tab, in the page's own, or in the board window itself, until the page sends it on.
+        for (const [name, mode] of [['another site\'s tab floods', 'other'], ['the page floods its own tab', 'self'], ['the page floods the board window', 'board']]) {
+          const tag = 'flood-' + mode, op = await P.ctx.newPage();
+          await op.goto(`${B()}/sib/`);
+          const pop = P.ctx.waitForEvent('page');
+          await op.evaluate(u => { window.__w = window.open(u); }, top('?from=' + mode));
+          const bp = await pop;
+          await bp.waitForFunction(() => window.__msgs && window.__msgs.some(m => m.data.ev === 'ready'), null, { timeout: 5000 }).catch(() => {});
+          let t = null;
+          await until(async () => !!(t = await tabAt(hp, top('?from=' + mode))) && t.board);
+          let fl = null;
+          if (mode === 'other') { fl = await P.ctx.newPage(); await fl.goto(`http://other.test:${PORT}/flood?6000`); }
+          else if (mode === 'self') await op.evaluate(() => { let i = 0; const t = setInterval(() => { location.href = '/sib/nocontent?' + (i++); }, 3); setTimeout(() => clearInterval(t), 6000); });
+          else await op.evaluate(() => { let i = 0; window.__flood = setInterval(() => { window.__w.location.href = '/sib/nocontent?' + (i++); }, 3); });
+          await sleep(1500);   // (the flood builds up first)
+          const t0 = Date.now();
+          let off = null;
+          await op.evaluate(u => { clearInterval(window.__flood); window.__w.location.href = u; }, `${B()}/sib/spam?${tag}`);
+          await until(async () => { const k = !t || !(await isBoard(hp, t.id)); if (k && off === null) off = Date.now() - t0; return k; }, 100);
+          await sleep(3000);   // (the page puts its frames in for 2.5 s)
+          const h = shownFor(tag);
+          ok(!!t && t.board && off !== null && h.length === 0, `F13: ${name}, then a board window a sibling page opened goes to that page's own page: the help leaves (${off} ms), and no listed site shows (${h.length} shown)`);
+          if (fl) await fl.close();
+          await bp.close().catch(() => {}); await op.close();
+          await sleep(500);
+        }
+        // F13: a popup the worker never heard a page open (its note taken out while the worker was stopped). Sent to the
+        // board by the page that holds it, the blank page it shows meanwhile never shows a listed site. (Chrome reports a
+        // popup that chrome.windows.create opens only once its page commits, so this is how a check reaches the popup rule.)
+        {
+          const op = await P.ctx.newPage();
+          await op.goto(`${B()}/sib/`);
+          await op.evaluate(() => { window.__w = window.open('', 'pop', 'popup,width=500,height=400'); });
+          let tab = null;
+          await until(async () => (tab = await hp.evaluate(async () => { const w = (await chrome.windows.getAll({ populate: true })).find(x => x.type === 'popup'); return w ? w.tabs[0].id : null; })) !== null);
+          await until(async () => { const t = ((await hp.evaluate(() => chrome.storage.session.get('tops'))).tops || {})[tab]; return !!t && t.o; }, 30);
+          const c = await P.ctx.newCDPSession(op), { targetInfos } = await c.send('Target.getTargets');
+          const w = targetInfos.find(x => x.type === 'service_worker' && x.url.startsWith('chrome-extension://'));
+          if (w) await c.send('Target.closeTarget', { targetId: w.targetId }).catch(() => {});
+          await c.detach().catch(() => {});
+          await sleep(400);
+          const was = await hp.evaluate(async id => { const s = await chrome.storage.session.get('tops'); const t = (s.tops || {})[id]; delete s.tops[id]; await chrome.storage.session.set({ tops: s.tops }); return t; }, tab);
+          await op.evaluate(u => { window.__w.location.href = u; }, `${B()}/app/held?pop`);
+          await fill(op, 'pop');
+          await sleep(3000);   // (the page puts its frames in for 2.5 s)
+          const reach = await op.evaluate(() => window.__reach), board = await isBoard(hp, tab), h = shownFor('pop');
+          ok(!!was && was.o && reach > 0 && !board && h.length === 0, `F13: a popup the worker never heard a page open, sent to the board: the blank page never shows a listed site (${reach} put in, ${h.length} shown, kept as 21Board's: ${board})`);
+          letGo(); await sleep(300); await op.evaluate(() => window.__w.close()).catch(() => {}); await op.close();
+        }
+        ok(P.outside.length === 0, 'nothing left the tests\' sites: ' + JSON.stringify(P.outside.slice(0, 5)));
+      } finally { letGo(); await P.close(); }
+      // F13: the Helper arrives, or updates, while a sibling page holds a blank window it opened before. The page sends that
+      // window to the board, whose answer is held, and keeps putting listed sites in the blank page. None shows.
+      for (const [name, update] of [['arrives', false], ['updates', true]]) {
+        const L = await helperProfile(null, { late: true });
+        try {
+          const dir = build({ version: '0.1.0' }), cdp = await L.cdp(), tag = 'late-' + name;
+          if (update) await cdp.send('Extensions.loadUnpacked', { path: dir });
+          const op = await L.ctx.newPage();
+          await op.goto(`${B()}/sib/`);
+          await op.evaluate(() => { window.__w = window.open(''); });
+          await sleep(800);
+          if (update) fs.writeFileSync(path.join(dir, 'manifest.json'), fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8').replace('"0.1.0"', '"0.2.0"'));
+          const { id } = await cdp.send('Extensions.loadUnpacked', { path: dir });
+          await sleep(500);
+          const hp = await helperPage(L, id);
+          await listSite(hp);
+          await sleep(500);
+          await op.evaluate(u => { window.__w.location.href = u; }, `${B()}/app/held?late-${name}`);
+          await fill(op, tag);
+          await sleep(3000);   // (the page puts its frames in for 2.5 s)
+          const reach = await op.evaluate(() => window.__reach), t = await tabAt(hp, `${B()}/app/held?late-${name}`), h = shownFor(tag);
+          ok(reach > 0 && h.length === 0, `F13: the Helper ${name} while a sibling page holds a blank window: sent to the board, the blank page never shows a listed site (${reach} put in, ${h.length} shown, ${JSON.stringify(t)})`);
+          letGo(); await sleep(300);
+          ok(L.outside.length === 0, 'nothing left the tests\' sites: ' + JSON.stringify(L.outside.slice(0, 5)));
+        } finally { letGo(); await L.close(); }
+      }
+      // F15: the whole Helper updates with a board open. The board keeps the help: a listed site added just after the
+      // update, one added 3 s later, and one in a new board tab all show. (Up to 6 s: the new worker reads IT's list
+      // first, which here takes 1.5 s.)
+      {
+        const L = await helperProfile(null, { late: true });
+        try {
+          const dir = build(), cdp = await L.cdp();
+          const { id } = await cdp.send('Extensions.loadUnpacked', { path: dir });
+          await listSite(await helperPage(L, id));
+          const q = await L.ctx.newPage();
+          await q.goto(top('?w=' + enc(widget(`${S()}/pinged?up-before`))));
+          const pingedUp = async tag => { await until(() => pings.has(tag), 60); return pings.has(tag); };
+          const add = src => q.frames().find(f => f.url().includes('/__helper/widget.html')).evaluate(src => { const f = document.createElement('iframe'); f.src = src; document.body.appendChild(f); }, src);
+          const before = await pingedUp('?up-before');
+          fs.writeFileSync(path.join(dir, 'manifest.json'), fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8').replace('"0.2.0"', '"0.2.1"'));
+          await cdp.send('Extensions.loadUnpacked', { path: dir });
+          await add(`${S()}/pinged?up-just`);
+          const just = await pingedUp('?up-just');
+          await sleep(3000);   // (3 s after the update)
+          await add(`${S()}/pinged?up-later`);
+          const later = await pingedUp('?up-later');
+          const q2 = await L.ctx.newPage();
+          await q2.goto(top('?w=' + enc(widget(`${S()}/pinged?up-new`))));
+          const fresh = await pingedUp('?up-new');
+          ok(before && just && later && fresh, `F15: the whole Helper updates with a board open: a listed site shows before (${before}), just after (${just}), 3 s later (${later}), and in a new board tab (${fresh})`);
+          ok(L.outside.length === 0, 'nothing left the tests\' sites: ' + JSON.stringify(L.outside.slice(0, 5)));
+        } finally { await L.close(); }
+      }
     }],
 
     ['21Board Helper, real: new-tab links kept in a website window (L1 to L12)', async browser => {
