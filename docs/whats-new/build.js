@@ -25,6 +25,9 @@ let cells = '';
 for (const y of [3, 9.5, 16]) for (const x of [3, 9.5, 16]) cells += `<rect x="${x}" y="${y}" width="5" height="5" rx="1.2"/>`;
 t = t.split('[W]').join(`<svg class="waf" viewBox="0 0 24 24" role="img" aria-label="the Widget Picker button">${cells}</svg>`);
 
+// [S] is the screen shade's pull tab, its picture, as in the Teacher Guide.
+t = t.split('[S]').join('<svg class="shadetab" viewBox="0 0 24 24" role="img" aria-label="the screen shade’s pull tab"><path d="M3 3.5h18"/><path d="M5 3.5V14h14V3.5"/><path d="M12 14v2.6"/><circle cx="12" cy="18.9" r="2.2"/></svg>');
+
 // {{icon:id}} is a widget's small icon, from the Teacher Guide's tiles.json.
 const tiles = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(GUIDE, 'tiles.json'), 'utf8')).map(w => [w.id, w]));
 t = t.replace(/\{\{icon:([\w-]+)\}\}/g, (m, id) => {
@@ -35,7 +38,7 @@ t = t.replace(/\{\{icon:([\w-]+)\}\}/g, (m, id) => {
 // A sign never sits alone at a line's end or start: ⌄ keeps to the word before it, › and ‹ to the word after them.
 t = t.replace(/>[^<]+</g, s => s.replace(/ ⌄/g, ' ⌄').replace(/([‹›]) /g, '$1 '));
 
-const left = t.match(/\{\{|__[A-Z]+__|\[W\]/);
+const left = t.match(/\{\{|__[A-Z]+__|\[W\]|\[S\]/);
 if (left) throw new Error('Unfilled placeholder: ' + left[0]);
 
 fs.mkdirSync(DIST, { recursive: true });

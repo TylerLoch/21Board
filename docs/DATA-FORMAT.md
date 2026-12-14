@@ -78,6 +78,10 @@ device only. Never synced or exported, and not in Board history.
 before the settings load, so a dark board starts dark. This device only. Never synced or exported, and not in Board
 history.
 
+`sessionStorage["21board-shade"]` is `"down"` while the screen shade covers the board in this browser tab, and gone once
+it's up. A reload keeps it, so the board stays covered. A lock removes it, and so does any other start. This browser tab
+only. Never synced or exported, and not in Board history.
+
 The emoji picker keeps two things in `localStorage` too, shared by every widget, window, and 21Board app on this
 device. `21board-emoji-recent` holds the last 24 emoji picked, newest first, such as `["🌈","📚"]`. `21board-emoji-tone`
 holds the skin tone, from `0` for yellow to `5`. This device only. Never in a board, Board Sync, a file, or Board
@@ -114,6 +118,11 @@ history. A widget saves the emoji itself in its own content, never its name. See
   locked: false,           // Lock in the Widget Picker: false | "all" (Lock everything) | "widgets" (Widgets still work)
   awake: "off",            // Settings → Classroom → Stay awake: "off" | "on" (the screen is kept on while 21Board is showing)
   clock: "auto",           // Settings → Advanced → Clock in the corner: "on" | "off" | "auto" (the default: only in full screen)
+  shade: "on",             // Settings → Appearance → Screen shade: "on" (the default) | "off"
+  shadeColor: "board",     // Settings → Appearance → Color, under Screen shade: "board" (the page's background, the
+                           //   default) | "black"
+  shadeRelease: "gentle",  // Settings → Advanced → Screen shade, which way it goes when let go: "gentle" (the
+                           //   default) | "firm" | "back"
   welcome: "open",         // the welcome on a brand-new board: "open" | "synced" | "done"; missing on a device from before 2026.11.29-4
   letters: "standard",     // the text style, shown and chosen only by releases up to 2026.11.28-1: "standard" | "legible" | "early". Later releases never choose one. They keep it, and take a later one from an older device through Board Sync.
   widgetLanguage: "en",    // Settings → Classroom → Default widget language: "en" | "es" | "ru" | "uk", the language new windows start in
@@ -139,8 +148,11 @@ file without `widgetLanguage` leaves the default widget language as it is. Its
 Undo puts back the values it replaced, again as a choice made here, so that syncs too. *Open an old board* on a new
 board's welcome takes them the same way, with no Undo. A default widget language chosen while the welcome showed is
 then chosen again. The other ways to import, and going back in Board history, never change them. `locked`, `awake`,
-`clock`, and `welcome` belong to this device. They are never in exports, Board history, or the Google Drive folder,
-and an import leaves them as they are.
+`clock`, `shade`, `shadeColor`, `shadeRelease`, and `welcome` belong to this device. They are never in exports, Board
+history, or the Google Drive folder, and an import leaves them as they are.
+
+`shade`, `shadeColor`, and `shadeRelease` are new in 2026.12.13-1. Any other value reads as the default. An older
+release ignores them.
 
 `motion`, Reduce motion, is new in 2026.12.11-8. With Board Sync it's on every device, like `theme`. It's never in an
 export or Board history, and an import leaves it as it is. While the device asks for less motion, Reduce motion is on
@@ -332,7 +344,7 @@ tombstone from before stay the same.
 An older device's typing in a window pinned elsewhere reaches the new devices as that window's own records. Their
 merge moves it into a copy window beside the pinned one: a regular window with that device's copy label, its `wid`
 from that version, so every device makes the same one, once. The pinned window keeps showing its pin. The Timer,
-Dice, and Traffic Light make no copy, as for any clash: the pin's state is the later one.
+Chance, and Traffic Light make no copy, as for any clash: the pin's state is the later one.
 
 A **take** (a switch to another folder's board, or set-up picking a folder with a board) stamps the pins' page into
 the new ledger: every pin here joins that board, even one it unpinned, since the device's counters carry over. The
@@ -791,8 +803,8 @@ release shows a card it doesn't know, such as Nurse, as Classwork on First and F
 one as Classwork on First and Free choice on Then, and drops it from `recent`, `pairs`, `choices`, and `undo`. A Task
 Timer activity saved with one keeps its name and emoji.
 
-The Name Picker's content has `shown` too: the id of the last pick, groups, or bracket whose show the window that made
-it finished. Only that window saves it, and only while it shows a pin. The pin's other windows keep what they showed
+The Picker's content has `shown` too: the id of the last pick, groups, or bracket whose show the window that made it
+finished. Only that window saves it, and only while it shows a pin. The pin's other windows keep what they showed
 until then, so no window gives away a pick before its show ends.
 
 The Task Timer saves `{ totalMode, totalMinutes, tasks, activeIndex, secondsLeft, running, endsAt, alarm, undo }`, with
@@ -942,6 +954,26 @@ idea's. `picked: true` means the teacher chose the emoji, so a typed word no lon
 `sound` are on unless they're `false`. `paused` and `showPercent` are on only when `true`. Anything else reads as the
 first idea, the first pair, and 0 votes.
 
+Chance (`dice`) was Dice until 2026.12.12-5, and keeps its id. Its config is `{ mode, count, showTotal, coinCount,
+d20Count, showCounts, sound }`. `mode` is `"dice"`, `"coin"`, or `"d20"`, and a missing or unknown one is Dice. `count`
+is 1 to 6 dice, 2 when missing. `coinCount` and `d20Count` are 1 to 3, 1 when missing. `showTotal`, `showCounts`, and
+`sound` are on unless they're `false`. It saves `{ values, coins, heads, tails, d20, throwId }`. `values` is the dice
+faces, each 1 to 6, up to 6. `coins` is the last flip, up to 3, each `"heads"` or `"tails"`. `heads` and `tails` count
+every coin since Start over, 0 to 999,999. `d20` is the D20 faces, each 1 to 20, up to 3. A `coins` or `d20` list with
+any bad entry reads as no last result, and it shows only while its length matches the number of coins or D20s. Each
+mode keeps its own last result. A throw saves all of it with a new `throwId`: the time in ms in base 36, a dash, a
+random part, a dash, and the mode, such as `mj4k2x1a-q8z3-coin`, up to 40 letters, digits, and dashes. A new number of
+coins or D20s saves that mode's result empty, and Start over saves the counts at 0 and `coins` empty, each with the same
+`throwId`. An old Dice window, with `{ values }` and `{ count, showTotal }` or nothing, opens as Dice with its dice,
+count, and total, and nothing is saved on open.
+
+Another copy throws only for a fresh `throwId`: one it hasn't seen since it opened, naming the mode it shows, from the
+last 10 s. It lands on the same result in silence, so only the copy that threw plays the coin's sound. Anything else
+redraws at once with no throw: Start over, a mode change, Go back, Undo, an import, a late sync, and a roll from an
+older release. A release before 2026.12.12-5 reads only `count`, `showTotal`, and `values`, and shows the window as
+Dice. A roll there saves only `values`, and a change to its menu saves only `count` and `showTotal`, which turns the
+window back into Dice everywhere. Board history keeps the version before.
+
 The Timer (`timer`) saves `{ duration, remaining, endsAt, endedAt, startedOn, undo }`, in ms. `endsAt` is when it ends while
 running, else `null`. `endedAt` is when its time ran out, at time's up. `startedOn` is the device where Start was tapped,
 its Board Sync key, while it runs or shows Time's up with Board Sync on. A time's up from before today, by `endedAt` or an `endsAt` that
@@ -1037,7 +1069,7 @@ defaults. CCSD21's dates come from `widgets/ccsd21.js` and are never saved, and 
 key. An older 21Board shows the plain month with Sunday first, and leaves the marks and imports as they are. A setting
 changed there drops `background` and `colors`, so the Calendar reads as Off.
 
-The Name Picker (`name-picker`) saves
+The Picker (`name-picker`) was called Name Picker until December 2026. Nothing it saves changed. It saves
 `{ names, left, picked, pickId, current, versusLook, groups, groupId, bracket, bracketId, absent }`. `names` is the list, once
 for each student. `left` is who is still to go in a round of No repeats, or `null` for everyone. `picked` is the last
 pick, 1 to 6 names, and `pickId` changes with every pick. `current` is `picked[0]`, for releases before several winners.

@@ -158,8 +158,8 @@ self.BOARD21_WIDGETS = [
   },
   {
     id: 'name-picker',
-    name: 'Name Picker',
-    description: 'Pick names at random, or make groups and brackets.',
+    name: 'Picker',
+    description: 'Pick names or anything else at random, or make groups and brackets.',
     version: '2.0.0',
     entry: 'widgets/name-picker/index.html',
     // (One file for each pick style, and for each of Versus's looks: the page loads them all.)
@@ -216,16 +216,18 @@ self.BOARD21_WIDGETS = [
     permissions: []
   },
   {
+    // Dice, a coin, or a D20, picked in its menu. It was Dice and keeps Dice's id, so every Dice window opens as Chance.
+    // Its content is the last throw and the coin's counts: the later change wins, and Board history keeps the other.
     id: 'dice',
-    name: 'Dice',
-    description: 'Roll one to six dice.',
-    version: '1.0.0',
+    name: 'Chance',
+    description: 'Roll dice, flip a coin, or roll a D20.',
+    version: '2.0.0',
     entry: 'widgets/dice/index.html',
-    files: ['widgets/dice/index.html', 'widgets/dice/words.js'],
+    files: ['widgets/dice/index.html', 'widgets/dice/words.js', 'widgets/dice/penny.js', 'widgets/dice/solid.js', 'widgets/dice/webgl.js', 'widgets/dice/canvas.js'],
     languages: ['en', 'es', 'ru', 'uk'],
     color: '#a16207',
     icon: '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>',
-    window: { width: 360, height: 240, minWidth: 200, minHeight: 160 },
+    window: { width: 420, height: 380, minWidth: 200, minHeight: 160 },
     clash: 'later',
     permissions: []
   },

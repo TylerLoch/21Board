@@ -812,7 +812,7 @@ class Device {
     else if (iv && this.folderName) { const unit = `${this.pageUnit(b)} ${iv.value.wid}`, shown = this.showing(unit); LOG.udels.push({ unit, by: this.dev, folder: this.folderName, elsewhere: shown.length > 0, shown, n: ++LOG.delN }); }
   }
   // An older tab (or release) writing a pinned window's own content.
-  // (in a Timer, Dice, or Traffic Light, the pin's later state wins: no copy is made of it, as for any clash there)
+  // (in a Timer, Chance, or Traffic Light, the pin's later state wins: no copy is made of it, as for any clash there)
   ownWrite(b, ik, data) { this.put(`data:${b}:${ik}`, 'data', data); if (LOG && data && data.text && !isLater(ik.split(':')[0])) LOG.typed.add(data.text); this.touchWin(b, ik); }
   // A start that moves a window's number (§3.5): its records under the new key, with the same values (and their
   // updatedAt, base, u and m), each with a new revision.

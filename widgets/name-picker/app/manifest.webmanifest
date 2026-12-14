@@ -1,8 +1,8 @@
 {
   "id": "21board-name-picker",
-  "name": "Name Picker",
-  "short_name": "Name Picker",
-  "description": "Pick names at random, or make groups and brackets.",
+  "name": "Picker",
+  "short_name": "Picker",
+  "description": "Pick names or anything else at random, or make groups and brackets.",
   "start_url": "./",
   "scope": "./",
   "display_override": [

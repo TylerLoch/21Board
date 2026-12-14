@@ -423,17 +423,17 @@ module.exports = T => {
     let sh = await shape();
     ok(sh.heads.join() === 'Board Sync,Live sync,Classroom,This page,Appearance' && sh.last === 'grp-about' && sh.theme === 'Auto',
       `Settings: ${sh.heads.join(', ')}, then Advanced and About at the bottom; Theme shows Auto`);
-    // Appearance: Theme, Background, Accent color, Board shape. (Clock in the corner is in Advanced.)
+    // Appearance: Theme, Background, Screen shade, Color, Accent color, Board shape. (Clock in the corner is in Advanced.)
     const looks = await page.evaluate(() => { const h = [...document.querySelectorAll('#settings .sheet-body > h3')].find(x => x.textContent === 'Appearance'), out = [];
       for (let e = h.nextElementSibling; e && e.tagName !== 'H3' && !e.classList.contains('gap'); e = e.nextElementSibling) if (e.matches('.row')) out.push(e.querySelector('.lbl').textContent);
       return out; });
-    ok(looks.join() === 'Theme,Background,Accent color,Board shape', `Appearance: ${looks.join(', ')}`);
-    // Advanced: Widget Picker, then Clock in the corner (On, Off, Auto: Auto chosen on a new device), then Size; its row's
-    // grey line says the clock is in it.
+    ok(looks.join() === 'Theme,Background,Screen shade,Color,Accent color,Board shape', `Appearance: ${looks.join(', ')}`);
+    // Advanced: Widget Picker, Screen shade, then Clock in the corner (On, Off, Auto: Auto chosen on a new device); its
+    // row's grey line says the shade and the clock are in it.
     const adv = await page.evaluate(() => ({ rows: [...document.getElementById('grp-advanced').children].filter(e => e.matches('.row') && e.querySelector('.lbl')).slice(0, 3).map(e => e.querySelector('.lbl').textContent),
       clock: [...document.querySelectorAll('#grp-advanced [data-act="clock"]')].map(b => b.textContent + (b.classList.contains('on') ? ' (chosen)' : '')).join(', '),
       sub: document.querySelector('#settings [data-act="group"][data-val="advanced"] .hint').textContent }));
-    ok(adv.rows.join() === 'Widget Picker,Clock in the corner,Size of windows and menus' && adv.clock === 'On, Off, Auto (chosen)' && adv.sub === 'Widget Picker, clock, size, motion, moving windows, history, backups, developer, erase',
+    ok(adv.rows.join() === 'Widget Picker,Screen shade,Clock in the corner' && adv.clock === 'On, Off, Auto (chosen)' && adv.sub === 'Widget Picker, screen shade, clock, size, motion, moving windows, history, backups, developer, erase',
       `Advanced: ${adv.rows.join(', ')}…, the clock ${adv.clock}; its row says “${adv.sub}”`);
     // Every set of choices says which setting it is, for a screen reader: Theme's Auto isn't the clock's Auto.
     const named = await page.evaluate(() => [...document.querySelectorAll('#settings [role="radiogroup"]')].map(g => `${g.getAttribute('aria-label') || '(no name)'}: ${[...g.querySelectorAll('[role="radio"]')].map(r => r.textContent).join('/')}`));
@@ -454,7 +454,7 @@ module.exports = T => {
     await page.evaluate(() => window.__board21.closeWin('dice:1')); await page.waitForTimeout(400);
     await openSettings(page, ['saved']);
     sv = await saved();
-    ok(sv.value === '3 windows' && sv.items.join(' | ') === 'Dice Closed | Notes Open | Timer Open' && await page.locator('#grp-saved .hint').first().textContent() === 'Closed windows keep their content until you delete them here.',
+    ok(sv.value === '3 windows' && sv.items.join(' | ') === 'Chance Closed | Notes Open | Timer Open' && await page.locator('#grp-saved .hint').first().textContent() === 'Closed windows keep their content until you delete them here.',
       `three windows, one closed: “${sv.value}” (${sv.items.join(' | ')})`);
     await page.evaluate(() => window.__board21.deleteInstance('dice:1')); await page.waitForTimeout(400);
     ok((await saved()).value === '2 windows', 'one deleted: “2 windows”');
@@ -710,7 +710,7 @@ module.exports = T => {
       `About is a group of its own, the last row, directly below Advanced, closed when Settings opens (${a ? a.groups.join(', ') : 'no About'})`);
     ok(!!a && a.sub === `Version ${VERSION}` && !a.value, `closed, its grey line says the version (“${a && a.sub}”)`);
     const adv = await page.evaluate(() => (document.querySelector('#settings [data-act="group"][data-val="advanced"] .hint') || {}).textContent);
-    ok(!!a && !a.inAdvanced && adv === 'Widget Picker, clock, size, motion, moving windows, history, backups, developer, erase',
+    ok(!!a && !a.inAdvanced && adv === 'Widget Picker, screen shade, clock, size, motion, moving windows, history, backups, developer, erase',
       `the version and the storage line are no longer in Advanced, and Advanced’s grey line lists what it did (“${adv}”)`);
 
     // ---- What’s new? beside the version: a link to the What’s New page in a new tab, beside the row’s button, never
@@ -1821,7 +1821,7 @@ module.exports = T => {
     await pinned();
     const r1 = await rows(), line = await B(() => (document.querySelector('#settings #grp-pinned > .hint') || {}).textContent);
     ok(g1 && g1.first === 'Classroom' && g1.value === '3 pins' && !g1.sub, `1. Settings › Classroom: Pinned first, “3 pins”, and no “On all your devices.” (${JSON.stringify(g1)})`);
-    ok(line === 'They open from the top of the Widget Picker.' && r1.map(r => r.line).join(' | ') === 'Name Picker · Closed | Name Picker · On another page | Name Picker · Open' && r1.every(r => r.no === 'no')
+    ok(line === 'They open from the top of the Widget Picker.' && r1.map(r => r.line).join(' | ') === 'Picker · Closed | Picker · On another page | Picker · Open' && r1.every(r => r.no === 'no')
       && r1[0].btns.map(b => b[0]).join() === 'Rename…,Unpin' && r1[0].btns[0][1] === 'Rename Period 1' && r1[0].btns[1][1] === 'Unpin Period 1',
       `1. open: its line, three rows in order, Closed, On another page, and Open, each name not translated, with Rename… and Unpin named for screen readers (${JSON.stringify(r1)})`);
 
@@ -1859,8 +1859,8 @@ module.exports = T => {
     await page.locator('#modal.open .btn', { hasText: /^Unpin$/ }).click(); await page.waitForTimeout(800);
     const g4 = await gone(), e4 = await entries();
     ok(q.t === 'Unpin “Period 2”?' && q.m === 'You can bring it back from Settings for 30 days.' && q.b.join() === 'Unpin,Cancel' && still, `4. the question: “Unpin “Period 2”?” and its line, with Unpin and Cancel; Cancel changes nothing (${JSON.stringify(q)})`);
-    ok(!(await heard(page)).length && g4.length === 1 && g4[0].line === 'Name Picker · Unpinned today' && g4[0].btn === 'Bring back' && g4[0].label === 'Bring back Period 2' && g4[0].focus && !(await pinWins(W2)).length && e4.length === 1 && (e4[0].names || []).join() === 'Ava2,Ben2,Cy2',
-      `4. Unpin: no toast; Recently unpinned shows “Name Picker · Unpinned today” with Bring back, and the keyboard is on it; page 2 has no window of it; an entry holds its names (${JSON.stringify(g4)}; ${JSON.stringify(e4)})`);
+    ok(!(await heard(page)).length && g4.length === 1 && g4[0].line === 'Picker · Unpinned today' && g4[0].btn === 'Bring back' && g4[0].label === 'Bring back Period 2' && g4[0].focus && !(await pinWins(W2)).length && e4.length === 1 && (e4[0].names || []).join() === 'Ava2,Ben2,Cy2',
+      `4. Unpin: no toast; Recently unpinned shows “Picker · Unpinned today” with Bring back, and the keyboard is on it; page 2 has no window of it; an entry holds its names (${JSON.stringify(g4)}; ${JSON.stringify(e4)})`);
 
     // 5. Bring back.
     await hear(page);
@@ -1976,7 +1976,7 @@ module.exports = T => {
     await page.goto(BASE); await boardUp(page);
     await openSettings(page, ['advanced']);
     let r = await motionRow(page);
-    ok(!!r && r.rows.slice(2, 4).join() === 'Size of windows and menus,Reduce motion' && r.hints.join(' | ') === 'Turns off animations on the board.' && r.role === 'switch' && r.name === 'Reduce motion' && r.on === 'false' && !r.disabled,
+    ok(!!r && r.rows[r.rows.indexOf('Reduce motion') - 1] === 'Size of windows and menus' && r.hints.join(' | ') === 'Turns off animations on the board.' && r.role === 'switch' && r.name === 'Reduce motion' && r.on === 'false' && !r.disabled,
       `Settings › Advanced: Reduce motion, off, right after Size of windows and menus, with “Turns off animations on the board.” (${JSON.stringify(r)})`);
     // On: saved, and the board's moving effects end at once (a transition of its own takes .01 ms).
     await page.click('#settings [data-act="motion"]');

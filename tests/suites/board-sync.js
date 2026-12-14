@@ -253,13 +253,14 @@ module.exports = T => {
     // ---- Save this version now: its copy in the folder names the picture in Photos, and holds none.
     await writeHistory(A.p, { 'About these files.txt': OLD_HIST_NOTE });   // (the note beside the copies, as the release before wrote it)
     await A.p.evaluate(() => window.__board21.history.save('With the map'));
-    let copy = null;
-    await eventually(async () => { const h = await readHistory(A.p); copy = Object.keys(h).find(n => / saved \(laptop\) \[[0-9a-z]{6}-[0-9a-z]{4}\]\.21board$/.test(n)); return !!copy; });
-    const copyText = copy ? (await readHistory(A.p))[copy] : '{}', cj = JSON.parse(copyText);
-    ok(!!copy && cj.formatVersion === 2 && refsIn(cj).join() === nameOf(sHist) && !/"data:[^"]{32768,}"/.test(copyText) && !!(await readPhotos(A.p) || {})[nameOf(sHist)],
+    // (The copy is listed as soon as its write starts, and is empty until the write ends. The note is written after it.)
+    let copy = null, copyText = '';
+    const copied = await eventually(async () => { const h = await readHistory(A.p); copy = Object.keys(h).find(n => / saved \(laptop\) \[[0-9a-z]{6}-[0-9a-z]{4}\]\.21board$/.test(n)) || null; copyText = copy ? h[copy] : ''; return !!copyText; });
+    const cj = copied ? JSON.parse(copyText) : {};
+    ok(copied && cj.formatVersion === 2 && refsIn(cj).join() === nameOf(sHist) && !/"data:[^"]{32768,}"/.test(copyText) && !!(await readPhotos(A.p) || {})[nameOf(sHist)],
       `a Board history copy in the folder names its picture in Photos, and holds none (${copy}: ${copyText.length} characters, the picture ${sHist.length})`);
-    const about = (await readHistory(A.p))['About these files.txt'] || '';
-    ok(/Pictures in windows are in the "Photos" folder, once each\./.test(about.replace(/\r\n\s*/g, ' ')), 'the note beside the copies, from the release before, is written again and says where their pictures are');
+    ok(await eventually(async () => /Pictures in windows are in the "Photos" folder, once each\./.test(((await readHistory(A.p))['About these files.txt'] || '').replace(/\r\n\s*/g, ' '))),
+      'the note beside the copies, from the release before, is written again and says where their pictures are');
 
     // ---- The window then shows another picture. A third, put in a window and deleted, is named by nobody.
     await picOpen(A.p, picFile('Kite.png', pKeep, 'image/png'), k1);
@@ -328,13 +329,17 @@ module.exports = T => {
     // dialog still opens, in time, and says so.
     await addPhotos(C.p, { [nameOf(sHist)]: sHist.slice(sHist.indexOf(',') + 1) });
     await C.p.evaluate(n => { window.__drive = { hang: [n] }; }, nameOf(sHist));
-    fs.writeFileSync(OUT + 'pictures-history-copy.21board', copyText);
+    // (A file of its own, removed after: copies of this suite running at once share tests/output, and Chrome can't read
+    // a chosen file that changed after it was chosen.)
+    const copyFile = OUT + `pictures-history-copy-${process.pid}.21board`;
+    fs.writeFileSync(copyFile, copyText);
     const t0 = Date.now();
-    await C.p.setInputFiles('#import-input', OUT + 'pictures-history-copy.21board');
+    await C.p.setInputFiles('#import-input', copyFile);
     await C.p.locator('#modal.open').waitFor({ timeout: 12000 }).catch(() => {});
     const sayC = (await C.p.locator('#modal.open .modal-card').innerText().catch(() => '')).replace(/\s+/g, ' ');
     ok(/A picture can’t be found\. Its window opens empty\./.test(sayC), `importing it while its picture can’t be read: the dialog opens after ${((Date.now() - t0) / 1000).toFixed(1)} s and says so (“${sayC}”)`);
     await C.p.locator('#modal.open .btn', { hasText: 'Cancel' }).click().catch(() => {});
+    fs.rmSync(copyFile, { force: true });
     await C.p.evaluate(() => { window.__drive = {}; });
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await A.c.close(); await B.c.close(); await C.c.close();

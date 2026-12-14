@@ -4,7 +4,7 @@ module.exports = T => {
   const {
     path, OUT, ok, freeBoard, openSettings, fillNote, driveDevice, readFolder, seedFolder, linkFolder, syncNow,
     eventually, readHistory, writeHistory, STORAGE_FAULTS, storedRecords, marked, parts, boardUp, endWelcome, D1, stubVideos,
-    ytShow, TESTS_DIR, BASE
+    ytShow, TESTS_DIR, BASE, addWin, CH_AUDIO, CH_WATCH
   } = T;
   // Does act, then waits up to ms for a new message with these words. Go back, Undo, Put back, and Erase each say so
   // last, so this is when they are done. True if one showed. (The messages already showing don't count.)
@@ -382,6 +382,13 @@ module.exports = T => {
       const got = await line(data, id);
       ok(got === want, `${what}: “${want}” (${JSON.stringify(got)})`);
     }
+    // A Chance window's line follows the mode in its config: the coin's counts, or its D20s.
+    const chance = await H(() => { const h = window.__board21.history, x = (...a) => h.excerptOf(...a), D = { values: [6, 2], coins: ['heads', 'tails'], heads: 4, tails: 3, d20: [3, 17, 9] };
+      return [x(D, 'dice', { mode: 'coin' }), x({ coins: ['heads'], heads: 2, tails: 0 }, 'dice', { mode: 'coin' }), x({ coins: [], heads: 0, tails: 0 }, 'dice', { mode: 'coin' }),
+        x({ d20: [17] }, 'dice', { mode: 'd20' }), x(D, 'dice', { mode: 'd20', d20Count: 3 }), x({ d20: [] }, 'dice', { mode: 'd20' }), x(D, 'dice', { mode: 'dice' }),
+        x({ values: [3, 5, 1], coins: ['heads'], heads: 4, tails: 3, d20: [17] }, 'dice')]; });
+    ok(chance.join(' | ') === 'Heads 4, Tails 3 | Heads 2, Tails 0 |  | D20: 17 | D20: 3, 17, and 9 |  | 6 and 2 | 3, 5, and 1',
+      `a Chance window's line: Heads 4, Tails 3 for a coin, none with no flips, D20: 17 or D20: 3, 17, and 9, none with no roll, and its dice in Dice mode or with no config (${chance.join(' | ')})`);
 
     // The Calculator's line is the problem as the Calculator writes it (state().expression.text), apart from its powers:
     // the line's 2^3 is its 2³. Problems typed with its own keys, then 3000 random ones.
@@ -483,10 +490,10 @@ module.exports = T => {
     await page.locator(`#history .hist-row[data-val="${vid}"]`).click();
     await page.waitForSelector('#history-detail.open .inst');
     const rows = Object.fromEntries(await page.$$eval('#history-detail.open .inst .meta', els => els.map(e => [e.querySelector('b').textContent, e.querySelector('span').textContent])));
-    const np = rows['Name Picker'] || '';
-    ok(np === NAMES.join(', ') && NAMES.every(n => np.split(n).length === 2), `Windows in this version: the Name Picker’s line has each name once (${np})`);
+    const np = rows['Picker'] || '';
+    ok(np === NAMES.join(', ') && NAMES.every(n => np.split(n).length === 2), `Windows in this version: the Picker’s line has each name once (${np})`);
     ok(rows.Timer === '5 minutes', `the Timer’s says 5 minutes (${rows.Timer})`);
-    ok(rows.Dice === `${rolled[0]} and ${rolled[1]}`, `the Dice’s says what they rolled, ${rolled.join(' and ')} (${rows.Dice})`);
+    ok(rows.Chance === `${rolled[0]} and ${rolled[1]}`, `the Chance window’s says what its dice rolled, ${rolled.join(' and ')} (${rows.Chance})`);
     ok(rows['Player'] === 'Google Drive file', `a Player with no title: its site’s name, “Google Drive file” (${rows['Player']})`);
     const fits = () => page.$$eval('.open .inst .meta', els => els.map(m => {
       const row = m.closest('.inst').getBoundingClientRect(), s = m.querySelector('span').getBoundingClientRect();
@@ -1166,6 +1173,42 @@ module.exports = T => {
     if (anyway) await page.locator('#modal.open .btn', { hasText: 'Cancel' }).click();
     await page.waitForTimeout(400); await H(() => { window.__failHist = null; });
     ok(anyway === 1 && !!(await H(w => window.__board21.pins.byWid(w), Q1)), `8. with a closed pin on a page with no window, the version failing: “Erase anyway?” asks, and Cancel leaves the pin (${anyway})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+
+  ['Board history: a Chance window goes back to a flip with no throw and no sound, and another tab shows no throw for Go back or its Undo', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    await ctx.addInitScript(CH_AUDIO); await ctx.addInitScript(CH_WATCH);
+    const page = await ctx.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page); await freeBoard(page);
+    const H = (fn, a) => page.evaluate(fn, a);
+    await H(() => window.__board21.history.cfg({ quiet: 36e5, every: 36e5, skipOpen: true }));   // (no automatic versions meanwhile)
+    const k = await addWin(page, 'dice');
+    const f = p => p.frameLocator(`.win[data-ikey="${k}"] iframe`), In = (p, fn, a) => f(p).locator('html').evaluate(fn, a);
+    const pick = async id => { await page.click(`.win[data-ikey="${k}"] .win-label`); await page.click(`#menu [data-act="widget"][data-id="${id}"]`); await page.waitForTimeout(300); if (await page.locator('#menu.open').count()) await page.keyboard.press('Escape'); };
+    const look = p => In(p, () => ({ words: [...document.querySelectorAll('.label span')].map(s => s.textContent).join(), counts: (document.getElementById('counts') || {}).textContent, dice: document.querySelectorAll('.die').length, air: window.__air || 0,
+      heard: (window.__audio || { oscs: [] }).oscs.length }));
+    const title = () => H(k => window.__board21.state.wins.get(k).subtitle, k);
+    await pick('mode:coin');
+    await In(page, () => { document.getElementById('said').textContent = ''; });
+    await f(page).locator('#roll').click();
+    ok(await eventually(async () => !!(await In(page, () => document.getElementById('said').textContent)), 4000), '(a flip)');
+    const flip = await look(page), id = await H(() => window.__board21.history.save('Coin flip'));
+    await pick('mode:dice');
+    const page2 = await ctx.newPage(); page2.on('pageerror', e => errors.push('tab 2: ' + e.message));
+    await page2.goto(BASE); await boardUp(page2);
+    await page2.waitForTimeout(1500);   // (the window in the second tab is up)
+    const before = [await look(page), await look(page2)];
+    await H(id => window.__board21.history.restore(id), id); await page.waitForTimeout(3500);   // (Go back finishes)
+    const back = [await look(page), await look(page2)];
+    // (Going back may start the window again: then it counts from 0.)
+    const still = (a, b) => b.air === a.air || b.air === 0;
+    ok(await title() === 'Coin' && back[0].words === flip.words && back[0].counts === flip.counts && back[1].words === flip.words && still(before[0], back[0]) && still(before[1], back[1]) && back[0].heard <= before[0].heard && back[1].heard === 0,
+      `Go back to the Coin version from Dice: the window shows Coin and that flip, ${flip.words} and ${flip.counts}, here and in the other tab, with no throw and no sound (${JSON.stringify(back)})`);
+    await page.locator('.toast', { hasText: 'back to how it was' }).locator('button', { hasText: 'Undo' }).click(); await page.waitForTimeout(3500);   // (Undo finishes)
+    const undone = [await look(page), await look(page2)];
+    ok(await title() === 'Dice' && undone[0].dice === 2 && undone[1].dice === 2 && still(back[0], undone[0]) && still(back[1], undone[1]), `its Undo puts back Dice, and the other tab shows no throw (${JSON.stringify(undone)})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],

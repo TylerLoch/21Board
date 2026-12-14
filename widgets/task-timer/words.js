@@ -5,7 +5,7 @@
 // Change any text in quotes. Keep {name}, {time}, and {n} as they are. Rules: docs/TRANSLATING.md.
 Board21.words({
   window: {
-    'clock.totalLeft': { note: 'The time left in the whole schedule, when the window fills the board. It shows at the end of the names under the pie or under the buttons. {time} is minutes and seconds, such as 12:34, or 1:05:00 from an hour.', max: 26, fill: { time: '00:00' },
+    'clock.totalLeft': { note: 'The time left in the whole schedule, when the window fills the board. It shows at the end of the names under the pie or under the buttons. {time} is minutes and seconds, such as 12:34, or 1:05:00 from an hour.', max: 26, fill: { time: '1:05:00' },
       en: 'Total left: {time}',
       es: 'Quedan en total: {time}',
       ru: 'Всего осталось: {time}',

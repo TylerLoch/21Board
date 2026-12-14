@@ -3,7 +3,7 @@
 module.exports = T => {
   const {
     chromium, http, fs, path, ROOT, OUT, TYPES, ok, eventually, skip, freeBoard, openSettings, setTheme, lockBoard, unlockBoard,
-    setCornerClock, fillNote, release, marked, boardUp, endWelcome, TESTS_DIR, BASE, stubVideos, stubWeather, ytShow, ytMenu, WXT, VID
+    setCornerClock, fillNote, release, marked, boardUp, endWelcome, TESTS_DIR, BASE, stubVideos, stubWeather, ytShow, ytMenu, WXT, VID, addWin
   } = T;
   return [
   ['Kiosk mode (?kiosk=yes)', async (browser) => {
@@ -1190,6 +1190,47 @@ module.exports = T => {
     await ctx.close();
   }],
 
+  ['Lock: Chance (Widgets still work flips, rolls, and takes a tap on the coin, with Start over greyed. Lock everything doesn’t flip)', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' });
+    const page = await ctx.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page); await freeBoard(page);
+    const k = await addWin(page, 'dice');
+    await page.evaluate(k => window.__board21.setRect(k, { x: 300, y: 200, w: 420, h: 420 }), k); await page.waitForTimeout(500);
+    const f = page.frameLocator(`.win[data-ikey="${k}"] iframe`), In = fn => f.locator('html').evaluate(fn);
+    const pick = async id => { await page.click(`.win[data-ikey="${k}"] .win-label`); await page.click(`#menu [data-act="widget"][data-id="${id}"]`); await page.waitForTimeout(300); if (await page.locator('#menu.open').count()) await page.keyboard.press('Escape'); };
+    const startOver = () => page.evaluate(k => { const i = window.__board21.state.wins.get(k).menuItems.find(x => x.id === 'startOver'); return i ? (i.disabled ? 'greyed' : 'on') : 'none'; }, k);
+    const said = () => In(() => document.getElementById('said').textContent);
+    const clear = () => In(() => { document.getElementById('said').textContent = ''; });
+    // A tap at the middle of the first coin, wherever the board puts it: whatever is on top there takes it.
+    const tapCoin = async () => { const r = await page.evaluate(k => { const fr = document.querySelector(`.win[data-ikey="${k}"] iframe`), c = fr.contentDocument.querySelector('.coin').getBoundingClientRect(), o = fr.getBoundingClientRect(); return { x: o.left + c.left + c.width / 2, y: o.top + c.top + c.height / 2 }; }, k); await page.mouse.click(r.x, r.y); };
+    await pick('mode:coin');
+    await clear(); await f.locator('#roll').click();
+    ok(await eventually(async () => !!(await said()), 2000), '(a flip, unlocked)');
+    await lockBoard(page, 'widgets');
+    await clear(); await f.locator('#roll').click();
+    const flip = await eventually(async () => !!(await said()), 2000);
+    await page.waitForTimeout(300);
+    await clear(); await tapCoin();
+    const tap = await eventually(async () => !!(await said()), 2000);
+    const greyed = await startOver();
+    await pick('mode:d20');
+    await clear(); await f.locator('#roll').click();
+    const roll = await eventually(async () => /^Rolled/.test(await said()), 2000);
+    ok(flip && tap && greyed === 'greyed' && roll, `Widgets still work: Flip and a tap on the coin flip it, Start over is greyed, and a D20 rolls (${flip}, ${tap}, ${greyed}, ${roll})`);
+    await unlockBoard(page);
+    await pick('mode:coin');
+    const on = await startOver();
+    await pick('startOver');
+    const cleared = await In(() => document.getElementById('counts').textContent.replace(/\s+/g, ' ').trim());
+    ok(on === 'on' && cleared === 'Heads 0 Tails 0', `unlocked, Start over works (${on}; ${cleared})`);
+    await lockBoard(page, 'all');
+    const id = await page.evaluate(k => (window.__board21.state.data.get(k) || {}).throwId, k);
+    await clear(); await tapCoin(); await page.waitForTimeout(800);
+    ok(!(await said()) && await page.evaluate(k => (window.__board21.state.data.get(k) || {}).throwId, k) === id, 'Lock everything: a tap on the coin does nothing');
+    await unlockBoard(page);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
   ['Lock: the notice after a Lock choice (both choices, the countdown, Cancel and Enter held on it, Escape, a tap on the card, taps elsewhere, a padlock pressed, the keyboard and its wait, a slow press, another tab, Reduce motion, one corner, reload, Size 50% and 200%, a resize, an iPad upright, a page without its styles)', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     // On the page's clock: choseAt, a tap or Enter on a dialog's button (the Lock choice); closedAt, the notice starting

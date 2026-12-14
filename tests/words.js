@@ -23,10 +23,12 @@
  *   15. Weather's sentences, against typed cases, and the English dates Intl gives.
  *   16. The Calendar's sentences: "Yesterday was …" for each day of the week in Russian and Ukrainian, whose verb
  *      follows the weekday, against typed cases.
- *   17. One list of languages: every copy of the SDK's list, and each count that follows it, in the shipped code, the
+ *   17. Board Sync's times: board.js's when() with each language's row, a device's own time format, and the hour as
+ *      the count, so Spanish says a la 1 and Ukrainian об 11, against typed cases.
+ *   18. One list of languages: every copy of the SDK's list, and each count that follows it, in the shipped code, the
  *      tools, and the docs, agrees with it. A fifth language in a copy of the SDK names every other place to change.
  * The rule checks, the Sheet, and the engine's plurals run on a widget of the tests' own (FIXTURE below), so a
- * reviewer's edit to a real widget's words never breaks them, but for 13 to 15. It writes no file: every broken copy and
+ * reviewer's edit to a real widget's words never breaks them, but for 13 to 17. It writes no file: every broken copy and
  * round trip stays in memory.
  */
 'use strict';
@@ -1080,15 +1082,15 @@ test('the common words: b21.start, b21.pause, b21.reset, and b21.now in all four
 // edit to a number row changes its case in the same change. null: that language isn't checked at that time.
 const TIME_IN_WORDS = {
   '12-hour': {
-    '17:27': ['five twenty-seven p.m.', 'las cinco veintisiete p.m.', 'пять двадцать семь дня', 'п’ята двадцять сім дня'],
-    '17:05': ['five oh five p.m.', 'las cinco y cinco p.m.', 'пять ноль пять дня', 'п’ята нуль п’ять дня'],
-    '5:10': ['five ten a.m.', null, null, null],
-    '17:00': ['five o’clock p.m.', 'las cinco en punto p.m.', 'пять часов дня', 'п’ята година дня'],
+    '17:27': ['five twenty-seven p.m.', 'las cinco veintisiete de la tarde', 'пять двадцать семь дня', 'п’ята двадцять сім дня'],
+    '17:05': ['five oh five p.m.', 'las cinco y cinco de la tarde', 'пять ноль пять дня', 'п’ята нуль п’ять дня'],
+    '5:10': ['five ten a.m.', 'las cinco diez de la mañana', null, null],
+    '17:00': ['five o’clock p.m.', 'las cinco en punto de la tarde', 'пять часов дня', 'п’ята година дня'],
     '12:00': ['noon', null, null, null],
     '0:00': ['midnight', null, null, null],
     '0:30': ['twelve thirty a.m.', null, null, null],
-    '1:00': [null, 'la una en punto a.m.', 'час ночи', 'перша година ночі'],
-    '22:41': [null, null, 'десять сорок одна вечера', 'десята сорок одна вечора']
+    '1:00': [null, 'la una en punto de la madrugada', 'час ночи', 'перша година ночі'],
+    '22:41': [null, 'las diez cuarenta y uno de la noche', 'десять сорок одна вечера', 'десята сорок одна вечора']
   },
   '24-hour': {
     '17:27': ['seventeen twenty-seven', 'las diecisiete veintisiete', 'семнадцать двадцать семь', 'сімнадцята двадцять сім'],
@@ -1262,7 +1264,7 @@ const WX_SENT = {
   'note at 11': ['High·of·40°·at·11·AM. High·of·40°·at·11·PM.', 'Máxima·de·40°·a·las·11·a.m. Máxima·de·40°·a·las·11·p.m.', 'Максимум·40°·в·11·утра. Максимум·40°·в·11·вечера.', 'Максимум·40°·об·11·ранку. Максимум·40°·об·11·вечора.'],
   'advice lead': ['“Dress for” | cold weather. | Dress for cold weather. Bring a rain jacket. Wear boots.', '“Vístete para un día” | muy frío. | Vístete para un día muy frío. Lleva un impermeable. Ponte botas.',
     '“Одевайся по погоде:” | холодно. | Одевайся по погоде: холодно. Возьми дождевик. Надень сапоги.', '“Одягайся як на” | холодну погоду. | Одягайся як на холодну погоду. Візьми дощовик. Взуй чоботи.'],
-  simple: ['Cold and sunny. | Very cold and snowy. | Warm and stormy.', 'Muy frío y soleado. | Muy, muy frío y con nieve. | Caluroso y con tormenta.', 'Холодно и солнечно. | Очень холодно и снежно. | Жарко и гроза.', 'Холодно й сонячно. | Дуже холодно й сніжно. | Спекотно й грозово.'],
+  simple: ['Cold and sunny. | Very cold and snowy. | Warm and stormy.', 'Muy frío y soleado. | Muy, muy frío y con nieve. | Caluroso y con tormenta.', 'Холодно и солнечно. | Очень холодно и снежно. | Жарко и гроза.', 'Холодно та сонячно. | Дуже холодно та сніжно. | Спекотно та грозово.'],
   amounts: ['0·inches | 0.4·inches | 1·inch | 1.5·inches | 2·inches | 5·inches | 21·inches | 2.5 cm', '0·pulgadas | 0.4·pulgadas | 1·pulgada | 1.5·pulgadas | 2·pulgadas | 5·pulgadas | 21·pulgadas | 2.5 cm',
     '0·дюймов | 0.4·дюйма | 1·дюйм | 1.5·дюйма | 2·дюйма | 5·дюймов | 21·дюйм | 2.5 см', '0·дюймів | 0.4·дюйма | 1·дюйм | 1.5·дюйма | 2·дюйми | 5·дюймів | 21·дюйм | 2.5 см'],
   daylight: ['9 hr 5 min of daylight | 45% lit', '9 h 5 min de luz del día | 45% iluminada', 'Световой день 9 ч 5 мин | Освещена на 45%', 'Світловий день 9 год 5 хв | Освітлений на 45%'],
@@ -1343,7 +1345,56 @@ test('the Calendar’s “Yesterday was …” in Russian and Ukrainian, for eac
   eq(off, [], 'the Calendar’s sentences');
 });
 
-// ---- 17. One list of languages. The SDK's Words region holds it: LANGS, LOCALES, NAMES, IN_ENGLISH, and FORMS. The
+// ---- 17. Board Sync's times: when() from board.js, which fills {when} in its statuses and notes. {time} is in the
+// device's own format, and the hour it shows is the count. The board's ui() shows English for now, so each language's
+// row is read here as a window's words. [language, the device's locale, its hour cycle, today, hour, minute, the words]
+const SYNC_WHEN = [
+  ['en', 'en-US', '', true, 9, 41, 'at 9:41 AM'],
+  ['en', 'en-US', '', false, 9, 41, 'on Nov 9 at 9:41 AM'],
+  ['en', 'en-US', '', true, 11, 5, 'at 11:05 AM'],
+  ['es', 'es-US', '', true, 13, 5, 'a la 1:05 p.m.'],
+  ['es', 'es-US', '', true, 15, 5, 'a las 3:05 p.m.'],
+  ['es', 'es-US', '', true, 11, 5, 'a las 11:05 a.m.'],
+  ['es', 'es-US', 'h23', true, 13, 5, 'a las 13:05'],
+  ['es', 'es-US', 'h23', true, 21, 5, 'a las 21:05'],
+  ['es', 'es-US', '', false, 1, 5, 'el 9 nov a la 1:05 a.m.'],
+  ['es', 'es-US', '', false, 11, 5, 'el 9 nov a las 11:05 a.m.'],
+  ['ru', 'ru-RU', '', true, 21, 5, 'в 21:05'],
+  ['ru', 'ru-RU', '', false, 11, 5, '9 нояб. в 11:05'],
+  ['uk', 'uk-UA', 'h12', true, 11, 5, 'об 11:05 дп'],
+  ['uk', 'uk-UA', 'h12', true, 23, 5, 'об 11:05 пп'],
+  ['uk', 'uk-UA', '', true, 11, 5, 'об 11:05'],
+  ['uk', 'uk-UA', '', true, 23, 5, 'о 23:05'],
+  ['uk', 'uk-UA', '', true, 9, 5, 'о 9:05'],
+  ['uk', 'uk-UA', '', false, 11, 5, '9 лист. об 11:05'],
+  ['uk', 'uk-UA', '', false, 1, 5, '9 лист. о 1:05']
+];
+test('Board Sync’s times: the hour picks the words, so Spanish says a la 1 and Ukrainian об 11', () => {
+  need();
+  const board = read('board.js'), a = board.indexOf('  function when(t) {'), b = board.indexOf('\n  }\n', a);
+  yes(a >= 0 && b > a, 'board.js: function when(t) is missing');
+  const rows = W.parse(BW, read(BW)).board, KEYS = ['sync.when.today', 'sync.when.todayEleven', 'sync.when.day', 'sync.when.dayEleven'];
+  const table = { window: Object.fromEntries(KEYS.filter(k => rows[k]).map(k => [k, rows[k]])) }, off = [];
+  for (const [lang, loc, hc, today, h, m, want] of SYNC_WHEN) {
+    // The device: its locale and hour cycle, for both Date's toLocale… and Intl.DateTimeFormat.
+    const own = o => Object.assign({}, o, hc ? { hourCycle: hc } : {});
+    class D extends Date {
+      toLocaleTimeString(l, o) { return super.toLocaleTimeString(loc, own(o)); }
+      toLocaleDateString(l, o) { return super.toLocaleDateString(loc, o); }
+    }
+    const I = Object.assign(Object.create(Intl), { DateTimeFormat: function (l, o) { return new Intl.DateTimeFormat(loc, own(o)); } });
+    const w = engine(lang, table);
+    const when = vm.compileFunction(board.slice(a, b + 4) + '\nreturn when;', ['ui', 'Date', 'Intl'], { filename: 'board.js#when' })((k, v) => w.t(k, v), D, I);
+    const d = today ? new Date() : new Date(2026, 10, 9);
+    d.setHours(h, m, 0, 0);
+    const got = when(d.getTime()).replace(/[  ]/g, ' ');
+    if (got !== want) off.push(`${lang} ${loc}${hc ? ' ' + hc : ''} ${today ? 'today' : 'Nov 9'} ${h}:${String(m).padStart(2, '0')}: “${got}”, want “${want}”`);
+    if (w.said.length) off.push(`${lang}: ${w.said.slice(0, 3).map(s => s.join(' ')).join(' | ')}`);
+  }
+  eq(off, [], 'Board Sync’s times');
+});
+
+// ---- 18. One list of languages. The SDK's Words region holds it: LANGS, LOCALES, NAMES, IN_ENGLISH, and FORMS. The
 // board, the app host, the emoji picker, and the tools can't load that region, so they keep copies. Every copy must
 // agree with it: each list of codes, such as ['en', 'es', 'ru', 'uk'], in the shipped code, the tools, and the docs,
 // each other run of codes, and each map and count below. Adding a language changes the SDK first. Then this names

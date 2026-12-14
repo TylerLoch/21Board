@@ -3,7 +3,7 @@
 The words CCSD21 uses in Spanish, Russian, and Ukrainian. The Spanish is US Spanish with Mexican words. For
 everyone who writes or reviews 21Board's words tables. [TRANSLATING.md](TRANSLATING.md) says how.
 
-The same 336 entries are in tools/glossary.json, which `node tools/words.js --glossary <id>` reads. Both come from
+The same 345 entries are in tools/glossary.json, which `node tools/words.js --glossary <id>` reads. Both come from
 one list in tools/make-glossary.py. Change the list there, then run `python3 tools/make-glossary.py`.
 
 How to read a row: the words to use on the board, in the form a widget shows them. "a; b" means two forms, such as
@@ -78,7 +78,8 @@ show English for now.
 Clock does. Russian and Ukrainian take a short noun or infinitive (Старт, Стоп, Пауза; Продолжить /
 Продовжити; Сбросить / Скинути).
 
-**Gender.** The board never knows a child's gender. Spanish uses the masculine on single words, as Mexican
+**Gender.** The board never knows a child's gender. In Spanish, a word a student picks for themselves takes no
+gender, such as Con sueño, Enojo, and Ganas de aprender. Other single words may use the masculine, as Mexican
 classroom posters do, or a gender-free word (triste, feliz). Russian and Ukrainian use nouns or
 present-tense verbs, which carry no gender: "Грусть", "Болею", "Побеждает {name}". Avoid past tense with a
 name in Russian and Ukrainian ("выиграл/выиграла").
@@ -94,10 +95,11 @@ for divide, and "·" for times; the board does not follow them. Dates: spell the
 Time is 12-hour in every language. Russian and Ukrainian give the time of day in words: "3:05 дня", "9:05 ранку".
 
 **Spanish: Mexico, not Spain.** computadora (not ordenador), celular (móvil), chamarra (chaqueta), playera
-(camiseta), enojado (enfadado), tomar agua (beber), jugo (zumo), carro (coche), pizarrón (pizarra), alberca
+(camiseta), enojado (enfadado), tomar agua (beber), jugo (zumo), carro, pizarrón (pizarra), alberca
 (piscina), plastilina, crayolas, "Alto" on stop signs (not "Stop" or "Pare"), "amarillo" light (not
 "ámbar"), "el clima" for weather (not "el tiempo"), "maestro" (not "profesor") for K-8. Never "excitado"
-for excited: use "emocionado".
+for excited: use "emocionado". Search words pair northern and central Mexican words, such as carro and coche, or
+almuerzo and lonche.
 
 **Ukrainian that never reads as Russian.** Write Ukrainian words, not Russian ones in Ukrainian letters.
 зараз (сейчас), тиждень (неделя; uk "неділя" is Sunday), годинник (часы; uk "година" is an hour, "час" is
@@ -109,8 +111,7 @@ time), хвилина (минута), секундомір (секундомер
 і, ї, є, ґ, and the apostrophe ’ do. Ukrainian also has a vocative for names ("Аню"), so don't address a
 child by a typed name.
 
-**Russian ё.** Write it in children's text (жёлтый, зелёный, всё, ещё), as HB-RU does. Young readers
-learn with ё.
+**Russian ё.** Always write it (жёлтый, зелёный, всё, ещё), as HB-RU does. Young readers learn with ё.
 
 **Words that carry a sexual sense in children's text.** es "excitado", ru "возбуждение / возбуждённый",
 uk "збудження / збуджений". Use "emocionado", "восторг", "захват" instead.
@@ -153,12 +154,12 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | group | grupo | группа | група | CAL-ES p2, CAL-RU p2, NL-2023-12-UK p7 | Plurals: ru 1 группа, 2 группы, 5 групп; uk 1 група, 2 групи, 5 груп. "Make 3 groups": "Hacer 3 grupos", "Сделать 3 группы", "Створити 3 групи". |
 | team | equipo | команда | команда | HB-ES p38, HB-RU p12, NL-2023-10-UK p2 | "Deportes de equipo", "командных видах спорта". |
 | turn | turno | ход; очередь | хід; черга | — | "Your turn": "Es tu turno", "Твой ход", "Твій хід". "Take turns": "Tomar turnos", "По очереди", "По черзі". |
-| absent (out today) | ausente | отсутствует; отсутствующие | немає; відсутні | — | In Name Picker's Absent…, a word under one student's name must fit anyone: es "Ausente", ru the verb "Отсутствует", uk "Немає", as at roll call ("відсутній" and "відсутня" have a gender). Plurals have none: "Ausentes…", "Отсутствующие…", "Відсутні…". "2 absent": "2 ausentes", "Отсутствуют: 2", "Відсутніх: 2". "Tap who's absent", to the teacher: "Toca a los ausentes", "Отметьте отсутствующих", "Позначте відсутніх". |
+| absent (out today) | ausente | отсутствует; отсутствующие | немає; відсутні | — | In Picker's Absent…, a word under one student's name must fit anyone: es "Ausente", ru the verb "Отсутствует", uk "Немає", as at roll call ("відсутній" and "відсутня" have a gender). Plurals have none: "Ausentes…", "Отсутствующие…", "Відсутні…". "2 absent": "2 ausentes", "Отсутствуют: 2", "Відсутніх: 2". "Tap who's absent", to the teacher: "Toca a los ausentes", "Отметьте отсутствующих", "Позначте відсутніх". |
 | winner | ganador; ganadora | победитель; победительница | переможець; переможниця | — | Gendered in all three, and the board does not know a name's gender. Prefer a verb: "{name} wins" as "¡Gana {name}!", "Побеждает {name}!", "Перемагає {name}!". Ukrainian puts names in the vocative when you speak to someone ("Аню"); a name the teacher typed cannot be inflected, so avoid direct address with a name. |
-| name / names | nombre; nombres | имя; имени; имён | ім’я; імені; імен | — | ru 1 имя, 2 имени, 5 имён; uk 1 ім’я, 2 імені, 5 імен. "Pick a name": "Elegir un nombre", "Выбрать имя", "Вибрати ім’я". |
+| name / names | nombre; nombres | имя; имени; имён | ім’я; імені; імен | — | ru 1 имя, 2 имени, 5 имён; uk 1 ім’я, 2 імені, 5 імен. "8 names": "8 nombres", "8 имён", "8 імен". |
 | grade (school level) | grado | класс | клас | CAL-ES p2, ADM3-ES p1, CAL-RU p2, CAL-UK p2 | Ordinals: es "3.er grado", "2.º grado" (Amplify style); ru "3-й класс"; uk "3-й клас". District: "Grados 1-8", "1-8 классы", "1–8 класи". |
 | kindergarten | kínder | подготовительный класс | підготовчий клас | CAL-ES p2, CAL-RU p2, CAL-UK p2 | District es writes "Kinder" (RAE: "kínder"). CAL-RU keeps the English word "Kindergarten". CAL-UK says "дитячий садок", which means daycare. On the board, "K" works in all four. |
-| preschool / Pre-K | preescolar | Pre-K | Pre-K | CAL-ES p2, CAL-RU p2, CAL-UK p2 | ru/uk calendars keep "Pre-K" in Latin letters (CAL-RU also writes "Пре-K"). |
+| preschool / Pre-K | preescolar | дошкольная программа (Pre-K) | дошкільна програма (Pre-K) | CAL-ES p2, CAL-RU p2, CAL-UK p2 | ru/uk calendars keep "Pre-K" in Latin letters (CAL-RU also writes "Пре-K"). Keep дошкольная and дошкільна for Pre-K only, so it never reads as kindergarten. The localization guide gives these words. |
 | parents / guardians | padres; tutores | родители; опекуны | батьки; опікуни | HB-ES p10, HB-RU p10, NL-2023-11-UK p3 | District: "padres/tutores", "родителям или опекунам", "батьків/опікунів". uk "батьки" is plural only. |
 
 ### Time and schedule
@@ -174,7 +175,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | now | ahora | сейчас | зараз | — | Clock "Now" button and Weather "Now" column. uk "зараз", never "сейчас". |
 | morning | mañana; por la mañana | утро; утром | ранок; вранці | CAL-ES p2, CAL-UK p2 | Greeting: "Buenos días", "Доброе утро", "Доброго ранку". CAL-ES p2 "Clases solo por la Mañana". CAL-UK p2 writes "до обіду" (before lunch) for AM. |
 | afternoon | tarde; por la tarde | день; после обеда | день; після обіду | CAL-UK p2 | Greeting: "Buenas tardes", "Добрый день", "Добрий день". CAL-UK p2 "(після обіду)" for PM. CAL-RU p2 leaves "AM" and "PM" in English. |
-| a.m. / p.m. | a.m.; p.m. | ночи; утра; дня; вечера | ночі; ранку; дня; вечора | CAL-ES p1, NL-2023-10-ES p6, CAL-RU p2 | Spanish as Intl es-US and es-MX write it ("2:50 p.m.") and as CAL-ES p1 prints it ("9 a.m. to 3:30 p.m."). With no space it never breaks across a line on the Clock's Teaching face. RAE and NL-2023-10-ES p6 space it, a. m. Russian and Ukrainian say the part of the day after a 12-hour time: ночи and ночі 0:00-3:59, утра and ранку 4:00-11:59, дня 12:00-17:59, вечера and вечора 18:00-23:59 ("2:50 дня", "9:05 ранку"). Only the Clock's LCD and LED lights keep AM and PM, in Latin letters, as CAL-RU p2 prints them. |
+| a.m. / p.m. | a.m.; p.m. | ночи; утра; дня; вечера | ночі; ранку; дня; вечора | CAL-ES p1, NL-2023-10-ES p6, CAL-RU p2 | Spanish as Intl es-US and es-MX write it ("2:50 p.m.") and as CAL-ES p1 prints it ("9 a.m. to 3:30 p.m."). With no space it never breaks across a line on the Clock's Teaching face. RAE and NL-2023-10-ES p6 space it, a. m. The Clock's Time in words says it in full: de la madrugada 0:00-3:59, de la mañana, de la tarde, and de la noche, as Russian and Ukrainian split the day. Russian and Ukrainian say the part of the day after a 12-hour time: ночи and ночі 0:00-3:59, утра and ранку 4:00-11:59, дня 12:00-17:59, вечера and вечора 18:00-23:59 ("2:50 дня", "9:05 ранку"). Only the Clock's LCD and LED lights keep AM and PM, in Latin letters, as CAL-RU p2 prints them. |
 | hour / hours | hora; horas | час; часа; часов | година; години; годин | HB-ES p15, HB-RU p9, NL-2023-11-UK p6 | ru/uk need four plural forms: one (1, 21), few (2-4), many (5-20, 0), other (1.5): ru час/часа/часов/часа, uk година/години/годин/години. Short: "h", "ч", "год". uk "час" means time and "годинник" means clock. |
 | minute / minutes | minuto; minutos | минута; минуты; минут | хвилина; хвилини; хвилин | NL-2024-02-ES p4, NL-2024-02-RU p4, NL-2024-02-UK p4 | After "for" ru/uk take the accusative: "1 минуту", "1 хвилину" ("Sit quietly for 2 minutes": "Siéntate en silencio 2 minutos", "Посиди тихо 2 минуты", "Посидь тихо 2 хвилини"). Other (1.5): "минуты", "хвилини". Short: "min", "мин", "хв" (uk is not "мин"). |
 | second / seconds | segundo; segundos | секунда; секунды; секунд | секунда; секунди; секунд | — | Short: "s", "с", "с". Same four plural slots as minute. With hundredths, such as 3.45 or 1.00: segundos, секунды, секунди (the decimal form). |
@@ -186,7 +187,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | noon; midnight | mediodía; medianoche | полдень; полночь | полудень; північ | — | The Clock's Words line, lowercase. uk північ also means north. |
 | o'clock | en punto | час; часа; часов | година | — | "las diez en punto", "la una en punto". Hours take the article: la una, las dos. ru 1:00 is "час", as in "час ночи"; два, три, четыре часа; пять to одиннадцать часов. uk uses the feminine order word: "перша година", "десята година". |
 | quarter past; half past; quarter to | y cuarto; y media; cuarto para | четверть; половина; без четверти | чверть на; пів на; за чверть | — | Mexico says "cuarto para las once", not Spain's "las once menos cuarto". After the hour, ru and uk name the hour under way: 10:15 "четверть одиннадцатого", "чверть на одинадцяту"; 10:30 "половина одиннадцатого", "пів на одинадцяту"; 12:30 "половина первого". Before it: 9:45 "без четверти десять"; 10:45 "за чверть одинадцята". |
-| five twenty-seven | las cinco veintisiete | пять двадцать семь | п’ята двадцять сім | — | The time as a digital clock says it, in the Clock's Words line. The hour, the minutes, and the part of the day: "five twenty-seven p.m.", "las cinco veintisiete p.m.", "пять двадцать семь дня", "п’ята двадцять сім дня". Minutes 1 to 9: "five oh five", "las cinco y cinco", "пять ноль пять", "п’ята нуль п’ять". ru and uk minutes take the feminine, for минута and хвилина: "час двадцать одна", "перша двадцять одна". With 24-hour time: "seventeen hundred", "las diecisiete en punto", "семнадцать часов", "сімнадцята година". |
+| five twenty-seven | las cinco veintisiete | пять двадцать семь | п’ята двадцять сім | — | The time as a digital clock says it, in the Clock's Words line. The hour, the minutes, and the part of the day: "five twenty-seven p.m.", "las cinco veintisiete de la tarde", "пять двадцать семь дня", "п’ята двадцять сім дня". Minutes 1 to 9: "five oh five", "las cinco y cinco", "пять ноль пять", "п’ята нуль п’ять". ru and uk minutes take the feminine, for минута and хвилина: "час двадцать одна", "перша двадцять одна". With 24-hour time: "seventeen hundred", "las diecisiete en punto", "семнадцать часов", "сімнадцята година". |
 | set the clock to (a time); yes! | pon el reloj a las; ¡Sí! | покажи на часах; Верно! | покажи на годиннику; Правильно! | — | The Clock's Set the clock, to students: tú, ты, and ти. es takes la for 1 o'clock: "Pon el reloj a la 1:30", "a las 4:30". The cheer, then the time: "¡Sí! El reloj marca las 4:30", "Верно! Часы показывают 4:30", "Правильно! Годинник показує 4:30". |
 | clock hand | manecilla | стрелка | стрілка | — | "Arrastra una manecilla". ru and uk also mean an arrow, so next to arrow keys say "стрелку часов", "стрілку годинника". |
 | arrow keys | teclas de flecha | клавиши со стрелками | клавіші зі стрілками | — | Clock "Drag a hand or use the arrow keys". |
@@ -200,16 +201,16 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | reset | Restablecer | Сбросить | Скинути | — | es "Reiniciar" means restart; Apple es-MX stopwatch uses "Restablecer". uk "Скинути", not "Сбросить". |
 | undo | Deshacer | Отменить | Скасувати | — | uk "Скасувати" is also "Cancel"; if both sit on one screen, make Cancel "Закрити" or rephrase. Avoid "Відмінити" (a Russism in this sense). Said after it happens: "Se deshizo el cambio", "Отменено", "Скасовано". The button stays "Deshacer". |
 | cancel | Cancelar | Отмена | Скасувати | — |  |
-| start over | Empezar de nuevo | Начать заново | Почати знову | — | Name Picker, Zones, Task Timer, and First/Then "Start over". |
+| start over | Empezar de nuevo | Начать заново | Почати знову | — | Picker, Zones, Task Timer, and First/Then "Start over". |
 | tap | tocar; Toca | нажать; Нажми; Нажмите | натиснути; Натисни; Натисніть | — | One student: "Toca", "Нажми", "Натисни". The teacher, or anyone at a mouse: "Toca", "Нажмите", "Натисніть". The whole class: "Toquen", "Нажмите", "Натисніть". Not Spain's "Pulsa". A title tooltip shows only with a mouse, so it takes the teacher form: "Toca para lanzar", "Нажмите, чтобы бросить", "Натисніть, щоб кинути". Notes too: "Toca para editar", "Нажмите, чтобы изменить", "Натисніть, щоб змінити". Phones say "Коснитесь" and "Торкніться"; children know "нажми" and "натисни" better. |
 | press (a key) | Presiona | Нажми | Натисни | — | "Press = to work it out.": "Presiona = para resolver la operación.", "Нажми =, чтобы решить.", "Натисни =, щоб розв’язати." On-screen buttons still take "Toca" (see tap). |
-| edit | editar | изменить | змінити | — | "Tap to edit": "Toca para editar", "Нажмите, чтобы изменить", "Натисніть, щоб змінити". ru "редактировать" and uk "редагувати" are longer and bookish. "Edit schedule": "Editar horario", "Изменить расписание", "Змінити розклад". "Edit names": "Editar nombres", "Изменить имена", "Змінити імена". |
+| edit | editar | изменить | змінити | — | "Tap to edit": "Toca para editar", "Нажмите, чтобы изменить", "Натисніть, щоб змінити". ru "редактировать" and uk "редагувати" are longer and bookish. "Edit schedule": "Editar horario", "Изменить расписание", "Змінити розклад". "Edit list": "Editar lista", "Изменить список", "Змінити список". |
 | type (text) | escribir; Escribe | написать; Напишите | написати; Напишіть | — | "Type a note…": "Escribe una nota…", "Напишите заметку…", "Напишіть нотатку…". All three say write, as apps do. Not es "teclear". ru "Введите" is bookish. |
 | clear (empty it) | borrar; borrada | очистить; очищена | очистити; очищено | — | "Note cleared.": "Nota borrada.", "Заметка очищена.", "Нотатку очищено." Same verbs as the AC key: "Borrar todo", "Очистить всё", "Очистити все". |
 | alarm (a timer's end sound) | alarma | сигнал | сигнал | — | "Stop alarm": "Detener alarma", "Выключить сигнал", "Вимкнути сигнал". "Stop the alarm to continue": "Detén la alarma para seguir", "Выключи сигнал, чтобы продолжить", "Вимкни сигнал, щоб продовжити". ru not "будильник", a wake-up clock. |
 | time left | quedan; restante | осталось | залишилося | — | "Total left: 12:34": "Quedan en total: 12:34", "Всего осталось: 12:34", "Усього залишилося: 12:34". Before a box: "Tiempo restante:", "Осталось:", "Залишилося:". |
 | running; paused (a timer's state) | en marcha; en pausa | идёт; на паузе | триває; на паузі | — | Inside a window. The title bar's Running and Paused stay English. Not the Pause button: "Pausar", "Пауза", "Пауза". |
-| add (to a list) | agregar | добавить | додати | — | Not the math "sumar", "сложить" (see plus; add). "Add activity": "Agregar actividad", "Добавить занятие", "Додати заняття". "Add names": "Agregar nombres", "Добавить имена", "Додати імена". Mexico "agregar", not "añadir". |
+| add (to a list) | agregar | добавить | додати | — | Not the math "sumar", "сложить" (see plus; add). "Add activity": "Agregar actividad", "Добавить занятие", "Додати заняття". Mexico "agregar", not "añadir". |
 | delete | Eliminar | Удалить | Видалити | — | A ✕ that removes a row. |
 | To Do (a list) | Pendientes | Список дел | Список справ | — | To Do's list, for screen readers. The widget's name stays English in the Widget Picker. |
 | item (on a To Do list) | pendiente | дело | справа | — | "Add item": "Agregar pendiente", "Добавить дело", "Додати справу". "New item": "Nuevo pendiente", "Новое дело", "Нова справа". es, ru, and uk match the list's name, "Pendientes", "Список дел", and "Список справ". Not "tarea", which a Mexican class reads as homework. Not "задача", which sounds like work or a math problem. |
@@ -225,7 +226,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | show all | Mostrar todo | Показать всё | Показати все | — | The Calculator's step button. uk все after a vowel. |
 | month | mes | месяц | місяць | — | "Previous month" and "Next month": "Mes anterior", "Mes siguiente"; "Предыдущий месяц", "Следующий месяц"; "Попередній місяць", "Наступний місяць". |
 | done; finished | ¡Listo!; terminado | Готово! | Готово! | — | The button is "Listo", "Готово", "Готово", with no ¡! or !: the common word b21.done. "Mark done": "Marcar como listo", "Отметить, что готово", "Позначити як готове". "All done!": "¡Todo listo!", "Всё готово!", "Усе готово!". |
-| ready | listo; lista | готов; готова | готовий; готова | BMC-ES p1 | Gendered. Zones "Ready to Learn": "Listo para aprender" (BMC-ES p1); ru/uk gender-free nouns "Готовность учиться", "Готовність учитися". |
+| ready | listo; lista | готов; готова | готовий; готова | BMC-ES p1 | Gendered. Zones' Ready to learn takes no gender in any language: "Ganas de aprender", "Готовность учиться", "Готовність учитися". BMC-ES p1 says "Listo para aprender". |
 | time's up | ¡Se acabó el tiempo! | Время вышло! | Час сплив! | — | uk "Час сплив" is the native idiom; "Час вийшов" copies Russian. |
 | almost done (time nearly up) | Queda poco tiempo | Осталось немного | Залишилося трохи | — | Timer warning: the time, not a task, is nearly up. Title bar stays English (Q1). |
 | lap | vuelta | круг | коло | — | "Lap 3": "Vuelta 3", "Круг 3", "Коло 3". "Fastest lap": "Vuelta rápida", "Лучший круг", "Найшвидше коло", the racing terms. Short tags: "Rápida", "Лучший", "Найшвидше". "Vuelta más rápida" (17) and "Самый быстрый круг" (18) are longer than the Lap list's tag allows (14), and the window would grow. |
@@ -236,7 +237,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | let go (of a button) | suelta | отпусти; отпустишь | відпусти; відпустиш | — | "Let go to stop": "Suelta para detener", "Отпустишь — и стоп", "Стоп, коли відпустиш". Speaks to the one holding it (tú, ты, ти). |
 | record; best time | récord; mejor tiempo | рекорд; лучшее время | рекорд; найкращий час | — | "New record": "¡Nuevo récord!", "Новый рекорд!", "Новий рекорд!". uk "найкращий", not "лучший". |
 | total (time) | total | всего | усього | ADM3-ES p3 | Stopwatch "Total" beside a lap time. Dice total is "Suma"/"Сумма"/"Сума" (see Games). |
-| holiday (no school) | día festivo (no hay clases) | праздник (школы нет) | свято (занять немає) | CAL-ES p1, CAL-RU p1, CAL-UK p1 | Calendar legends: "Día Festivo (No hay Clases)", "праздничный день (Школы нет)", "Свято (занять немає)". Write Spanish in sentence case, not the calendar's Title Case. |
+| holiday (no school) | día festivo (no hay clases) | праздник (занятий нет) | свято (занять немає) | CAL-ES p1, CAL-RU p1, CAL-UK p1 | Calendar legends: "Día Festivo (No hay Clases)", "праздничный день (Школы нет)", "Свято (занять немає)". The board says ru "Занятий нет", as the localization guide asks, not the legend's "Школы нет". Write Spanish in sentence case, not the calendar's Title Case. |
 | first day of school | primer día de clases | первый день занятий | перший день навчання | CAL-ES p1, CAL-RU p1, CAL-UK p1 |  |
 | break (days off) | vacaciones | каникулы | канікули | CAL-ES p2, CAL-RU p2, CAL-UK p1 | "Winter break": "Vacaciones de invierno", "Зимние каникулы", "Зимові канікули". ru/uk are plural only (CAL-RU p1 "осенний каникул" is a grammar error). |
 | school year | año escolar | учебный год | навчальний рік | CAL-ES p2, CAL-RU p2, CAL-UK p2 |  |
@@ -308,7 +309,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | nurse; nurse’s office | enfermería | медпункт | медпункт | — | A picture card names the place: "Enfermería", "Медпункт". The person: "enfermera", "медсестра", "медсестра". |
 | clean up | Recoger | Уборка | Прибирання | — | Mexican teachers: "¡A recoger!". "Limpiar" means to wipe clean. |
 | line up | Hacer fila | Построиться | Шикуватися | — | Mexican classrooms say "Formarse" ("¡Fórmense!"); "hacer fila" is understood everywhere. |
-| quiet | silencio | тишина | тиша | — | "Quiet corner": "Rincón tranquilo", "Тихий уголок", "Тихий куточок". "Calm corner": "Rincón de la calma", "Уголок спокойствия", "Куточок спокою". Sending a student there: "Ve al rincón de la calma", "Сходи в уголок спокойствия", "Піди в куточок спокою". Not ru "Иди в уголок…", which echoes the punishment "Иди в угол!". |
+| quiet | silencio | тишина | тиша | — | "Quiet corner": "Rincón tranquilo", "Тихий уголок", "Тихий куточок". "Calm corner": "Rincón de la calma", "Уголок спокойствия", "Куточок спокою". Sending a student there: "Ve al rincón de la calma", "Сходи в уголок спокойствия", "Сходи в куточок спокою". Not ru "Иди в уголок…", which echoes the punishment "Иди в угол!". |
 | listen | escuchar | слушать | слухати | — | uk "слухати", not "слушати". |
 | wash hands | Lavarse las manos | Помыть руки | Помити руки | — |  |
 | bathroom | baño | туалет | туалет | — | Mexico "baño"; "sanitario" is formal signage. |
@@ -342,21 +343,21 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | English | Español (MX/US) | Русский | Українська | Source | Note |
 | --- | --- | --- | --- | --- | --- |
 | Zones of Regulation | Zonas de Regulación | Зоны регуляции | Зони регуляції | COBB-ES p2 | Zone names: "Zona azul/verde/amarilla/roja"; "Синяя/Зелёная/Жёлтая/Красная зона"; "Синя/Зелена/Жовта/Червона зона". Feelings below follow widgets/zones-check-in/words.js. |
-| sad | Triste | Грусть | Сум | BMC-ES p1 | Pattern: Spanish adjectives in the masculine, as Mexican classroom posters do; ru/uk nouns, as Russian and Ukrainian emotion cards do. Nouns keep ru/uk free of gender, which the board cannot know. Adjectives if wanted: ru грустный/грустная, uk сумний/сумна. |
-| tired | Cansado | Усталость | Втома | BMC-ES p1 |  |
-| sick | Enfermo | Болею | Хворію | BMC-ES p1 | ru/uk first-person verbs are gender-free. |
-| slow | Lento | Вялость | Млявість | — | The turtle chip. |
-| ready to learn | Listo para aprender | Готовность учиться | Готовність учитися | BMC-ES p1 |  |
-| calm | Tranquilo | Спокойствие | Спокій | BMC-ES p1 | Mexico "tranquilo"; "calmado" is fine too. |
+| sad | Triste | Грусть | Сум | BMC-ES p1 | Pattern: words with no gender, since a student picks one for themselves and the board cannot know who. Spanish uses nouns and short phrases, not the masculine adjectives of Mexican classroom posters; ru/uk use nouns, as Russian and Ukrainian emotion cards do. Adjectives if wanted: ru грустный/грустная, uk сумний/сумна. |
+| tired | Con sueño | Усталость | Втома | — | BMC-ES p1 says "Cansado". |
+| sick | Me siento mal | Болею | Хворію | — | First-person verbs are gender-free. BMC-ES p1 says "Enfermo". |
+| slow | Sin energía | Вялость | Млявість | — | The turtle chip. |
+| ready to learn | Ganas de aprender | Готовность учиться | Готовність учитися | — | BMC-ES p1 says "Listo para aprender". |
+| calm | En calma | Спокойствие | Спокій | — | BMC-ES p1 says "Tranquilo". |
 | happy | Feliz | Радость | Радість | — | BMC-ES p1 also lists "Contento". |
-| elevated | Acelerado | Много энергии | Багато енергії | — | Avoid es "excitado", ru "возбуждение", uk "збудження": all carry a sexual sense. |
-| silly | Juguetón | Балуюсь | Пустую | — | Boston Medical Center's BMC-ES p1 says "Tonto", which means dumb; use "juguetón". Nouns if wanted: "Озорство", "Пустощі". |
-| frustrated | Frustrado | Досада | Досада | BMC-ES p1 | ru/uk "фрустрация/фрустрація" is clinical. |
-| angry | Enojado | Злость | Злість | BMC-ES p1 | Mexico "enojado" (Spain "enfadado"). |
-| intense | Alterado | Напряжение | Напруга | — | es "intenso" describes a personality, not a feeling. |
-| overwhelmed | Abrumado | Перегрузка | Перевантаження | — | BMC-ES p1 also lists "Agobiado". |
-| worried | Preocupado | Тревога | Тривога | BMC-ES p1 |  |
-| excited | Emocionado | Восторг | Захват | — | Never es "excitado". BMC-ES p1 has "Entusiasmado". |
+| elevated | Mucha energía | Много энергии | Багато енергії | — | Avoid es "excitado", ru "возбуждение", uk "збудження": all carry a sexual sense. |
+| silly | Ganas de jugar | Дурачусь | Пустую | — | Boston Medical Center's BMC-ES p1 says "Tonto", which means dumb. Elsewhere use "juguetón". Not ru "Балуюсь", which reads as misbehaving. Nouns if wanted: "Озорство", "Пустощі". |
+| frustrated | Frustración | Досада | Досада | — | BMC-ES p1 says "Frustrado". ru/uk "фрустрация/фрустрація" is clinical. |
+| angry | Enojo | Злость | Злість | — | BMC-ES p1 says "Enojado". Mexico "enojo" (Spain "enfado"). |
+| intense | Tensión | Напряжение | Напруга | — | es "intenso" describes a personality, not a feeling. |
+| overwhelmed | Es demasiado | Перегрузка | Перевантаження | — | A child's own words. BMC-ES p1 says "Abrumado" and "Agobiado". |
+| worried | Preocupación | Тревога | Хвилювання | BMC-ES p1 | BMC-ES p1 says "Preocupado". Not uk "Тривога", the air-raid alert word, as the localization guide asks. |
+| excited | Con mucha emoción | Восторг | Захват | — | Never es "excitado". "Emocionado" has a gender, and the localization guide offers this phrase. BMC-ES p1 has "Entusiasmado". |
 | Drink water (an idea line) | Toma agua | Попей воды | Попий води | — | Sample of the "you" form for one student: tú (es), ты (ru), ти (uk). Mexico "tomar agua" (Spain "beber"). |
 | Take 3 deep breaths | Respira hondo 3 veces | Сделай 3 глубоких вдоха | Зроби 3 глибокі вдихи | — | Numbers change the case: ru "3 глубоких вдоха", uk "3 глибокі вдихи". |
 | Talk to your teacher | Habla con tu maestro | Поговори с учителем | Поговори з учителем | — | es uses the masculine as the generic. The board can't know the teacher is a woman ("tu maestra"). |
@@ -411,7 +412,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | Dress for … weather (tier words) | helado, muy frío, frío, fresco, templado, caluroso | очень холодно, холодно, прохладно, свежо, тепло, жарко | дуже холодно, холодно, прохолодно, свіжо, тепло, спекотно | — | Tiers very cold, cold, chilly, cool, mild, warm: Weather's advice.* and simple.* rows. Each sentence is whole, to one student: "Vístete para un día frío.", "Одевайся по погоде: прохладно.", "Одягайся як на прохолодну погоду." Simple words' es very cold is "muy, muy frío". |
 | forecast | pronóstico | прогноз | прогноз | — | "Hourly forecast": "Pronóstico por hora", "Почасовой прогноз", "Погодинний прогноз". "7-day forecast": "Pronóstico de 7 días", "Прогноз на 7 дней", "Прогноз на 7 днів". Mexico "pronóstico", not "previsión". |
 | What to wear | Qué ponerse | Что надеть | Що вдягнути | — | Weather's card. The advice is one whole sentence per tier, to one student: "Vístete para un día frío.", "Одевайся по погоде: прохладно.", "Одягайся як на прохолодну погоду." ru puts the tier word after "Одевайся по погоде:", because an adjective inside the idiom ("по прохладной погоде") reads as a copy of English. |
-| moon; moon phases | Luna; Luna nueva, Luna creciente, Cuarto creciente, Gibosa creciente, Luna llena, Gibosa menguante, Cuarto menguante, Luna menguante | Луна; Новолуние, Растущий серп, Первая четверть, Растущая луна, Полнолуние, Убывающая луна, Последняя четверть, Убывающий серп | Місяць; Молодик, Молодий місяць, Перша чверть, Прибуваючий місяць, Повня, Спадний місяць, Остання чверть, Старий місяць | — | New moon to waning crescent, in order. uk "місяць" is also a month. |
+| moon; moon phases | Luna; Luna nueva, Luna creciente, Cuarto creciente, Gibosa creciente, Luna llena, Gibosa menguante, Cuarto menguante, Luna menguante | Луна; Новолуние, Растущий серп, Первая четверть, Растущая луна, Полнолуние, Убывающая луна, Последняя четверть, Убывающий серп | Місяць; Молодик, Молодий місяць, Перша чверть, Місяць, що росте, Повня, Спадний місяць, Остання чверть, Старий місяць | — | New moon to waning crescent, in order. uk "Місяць, що росте" is one name, with no -ючий word. uk "місяць" is also a month. |
 | from the north …; N … NW | Del norte …; N NE E SE S SO O NO | С севера …; С СВ В ЮВ Ю ЮЗ З СЗ | З півночі …; Пн ПнСх Сх ПдСх Пд ПдЗх Зх ПнЗх | — | Where the wind comes from. es west is "oeste" (O). uk "зі сходу", "із заходу". |
 | gusts | ráfagas | порывы | пориви | — | "Gusts 30 mph": "Ráfagas de 30 mph", "Порывы до 48 км/ч", "Пориви до 48 км/год". |
 | mph; km/h; inch; cm | mph; km/h; pulgada; cm | миль/ч; км/ч; дюйм; см | миль/год; км/год; дюйм; см | — | With English digits: "0.4 дюйма", "5 дюймов"; uk "2 дюйми", "5 дюймів", "0.4 дюйма". |
@@ -436,14 +437,21 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | --- | --- | --- | --- | --- | --- |
 | die; dice | dado; dados | кубик; кубики | кубик; кубики | — | ru "игральные кости" is formal; kids say "кубик". "Number of dice": "Número de dados", "Количество кубиков", "Кількість кубиків". |
 | roll (button) | Lanzar | Бросить | Кинути | — | es "Tirar" is also common; "Lanzar" avoids the "throw away" sense. uk "Кинути", not "Бросити". |
-| rolled (what the dice show) | salió; salieron | выпало | випало | — | Said after a roll: "Salió 4", "Salieron 3, 5. Suma: 8"; "Выпало: 3, 5. Сумма: 8"; "Випало: 3, 5. Сума: 8". es: the verb agrees with the number of dice, with no article, so it also works for a list. ru and uk: no gender, and no noun after the number. |
-| rolling (a die in the air) | rodando | катится | котиться | — | Screen reader name of a die before it lands. |
-| total (dice sum) | Suma; total | Сумма | Сума | ADM3-ES p3 | uk has one м. Amplify: "cantidad total". |
-| shuffle | Mezclar | Перемешать | Перемішати | — | Name Picker "Shuffle again": "Mezclar otra vez", "Перемешать снова", "Перемішати знову". |
-| bracket (tournament) | torneo | турнир | турнір | — | Name Picker's Bracket. Kids know the tournament word, not the chart's ("cuadro de eliminatorias", "турнирная сетка", "турнірна сітка"). "Make a bracket": "Hacer un torneo", "Устроить турнир", "Влаштувати турнір". |
+| rolled (what the dice or D20s show) | salió; salieron | выпало | випало | — | Said after a roll: "Salió 4", "Salieron 3, 5. Suma: 8"; "Выпало: 3, 5. Сумма: 8"; "Випало: 3, 5. Сума: 8". es: the verb agrees with the number of dice, with no article, so it also works for a list. ru and uk: no gender, and no noun after the number. |
+| rolling (a die or D20 in the air) | rodando | катится | котиться | — | Screen reader name of a die or D20 before it lands. |
+| total (dice or D20 sum) | Suma; total | Сумма | Сума | ADM3-ES p3 | uk has one м. Amplify: "cantidad total". |
+| chance (the widget's name) | azar | жребий | жереб | — | es "al azar" is at random. ru "бросить жребий" and uk "кинути жереб" are to cast lots. Not es "suerte", which is luck. Not ru "случай" or uk "випадок", which mean an incident. |
+| coin | moneda | монетка | монетка | — | The word kids use: "lanzar una moneda", "подбросить монетку", "підкинути монетку". "Number of coins": "Número de monedas", "Количество монет", "Кількість монет". |
+| heads; tails | cara; cruz | орёл; решка | орел; решка | — | Cara is Lincoln's face. Not Mexico's "águila o sol". On US coins the eagle is on tails, and the penny has none. Not "sello", which is South American. ru writes ё. uk has none. Counts read "Cara 4", "Орёл 4", "Орел 4". |
+| flip (button) | Lanzar | Подбросить | Підкинути | — | The coin's button. Roll stays "Lanzar", "Бросить", "Кинути". Not "Voltear" or "Echar un volado". To one student, "Tap to flip" is "Toca para lanzar", "Нажми, чтобы подбросить", "Натисни, щоб підкинути". |
+| flipping (a coin in the air) | en el aire | в воздухе | у повітрі | — | Screen reader name of a coin before it lands. es, ru, and uk say in the air. |
+| D20 | D20 | D20 | D20 | — | A game's name, kept as written. If words are needed: "dado de 20", "двадцатигранник", "двадцятигранник". Not "dado de 20 caras", which clashes with cara. |
+| shuffle | Mezclar | Перемешать | Перемішати | — | Picker "Shuffle again": "Mezclar otra vez", "Перемешать снова", "Перемішати знову". |
+| list (to pick from) | lista | список | список | — | Picker's list, often a class list. "Make a list": "Hacer una lista", "Составить список", "Скласти список". "One per line": "Uno por línea", "По одному в строке", "По одному в рядку". "The list": "La lista", "Список", "Список". "To pick from" has no short noun, so es, ru, and uk say options: "Versus needs 2 to pick from": "Versus necesita 2 opciones", "Для поединка нужно 2 варианта", "Для поєдинку потрібно 2 варіанти". The widget's name, Picker, stays English, as every widget's does. |
+| bracket (tournament) | torneo | турнир | турнір | — | Picker's Bracket. Kids know the tournament word, not the chart's ("cuadro de eliminatorias", "турнирная сетка", "турнірна сітка"). "Make a bracket": "Hacer un torneo", "Устроить турнир", "Влаштувати турнір". |
 | match (in a bracket) | partido | матч | матч | — | "1 match left": "Queda 1 partido", "Остался 1 матч", "Залишився 1 матч". ru 1 матч, 2 матча, 5 матчей; uk 1 матч, 2 матчі, 5 матчів. |
 | spin (the wheel's button) | GIRAR | КРУТИ | КРУТИ | — | In capitals, 5 letters at most. "Tap SPIN to pick": "Toca GIRAR para elegir", "Нажми КРУТИ, чтобы выбрать", "Натисни КРУТИ, щоб вибрати". |
-| picked (a result) | salió; salieron | выбрано | вибрано | — | The raffle verb in Spanish ("Salió: Ana"), as in rolled. ru and uk use a colon and the neuter, so no gender: "Выбрано: Аня, Лео". As a heading, ru "Выбрано", uk "Вибрані". "Everyone has been picked": "Ya salieron todos los nombres", "Все уже выбраны", "Усіх уже вибрано". es keeps "los nombres": a bare "todos" reads as people leaving. |
+| picked (a result) | salió; salieron | выбрано | вибрано | — | The raffle verb in Spanish ("Salió: Ana"), as in rolled. ru and uk use a colon and the neuter, so no gender: "Выбрано: Аня, Лео". As a heading, ru "Выбрано", uk "Вибрані". "All picked": "Ya se eligieron todos", "Все уже выбраны", "Усі вже вибрані". es avoids "salieron todos", which reads as people leaving. |
 | versus (two names face to face) | contra | поединок | поєдинок | — | "Ava versus Leo": "Ava contra Leo", but "Поединок: Ава и Лео", "Поєдинок: Ава і Лео". "против" and "проти" take the genitive, which a typed name can't follow. |
 | move on (to the next round) | avanzar | проходит дальше | проходить далі | — | Present tense with a name, so no gender: "{name} avanza", "{name} проходит дальше", "{name} проходить далі". |
 | red | rojo | красный | червоний | NL-2023-10-ES p5, NL-2023-10-RU p5, NL-2023-10-UK p5 | uk "червоний"; "красний" means beautiful in old Ukrainian. |
@@ -469,6 +477,12 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | partner voice (voice level) | Voz en pareja | Голос в паре | Голос у парі | — | Talking with one partner. |
 | group voice (voice level) | Voz de grupo | Голос в группе | Голос у групі | — | Talking in a small group. |
 | quiet check | prueba de silencio | проверка тишины | перевірка тиші | — | Five seconds of quiet that set the room's quiet. "Stay quiet for 5 seconds.": "Quédense en silencio 5 segundos.", "Посидите тихо 5 секунд.", "Посидьте тихо 5 секунд." |
+
+### The board
+
+| English | Español (MX/US) | Русский | Українська | Source | Note |
+| --- | --- | --- | --- | --- | --- |
+| screen shade | cortina de pantalla | шторка экрана | шторка екрана | — | The board's cover, pulled down from a tab in a top corner. Board words show English for now. "Pull it down to cover the board": "Bájala para cubrir el tablero", "Потяните её вниз, чтобы скрыть доску", "Потягніть її вниз, щоб сховати дошку". |
 
 ### Pictures and files
 

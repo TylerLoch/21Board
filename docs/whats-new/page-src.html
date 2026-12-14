@@ -51,6 +51,7 @@ b { font-weight: 800; color: var(--ui-ink); }
 .hero b, footer b { color: inherit; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
 .waf { width: 1.05em; height: 1.05em; vertical-align: -0.16em; fill: currentColor; display: inline-block; }
+.shadetab { width: 1.05em; height: 1.05em; vertical-align: -0.16em; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; display: inline-block; }
 
 /* The chalkboard */
 .hero { background: var(--slate); color: var(--chalk); margin-top: calc(-1 * env(safe-area-inset-top, 0px)); padding-top: calc(env(safe-area-inset-top, 0px) + 44px); overflow-x: clip;
@@ -191,9 +192,9 @@ footer.end b { color: var(--ink); font-weight: 700; }
 <header class="hero pad">
   <div class="wrap">
     <div class="title"><img class="logo" src="shots/logo.png" width="512" height="512" alt="21Board logo"><div class="kicker">Issue 1 · <span style="white-space:nowrap">Early December 2026</span></div><h1>What’s New<br>in 21Board?</h1></div>
-    <p class="lede">Two new widgets, plus PDFs and Google files in the Player.</p>
+    <p class="lede">Three new widgets, plus PDFs and Google files in the Player.</p>
     <div class="facts"><span>Updates arrive by themselves</span><span>Your boards stay as they are</span></div>
-    <a class="sticker" href="#new"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="9" fill="#2563eb"/><path d="M11.5 20.5l6 6 11-13" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Meet To Do<br>&amp; This or That!</span></a>
+    <a class="sticker" href="#new"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="9" fill="#2563eb"/><path d="M11.5 20.5l6 6 11-13" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Meet To Do,<br>This or That,<br>and Chance!</span></a>
     <div class="screen"><div class="wins">
       <img src="shots/w-todo.jpg" width="1120" height="984" alt="A To Do list titled Morning jobs, with Unpack and Morning work checked off.">
       <img src="shots/w-youtube-player-sheet.jpg" width="1098" height="846" alt="A Player showing a Sheet, a reading log with eight students’ minutes for each school day.">
@@ -207,7 +208,7 @@ footer.end b { color: var(--ink); font-weight: 700; }
 <div class="wrap">
 
 <nav class="toc" aria-label="On this page">
-  <a href="#todo">To Do</a><a href="#this-or-that">This or That</a><a href="#player">Player</a><a href="#clock">Clock</a><a href="#name-picker">Name Picker</a><a href="#more">And more</a>
+  <a href="#todo">To Do</a><a href="#this-or-that">This or That</a><a href="#chance">Chance</a><a href="#player">Player</a><a href="#clock">Clock</a><a href="#name-picker">Picker</a><a href="#shade">Screen shade</a><a href="#more">And more</a>
 </nav>
 
 <section class="block" id="new">
@@ -230,10 +231,19 @@ footer.end b { color: var(--ink); font-weight: 700; }
       <div><h4>Good to know</h4><ul class="good"><li>Turn off <b>Show votes</b> while students vote. Turn it back on, and both counts climb to the result.</li><li><b>Pause voting</b>, <b>Undo</b>, and <b>Start over</b> are in the <b>This or That ⌄</b> menu.</li><li>A locked board still takes votes.</li></ul></div>
     </div>
   </article>
+
+  <article class="w" id="chance">
+    <figure class="shot"><img src="shots/w-dice-coin.jpg" width="1028" height="734" loading="lazy" alt="Chance with two pennies, Heads over the first and Tails over the second. Beside Flip, the counts read Heads 5, Tails 3."><img src="shots/w-dice-d20.jpg" width="1028" height="734" loading="lazy" alt="Chance with three blue D20s showing 7, 15, and 3. Beside them, 7 + 15 + 3 = 25."></figure>
+    <div class="txt">
+      <div class="head">{{icon:dice}}<div><h3>Chance <span class="new">New</span></h3><p>Dice, a coin, and a D20, in one window.</p></div></div>
+      <div><h4>Try it</h4><ol><li>Tap [W], then the Chance tile.</li><li>In the <b>Chance ⌄</b> menu, pick <b>Dice</b>, <b>Coin</b>, or <b>D20</b>.</li><li>Tap <b>Flip</b> or <b>Roll</b>. Or tap the coin or dice.</li></ol></div>
+      <div><h4>Good to know</h4><ul class="good"><li>Dice is now Chance. Your Dice windows open with their dice and total.</li><li>Flip up to 3 coins, or roll up to 3 D20s.</li><li>The coin counts heads and tails. <b>Start over</b> sets them back to 0.</li><li>A light ding plays as the coin lands. Uncheck <b>Sound</b> to turn it off.</li><li>Dice and D20s tumble in 3D. With <b>Reduce motion</b> on, the new result fades in.</li></ul></div>
+    </div>
+  </article>
 </section>
 
 <section class="block" id="better">
-  <header><h2>Better than before</h2><p>The Player, the Clock, and the Name Picker learned new tricks.</p></header>
+  <header><h2>Better than before</h2><p>The board, the Player, the Clock, and the Picker learned new tricks.</p></header>
 
   <article class="w" id="player">
     <figure class="shot two"><img src="shots/w-youtube-player-pdf.jpg" width="818" height="1176" loading="lazy" alt="A Player showing the first page of a PDF about the water cycle. Under the page are ‹, 1 of 3, and ›."><img src="shots/w-youtube-player-sheet.jpg" width="1098" height="846" loading="lazy" alt="A Player showing a Sheet at Text size 150%, a reading log with eight students’ minutes for each school day."></figure>
@@ -246,8 +256,9 @@ footer.end b { color: var(--ink); font-weight: 700; }
 
   <div class="duo">
     <div class="card" id="clock"><div class="head">{{icon:clock}}<h3>Set the clock, in words</h3></div><p><b>Set the clock</b> now works with <b>Words</b>. Students read the time in words and drag the hands to match.</p><ul><li>In the <b>Clock ⌄</b> menu, check <b>Set the clock</b> and <b>Words</b>.</li><li>Uncheck <b>Digital</b> to hide the numbers.</li><li>A match gets a ✓ and a chime. Tap <b>New time</b> for another.</li><li>Great for language learning!</li></ul><div class="pic"><img src="shots/w-clock-words.jpg" width="802" height="1108" loading="lazy" alt="A clock in Set the clock with Words. The words four thirty are green. The hands show 4:30, with a green check on the rim, and New time is under the words."></div></div>
-    <div class="card" id="name-picker"><div class="head">{{icon:name-picker}}<h3>Mark who’s absent</h3></div><p>Tap who’s out today, and picks skip them until tomorrow. Your list stays the same.</p><ul><li>In the <b>Name Picker ⌄</b> menu, tap <b>Absent…</b>, then tap each name.</li><li>Groups and brackets leave them out too.</li><li><b>Everyone’s here</b> brings everyone back.</li></ul><div class="pic"><img src="shots/w-name-picker-absent.jpg" width="1802" height="994" loading="lazy" alt="The Name Picker’s tiles under Tap who’s absent, with 24 first names. Ben, Dana, and Omar are dashed and grey, with Absent under each name."></div></div>
+    <div class="card" id="name-picker"><div class="head">{{icon:name-picker}}<h3>Mark who’s absent</h3></div><p>Tap who’s out today, and picks skip them until tomorrow. Your list stays the same.</p><ul><li>In the <b>Picker ⌄</b> menu, tap <b>Absent…</b>, then tap each name.</li><li>Groups and brackets leave them out too.</li><li><b>Everyone’s here</b> brings everyone back.</li></ul><div class="pic"><img src="shots/w-name-picker-absent.jpg" width="1802" height="994" loading="lazy" alt="The Picker’s tiles under Tap who’s absent, with 24 first names. Ben, Dana, and Omar are dashed and grey, with Absent under each name."></div></div>
   </div>
+  <div class="duo"><div class="card" id="shade"><div class="head"><span class="ticon" style="--c:#4b5563" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 3.5h18"/><path d="M5 3.5V14h14V3.5"/><path d="M12 14v2.6"/><circle cx="12" cy="18.9" r="2.2"/></svg></span><h3>Cover the board</h3></div><p>A screen shade pulls down from the top corners. The class sees a plain board.</p><ul><li>Pull [S] down from a top corner. Push it up to show the board.</li><li>Timers and videos keep going behind it.</li><li>Pick <b>Black</b> or <b>Board background</b> in <b>Settings</b> › <b>Appearance</b>.</li></ul><div class="pic"><img src="shots/shade.jpg" width="2732" height="1536" loading="lazy" alt="A board half covered by a plain gray shade pulled down from the top, with a pull tab on its lower edge at each side."></div></div></div>
 </section>
 
 <section class="block" id="more">
@@ -267,6 +278,8 @@ footer.end b { color: var(--ink); font-weight: 700; }
     <div class="mini"><h3>Shorter rings</h3><p>Timer and Task Timer now ring for 10 seconds, down from 30. Pick <b>Once</b> or <b>30 seconds</b> in <b>Sound</b> › <b>Rings for</b>.</p></div>
     <div class="mini"><h3>Windows stand out</h3><p>Every window has a firm gray edge, easy to see on a projector.</p></div>
     <div class="mini"><h3>Empty pages</h3><p>An empty page shows one clear line, <b>Tap [W] to open a widget.</b> Tap it, and the Widget Picker opens.</p></div>
+    <div class="mini"><h3>Name Picker is now Picker</h3><p>Pick from any list, such as spelling words or class jobs. Your lists and pins stay the same.</p></div>
+    <div class="mini"><h3>Better translations</h3><p>Zones Check-In’s Spanish feelings now fit every student, such as <b>Con sueño</b> and <b>Enojo</b>. In Spanish, the Clock’s <b>Words</b> end with <b>de la tarde</b> or <b>de la noche</b>. The Russian Calendar says <b>Занятий нет</b> on days off. Russian and Ukrainian got other fixes too.</p></div>
   </div>
 </section>
 

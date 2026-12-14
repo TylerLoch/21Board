@@ -1387,8 +1387,8 @@ module.exports = T => {
 
     // ---- 7. The board: a window that doesn't fill it hears `corners` only while one of the board's buttons is over its
     // content, with each button's box mapped into the window (left and right: how far in from its left and right edges,
-    // by the side of the window each button's middle is on; height: up from its bottom; top: the padlocks, down from its
-    // top), in its CSS px, 0 for a side with none. The frame hears what the board says. A window that fills the board
+    // by the side of the window each button's middle is on; height: up from its bottom; top: the padlocks, or the screen
+    // shade's pull tabs' targets while unlocked, down from its top), in its CSS px, 0 for a side with none. The frame hears what the board says. A window that fills the board
     // hears cornerReach, as before.
     await part('The board’s corners', async () => {
       // What the board should say, from the boxes on screen: null when none of them is over the window's content.
@@ -1400,7 +1400,7 @@ module.exports = T => {
           left: Math.ceil(Math.max(0, ...bs.filter(b => (b.left + b.right) / 2 < mid).map(b => b.right - f.left)) / s),
           right: Math.ceil(Math.max(0, ...bs.filter(b => (b.left + b.right) / 2 >= mid).map(b => f.right - b.left)) / s),
           height: Math.ceil((top ? Math.max(...bs.map(b => b.bottom)) - f.top : f.bottom - Math.min(...bs.map(b => b.top))) / s) } : { left: 0, right: 0, height: 0 };
-        const low = reach(boxes('.picker-btn, .corner-clock')), high = reach(boxes('.lock-pad'), true);
+        const low = reach(boxes('.picker-btn, .corner-clock')), high = reach(boxes('.lock-pad, .shade-spot'), true);
         return low.height || high.height ? Object.assign(low, { top: high }) : null;
       }, k);
       const said = (k = K) => page.evaluate(k => { const i = window.__board21.state.wins.get(k).info(); return i.corners || null; }, k);
@@ -1422,7 +1422,8 @@ module.exports = T => {
       const F = ['free', 1, 1920, 1080];
       await put(...F, 'cover');
       const y = Math.round(await page.evaluate(() => document.querySelector('.picker-btn.left').getBoundingClientRect().top));
-      const cases = [['covering the board', 'cover', c => c && c.left > 0 && c.right > c.left + 100 && c.height > 0 && !c.top.height],
+      // (Covering the board, unlocked, it hears the pull tabs' targets in its top corners.)
+      const cases = [['covering the board', 'cover', c => c && c.left > 0 && c.right > c.left + 100 && c.height > 0 && c.top.left > 0 && c.top.right > 0 && c.top.height > 0],
         ['over the bottom left ▦', { w: 600, h: 360, x: 0, y: 680 }, c => c && c.left > 0 && c.right === 0],
         ['over the bottom right ▦ and the clock', { w: 600, h: 360, x: 1320, y: 680 }, c => c && c.left === 0 && c.right > 100],
         ['its left edge in the middle of ▦', { w: 600, h: 360, x: 40, y: 680 }, c => c && c.left > 0 && c.left < 40],
@@ -1448,7 +1449,7 @@ module.exports = T => {
       if (!(t3 && t3.top.left > 0 && t3.top.right > 0 && t3.height > 0)) bad.push(`locked, covering the board: not as expected (${fmt(t3)})`);
       await unlockBoard(page);
       const t4 = await check('unlocked again, covering the board');
-      if (!(t4 && !t4.top.height && t4.height > 0)) bad.push(`unlocked again: not as expected (${fmt(t4)})`);
+      if (!(t4 && t4.top.height > 0 && t4.top.height < t3.top.height && t4.height > 0)) bad.push(`unlocked again: not as expected (${fmt(t4)})`);   // (the pull tabs' targets, shorter than the padlocks)
       // The clock going and coming, and Right only, while the window covers the board: told at once (notifyCorners).
       await clock('off'); const c1 = await check('covering the board, the clock off');
       await clock('on'); const c2 = await check('covering the board, the clock on again');
@@ -1506,9 +1507,10 @@ module.exports = T => {
     // ---- 8. Every other widget that reads corners reads it only while its window fills the board, so in a window dragged
     // under the board's buttons it is drawn exactly as before: every element where it was when the board sent no corners to
     // such a window. Size 200%, the clock on, unlocked and locked. And no widget but the Zones Check-In, the SDK
-    // Playground (which shows what it hears), To Do, and the Name Picker reads corners without maximized beside it. To Do
+    // Playground (which shows what it hears), To Do, the Name Picker, and Chance reads corners without maximized beside it. To Do
     // keeps its list clear of ▦ in any window, so a list grown to the board's edge never hides Add item. The Name Picker's
-    // Absent tiles do too, since opening them can grow the window into the bottom corners.
+    // Absent tiles do too, since opening them can grow the window into the bottom corners. So does Chance (folder dice):
+    // its counts and numbers keep clear of ▦ and the clock in any window.
     await part('Other widgets', async () => {
       // (Animations and transitions stopped, so an idle animation, such as the First/Then Board's, doesn't move anything.)
       const layout = k => page.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate(() => {
@@ -1557,7 +1559,7 @@ module.exports = T => {
       const readers = [];
       for (const d of fs.readdirSync(path.join(ROOT, 'widgets'))) {
         const f = path.join(ROOT, 'widgets', d, 'index.html');
-        if (!fs.existsSync(f) || ['zones-check-in', 'sdk-playground', 'todo', 'name-picker'].includes(d)) continue;
+        if (!fs.existsSync(f) || ['zones-check-in', 'sdk-playground', 'todo', 'name-picker', 'dice'].includes(d)) continue;
         fs.readFileSync(f, 'utf8').split('\n').forEach((line, i) => { if (/\.corners\b/.test(line) && !/maximized/.test(line)) readers.push(`${d}:${i + 1}`); });
       }
       ok(!readers.length, `no other widget reads corners without maximized beside it (${readers.join(', ') || 'none'})`);

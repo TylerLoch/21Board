@@ -19,7 +19,7 @@ async function typeNote(p, ik, text) {
 }
 async function addNames(p, ik, names = NAMES) {
   const f = frame(p, ik);
-  if (!await f.locator('#list').isVisible()) await f.locator('#go').click();   // (a new Name Picker opens on its list; else "Add names" opens it)
+  if (!await f.locator('#list').isVisible()) await f.locator('#go').click();   // (a new Picker opens on its list; else "Make a list" opens it)
   await f.locator('#list').fill(names.join('\n'));
   await f.locator('#done').click();
   await wait(p, 400);
@@ -68,13 +68,20 @@ async function ftTap(p, ik, which) {
   await frame(p, ik).locator('#' + which).click();
   await wait(p, 800);
 }
+// Chance's fair draws stubbed for one throw: each next draw from the list, then the real ones again.
+const draws = (p, ik, list) => frame(p, ik).locator('html').evaluate((html, list) => {
+  const q = list.slice(), real = window.__realDraw || (window.__realDraw = crypto.getRandomValues.bind(crypto));
+  crypto.getRandomValues = a => { if (!q.length) return real(a); a[0] = q.shift(); return a; };
+}, list);
+// A row of Chance's menu, then the menu closed.
+async function chancePick(p, ik, id) { await p.click(`.win[data-ikey="${ik}"] .win-label`); await p.click(`#menu [data-id="${id}"]`); await wait(p, 400); await menuDone(p, ik); }
 // Rolls until the dice don't all match (a first roll of all 1s looks like dice that never rolled). With `want`, one
 // roll that lands on those values, so the shot keeps matching its alt text.
 async function rollDice(p, ik, n = 3, want) {
-  if (n !== 1) { await p.click(`.win[data-ikey="${ik}"] .win-label`); await p.click(`#menu [data-id="count:${n}"]`); await wait(p, 400); await menuDone(p, ik); }   // (Number of dice: a row of choices)
+  if (n !== 1) await chancePick(p, ik, 'count:' + n);   // (Number of dice: a row of choices)
   for (let i = 0; i < 6; i++) {
-    // (The roll draws one Math.random per die first: those give the values. The rest are its tumble.)
-    if (want) await frame(p, ik).locator('html').evaluate((html, want) => { const q = want.map(v => (v - 0.5) / 6), r = Math.random; Math.random = () => q.length ? q.shift() : r(); }, want);
+    // (One draw per die: each face is its draw plus 1. The tumble uses Math.random.)
+    if (want) await draws(p, ik, want.map(v => v - 1));
     await frame(p, ik).locator('#roll').click();
     await wait(p, 2500);
     const said = await frame(p, ik).locator('#said').textContent();
@@ -254,6 +261,34 @@ for (const [id, cfg] of Object.entries(W)) {
     log('  title', JSON.stringify(await p.locator(`.win[data-ikey="${ik}"] .win-title, .win[data-ikey="${ik}"] .win-label`).first().innerText()), 'rect', JSON.stringify(await p.evaluate(ik => window.__board21.state.insts.get(ik).rect, ik)));
     await shot(p, `w-${id}.jpg`, await around(p, ik, 24));
     if (blocked.length) log('  blocked', JSON.stringify(blocked.slice(0, 10)));
+    await ctx.close();
+  };
+}
+// Chance in Coin mode and in D20 mode, the same window as w-dice, set from its menu. The draws are stubbed, so the shots
+// keep matching their alt text: four flips of two coins (Heads Heads, Heads Tails, Tails Heads, Heads Tails), so the counts
+// read Heads 5, Tails 3; and three D20s on 7, 15, and 3.
+const CHANCE = {
+  'w-dice-coin': async (p, ik) => {
+    await chancePick(p, ik, 'mode:coin'); await chancePick(p, ik, 'coins:2');
+    for (const pair of [[0, 0], [0, 1], [1, 0], [0, 1]]) { await draws(p, ik, pair); await frame(p, ik).locator('#roll').click(); await wait(p, 2200); }   // (a flip lands within 2 s)
+    log('  coin', await frame(p, ik).locator('#said').textContent(), await frame(p, ik).locator('#counts').textContent());
+  },
+  'w-dice-d20': async (p, ik) => {
+    await chancePick(p, ik, 'mode:d20'); await chancePick(p, ik, 'd20:3');
+    await draws(p, ik, [6, 14, 2]); await frame(p, ik).locator('#roll').click(); await wait(p, 2600);   // (three D20s land within 2 s)
+    log('  d20', await frame(p, ik).locator('#said').textContent());
+  }
+};
+for (const [name, set] of Object.entries(CHANCE)) {
+  SCENES[name] = async () => {
+    const { ctx, p } = await newBoard();
+    const ik = await addWin(p, 'dice'), r = W.dice.r;
+    await setRect(p, ik, Object.assign({ x: Math.round((2400 - r.w) / 2), y: Math.round((1290 - r.h) / 2) }, r));
+    await wait(p, 800);
+    await set(p, ik);
+    await deselect(p);
+    await wait(p, 300);
+    await shot(p, `${name}.jpg`, await around(p, ik, 24));
     await ctx.close();
   };
 }
@@ -457,7 +492,7 @@ SCENES['w-todo-search'] = async () => {
   await ctx.close();
 };
 
-// ---- 4b. w-name-picker-groups.jpg: the guide's eight names in two groups, beside the wheel in the Name Picker's card.
+// ---- 4b. w-name-picker-groups.jpg: the guide's eight names in two groups, beside the wheel in the Picker's card.
 SCENES['w-name-picker-groups'] = async () => {
   const { ctx, p } = await newBoard();
   const ik = await addWin(p, 'name-picker');
@@ -943,6 +978,35 @@ SCENES.lock = async () => {
   if (!frozen) throw new Error('the notice isn’t up');
   log('  notice', JSON.stringify(frozen));
   await shot(p, 'lock.jpg');
+  await ctx.close();
+};
+
+// ---- shade.jpg: the hero's board on a school morning, the screen shade held about halfway down from the left pull tab
+SCENES.shade = async () => {
+  const { ctx, p } = await newBoard();
+  const ik = {};
+  for (const id of ['clock', 'calendar', 'notes', 'name-picker', 'traffic-light', 'timer']) ik[id] = await addWin(p, id);
+  await setRect(p, ik.clock, { x: 60, y: 50, w: 470, h: 510 });
+  await setRect(p, ik.calendar, { x: 60, y: 600, w: 470, h: 600 });
+  await setRect(p, ik.notes, { x: 570, y: 50, w: 820, h: 1150 });
+  await setRect(p, ik['name-picker'], { x: 1430, y: 690, w: 910, h: 510 });
+  await setRect(p, ik.timer, { x: 1430, y: 50, w: 620, h: 470 });
+  await setRect(p, ik['traffic-light'], { x: 2090, y: 50, w: 250, h: 599 });
+  await wait(p, 800);
+  await typeNote(p, ik.notes, AGENDA_LONG);
+  await addNames(p, ik['name-picker']);
+  await light(p, ik['traffic-light'], 'green');
+  await startTimer(p, ik.timer);
+  await deselect(p);
+  // The mouse pulls the left pull tab down to about 55% of the screen and holds it there.
+  const f = await p.locator('.shade-tab.left .face').boundingBox();
+  if (!f) throw new Error('no pull tab');
+  await p.mouse.move(f.x + f.width / 2, f.y + f.height / 2); await p.mouse.down();
+  await p.mouse.move(f.x + f.width / 2, 768 * 0.55, { steps: 12 });
+  await wait(p, 400);
+  log('  shade', JSON.stringify(await p.evaluate(() => window.__board21.shade.state())));
+  await shot(p, 'shade.jpg');
+  await p.mouse.up();
   await ctx.close();
 };
 

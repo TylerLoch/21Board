@@ -7,7 +7,8 @@ copy at https://tylerloch.github.io/21Board/docs/teacher-guide/.
 
 ## Update it
 
-1. Change the words in `page-src.html`. `[W]` draws ▦, `[L]` the padlock, and `[H]` Help's question mark.
+1. Change the words in `page-src.html`. `[W]` draws ▦, `[L]` the padlock, `[S]` the screen shade's pull tab, and `[H]` Help's
+   question mark.
    `{{tile:id}}` and `{{icon:id}}` draw a widget's tile or icon from `tiles.json`. A tile shows its card's line, the
    one under the card's name. `{{version}}` is the release's name, from `sw.js`. For a new widget, copy its id, name,
    color, icon, and description from `widgets/registry.js` into `tiles.json`. Type plain spaces. The build keeps ⌄ with

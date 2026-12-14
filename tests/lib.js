@@ -226,17 +226,34 @@ const CLOCK = () => {
 };
 const setClock = (p, ms) => p.evaluate(ms => localStorage.setItem('test-clock', String(ms)), ms);
 async function driveDevice(browser) { const c = await browser.newContext({ viewport: { width: 1280, height: 720 } }); await c.addInitScript(DRIVE_PICK); await c.addInitScript(CLOCK); const p = await c.newPage(); return { c, p }; }
-// (A file the page is writing just then can't be read for a moment: read again. One removed meanwhile is left out.)
-const readFolder = p => p.evaluate(async () => {
-  const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('21Board', { create: true }), out = {};
+// The files in a folder of a device's private file system, at a path such as '21Board/Board history': {name: its text},
+// or its bytes in base64 (b64). The folder is made if it isn't there (make), or else the answer is null.
+// While the page writes a file, Chrome lists a swap file beside it, name.crswap, and the file keeps what it had until the
+// write ends. A new file is empty until then. The swap file is left out: it is gone once the write ends, and reading it
+// then throws NotFoundError. A file that can't be read for a moment is read again. One removed meanwhile is left out.
+const readDir = (p, at, { b64 = false, make = true } = {}) => p.evaluate(async ([at, b64, make]) => {
+  let d = await navigator.storage.getDirectory();
+  try { for (const n of at.split('/')) d = await d.getDirectoryHandle(n, { create: make }); } catch (e) { if (make) throw e; return null; }
+  const out = {};
   for await (const [n, h] of d.entries()) {
-    if (h.kind !== 'file') continue;
+    if (h.kind !== 'file' || n.endsWith('.crswap')) continue;
     for (let i = 0; ; i++) {
-      try { out[n] = await (await h.getFile()).text(); break; } catch (e) { if (e.name === 'NotFoundError') break; if (i > 8) throw e; await new Promise(r => setTimeout(r, 100)); }
+      try {
+        const f = await h.getFile();
+        if (!b64) out[n] = await f.text();
+        else {
+          const b = new Uint8Array(await f.arrayBuffer());
+          let s = '';
+          for (let j = 0; j < b.length; j += 0x8000) s += String.fromCharCode.apply(null, b.subarray(j, j + 0x8000));
+          out[n] = btoa(s);
+        }
+        break;
+      } catch (e) { if (e.name === 'NotFoundError') break; if (i > 8) throw e; await new Promise(r => setTimeout(r, 100)); }
     }
   }
   return out;
-});
+}, [at, b64, make]);
+const readFolder = p => readDir(p, '21Board');
 // One file's text in a device's folder (null: not there), and a file written there (an older revision arriving, say).
 const fileText = async (p, name) => (await readFolder(p))[name] ?? null;
 const putText = (p, name, text) => p.evaluate(async ([name, text]) => {
@@ -245,19 +262,7 @@ const putText = (p, name, text) => p.evaluate(async ([name, text]) => {
   const w = await (await d.getFileHandle(name, { create: true })).createWritable(); await w.write(text); await w.close();
 }, [name, text]);
 // The "Photos" subfolder of the shared folder (or "Photos (1)"…): {name: its bytes, in base64} (null: there is none).
-const readPhotos = (p, sub = 'Photos') => p.evaluate(async sub => {
-  let d;
-  try { d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('21Board')).getDirectoryHandle(sub); } catch (e) { return null; }
-  const out = {};
-  for await (const [n, h] of d.entries()) {
-    if (h.kind !== 'file') continue;
-    const b = new Uint8Array(await (await h.getFile()).arrayBuffer());
-    let s = '';
-    for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
-    out[n] = btoa(s);
-  }
-  return out;
-}, sub);
+const readPhotos = (p, sub = 'Photos') => readDir(p, `21Board/${sub}`, { b64: true, make: false });
 // Photos added to the other device's Photos (files it has stay; files that differ are written).
 const addPhotos = (p, files, sub = 'Photos') => p.evaluate(async ([files, sub]) => {
   const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('21Board', { create: true })).getDirectoryHandle(sub, { create: true });
@@ -427,7 +432,7 @@ const heard = p => p.evaluate(() => window.__heard || []);
 // Waits (up to ms) until fn, run here, answers true; false if it never does.
 const eventually = async (fn, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise(r => setTimeout(r, 150))) if (await fn().catch(() => false)) return true; return false; };
 // The "Board history" subfolder of the shared folder.
-const readHistory = p => p.evaluate(async () => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('21Board', { create: true })).getDirectoryHandle('Board history', { create: true }); const out = {}; for await (const [n, h] of d.entries()) if (h.kind === 'file') out[n] = await (await h.getFile()).text(); return out; });
+const readHistory = p => readDir(p, '21Board/Board history');
 const writeHistory = (p, files) => p.evaluate(async files => {
   const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('21Board', { create: true })).getDirectoryHandle('Board history', { create: true });
   for (const [n, t] of Object.entries(files)) { const w = await (await d.getFileHandle(n, { create: true })).createWritable(); await w.write(t); await w.close(); }
@@ -534,14 +539,14 @@ const UPDATE_WAITS = w => {
   let b;
   Object.defineProperty(window, '__board21', { configurable: true, enumerable: true, get: () => b, set: v => { b = v; if (v && v.updateWaits) Object.assign(v.updateWaits, w); } });
 };
-// A release that can be told apart: its board.js, page, Dice widget and SDK each carry its name.
+// A release that can be told apart: its board.js, page, Chance widget and SDK each carry its name.
 const marked = v => ({
   'board.js': t => `window.__rel = '${v}';\n` + t.replace(/^window\.__rel = '[^']*';\n/, ''),
   'index.html': t => t.replace(/<body[^>]*>/, `<body data-rel="${v}">`),
   'widgets/dice/index.html': t => t.replace(/<head>(<meta name="rel"[^>]*>)?/, `<head><meta name="rel" content="${v}">`),
   'sdk/board21.js': t => t.replace(/\nwindow\.__sdkRel = '[^']*';\n$/, '') + `\nwindow.__sdkRel = '${v}';\n`
 });
-// Which release each part of a tab is from: "script page widget sdk" (the last two from its open Dice window).
+// Which release each part of a tab is from: "script page widget sdk" (the last two from its open Chance window).
 const parts = async page => {
   const top = await page.evaluate(() => [window.__rel, document.body.dataset.rel]);
   const dice = page.frameLocator('.win[data-ikey="dice:1"] iframe').locator('html');
@@ -993,6 +998,33 @@ const hslOf = hex => {
 };
 const hueGap = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
 
+// Chance (widgets/dice), for every frame: AudioContext as a stand-in that keeps each oscillator (its frequency, when
+// it starts and stops, and when that was asked) and each filter, in window.__audio.
+const CH_AUDIO = () => {
+  const log = window.__audio = { oscs: [], filters: [], made: 0 };
+  const param = v => ({ value: v, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} });
+  const node = o => Object.assign({ connect(n) { return n; }, disconnect() {} }, o);
+  class FakeAudio {
+    constructor() { log.made++; this.t0 = performance.now(); this.state = 'running'; this.sampleRate = 48000; this.destination = node({}); }
+    get currentTime() { return (performance.now() - this.t0) / 1000; }
+    resume() { this.state = 'running'; return Promise.resolve(); }
+    suspend() { return Promise.resolve(); }
+    close() { this.state = 'closed'; return Promise.resolve(); }
+    createGain() { return node({ gain: param(1) }); }
+    createBiquadFilter() { const f = node({ type: 'lowpass', frequency: param(350), Q: param(1), gain: param(0) }); log.filters.push(f); return f; }
+    createOscillator() { const o = node({ type: 'sine', frequency: param(440), start(t) { o.at = performance.now(); o.t = t || 0; o.f = o.frequency.value; log.oscs.push(o); }, stop(t) { o.end = t; } }); return o; }
+    createBufferSource() { return node({ buffer: null, start() {}, stop() {} }); }
+    createBuffer(c, n, r) { const d = new Float32Array(n); return { getChannelData: () => d, length: n, sampleRate: r, numberOfChannels: c }; }
+  }
+  window.AudioContext = FakeAudio; window.webkitAudioContext = FakeAudio;
+};
+// Chance, for every frame: counts the moments its window shows a coin or die in the air (named Flipping or Rolling), in
+// window.__air.
+const CH_WATCH = () => {
+  if (!/\/widgets\/dice\//.test(location.pathname)) return;
+  window.__air = 0;
+  setInterval(() => { if (document.querySelector('.coin[aria-label="Flipping"], .die[aria-label="Rolling"]')) window.__air++; }, 25);
+};
 // The Zones Check-In's windows (2026.11.20-1): the frame, what it shows, what the board saved, its menu, and an item
 // chosen from it as a teacher does.
 const ZC = {
@@ -1872,6 +1904,25 @@ const AUTO_SHORT = { look: 1000, lookFast: 400, lookHidden: 3000, reread: 3000, 
   again: 5000, writeGap: 400, reopen: 1500, fresh: 12 * 36e5, refresh: 11 * 36e5, newcomer: 3 * 60e3, dropHold: 13 * 60e3, pause: 10 * 60e3, unreach: 5 * 60e3,
   unreachLong: 36e5, keep: 60 * 864e5 };
 const autoWaits = (p, w = {}) => p.evaluate(w => Object.assign(window.__board21.live.waits, w), Object.assign({}, LIVE_SHORT, AUTO_SHORT, w));
+// Every frame of a page, the board's too, notes each note it plays (window.__audio, one entry for each AudioContext): when
+// it was set (wall, the wall clock), and its start (s) and stop (e) on the sound's clock, in seconds from then.
+const RING_SPY = () => {
+  const Real = window.AudioContext || window.webkitAudioContext;
+  if (!Real) return;
+  window.__audio = [];
+  window.AudioContext = function () {
+    const c = new Real(), rec = { notes: [] };
+    window.__audio.push(rec);
+    const mk = c.createOscillator.bind(c);
+    c.createOscillator = () => {
+      const o = mk(), start = o.start.bind(o), stop = o.stop.bind(o), n = { wall: Date.now(), s: 0, e: 0 };
+      o.start = at => { n.s = at - c.currentTime; rec.notes.push(n); return start(at); };
+      o.stop = at => { n.e = at - c.currentTime; return stop(at); };
+      return o;
+    };
+    return c;
+  };
+};
 
 // A pick in a window menu: the menu then closes, as every pick did before choices kept it open, so a suite that picks a
 // row and opens the menu again for the next needs no change. Every context runs it (tests/run.js, ownProfile). A suite that
@@ -2062,8 +2113,8 @@ module.exports = {
   DRIVE_CODE, VIMEO_CODE, stubVideos, ytWin, ytLook, ytFrames,
   ytMenu, ytData, ytChoose, ytShow, ytBox, ytHistory, ytPick, picWin, picLook, vfLook, vfData, PICKER, putFile, dropFile, ownProfile, picData, picConf, picMenu, picOpen, picFile, makePdf, pdfLook, pdfData,
   FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, setLanguage, defaultLanguage,
-  oneFile, leftovers, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
-  stubWeather, WXT, TESTS_DIR, MENU_PICKS, keepMenu, MIC_LISTED, setBase, setSuite, counts, RUNNING, castHits, matchServer, CAST16, LIVE_SHORT,
+  oneFile, leftovers, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, CH_AUDIO, CH_WATCH, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
+  stubWeather, WXT, TESTS_DIR, RING_SPY, MENU_PICKS, keepMenu, MIC_LISTED, setBase, setSuite, counts, RUNNING, castHits, matchServer, CAST16, LIVE_SHORT,
   liveWaits, liveDev, liveState, pairLive, typeAndTime, LIVE_FILE_RE, liveName, liveRecord, liveWrites, countRounds, roundsRun, settleRounds,
   liveSwitch, AUTO_SHORT, autoWaits, fitsIn, rawPeer, rawOf
 };

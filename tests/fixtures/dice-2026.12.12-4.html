@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dice</title>
+<script src="../../sdk/board21.js"></script>
+<script src="words.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--b21-bg); color: var(--b21-text); font-family: var(--b21-font); overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: manipulation; display: flex; flex-direction: column; }
+  #tray { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; align-content: center; gap: var(--gap); padding: var(--gap); cursor: pointer; }
+  .die { width: var(--die); height: var(--die); }
+  .die rect { fill: #fff; stroke: #d1d5db; stroke-width: 3; }
+  .die circle { fill: #111827; }
+  [data-b21-theme="dark"] .die rect { fill: #f3f4f6; stroke: #9ca3af; }
+  /* Rolling: blank dice tumble (3D spin + bounce), then each one lands and shows its value. */
+  #tray { perspective: 700px; }
+  .die { --dir: 1; }
+  .die.rolling { animation: tumble var(--t, 900ms) cubic-bezier(.25, .7, .35, 1) both; }
+  .die.rolling rect { fill: #f8fafc; }
+  [data-b21-theme="dark"] .die.rolling rect { fill: #e5e7eb; }
+  @keyframes tumble {
+    0%   { transform: translateY(-38%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(.82); }
+    22%  { transform: translateY(6%) rotateX(calc(var(--dir) * 220deg)) rotateY(calc(var(--dir) * -120deg)) rotateZ(calc(var(--dir) * 120deg)) scale(1); }
+    40%  { transform: translateY(-16%) rotateX(calc(var(--dir) * 330deg)) rotateY(calc(var(--dir) * -230deg)) rotateZ(calc(var(--dir) * 190deg)) scale(1.02); }
+    58%  { transform: translateY(3%) rotateX(calc(var(--dir) * 390deg)) rotateY(calc(var(--dir) * -320deg)) rotateZ(calc(var(--dir) * 240deg)) scale(1); }
+    74%  { transform: translateY(-6%) rotateX(calc(var(--dir) * 372deg)) rotateY(calc(var(--dir) * -352deg)) rotateZ(calc(var(--dir) * 262deg)) scale(1); }
+    88%  { transform: translateY(0) rotateX(calc(var(--dir) * 362deg)) rotateY(calc(var(--dir) * -361deg)) rotateZ(calc(var(--dir) * 268deg)) scale(1); }
+    100% { transform: translateY(0) rotateX(calc(var(--dir) * 360deg)) rotateY(calc(var(--dir) * -360deg)) rotateZ(calc(var(--dir) * 270deg)) scale(1); }
+  }
+  .die.landed { animation: land .28s ease-out; }
+  .die.landed circle { animation: pips .22s ease-out; }
+  @keyframes land { 0% { transform: scale(1.1); } 55% { transform: scale(.95); } 100% { transform: none; } }
+  @keyframes pips { from { opacity: 0; } to { opacity: 1; } }
+  /* Reduce motion (see the SDK): a gentle wobble while the dice are blank (important: over the SDK's own rule, which ends
+     every animation at once), and no bounce as they land. */
+  :root[data-b21-motion="less"] .die.rolling { animation: wobble var(--t, 600ms) ease-in-out both !important; }
+  @keyframes wobble { 0%, 100% { transform: none; } 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
+  :root[data-b21-motion="less"] .die.landed { animation: none; }
+  #total.hide { visibility: hidden; }
+  /* (In a tall, thin window a longer word on the button puts the total on a line of its own.) */
+  footer { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; padding: 0 12px clamp(8px, 3vh, 16px); }
+  button { font: inherit; border: 0; cursor: pointer; border-radius: 999px; background: var(--b21-accent); color: var(--b21-on-accent); height: clamp(34px, 12vh, 60px); padding: 0 clamp(16px, 5vw, 32px); font-size: clamp(14px, 4.6vh, 22px); font-weight: 700; }
+  #total { font-size: clamp(14px, 5vh, 26px); font-weight: 700; color: var(--b21-muted); min-width: 3ch; }
+  @media (max-height: 150px) { footer { display: none; } }
+</style>
+</head>
+<body>
+  <div id="tray" title="Tap to roll" data-t-title="tray.hint"></div>
+  <div id="said" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
+  <footer><button id="roll" data-t="roll">Roll</button><span id="total"></span></footer>
+<script>
+  // Content: { values: [..] }     Config: { count, showTotal }
+  const PIPS = { 0: [], 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[28, 28], [50, 50], [72, 72]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]], 5: [[28, 28], [72, 28], [50, 50], [28, 72], [72, 72]], 6: [[28, 26], [72, 26], [28, 50], [72, 50], [28, 74], [72, 74]] };
+  let config = { count: 2, showTotal: true };
+  let state = { values: [] };
+
+  // Saved content and settings can come from an imported file, so they are checked before they are used, and
+  // nothing saved is ever written into the page as HTML: a die is a whole number from 1 to 6, or it is blank.
+  const face = v => Number.isInteger(v) && v >= 1 && v <= 6 ? v : 0;
+  const readState = d => ({ values: d && Array.isArray(d.values) ? d.values.slice(0, 6).map(face) : [] });
+  const readConfig = c => ({ count: c && face(c.count) || 2, showTotal: !c || c.showTotal !== false });
+
+  // v = 0 draws a blank die (used while rolling, so nobody sees a value until the dice land). Its name, Rolling, is
+  // set after it is drawn (render), so words from the table never become markup.
+  const pips = v => PIPS[face(v)].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9"/>`).join('');
+  const die = (v, cls, style) => `<svg class="die ${cls || ''}" viewBox="0 0 100 100" role="img"${face(v) ? ` aria-label="${face(v)}"` : ''}${style ? ` style="${style}"` : ''}><rect x="4" y="4" width="92" height="92" rx="18"/>${pips(v)}</svg>`;
+  let rollTimers = [];
+  const rolling = () => rollTimers.length > 0;
+
+  function size() {
+    const n = config.count, W = innerWidth, H = document.getElementById('tray').clientHeight || innerHeight;
+    let best = 0;
+    // c dice across take c*s + (c+1)*gap, with gap = 0.18*s (padding counts as a gap on each side)
+    for (let cols = 1; cols <= n; cols++) {
+      const rows = Math.ceil(n / cols);
+      best = Math.max(best, Math.min(W / (cols + 0.18 * (cols + 1)), H / (rows + 0.18 * (rows + 1))) - 1);
+    }
+    document.body.style.setProperty('--die', Math.floor(best) + 'px');
+    document.body.style.setProperty('--gap', Math.floor(best * 0.18) + 'px');
+  }
+
+  function render(animate) {
+    const vals = Array.from({ length: config.count }, (_, i) => state.values[i] || i % 6 + 1);   // (a die not rolled yet shows a starting face)
+    const tray = document.getElementById('tray');
+    const total = document.getElementById('total');
+    rollTimers.forEach(clearTimeout); rollTimers = [];
+    total.textContent = config.showTotal && config.count > 1 ? '= ' + vals.reduce((a, b) => a + b, 0) : '';
+    total.classList.remove('hide');
+    if (!animate) {
+      tray.innerHTML = vals.map(v => die(v)).join('');
+      size();
+      return;
+    }
+    // Blank dice tumble; each lands a little after the one before, then shows its value.
+    const base = Board21.lessMotion ? 550 : 850;   // (Reduce motion, or the device asks for less)
+    const times = vals.map((_, i) => Math.round(base + i * 110 + Math.random() * 120));
+    tray.innerHTML = vals.map((v, i) => die(0, 'rolling', `--t:${times[i]}ms;--dir:${Math.random() < 0.5 ? -1 : 1}`)).join('');
+    total.classList.add('hide');
+    size();
+    const dice = [...tray.children];
+    dice.forEach(d => d.setAttribute('aria-label', Board21.t('die.rolling')));
+    vals.forEach((v, i) => rollTimers.push(setTimeout(() => {
+      const d = dice[i];
+      d.classList.remove('rolling'); d.style.removeProperty('--t');
+      d.innerHTML = '<rect x="4" y="4" width="92" height="92" rx="18"/>' + pips(v);
+      d.setAttribute('aria-label', face(v));
+      d.classList.add('landed');
+    }, times[i])));
+    rollTimers.push(setTimeout(() => {
+      total.classList.remove('hide'); rollTimers = [];
+      const values = vals.join(', '), sum = vals.reduce((a, b) => a + b, 0);
+      document.getElementById('said').textContent = vals.length > 1 ? Board21.t('say.rolledTotal', { values, sum }) : Board21.t('say.rolled', { values });
+    }, Math.max(...times) + 30));
+  }
+
+  function roll() {
+    if (rolling()) return;   // let the dice land before the next roll
+    state = { values: Array.from({ length: config.count }, () => 1 + Math.floor(Math.random() * 6)) };
+    Board21.save(state);
+    render(true);
+  }
+
+  function setMenu() {
+    Board21.menu.set([
+      { heading: true, label: Board21.ui('menu.count') },
+      { id: 'count', label: Board21.ui('menu.count'), choices: [1, 2, 3, 4, 5, 6].map(n => ({ id: 'count:' + n, label: String(n), checked: config.count === n })), keepOpen: false },
+      { separator: true },
+      { id: 'total', label: Board21.ui('menu.total'), checked: !!config.showTotal, keepOpen: false }
+    ]);
+  }
+
+  document.getElementById('roll').onclick = roll;
+  document.getElementById('tray').onclick = roll;
+  addEventListener('resize', size);
+
+  Board21.on('menu', id => {
+    if (id === 'total') config.showTotal = !config.showTotal;
+    else if (/^count:[1-6]$/.test(id)) { config.count = +id.slice(6); state.values = []; }
+    Board21.saveConfig(config); setMenu(); render();
+  });
+  Board21.on('data', d => { state = readState(d); render(true); });
+  Board21.on('config', c => { config = readConfig(c); setMenu(); render(); });
+
+  Board21.ready().then(ctx => {
+    config = readConfig(ctx.config);
+    state = readState(ctx.data);
+    setMenu(); render();
+  });
+</script>
+</body>
+</html>

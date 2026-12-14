@@ -6,7 +6,7 @@
     "tests/suites/board-history.js": { "waits": 42, "eventually": 2 },
     "tests/suites/board-in-chrome.js": { "waits": 22 },
     "tests/suites/board-sync-merge.js": { "waits": 37, "eventually": 6 },
-    "tests/suites/board-sync.js": { "waits": 113, "eventually": 12 },
+    "tests/suites/board-sync.js": { "waits": 113, "eventually": 11 },
     "tests/suites/board.js": { "waits": 47, "eventually": 6 },
     "tests/suites/calculator.js": { "waits": 12, "eventually": 5 },
     "tests/suites/clock-and-calendar.js": { "waits": 31, "eventually": 3 },
@@ -28,7 +28,7 @@
     "tests/suites/weather.js": { "waits": 7, "eventually": 6 },
     "tests/suites/welcome.js": { "waits": 8 },
     "tests/suites/widget-picker.js": { "waits": 13, "eventually": 1 },
-    "tests/suites/widgets.js": { "waits": 25, "eventually": 130 },
+    "tests/suites/widgets.js": { "waits": 24, "eventually": 130 },
     "tests/suites/zones-check-in.js": { "waits": 1, "eventually": 2 }
   }
 }

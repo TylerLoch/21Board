@@ -67,7 +67,8 @@ module.exports = T => {
       await page.waitForTimeout(120);
     };
     // text typed on the keyboard, as in Desmos (% is an Advanced key: the keyboard has it whether they show or not)
-    const type = async (text, ik = 'calculator:1') => { await front(ik); await W(ik).locator('#app').click({ position: { x: 3, y: 3 } }); await page.keyboard.type(text); await page.waitForTimeout(200); };
+    // (A click on #app's top edge, in the middle. A window at the board's top has a pull tab's target over its top corners.)
+    const type = async (text, ik = 'calculator:1') => { await front(ik); const b = await W(ik).locator('#app').boundingBox(); await W(ik).locator('#app').click({ position: { x: b.width / 2, y: 3 } }); await page.keyboard.type(text); await page.waitForTimeout(200); };
     const choose = async (label, ik = 'calculator:1') => {
       await front(ik);
       await page.click(`.win[data-ikey="${ik}"] .win-label`);
@@ -597,8 +598,9 @@ module.exports = T => {
     // what In words and History read; the comma's note and the numpad's point; then the rule's line in the pseudo
     // language. Every word from the table.
     await (async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } })('Russian', async () => {
-      // (Typed, since Advanced keys would draw the window taller. A plain click lands on a key: #app's corner.)
-      const focusApp = async () => { await front(); await W.locator('#app').click({ position: { x: 3, y: 3 } }); };
+      // (Typed, since Advanced keys would draw the window taller. A plain click lands on a key: #app's top edge, in the
+      // middle. The window is at the board's top, with a pull tab's target over its top left corner.)
+      const focusApp = async () => { await front(); const b = await W.locator('#app').boundingBox(); await W.locator('#app').click({ position: { x: b.width / 2, y: 3 } }); };
       const type = async text => { await focusApp(); await page.keyboard.type(text); await page.waitForTimeout(250); };
       const root = async () => { await press(['clear']); await focusApp(); await page.keyboard.type('nthroot4'); await page.keyboard.press('ArrowRight'); await page.keyboard.type('16'); await page.keyboard.press('F9'); await page.keyboard.press('Enter'); await page.waitForTimeout(400); };
       // (Whole: no wider or taller than its box.)

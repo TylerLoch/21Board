@@ -85,7 +85,7 @@
   "ru": "отсутствует; отсутствующие",
   "uk": "немає; відсутні",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "In Name Picker's Absent…, a word under one student's name must fit anyone: es \"Ausente\", ru the verb \"Отсутствует\", uk \"Немає\", as at roll call (\"відсутній\" and \"відсутня\" have a gender). Plurals have none: \"Ausentes…\", \"Отсутствующие…\", \"Відсутні…\". \"2 absent\": \"2 ausentes\", \"Отсутствуют: 2\", \"Відсутніх: 2\". \"Tap who's absent\", to the teacher: \"Toca a los ausentes\", \"Отметьте отсутствующих\", \"Позначте відсутніх\"."
+  "note": "In Picker's Absent…, a word under one student's name must fit anyone: es \"Ausente\", ru the verb \"Отсутствует\", uk \"Немає\", as at roll call (\"відсутній\" and \"відсутня\" have a gender). Plurals have none: \"Ausentes…\", \"Отсутствующие…\", \"Відсутні…\". \"2 absent\": \"2 ausentes\", \"Отсутствуют: 2\", \"Відсутніх: 2\". \"Tap who's absent\", to the teacher: \"Toca a los ausentes\", \"Отметьте отсутствующих\", \"Позначте відсутніх\"."
  },
  {
   "en": "winner",
@@ -101,7 +101,7 @@
   "ru": "имя; имени; имён",
   "uk": "ім’я; імені; імен",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "ru 1 имя, 2 имени, 5 имён; uk 1 ім’я, 2 імені, 5 імен. \"Pick a name\": \"Elegir un nombre\", \"Выбрать имя\", \"Вибрати ім’я\"."
+  "note": "ru 1 имя, 2 имени, 5 имён; uk 1 ім’я, 2 імені, 5 імен. \"8 names\": \"8 nombres\", \"8 имён\", \"8 імен\"."
  },
  {
   "en": "grade (school level)",
@@ -122,10 +122,10 @@
  {
   "en": "preschool / Pre-K",
   "es": "preescolar",
-  "ru": "Pre-K",
-  "uk": "Pre-K",
+  "ru": "дошкольная программа (Pre-K)",
+  "uk": "дошкільна програма (Pre-K)",
   "source": "CAL-ES p2 (https://ccsd21.org/wp-content/uploads/2026/04/2026-2027-Academic-Calendar-SPA-1.pdf); CAL-RU p2 (https://ccsd21.org/wp-content/uploads/2026/02/2026-2027-Academic-Calendar-RUS.pdf); CAL-UK p2 (https://ccsd21.org/wp-content/uploads/2026/02/2026-2027-Academic-Calendar-UKR.pdf)",
-  "note": "ru/uk calendars keep \"Pre-K\" in Latin letters (CAL-RU also writes \"Пре-K\")."
+  "note": "ru/uk calendars keep \"Pre-K\" in Latin letters (CAL-RU also writes \"Пре-K\"). Keep дошкольная and дошкільна for Pre-K only, so it never reads as kindergarten. The localization guide gives these words."
  },
  {
   "en": "parents / guardians",
@@ -213,7 +213,7 @@
   "ru": "ночи; утра; дня; вечера",
   "uk": "ночі; ранку; дня; вечора",
   "source": "CAL-ES p1 (https://ccsd21.org/wp-content/uploads/2026/04/2026-2027-Academic-Calendar-SPA-1.pdf); NL-2023-10-ES p6 (https://drive.google.com/file/d/1kF_RBmMaYG7osDDYSBVjl7au_G3iJ5em/view); CAL-RU p2 (https://ccsd21.org/wp-content/uploads/2026/02/2026-2027-Academic-Calendar-RUS.pdf)",
-  "note": "Spanish as Intl es-US and es-MX write it (\"2:50 p.m.\") and as CAL-ES p1 prints it (\"9 a.m. to 3:30 p.m.\"). With no space it never breaks across a line on the Clock's Teaching face. RAE and NL-2023-10-ES p6 space it, a. m. Russian and Ukrainian say the part of the day after a 12-hour time: ночи and ночі 0:00-3:59, утра and ранку 4:00-11:59, дня 12:00-17:59, вечера and вечора 18:00-23:59 (\"2:50 дня\", \"9:05 ранку\"). Only the Clock's LCD and LED lights keep AM and PM, in Latin letters, as CAL-RU p2 prints them."
+  "note": "Spanish as Intl es-US and es-MX write it (\"2:50 p.m.\") and as CAL-ES p1 prints it (\"9 a.m. to 3:30 p.m.\"). With no space it never breaks across a line on the Clock's Teaching face. RAE and NL-2023-10-ES p6 space it, a. m. The Clock's Time in words says it in full: de la madrugada 0:00-3:59, de la mañana, de la tarde, and de la noche, as Russian and Ukrainian split the day. Russian and Ukrainian say the part of the day after a 12-hour time: ночи and ночі 0:00-3:59, утра and ранку 4:00-11:59, дня 12:00-17:59, вечера and вечора 18:00-23:59 (\"2:50 дня\", \"9:05 ранку\"). Only the Clock's LCD and LED lights keep AM and PM, in Latin letters, as CAL-RU p2 prints them."
  },
  {
   "en": "hour / hours",
@@ -309,7 +309,7 @@
   "ru": "пять двадцать семь",
   "uk": "п’ята двадцять сім",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "The time as a digital clock says it, in the Clock's Words line. The hour, the minutes, and the part of the day: \"five twenty-seven p.m.\", \"las cinco veintisiete p.m.\", \"пять двадцать семь дня\", \"п’ята двадцять сім дня\". Minutes 1 to 9: \"five oh five\", \"las cinco y cinco\", \"пять ноль пять\", \"п’ята нуль п’ять\". ru and uk minutes take the feminine, for минута and хвилина: \"час двадцать одна\", \"перша двадцять одна\". With 24-hour time: \"seventeen hundred\", \"las diecisiete en punto\", \"семнадцать часов\", \"сімнадцята година\"."
+  "note": "The time as a digital clock says it, in the Clock's Words line. The hour, the minutes, and the part of the day: \"five twenty-seven p.m.\", \"las cinco veintisiete de la tarde\", \"пять двадцать семь дня\", \"п’ята двадцять сім дня\". Minutes 1 to 9: \"five oh five\", \"las cinco y cinco\", \"пять ноль пять\", \"п’ята нуль п’ять\". ru and uk minutes take the feminine, for минута and хвилина: \"час двадцать одна\", \"перша двадцять одна\". With 24-hour time: \"seventeen hundred\", \"las diecisiete en punto\", \"семнадцать часов\", \"сімнадцята година\"."
  },
  {
   "en": "set the clock to (a time); yes!",
@@ -421,7 +421,7 @@
   "ru": "Начать заново",
   "uk": "Почати знову",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Name Picker, Zones, Task Timer, and First/Then \"Start over\"."
+  "note": "Picker, Zones, Task Timer, and First/Then \"Start over\"."
  },
  {
   "en": "tap",
@@ -445,7 +445,7 @@
   "ru": "изменить",
   "uk": "змінити",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "\"Tap to edit\": \"Toca para editar\", \"Нажмите, чтобы изменить\", \"Натисніть, щоб змінити\". ru \"редактировать\" and uk \"редагувати\" are longer and bookish. \"Edit schedule\": \"Editar horario\", \"Изменить расписание\", \"Змінити розклад\". \"Edit names\": \"Editar nombres\", \"Изменить имена\", \"Змінити імена\"."
+  "note": "\"Tap to edit\": \"Toca para editar\", \"Нажмите, чтобы изменить\", \"Натисніть, щоб змінити\". ru \"редактировать\" and uk \"редагувати\" are longer and bookish. \"Edit schedule\": \"Editar horario\", \"Изменить расписание\", \"Змінити розклад\". \"Edit list\": \"Editar lista\", \"Изменить список\", \"Змінити список\"."
  },
  {
   "en": "type (text)",
@@ -493,7 +493,7 @@
   "ru": "добавить",
   "uk": "додати",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Not the math \"sumar\", \"сложить\" (see plus; add). \"Add activity\": \"Agregar actividad\", \"Добавить занятие\", \"Додати заняття\". \"Add names\": \"Agregar nombres\", \"Добавить имена\", \"Додати імена\". Mexico \"agregar\", not \"añadir\"."
+  "note": "Not the math \"sumar\", \"сложить\" (see plus; add). \"Add activity\": \"Agregar actividad\", \"Добавить занятие\", \"Додати заняття\". Mexico \"agregar\", not \"añadir\"."
  },
  {
   "en": "delete",
@@ -621,7 +621,7 @@
   "ru": "готов; готова",
   "uk": "готовий; готова",
   "source": "BMC-ES p1 (https://www2.bmc.org/sites/default/files/Patient_Care/Specialty_Care/Pediatrics%20-%20Autism/resources/Zonas%20de%20regulaci%C3%B3n%20emocional.pdf)",
-  "note": "Gendered. Zones \"Ready to Learn\": \"Listo para aprender\" (BMC-ES p1); ru/uk gender-free nouns \"Готовность учиться\", \"Готовність учитися\"."
+  "note": "Gendered. Zones' Ready to learn takes no gender in any language: \"Ganas de aprender\", \"Готовность учиться\", \"Готовність учитися\". BMC-ES p1 says \"Listo para aprender\"."
  },
  {
   "en": "time's up",
@@ -706,10 +706,10 @@
  {
   "en": "holiday (no school)",
   "es": "día festivo (no hay clases)",
-  "ru": "праздник (школы нет)",
+  "ru": "праздник (занятий нет)",
   "uk": "свято (занять немає)",
   "source": "CAL-ES p1 (https://ccsd21.org/wp-content/uploads/2026/04/2026-2027-Academic-Calendar-SPA-1.pdf); CAL-RU p1 (https://ccsd21.org/wp-content/uploads/2026/02/2026-2027-Academic-Calendar-RUS.pdf); CAL-UK p1 (https://ccsd21.org/wp-content/uploads/2026/02/2026-2027-Academic-Calendar-UKR.pdf)",
-  "note": "Calendar legends: \"Día Festivo (No hay Clases)\", \"праздничный день (Школы нет)\", \"Свято (занять немає)\". Write Spanish in sentence case, not the calendar's Title Case."
+  "note": "Calendar legends: \"Día Festivo (No hay Clases)\", \"праздничный день (Школы нет)\", \"Свято (занять немає)\". The board says ru \"Занятий нет\", as the localization guide asks, not the legend's \"Школы нет\". Write Spanish in sentence case, not the calendar's Title Case."
  },
  {
   "en": "first day of school",
@@ -1125,7 +1125,7 @@
   "ru": "тишина",
   "uk": "тиша",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "\"Quiet corner\": \"Rincón tranquilo\", \"Тихий уголок\", \"Тихий куточок\". \"Calm corner\": \"Rincón de la calma\", \"Уголок спокойствия\", \"Куточок спокою\". Sending a student there: \"Ve al rincón de la calma\", \"Сходи в уголок спокойствия\", \"Піди в куточок спокою\". Not ru \"Иди в уголок…\", which echoes the punishment \"Иди в угол!\"."
+  "note": "\"Quiet corner\": \"Rincón tranquilo\", \"Тихий уголок\", \"Тихий куточок\". \"Calm corner\": \"Rincón de la calma\", \"Уголок спокойствия\", \"Куточок спокою\". Sending a student there: \"Ve al rincón de la calma\", \"Сходи в уголок спокойствия\", \"Сходи в куточок спокою\". Not ru \"Иди в уголок…\", which echoes the punishment \"Иди в угол!\"."
  },
  {
   "en": "listen",
@@ -1317,27 +1317,27 @@
   "ru": "Грусть",
   "uk": "Сум",
   "source": "BMC-ES p1 (https://www2.bmc.org/sites/default/files/Patient_Care/Specialty_Care/Pediatrics%20-%20Autism/resources/Zonas%20de%20regulaci%C3%B3n%20emocional.pdf)",
-  "note": "Pattern: Spanish adjectives in the masculine, as Mexican classroom posters do; ru/uk nouns, as Russian and Ukrainian emotion cards do. Nouns keep ru/uk free of gender, which the board cannot know. Adjectives if wanted: ru грустный/грустная, uk сумний/сумна."
+  "note": "Pattern: words with no gender, since a student picks one for themselves and the board cannot know who. Spanish uses nouns and short phrases, not the masculine adjectives of Mexican classroom posters; ru/uk use nouns, as Russian and Ukrainian emotion cards do. Adjectives if wanted: ru грустный/грустная, uk сумний/сумна."
  },
  {
   "en": "tired",
-  "es": "Cansado",
+  "es": "Con sueño",
   "ru": "Усталость",
   "uk": "Втома",
-  "source": "BMC-ES p1 (https://www2.bmc.org/sites/default/files/Patient_Care/Specialty_Care/Pediatrics%20-%20Autism/resources/Zonas%20de%20regulaci%C3%B3n%20emocional.pdf)",
-  "note": ""
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "BMC-ES p1 says \"Cansado\"."
  },
  {
   "en": "sick",
-  "es": "Enfermo",
+  "es": "Me siento mal",
   "ru": "Болею",
   "uk": "Хворію",
-  "source": "BMC-ES p1 (https://www2.bmc.org/sites/default/files/Patient_Care/Specialty_Care/Pediatrics%20-%20Autism/resources/Zonas%20de%20regulaci%C3%B3n%20emocional.pdf)",
-  "note": "ru/uk first-person verbs are gender-free."
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "First-person verbs are gender-free. BMC-ES p1 says \"Enfermo\"."
  },
  {
   "en": "slow",
-  "es": "Lento",
+  "es": "Sin energía",
   "ru": "Вялость",
   "uk": "Млявість",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
@@ -1345,19 +1345,19 @@
  },
  {
   "en": "ready to learn",
-  "es": "Listo para aprender",
+  "es": "Ganas de aprender",
   "ru": "Готовность учиться",
   "uk": "Готовність учитися",
-  "source": "BMC-ES p1 (https://www2.bmc.org/sites/default/files/Patient_Care/Specialty_Care/Pediatrics%20-%20Autism/resources/Zonas%20de%20regulaci%C3%B3n%20emocional.pdf)",
-  "note": ""
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "BMC-ES p1 says \"Listo para aprender\"."
  },
  {
   "en": "calm",
-  "es": "Tranquilo",
+  "es": "En calma",
   "ru": "Спокойствие",
   "uk": "Спокій",
-  "source": "BMC-ES p1 (https://www2.bmc.org/sites/default/files/Patient_Care/Specialty_Care/Pediatrics%20-%20Autism/resources/Zonas%20de%20regulaci%C3%B3n%20emocional.pdf)",
-  "note": "Mexico \"tranquilo\"; \"calmado\" is fine too."
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "BMC-ES p1 says \"Tranquilo\"."
  },
  {
   "en": "happy",
@@ -1369,7 +1369,7 @@
  },
  {
   "en": "elevated",
-  "es": "Acelerado",
+  "es": "Mucha energía",
   "ru": "Много энергии",
   "uk": "Багато енергії",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
@@ -1377,31 +1377,31 @@
  },
  {
   "en": "silly",
-  "es": "Juguetón",
-  "ru": "Балуюсь",
+  "es": "Ganas de jugar",
+  "ru": "Дурачусь",
   "uk": "Пустую",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Boston Medical Center's BMC-ES p1 says \"Tonto\", which means dumb; use \"juguetón\". Nouns if wanted: \"Озорство\", \"Пустощі\"."
+  "note": "Boston Medical Center's BMC-ES p1 says \"Tonto\", which means dumb. Elsewhere use \"juguetón\". Not ru \"Балуюсь\", which reads as misbehaving. Nouns if wanted: \"Озорство\", \"Пустощі\"."
  },
  {
   "en": "frustrated",
-  "es": "Frustrado",
+  "es": "Frustración",
   "ru": "Досада",
   "uk": "Досада",
-  "source": "BMC-ES p1 (https://www2.bmc.org/sites/default/files/Patient_Care/Specialty_Care/Pediatrics%20-%20Autism/resources/Zonas%20de%20regulaci%C3%B3n%20emocional.pdf)",
-  "note": "ru/uk \"фрустрация/фрустрація\" is clinical."
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "BMC-ES p1 says \"Frustrado\". ru/uk \"фрустрация/фрустрація\" is clinical."
  },
  {
   "en": "angry",
-  "es": "Enojado",
+  "es": "Enojo",
   "ru": "Злость",
   "uk": "Злість",
-  "source": "BMC-ES p1 (https://www2.bmc.org/sites/default/files/Patient_Care/Specialty_Care/Pediatrics%20-%20Autism/resources/Zonas%20de%20regulaci%C3%B3n%20emocional.pdf)",
-  "note": "Mexico \"enojado\" (Spain \"enfadado\")."
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "BMC-ES p1 says \"Enojado\". Mexico \"enojo\" (Spain \"enfado\")."
  },
  {
   "en": "intense",
-  "es": "Alterado",
+  "es": "Tensión",
   "ru": "Напряжение",
   "uk": "Напруга",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
@@ -1409,27 +1409,27 @@
  },
  {
   "en": "overwhelmed",
-  "es": "Abrumado",
+  "es": "Es demasiado",
   "ru": "Перегрузка",
   "uk": "Перевантаження",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "BMC-ES p1 also lists \"Agobiado\"."
+  "note": "A child's own words. BMC-ES p1 says \"Abrumado\" and \"Agobiado\"."
  },
  {
   "en": "worried",
-  "es": "Preocupado",
+  "es": "Preocupación",
   "ru": "Тревога",
-  "uk": "Тривога",
+  "uk": "Хвилювання",
   "source": "BMC-ES p1 (https://www2.bmc.org/sites/default/files/Patient_Care/Specialty_Care/Pediatrics%20-%20Autism/resources/Zonas%20de%20regulaci%C3%B3n%20emocional.pdf)",
-  "note": ""
+  "note": "BMC-ES p1 says \"Preocupado\". Not uk \"Тривога\", the air-raid alert word, as the localization guide asks."
  },
  {
   "en": "excited",
-  "es": "Emocionado",
+  "es": "Con mucha emoción",
   "ru": "Восторг",
   "uk": "Захват",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Never es \"excitado\". BMC-ES p1 has \"Entusiasmado\"."
+  "note": "Never es \"excitado\". \"Emocionado\" has a gender, and the localization guide offers this phrase. BMC-ES p1 has \"Entusiasmado\"."
  },
  {
   "en": "Drink water (an idea line)",
@@ -1827,9 +1827,9 @@
   "en": "moon; moon phases",
   "es": "Luna; Luna nueva, Luna creciente, Cuarto creciente, Gibosa creciente, Luna llena, Gibosa menguante, Cuarto menguante, Luna menguante",
   "ru": "Луна; Новолуние, Растущий серп, Первая четверть, Растущая луна, Полнолуние, Убывающая луна, Последняя четверть, Убывающий серп",
-  "uk": "Місяць; Молодик, Молодий місяць, Перша чверть, Прибуваючий місяць, Повня, Спадний місяць, Остання чверть, Старий місяць",
+  "uk": "Місяць; Молодик, Молодий місяць, Перша чверть, Місяць, що росте, Повня, Спадний місяць, Остання чверть, Старий місяць",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "New moon to waning crescent, in order. uk \"місяць\" is also a month."
+  "note": "New moon to waning crescent, in order. uk \"Місяць, що росте\" is one name, with no -ючий word. uk \"місяць\" is also a month."
  },
  {
   "en": "from the north …; N … NW",
@@ -1984,7 +1984,7 @@
   "note": "es \"Tirar\" is also common; \"Lanzar\" avoids the \"throw away\" sense. uk \"Кинути\", not \"Бросити\"."
  },
  {
-  "en": "rolled (what the dice show)",
+  "en": "rolled (what the dice or D20s show)",
   "es": "salió; salieron",
   "ru": "выпало",
   "uk": "випало",
@@ -1992,15 +1992,15 @@
   "note": "Said after a roll: \"Salió 4\", \"Salieron 3, 5. Suma: 8\"; \"Выпало: 3, 5. Сумма: 8\"; \"Випало: 3, 5. Сума: 8\". es: the verb agrees with the number of dice, with no article, so it also works for a list. ru and uk: no gender, and no noun after the number."
  },
  {
-  "en": "rolling (a die in the air)",
+  "en": "rolling (a die or D20 in the air)",
   "es": "rodando",
   "ru": "катится",
   "uk": "котиться",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Screen reader name of a die before it lands."
+  "note": "Screen reader name of a die or D20 before it lands."
  },
  {
-  "en": "total (dice sum)",
+  "en": "total (dice or D20 sum)",
   "es": "Suma; total",
   "ru": "Сумма",
   "uk": "Сума",
@@ -2008,12 +2008,68 @@
   "note": "uk has one м. Amplify: \"cantidad total\"."
  },
  {
+  "en": "chance (the widget's name)",
+  "es": "azar",
+  "ru": "жребий",
+  "uk": "жереб",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "es \"al azar\" is at random. ru \"бросить жребий\" and uk \"кинути жереб\" are to cast lots. Not es \"suerte\", which is luck. Not ru \"случай\" or uk \"випадок\", which mean an incident."
+ },
+ {
+  "en": "coin",
+  "es": "moneda",
+  "ru": "монетка",
+  "uk": "монетка",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The word kids use: \"lanzar una moneda\", \"подбросить монетку\", \"підкинути монетку\". \"Number of coins\": \"Número de monedas\", \"Количество монет\", \"Кількість монет\"."
+ },
+ {
+  "en": "heads; tails",
+  "es": "cara; cruz",
+  "ru": "орёл; решка",
+  "uk": "орел; решка",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Cara is Lincoln's face. Not Mexico's \"águila o sol\". On US coins the eagle is on tails, and the penny has none. Not \"sello\", which is South American. ru writes ё. uk has none. Counts read \"Cara 4\", \"Орёл 4\", \"Орел 4\"."
+ },
+ {
+  "en": "flip (button)",
+  "es": "Lanzar",
+  "ru": "Подбросить",
+  "uk": "Підкинути",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The coin's button. Roll stays \"Lanzar\", \"Бросить\", \"Кинути\". Not \"Voltear\" or \"Echar un volado\". To one student, \"Tap to flip\" is \"Toca para lanzar\", \"Нажми, чтобы подбросить\", \"Натисни, щоб підкинути\"."
+ },
+ {
+  "en": "flipping (a coin in the air)",
+  "es": "en el aire",
+  "ru": "в воздухе",
+  "uk": "у повітрі",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Screen reader name of a coin before it lands. es, ru, and uk say in the air."
+ },
+ {
+  "en": "D20",
+  "es": "D20",
+  "ru": "D20",
+  "uk": "D20",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "A game's name, kept as written. If words are needed: \"dado de 20\", \"двадцатигранник\", \"двадцятигранник\". Not \"dado de 20 caras\", which clashes with cara."
+ },
+ {
   "en": "shuffle",
   "es": "Mezclar",
   "ru": "Перемешать",
   "uk": "Перемішати",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Name Picker \"Shuffle again\": \"Mezclar otra vez\", \"Перемешать снова\", \"Перемішати знову\"."
+  "note": "Picker \"Shuffle again\": \"Mezclar otra vez\", \"Перемешать снова\", \"Перемішати знову\"."
+ },
+ {
+  "en": "list (to pick from)",
+  "es": "lista",
+  "ru": "список",
+  "uk": "список",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Picker's list, often a class list. \"Make a list\": \"Hacer una lista\", \"Составить список\", \"Скласти список\". \"One per line\": \"Uno por línea\", \"По одному в строке\", \"По одному в рядку\". \"The list\": \"La lista\", \"Список\", \"Список\". \"To pick from\" has no short noun, so es, ru, and uk say options: \"Versus needs 2 to pick from\": \"Versus necesita 2 opciones\", \"Для поединка нужно 2 варианта\", \"Для поєдинку потрібно 2 варіанти\". The widget's name, Picker, stays English, as every widget's does."
  },
  {
   "en": "bracket (tournament)",
@@ -2021,7 +2077,7 @@
   "ru": "турнир",
   "uk": "турнір",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Name Picker's Bracket. Kids know the tournament word, not the chart's (\"cuadro de eliminatorias\", \"турнирная сетка\", \"турнірна сітка\"). \"Make a bracket\": \"Hacer un torneo\", \"Устроить турнир\", \"Влаштувати турнір\"."
+  "note": "Picker's Bracket. Kids know the tournament word, not the chart's (\"cuadro de eliminatorias\", \"турнирная сетка\", \"турнірна сітка\"). \"Make a bracket\": \"Hacer un torneo\", \"Устроить турнир\", \"Влаштувати турнір\"."
  },
  {
   "en": "match (in a bracket)",
@@ -2045,7 +2101,7 @@
   "ru": "выбрано",
   "uk": "вибрано",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "The raffle verb in Spanish (\"Salió: Ana\"), as in rolled. ru and uk use a colon and the neuter, so no gender: \"Выбрано: Аня, Лео\". As a heading, ru \"Выбрано\", uk \"Вибрані\". \"Everyone has been picked\": \"Ya salieron todos los nombres\", \"Все уже выбраны\", \"Усіх уже вибрано\". es keeps \"los nombres\": a bare \"todos\" reads as people leaving."
+  "note": "The raffle verb in Spanish (\"Salió: Ana\"), as in rolled. ru and uk use a colon and the neuter, so no gender: \"Выбрано: Аня, Лео\". As a heading, ru \"Выбрано\", uk \"Вибрані\". \"All picked\": \"Ya se eligieron todos\", \"Все уже выбраны\", \"Усі вже вибрані\". es avoids \"salieron todos\", which reads as people leaving."
  },
  {
   "en": "versus (two names face to face)",
@@ -2206,6 +2262,14 @@
   "uk": "перевірка тиші",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
   "note": "Five seconds of quiet that set the room's quiet. \"Stay quiet for 5 seconds.\": \"Quédense en silencio 5 segundos.\", \"Посидите тихо 5 секунд.\", \"Посидьте тихо 5 секунд.\""
+ },
+ {
+  "en": "screen shade",
+  "es": "cortina de pantalla",
+  "ru": "шторка экрана",
+  "uk": "шторка екрана",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The board's cover, pulled down from a tab in a top corner. Board words show English for now. \"Pull it down to cover the board\": \"Bájala para cubrir el tablero\", \"Потяните её вниз, чтобы скрыть доску\", \"Потягніть її вниз, щоб сховати дошку\"."
  },
  {
   "en": "show (button or heading)",
