@@ -4827,6 +4827,11 @@ self.BOARD21_WORDS = {
       es: 'Reconectando…',
       ru: 'Повторное подключение…',
       uk: 'Повторне під’єднання…' },
+    'live.card.otherApp': { note: 'Message on the Enter code card when the code typed belongs to something else, such as a class poll. Connect is ready again under it.',
+      en: 'That code is for another app.',
+      es: 'Ese código es de otra aplicación.',
+      ru: 'Этот код для другого приложения.',
+      uk: 'Цей код для іншого застосунку.' },
 
     // ---- Backup reminder (section 13b)
     'backup.never': { note: 'Under Back up every page in Settings › Advanced, when no backup was ever exported.',
@@ -5753,4 +5758,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.', 'history.line.tot.']
 };
-self.BOARD21_WORDS_BUILD = '871a9621';
+self.BOARD21_WORDS_BUILD = 'bb444714';

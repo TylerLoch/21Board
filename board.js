@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.13-4';
-  const BOARD_BUILD = '871a9621';
+  const BOARD_BUILD = 'bb444714';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -15329,7 +15329,8 @@
       if (this.role === 'host') { if (/^No codes available/.test(msg)) this.hostFail('Can’t connect. Try again in a minute.'); return; }
       const typing = !!this.typed, spent = m.errorType === 'rateLimited';   // (spent: the address's guesses, CT C2)
       if (spent && !typing) { this.away(); return; }
-      if (/not found or expired|^Invalid code/.test(msg) && !spent) { if (typing) this.guestFail('That code didn’t work. Check it and try again.'); else this.away(); }
+      if (m.errorType === 'otherApp') { if (typing) this.guestFail(ui('live.card.otherApp')); else this.away(); }   // (another app's code, such as a poll's: as a wrong code, with its own words)
+      else if (/not found or expired|^Invalid code/.test(msg) && !spent) { if (typing) this.guestFail('That code didn’t work. Check it and try again.'); else this.away(); }
       else if (/already in use/.test(msg)) {
         if (typing) this.guestFail('That device is already connected.');
         else if (this.conn && this.conn.dc && this.conn.dc.readyState === 'open') this.send({ op: 'free' });   // (C4: the service still holds a socket of this device that died)
@@ -16460,7 +16461,7 @@
     autoError(m, msg) {
       if (this.dialing && this.role === 'guest') {
         if (m.errorType === 'rateLimited') { this.pausedTo = Date.now() + this.waits.pause; this.dialFailed('rate'); return true; }   // (not counted: the address's budget is spent)
-        if (/not found or expired|^Invalid code|already in use/.test(msg)) { this.addWrong(); this.dialFailed('wrong'); return true; }
+        if (m.errorType === 'otherApp' || /not found or expired|^Invalid code|already in use/.test(msg)) { this.addWrong(); this.dialFailed('wrong'); return true; }   // (otherApp: the knock's code went, and another app, such as a poll, holds it now)
         this.dialFailed('busy');
         return true;
       }
