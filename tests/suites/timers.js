@@ -2411,8 +2411,8 @@ module.exports = T => {
       const bg0 = (await look()).bg;
       const items = await page.evaluate(ik => window.__board21.state.wins.get(ik).menuItems.flatMap(i => i.choices || [i]).filter(i => /^warn:/.test(i.id)).map(i => i.id).join(), ik);
       const menu = await menuOf(page, ik);
-      ok(menu === 'Undo | Subtract one minute | End time | — | Sound › ✓ Beep | Chime | Bell | Marimba | Gentle | Alarm | No sound | — | [Rings for] | Once | ✓ 10 seconds | 30 seconds | — | [Warning] | Off, ✓ 1m, 2m, 5m | Warning sound' && items === 'warn:0,warn:1,warn:2,warn:5',
-        `the menu: after Sound, a line, then Warning with Off, 1m, 2m, and 5m; 1m is checked (${menu}; ${items})`);
+      ok(menu === 'Undo | Subtract one minute | End time | — | Sound › ✓ Beep | Chime | Bell | Marimba | Gentle | Alarm | No sound | — | [Rings for] | Once | ✓ 10 seconds | 30 seconds | — | [Warning] | Off, ✓ 1m, 2m, 5m, 10m | Warning sound' && items === 'warn:0,warn:1,warn:2,warn:5,warn:10',
+        `the menu: after Sound, a line, then Warning with Off, 1m, 2m, 5m, and 10m; 1m is checked (${menu}; ${items})`);
       ok(await choose(page, ik, 'warn:2') && ((await confOf(page, ik)) || {}).warn === 2 && /✓ 2m\b/.test(await menuOf(page, ik)), `2m is saved with the Timer and checked (${JSON.stringify(await confOf(page, ik))})`);
       // A config saved before this release has no warn: 1 minute.
       await page.evaluate(ik => window.__board21.state.wins.get(ik).post('config', { config: { sound: false } }), ik); await page.waitForTimeout(300);
@@ -2430,6 +2430,14 @@ module.exports = T => {
       await choose(page, ik, 'warn:1');
       c = await confOf(page, ik);
       ok(!!c && c.sound === 'bell' && c.warn === 1, `and picking a warning keeps the sound (${JSON.stringify(c)})`);
+      // 10m: a Timer longer than 10 minutes turns amber with 10:00 left.
+      ok(await choose(page, ik, 'warn:10') && ((await confOf(page, ik)) || {}).warn === 10 && /✓ 10m\b/.test(await menuOf(page, ik)), `10m is saved with the Timer and checked (${JSON.stringify(await confOf(page, ik))})`);
+      await remote({ duration: 900000, remaining: 900000, endsAt: Date.now() + 660000 });
+      const a11 = await amber(), s11 = await subOf(page, ik);
+      await remote({ duration: 900000, remaining: 900000, endsAt: Date.now() + 570000 });
+      const a9 = await amber(), s9 = await subOf(page, ik);
+      ok(a11.no && s11 === 'Running' && a9.yes && s9 === 'Almost done', `a 15-minute Timer with 10m: 11 minutes left, Running; 9:30 left, amber and Almost done (${s11}, ${s9}, ${JSON.stringify(a9.l)})`);
+      await choose(page, ik, 'warn:1');
       // The look and the title.
       await remote(run(30000));
       let a = await amber();
@@ -2563,11 +2571,14 @@ module.exports = T => {
       const warnIn = async id => (JSON.parse(await timersIn(L)).find(t => t.id === id) || {}).warnMs;
       const warns = [];
       await choose(page, T1, 'warn:2'); warns.push(await eventually(async () => await warnIn('timer:1') === 120000, 2000));
+      await choose(page, T1, 'warn:10'); warns.push(await eventually(async () => await warnIn('timer:1') === 0, 2000));   // (a 5-minute Timer)
+      await setTimer(page, T1, { duration: 900000, remaining: 900000, endsAt: Date.now() + 800000 }); warns.push(await eventually(async () => await warnIn('timer:1') === 600000, 2000));
+      await setTimer(page, T1, { duration: 300000, remaining: 30000, endsAt: null });
       await choose(page, T1, 'warn:0'); warns.push(await eventually(async () => await warnIn('timer:1') === 0, 2000));
       await F(page, T1, () => Board21.saveConfig({ sound: 'beep', warn: 7 })); warns.push(await eventually(async () => await warnIn('timer:1') === 60000, 2000));
       await choose(page, T1, 'warn:1');
       await setTimer(page, T2, { duration: 60000, remaining: 60000, endsAt: Date.now() + 30000 }); warns.push(await eventually(async () => await warnIn('timer:2') === 0, 2000));
-      ok(warns.every(Boolean), `the list’s warnMs follows each Timer’s warning: 2 minutes, Off, an unknown one as 1 minute, and none for a 1-minute Timer (${warns.join(', ')})`);
+      ok(warns.every(Boolean), `the list’s warnMs follows each Timer’s warning: 2 minutes, 10 minutes for a 15-minute Timer and none for a 5-minute one, Off, an unknown one as 1 minute, and none for a 1-minute Timer (${warns.join(', ')})`);
       // A new time's up keeps it red for 30 seconds, while its sound rings. Then it follows the running or paused Timer
       // with the least time left. With nothing else running or paused, it stays red.
       await setTimer(page, T1, { duration: 300000, remaining: 0, endsAt: null, endedAt: Date.now() - 27500 });
@@ -3813,7 +3824,7 @@ module.exports = T => {
       const m = await menu();
       const flyout = () => page.evaluate(k => { const i = window.__board21.state.wins.get(k).menuItems.find(x => x.id === 'sound'); return i ? `${i.value}: ` + i.sub.map(x => x.separator ? '—' : (x.checked ? '✓ ' : '') + x.label).join(' | ') : ''; }, ik);
       const f = await flyout();
-      ok(m === 'Undo | Subtract one minute | End time | — | Sound | — | [Warning] | Off, ✓ 1m, 2m, 5m | Warning sound' && f === 'Beep: ✓ Beep | Chime | Bell | Marimba | Gentle | Alarm | No sound | — | Rings for | Once | ✓ 10 seconds | 30 seconds',
+      ok(m === 'Undo | Subtract one minute | End time | — | Sound | — | [Warning] | Off, ✓ 1m, 2m, 5m, 10m | Warning sound' && f === 'Beep: ✓ Beep | Chime | Bell | Marimba | Gentle | Alarm | No sound | — | Rings for | Once | ✓ 10 seconds | 30 seconds',
         `the menu at 5:00, with the sounds and Rings for in Sound’s flyout, and no Play sound (${m}; ${f})`);
       await put(paused(45000)); await page.waitForTimeout(300);
       const m2 = await menu();
