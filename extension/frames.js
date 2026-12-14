@@ -1,8 +1,9 @@
 // 21Board Helper: school sites. Builds the frame rules from IT's frameSites list. Pure: sw.js applies them.
 // A listed site's X-Frame-Options, and a CSP that has frame-ancestors (unless it already names the board), are taken off
-// its frames, only in 21Board's own tabs (tabIds), and only while the top page is 21Board's host (topDomains, when
-// Chrome knows it). Chrome refuses a rule with a key it doesn't know, so a rule can't widen by accident; a Chrome that
-// lists its keys and lacks one of these gets no rules.
+// its frames, only in 21Board's own tabs (tabIds), and only while the top page is 21Board's host (topDomains, from
+// Chrome 141). Chrome refuses a rule with a key it doesn't know, so a rule can't widen by accident: Chrome 140 and older
+// refuse topDomains, and get no rules. A Chrome that lists its keys (145 and newer) and lacks one of these gets none
+// either. Chrome 141 to 144 have topDomains but don't list their keys, so the rules are always sent with it.
 (function (root) {
   'use strict';
   // Never helped, whatever IT lists: 21Board's sibling apps, sign-in and account pages, the Web Store, and Drive.
@@ -16,7 +17,7 @@
     'chromewebstore.google.com', 'chrome.google.com',
     'clever.com', 'launchpad.classlink.com', 'drive.google.com', 'docs.google.com'
   ];
-  const NEED = ['tabIds', 'responseHeaders', 'excludedResponseHeaders'];
+  const NEED = ['tabIds', 'topDomains', 'responseHeaders', 'excludedResponseHeaders'];
 
   // What admins type: "pbskids.org", "https://pbskids.org/", "www.example.org:443", "*.example.org". Names in other
   // scripts become the ASCII (punycode) form Chrome uses. requestDomains already covers subdomains.
@@ -47,8 +48,7 @@
     const list = sitesOf(sites, host);
     const tabIds = Array.isArray(tabs) ? Array.from(new Set(tabs.filter(t => Number.isInteger(t) && t >= 0))).sort((a, b) => a - b) : [];
     if (!list.length || !tabIds.length || !host || !able(keys)) return [];
-    const top = !Array.isArray(keys) || keys.includes('topDomains') ? { topDomains: [host] } : {};
-    const base = () => Object.assign({ resourceTypes: ['sub_frame'], tabIds: tabIds.slice() }, top, { requestDomains: list.slice(), excludedRequestDomains: never(host) });
+    const base = () => ({ resourceTypes: ['sub_frame'], tabIds: tabIds.slice(), topDomains: [host], requestDomains: list.slice(), excludedRequestDomains: never(host) });
     return [
       { id: 1, priority: 1,
         action: { type: 'modifyHeaders', responseHeaders: [{ header: 'x-frame-options', operation: 'remove' }] },

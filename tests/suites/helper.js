@@ -14,7 +14,7 @@ module.exports = T => {
   // One server for every stand-in site; the Host header picks the site. board.test serves 21Board at /app/ (the base
   // path) with the fixtures at /app/__helper/, and a sibling app at /sib/.
   let server = null, PORT = 0, stuck = 0, held = [];
-  const waiting = [], flips = {};   // (answers a check lets go, and each /flip address's loads)
+  const waiting = [], flips = {}, pings = new Set();   // (answers a check lets go, each /flip address's loads, and /ping's)
   const start = () => server ? Promise.resolve() : new Promise(res => {
     server = http.createServer((req, rs) => {
       const host = (req.headers.host || '').replace(/:\d+$/, ''), u = new URL(req.url, 'http://x'), p = decodeURIComponent(u.pathname);
@@ -25,7 +25,8 @@ module.exports = T => {
         if (p === '/sib/' || p === '/sib/board.html') return fixture('board.html');
         if (p === '/sib/held') { held.push(() => fixture('board.html')); return; }   // (answered when a check lets it go)
         if (p === '/app/held') { waiting.push(() => fixture('board.html')); return; }
-        if (p === '/app/nocontent') { rs.writeHead(204); rs.end(); return; }   // (the tab stays where it was)
+        if (p === '/app/nocontent' || p === '/sib/nocontent') { rs.writeHead(204); rs.end(); return; }   // (the tab stays where it was)
+        if (p === '/app/tosib') { rs.writeHead(302, { location: '/sib/' + u.search }); rs.end(); return; }   // (a board address that goes on to the sibling app)
         if (host === 'board.test' && p.startsWith('/app/')) {
           let f = p.slice('/app'.length);
           if (f.endsWith('/')) f += 'index.html';
@@ -48,6 +49,9 @@ module.exports = T => {
         // Each address's first load is a page. After that it's refused whatever the Helper does, as /stuck is.
         if (p === '/flip') { const n = flips[u.search] = (flips[u.search] || 0) + 1; return n === 1 ? send(page('FLIP', 'flip')) : send(page('SHOWN', 'flip'), { 'content-security-policy': `frame-ancestors 'none'; img-src http://board.test:${PORT}` }); }
         if (p === '/toflip') { rs.writeHead(302, { location: '/flip' + u.search }); rs.end(); return; }
+        // Refused without the help. Shown, its picture loads, so the server hears it even while its page can't be reached.
+        if (p === '/pinged') return send(page('SHOWN', `<img src="/ping${u.search}">`), { 'x-frame-options': 'DENY' });
+        if (p === '/ping') { pings.add(u.search); rs.writeHead(204); rs.end(); return; }
         if (p === '/slow') { waiting.push(() => send(page('TARGET-slow', 'slow'))); return; }
         if (p === '/links') return fixture('links.html');
         if (p === '/base') return fixture('base.html');
@@ -461,12 +465,17 @@ module.exports = T => {
       const at = (q, prefix) => q.frames().find(f => f.url().startsWith(prefix));
       const inWidget = (q, src) => q.frames().find(f => f.url().includes('/__helper/widget.html'))
         .evaluate(src => { const f = document.createElement('iframe'); f.src = src; document.body.appendChild(f); }, src);
-      const until = async (done, tries = 50) => { for (let i = 0; i < tries && !done(); i++) await sleep(100); };
+      const until = async (done, tries = 50) => { for (let i = 0; i < tries && !(await done()); i++) await sleep(100); };
       const letGo = () => { while (waiting.length) waiting.shift()(); };
       // IT's list, and the worker's storage, from the Helper's own page (the worker can stop while it's asked).
       let id = '';
       const inHelper = async (fn, arg) => { const st = await P.ctx.newPage(); await st.goto(`chrome-extension://${id}/status.html`); try { return await st.evaluate(fn, arg); } finally { await st.close(); } };
       const itSays = pol => inHelper(p => chrome.storage.local.set({ 'test:policy': p }), pol);
+      // What the worker did with each refusal, as a test build notes it: 'loaded' (once more) or 'left'. next() waits
+      // for one more note, up to 4 s, so a check waits for the worker's answer, not a fixed time.
+      const notes = () => inHelper(() => chrome.storage.session.get(null).then(s => Object.keys(s).filter(k => k.startsWith('again:')).map(k => s[k])));
+      const next = async before => { let now = before; await until(async () => (now = await notes()).length > before.length, 20); return now; };
+      const loaded = list => list.filter(x => x === 'loaded').length;
       // The top frame starts for the board, whose answer is held, so the page it leaves stays. 300 ms later, in the same
       // call, the page stops, or its site frame goes to src. (A page on its way somewhere can't be reached until then.)
       const leave = async (q, { stop = false, src = '' } = {}) => {
@@ -507,11 +516,11 @@ module.exports = T => {
         for (const [name, url] of [['a sibling page', `${B()}/sib/?w=${enc(widget(`${S()}/plain`))}`], ['another site\'s page', `http://other.test:${PORT}/top?inner=${enc(`${S()}/plain`)}`]]) {
           q = await open(url);
           await showing(q, `${S()}/plain`, 'PLAIN');
-          const n = stuck;
+          const n = stuck, b = await notes();
           await leave(q, { src: `${S()}/stuck` });
           await until(() => stuck > n, 30);
-          await sleep(800);   // (the worker's turn)
-          ok(stuck === n + 1, `F13: ${name} on its way to the board: a site refused there never loads again (${stuck - n} loads)`);
+          const a = await next(b);   // (the worker's answer)
+          ok(stuck === n + 1 && loaded(a) === loaded(b), `F13: ${name} on its way to the board: a site refused there never loads again (${stuck - n} loads)`);
           await land(q);
         }
         // F13: nor when IT's list changes then, to add the site.
@@ -520,7 +529,7 @@ module.exports = T => {
         let n = stuck;
         await leave(q, { src: `${S2}/stuck` });
         await until(() => stuck > n, 30);
-        await sleep(800);   // (the worker's turn, with the site not listed)
+        await next(await notes()).catch(() => {});   // (the worker's answer, with the site not listed)
         await itSays({ frameSites: ['site.test', 'site2.test'] });
         await sleep(800);   // (the worker's turn, with the site listed)
         ok(stuck === n + 1, `F13: and when IT's list adds the site then, it never loads again there (${stuck - n} loads)`);
@@ -533,17 +542,18 @@ module.exports = T => {
           await showing(q, S() + a, 'FLIP');
           await at(q, S() + a).evaluate(() => { location.href = '/target?k=on'; });
           await showing(q, `${S()}/target?k=on`, 'TARGET-on');
-          const k = a.slice(a.indexOf('?'));
+          const k = a.slice(a.indexOf('?')), was = await notes();
           await inWidget(q, S() + b);
           await until(() => flips[k] > 1, 30);
-          await sleep(800);   // (the worker's turn)
-          ok(!!at(q, `${S()}/target?k=on`) && flips[k] === 2, `F15: beside a site refused at ${name}, a frame keeps the page the teacher went to (${flips[k]} loads)`);
+          const now = await next(was);   // (the worker's answer)
+          ok(!!at(q, `${S()}/target?k=on`) && flips[k] === 2 && loaded(now) === loaded(was), `F15: beside a site refused at ${name}, a frame keeps the page the teacher went to (${flips[k]} loads)`);
           await q.close();
         }
         // F15: the teacher goes on in a refused frame before the worker loads it again. Their page wins. (The worker is
         // stopped first, so it wakes after they went on. Their page's answer is held until then.)
         q = await open(top('?w=' + enc(widget(`${S()}/plain`))));
         await showing(q, `${S()}/plain`, 'PLAIN');
+        const was = await notes();   // (before the worker stops: opening the Helper's page would wake it)
         const cdpS = await P.ctx.newCDPSession(q);
         const { targetInfos } = await cdpS.send('Target.getTargets');
         const w = targetInfos.find(x => x.type === 'service_worker' && x.url.startsWith('chrome-extension://'));
@@ -556,12 +566,166 @@ module.exports = T => {
           f.src = a;
         }, [`${S()}/stuck`, `${S()}/slow`]);
         await until(() => waiting.length);
-        await sleep(1500);   // (the woken worker's turn, as F15's fresh tabs take)
+        await next(was);   // (the woken worker's answer)
         letGo();
         ok(await showing(q, `${S()}/slow`, 'TARGET-slow') && stuck === n + 1, `F15: the teacher goes on in a refused frame before it loads again: their page wins (${stuck - n} loads of the refused one)`);
         await q.close();
         ok(P.outside.length === 0, 'nothing left the tests\' sites: ' + JSON.stringify(P.outside.slice(0, 5)));
       } finally { letGo(); await P.close(); }
+    }],
+
+    ['21Board Helper, real: school sites reach a tab only once the board shows in it (F13 and F15)', async browser => {
+      const missing = await helperMissing();
+      if (missing) { console.log('  - skipped: ' + missing); return; }
+      await start();
+      const enc = encodeURIComponent;
+      const P = await helperProfile(build());
+      const open = async url => { const q = await P.ctx.newPage(); await q.goto(url); return q; };
+      const inWidget = (q, src) => q.frames().find(f => f.url().includes('/__helper/widget.html'))
+        .evaluate(src => { const f = document.createElement('iframe'); f.src = src; document.body.appendChild(f); }, src);
+      const until = async (done, tries = 50) => { for (let i = 0; i < tries && !(await done()); i++) await sleep(100); };
+      const letGo = () => { while (waiting.length) waiting.shift()(); };
+      const stopWorker = async q => {
+        const cdpS = await P.ctx.newCDPSession(q), { targetInfos } = await cdpS.send('Target.getTargets');
+        const w = targetInfos.find(x => x.type === 'service_worker' && x.url.startsWith('chrome-extension://'));
+        if (w) await cdpS.send('Target.closeTarget', { targetId: w.targetId }).catch(() => {});
+        await cdpS.detach().catch(() => {});
+        await sleep(400);
+      };
+      // The Helper's own page, open throughout: IT's list, and what the worker keeps (it can stop while it's asked).
+      const id = await (await P.sw()).evaluate(() => chrome.runtime.id), hp = await P.ctx.newPage();
+      await hp.goto(`chrome-extension://${id}/status.html`);
+      const kept = key => hp.evaluate(k => chrome.storage.session.get(k).then(s => s[k]), key);
+      // What the worker did with each refusal, as a test build notes it: 'loaded' (once more) or 'left'.
+      const notes = () => hp.evaluate(() => chrome.storage.session.get(null).then(s => Object.keys(s).filter(k => k.startsWith('again:')).map(k => s[k])));
+      const next = async before => { let now = before; await until(async () => (now = await notes()).length > before.length, 40); return now; };
+      const loaded = list => list.filter(x => x === 'loaded').length;
+      // The tab at this address, and whether the worker keeps it as 21Board's.
+      const tabAt = pre => hp.evaluate(async pre => {
+        const t = (await chrome.tabs.query({})).find(x => (x.url || '').startsWith(pre));
+        return t ? { id: t.id, board: ((await chrome.storage.session.get('tabs')).tabs || []).includes(t.id) } : null;
+      }, pre);
+      const offBoard = pre => until(async () => { const t = await tabAt(pre); return !!t && !t.board; }, 30);
+      // A listed page (/pinged?tag): shown, the server hears its picture. Refused, its frame shows Chrome's error page.
+      async function pinged(q, tag) {
+        for (let i = 0; i < 30 && !pings.has(tag) && !q.frames().some(f => f.url().startsWith('chrome-error:')); i++) await sleep(100);
+        await sleep(200);   // (a picture on its way)
+        return pings.has(tag);
+      }
+      try {
+        await hp.evaluate(() => chrome.storage.local.set({ 'test:policy': { frameSites: ['site.test'] } }));
+        await until(async () => { const p = await kept('policy'); return !!p && (p.frameSites || []).includes('site.test'); });
+        // F13: a sibling page that changes its address to the board's, then starts somewhere and stays: an answer with no
+        // page (a 204), and the Stop button. It gets no help, and nothing loads again in it.
+        for (const [name, how] of [['an answer with no page', 'nocontent'], ['Stop', 'stop']]) {
+          const q = await open(`${B()}/sib/?w=${enc(widget(`${S()}/plain`))}`);
+          await showing(q, `${S()}/plain`, 'PLAIN');
+          await q.evaluate(([u, stop]) => { history.pushState(null, '', '/app/x'); location.href = u; if (stop) setTimeout(() => window.stop(), 300); }, [`${B()}/sib/${how === 'stop' ? 'held' : 'nocontent'}`, how === 'stop']);
+          if (how === 'stop') await until(() => held.length);
+          await sleep(800);   // (the worker's turn)
+          held.splice(0);
+          await q.evaluate(src => { const f = document.createElement('iframe'); f.src = src; document.body.appendChild(f); }, `${S()}/pinged?ps-${how}`);
+          ok(!await pinged(q, `?ps-${how}`) && q.url().endsWith('/app/x'), `F13: a sibling page that changed its address to the board's, then stayed, gets no help (${name}): ${q.url()}`);
+          // (the window's only frame, so a once-more load could reach it)
+          const b = await notes(), n = stuck;
+          await q.frames().find(f => f.url().includes('/__helper/widget.html')).evaluate(src => { document.getElementById('s').src = src; }, `${S()}/stuck?ps-${how}`);
+          const a = await next(b);
+          ok(stuck === n + 1 && loaded(a) === loaded(b), `F13: and nothing loads again in it (${name}): ${stuck - n} loads`);
+          await q.close();
+        }
+        // F13: a sibling page opens the board in a new window, and puts a listed site in the blank page the window shows
+        // while it waits for the board. In a tab, in a popup, and in a tab whose opener it cleared.
+        for (const [name, feat, clear] of [['a tab', '', false], ['a popup', 'popup,width=600,height=400', false], ['a tab whose opener it cleared', '', true]]) {
+          // (The new window can't be reached from here until the board comes, so the sibling page says when the frame
+          // has loaded, as a page or as Chrome's error page.)
+          const q = await open(`${B()}/sib/`), tag = '?open-' + feat.length + clear;
+          await q.evaluate(([u, feat, clear]) => { window.__w = window.open(u, '_blank', feat); if (clear) window.__w.opener = null; }, [`${B()}/app/held`, feat, clear]);
+          await until(() => waiting.length);
+          await sleep(300);   // (the worker's turn)
+          await q.evaluate(src => {
+            const d = window.__w.document, f = d.createElement('iframe');
+            f.onload = () => { window.__in = true; };
+            f.src = src; (d.body || d.documentElement).appendChild(f);
+          }, `${S()}/pinged${tag}`);
+          await until(() => q.evaluate(() => !!window.__in), 30);
+          await sleep(300);   // (a picture on its way)
+          ok(!pings.has(tag) && await q.evaluate(() => !!window.__in), `F13: a sibling page opens the board in ${name}: the blank page it can reach never shows a listed site`);
+          letGo(); await sleep(300); await q.evaluate(() => window.__w.close()).catch(() => {}); await q.close();
+        }
+        // F13: a sibling page whose top waits for the board's answer: a listed site there never shows.
+        {
+          const q = await open(`${B()}/sib/?w=${enc(widget(`${S()}/plain`))}`);
+          await showing(q, `${S()}/plain`, 'PLAIN');
+          await q.evaluate(([u, src]) => { location.href = u; setTimeout(() => { document.getElementById('w').contentDocument.getElementById('s').src = src; }, 300); }, [`${B()}/app/held`, `${S()}/pinged?wait`]);
+          await until(() => waiting.length);
+          ok(!await pinged(q, '?wait'), 'F13: a sibling page whose top waits for the board: a listed site there never shows');
+          letGo(); await q.waitForURL(/\/app\/held/, { timeout: 5000 }).catch(() => {}); await q.close();
+        }
+        // F15: the board opened from another page gets the help once it shows. A site frame in its HTML that loaded before
+        // then loads once more. With the worker running, and stopped first.
+        for (const [name, stop] of [['running', false], ['stopped first', true]]) {
+          const q = await open(`${B()}/sib/`);
+          if (stop) await stopWorker(q);
+          await q.goto(`${B()}/app/__helper/inline.html?inner=${enc(`${S()}/deny?fromsib-${stop}`)}`);
+          ok(await showing(q, `${S()}/deny?fromsib-${stop}`, 'SHOWN', 50), `F15: the board opened from another page shows a listed site, the worker ${name}`);
+          await q.close();
+        }
+        // F13: a board address that goes on to the sibling app (a redirect): once the worker hears where the tab went, the
+        // sibling page gets no help. From a fresh tab, and from a board tab.
+        for (const [name, from] of [['a fresh tab', ''], ['a board tab', top()]]) {
+          const u = `${B()}/app/tosib?w=${enc(widget(''))}`, tag = '?tosib-' + !!from;
+          const q = from ? await open(from) : await open(u);
+          if (from) { await q.evaluate(u => { location.href = u; }, u); await q.waitForURL(/\/sib\//, { timeout: 5000 }).catch(() => {}); }
+          await offBoard(`${B()}/sib/`);
+          await inWidget(q, `${S()}/pinged${tag}`);
+          ok(!await pinged(q, tag) && q.url().startsWith(`${B()}/sib/`), `F13: a board address that goes on to the sibling app, from ${name}: the sibling page gets no help`);
+          await q.close();
+        }
+        // F13: a board tab whose address leaves the board, with no new page: no help from then on.
+        {
+          const q = await open(top('?w=' + enc(widget(`${S()}/plain`))));
+          await showing(q, `${S()}/plain`, 'PLAIN');
+          await q.evaluate(() => history.pushState(null, '', '/sib/moved'));
+          await offBoard(`${B()}/sib/moved`);
+          await inWidget(q, `${S()}/pinged?moved`);
+          ok(!await pinged(q, '?moved'), 'F13: a board tab whose address leaves the board, with no new page, loses the help');
+          await q.close();
+        }
+        // F13: a board request heard as its tab goes on: the page the tab went to gets no help. (The Helper's own script in
+        // the board sends it as the board leaves.)
+        {
+          const q = await open(top());
+          await q.waitForFunction(() => window.__msgs.some(m => m.data.ev === 'ready'), null, { timeout: 5000 }).catch(() => {});
+          await hp.evaluate(async () => {
+            const [t] = await chrome.tabs.query({ url: '*://board.test/app/__helper/board.html*' });
+            await chrome.scripting.executeScript({ target: { tabId: t.id, frameIds: [0] }, func: () => { addEventListener('pagehide', () => { chrome.runtime.sendMessage({ b21: 'hello' }).catch(() => {}); }); } });
+          });
+          const h0 = (await kept('helloAt')) || 0;
+          await q.goto(`${B()}/sib/?w=${enc(widget(''))}`);
+          await until(async () => ((await kept('helloAt')) || 0) > h0, 40);
+          const heard = ((await kept('helloAt')) || 0) > h0;
+          await inWidget(q, `${S()}/pinged?asked`);
+          ok(!await pinged(q, '?asked'), `F13: a board request heard as its tab goes on: the page it went to gets no help (heard: ${heard})`);
+          await q.close();
+        }
+        // F15: IT's list that came while the worker was stopped, with no change event (as Chrome can give a stopped worker
+        // its policy only when it starts again). A listed site refused before then loads once more when the worker wakes.
+        {
+          let n = stuck;
+          const q = await open(top('?w=' + enc(widget(`${S()}/stuck?was`))));
+          await until(() => stuck >= n + 2, 50);   // (refused, and loaded once more)
+          await sleep(300);
+          n = stuck;
+          await stopWorker(q);
+          await hp.evaluate(async () => { const { policy } = await chrome.storage.session.get('policy'); await chrome.storage.session.set({ policy: Object.assign({}, policy, { frameSites: [] }) }); });
+          const w = await open(`${S()}/plain`);   // (any navigation wakes the worker)
+          await w.close();
+          await until(() => stuck > n, 80);   // (it reads IT's list twice: MANAGED_MS, 1.5 s, each here)
+          ok(stuck === n + 1, `F15: IT's list that came while the worker was stopped: a site refused before then loads once more when it wakes (${stuck - n} loads)`);
+          await q.close();
+        }
+        ok(P.outside.length === 0, 'nothing left the tests\' sites: ' + JSON.stringify(P.outside.slice(0, 5)));
+      } finally { letGo(); held.splice(0); await P.close(); }
     }],
 
     ['21Board Helper, real: new-tab links kept in a website window (L1 to L12)', async browser => {

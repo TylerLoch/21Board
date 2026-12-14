@@ -36,12 +36,18 @@ async function readPolicy() {
 }
 const store = B21Store.make({ sync: chrome.storage.sync, local: chrome.storage.local, policy: () => POLICY });
 
-// ---- 21Board's tabs: a tab whose top frame shows the board, or is on its way to it. Kept in storage.session, since
-// Chrome stops this worker between events.
+// ---- 21Board's tabs: a tab whose top frame shows the board, or is on its way to it from the board or from a fresh
+// tab. Kept in storage.session, since Chrome stops this worker between events.
 let TABS = null, FRAMES = { on: false, rules: 0 };
 const AGAIN = new Map();   // tab → the frames loaded again in it (refused before its rules were in)
-const HEARD = new Set();   // tabs whose own navigation this worker heard, kept in storage.session too
+// Each tab's top frame, as this worker heard it, kept in storage.session too: the document it committed last (d),
+// whether that was the board (b), whether a website ever committed there (w), and whether a page opened the tab (o).
+// A tab with none is one this worker never heard of.
+const TOPS = new Map();
 let navs = Promise.resolve();   // the tabs' navigations, in order
+const WEB = u => /^(https?|blob|filesystem):/i.test(u || '');
+const top0 = tabId => chrome.webNavigation.getFrame({ tabId, frameId: 0 }).catch(() => null);
+const keepTops = () => chrome.storage.session.set({ tops: Object.fromEntries(TOPS) }).catch(() => {});
 async function tabs() {
   if (!TABS) { try { TABS = new Set(((await chrome.storage.session.get('tabs')).tabs || []).filter(Number.isInteger)); } catch (e) { TABS = new Set(); } }
   return TABS;
@@ -54,16 +60,33 @@ async function setTab(id, on) {
   await chrome.storage.session.set({ tabs: Array.from(t) }).catch(() => {});
   await rules;
 }
-async function rebuildTabs() {
-  let found = [];
-  try { found = await chrome.tabs.query({ url: B21.origin + B21.base + '*' }); } catch (e) { /* none */ }
-  TABS = new Set(found.map(t => t.id).filter(Number.isInteger));
-  await chrome.storage.session.set({ tabs: Array.from(TABS) }).catch(() => {});
+// At Chrome's start, and when the Helper arrives or updates: the tabs that show the board, added to the ones known.
+function rebuildTabs() {
+  return (navs = navs.then(() => started).then(async () => {
+    let found = [];
+    try { found = await chrome.tabs.query({ url: B21.origin + B21.base + '*' }); } catch (e) { /* none */ }
+    const t = await tabs();
+    for (const x of found) if (Number.isInteger(x.id) && (NARROW || await boardTop(x.id))) t.add(x.id);
+    await chrome.storage.session.set({ tabs: Array.from(t) }).catch(() => {});
+  }).catch(() => {}));
 }
-// Whether a tab's top frame shows the board: the page it last committed, not one it's on its way to.
-async function boardTop(tabId) {
-  const top = await chrome.webNavigation.getFrame({ tabId, frameId: 0 }).catch(() => null);
-  return !!top && ON_BOARD(top.url) && !top.errorOccurred;
+// Whether a tab's top frame shows the board: the board page this worker heard it commit, still there, and still at
+// the board's address. Never a page it's on its way to, or a page that only changed its address to the board's. For
+// a tab this worker never heard of, the address alone.
+const boardTop = async tabId => shows(tabId, await top0(tabId));
+function shows(tabId, top) {
+  const t = TOPS.get(tabId);
+  if (!top || !ON_BOARD(top.url) || top.errorOccurred) return false;
+  return !t || (t.b && !!t.d && t.d === top.documentId);
+}
+// A fresh tab: no page opened it, so none can reach the page it shows, no website ever showed in it, and it isn't a
+// popup. top: its top frame now.
+async function fresh(tabId, top) {
+  const no = () => { const t = TOPS.get(tabId); return !!t && (t.w || t.o); };
+  if (no() || (top && WEB(top.url))) return false;
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  const win = tab && await chrome.windows.get(tab.windowId).catch(() => null);
+  return !!win && win.type !== 'popup' && !no();
 }
 
 // ---- school sites: session rules, rebuilt in one call whenever the board's tabs or IT's list change.
@@ -132,9 +155,9 @@ const fromBoard = s => s.id === chrome.runtime.id && s.frameId === 0 && s.origin
 let policyRead = null;
 const started = (async () => {
   let s = {};
-  try { s = await chrome.storage.session.get(['tabs', 'policy', 'heard']); } catch (e) { /* none */ }
+  try { s = await chrome.storage.session.get(['tabs', 'policy', 'tops']); } catch (e) { /* none */ }
   if (!TABS) TABS = new Set((s.tabs || []).filter(Number.isInteger));
-  for (const t of (s.heard || []).filter(Number.isInteger)) HEARD.add(t);
+  for (const [k, v] of Object.entries(s.tops || {})) if (Number.isInteger(+k) && v && typeof v === 'object' && !TOPS.has(+k)) TOPS.set(+k, v);
   const kept = s.policy || null;
   if (kept) POLICY = B21Store.policyOf(kept, kept, true);
   policyRead = readPolicy().then(p => { if (kept && JSON.stringify(p) !== JSON.stringify(kept)) policyChanged(kept.frameSites); return p; });
@@ -186,32 +209,63 @@ async function policyChanged(was) {
   if (JSON.stringify(POLICY.frameSites) !== before) await reloadRefused();
 }
 
-// A tab is 21Board's from when its top frame starts for the board, so a fresh tab's rules are on their way before its
-// site frames load. Until the board commits, the help also reaches the page the tab is leaving. When the top frame
-// commits, or its navigation fails, the page it shows settles it. (A 204, a download, or Stop leaves the tab where it
-// was.)
-const keepHeard = () => started.then(() => chrome.storage.session.set({ heard: Array.from(HEARD) })).catch(() => {});
-const settle = (tabId, board) => {
-  if (!HEARD.has(tabId)) { HEARD.add(tabId); keepHeard(); }
-  navs = navs.then(() => started).then(async () => setTab(tabId, await board())).catch(() => {});
-};
+// A tab is 21Board's once the board commits in its top frame. A board that loads the board again, and a fresh tab, are
+// 21Board's from when the top frame starts for the board, so their rules are on their way before their site frames
+// load. Any other page that starts for the board gets no help while it waits. The board's frames may then load before
+// the rules, and the once-more load covers them. A top frame that goes elsewhere, or only changes its address, takes
+// the help with it. When its navigation fails, the page it still shows settles it.
+// In turn with the navigations: what this worker knows of a tab's top frame, then fn(it). A tab it hears of for the
+// first time starts from its top frame as it is now. It shows the board only if its tab is already 21Board's.
+function step(tabId, fn) {
+  return (navs = navs.then(() => started).then(async () => {
+    let t = TOPS.get(tabId);
+    if (!t) {
+      const top = await top0(tabId), on = !!top && ON_BOARD(top.url) && !top.errorOccurred && (await tabs()).has(tabId);
+      TOPS.set(tabId, t = { d: on ? top.documentId || '' : '', b: on, w: !!top && WEB(top.url), o: false });
+    }
+    await fn(t);
+    await keepTops();
+  }).catch(() => {}));
+}
 const WATCH = new Set();   // the refused frames on their way to loading again: each hears the navigations that start
 if (!NARROW) {
+  // A page opened this tab: it can reach the blank page the tab shows first.
+  chrome.webNavigation.onCreatedNavigationTarget.addListener(d => step(d.tabId, async t => {
+    t.o = true;
+    if ((await tabs()).has(d.tabId) && !(await boardTop(d.tabId))) await setTab(d.tabId, false);
+  }));
   chrome.webNavigation.onBeforeNavigate.addListener(d => {
     for (const w of WATCH) w(d);
-    if (d.frameId === 0) settle(d.tabId, () => ON_BOARD(d.url));
+    if (d.frameId === 0) step(d.tabId, async () => {
+      if (!ON_BOARD(d.url)) return setTab(d.tabId, false);
+      const top = await top0(d.tabId);
+      if (shows(d.tabId, top) || await fresh(d.tabId, top)) await setTab(d.tabId, true);
+    });
   });
-  chrome.webNavigation.onCommitted.addListener(d => { if (d.frameId === 0) settle(d.tabId, () => ON_BOARD(d.url)); });
+  chrome.webNavigation.onCommitted.addListener(d => {
+    if (d.frameId === 0) step(d.tabId, async t => {
+      Object.assign(t, { d: d.documentId || '', b: ON_BOARD(d.url), w: t.w || WEB(d.url) });
+      await setTab(d.tabId, t.b);
+    });
+  });
   chrome.webNavigation.onErrorOccurred.addListener(d => {
-    if (d.frameId === 0) settle(d.tabId, () => boardTop(d.tabId));
+    if (d.frameId === 0) step(d.tabId, async () => setTab(d.tabId, await boardTop(d.tabId)));
     else if (d.error === 'net::ERR_BLOCKED_BY_RESPONSE') again(d, navs).catch(() => {});
   });
+  // A tab whose address leaves the board, by any way, is no longer 21Board's. (Never added here.)
+  chrome.tabs.onUpdated.addListener((tabId, ch) => {
+    if (typeof ch.url === 'string' && !ON_BOARD(ch.url)) step(tabId, async () => {
+      const tab = await chrome.tabs.get(tabId).catch(() => null);
+      if (!tab || !ON_BOARD(tab.url)) await setTab(tabId, false);
+    });
+  });
 }
-// A fresh tab's frames don't wait for this worker: Chrome wakes it for the tab and goes on loading. So a listed site can
-// be refused before the tab's rules are in. Then it loads once more, after them, and after the navigations before it.
-// d: the refused frame, from webNavigation.
+// A board's frames don't wait for this worker: Chrome wakes it for the tab and goes on loading. And a board opened from
+// another page gets its rules only once it shows. So a listed site can be refused before the tab's rules are in. Then
+// it loads once more, after them, and after the navigations before it. d: the refused frame, from webNavigation.
 async function again(d, before) {
   const moved = watch(d);
+  let did = 'left';
   try {
     await started;
     await before;
@@ -220,7 +274,7 @@ async function again(d, before) {
     // never taken back here: it may be on its way off the board, even for a worker that woke since.
     if (!(await tabs()).has(d.tabId)) {
       await (navs = navs.then(async () => {
-        if (HEARD.has(d.tabId)) return;   // (it left the board, or never was)
+        if (TOPS.has(d.tabId)) return;   // (it left the board, or never was)
         if (await boardTop(d.tabId)) await setTab(d.tabId, true);
       }).catch(() => {}));
       if (!(await tabs()).has(d.tabId)) return;
@@ -234,7 +288,12 @@ async function again(d, before) {
     await applyFrames();   // (the tab's rules, with IT's list as it is now)
     if (!(await stillRefused(d, moved))) return;
     await chrome.scripting.executeScript({ target: { tabId: d.tabId, documentIds: [d.parentDocumentId] }, func: loadAgain, args: [d.url] }).catch(() => {});
-  } finally { moved.stop(); }
+    did = 'loaded';
+  } finally {
+    moved.stop();
+    // (a test build keeps what it did with each refusal, so a check can wait for that instead of a fixed time)
+    if (B21.test) chrome.storage.session.set({ ['again:' + (d.documentId || d.tabId + '.' + d.frameId)]: did }).catch(() => {});
+  }
 }
 // What starts to load in a refused frame's tab while it waits: in the frame, beside it, in the page above it, or in the
 // top frame. Then the frame is left as it is: the teacher or the page went on.
@@ -274,7 +333,7 @@ async function reloadRefused() {
 // that went on to www.pbskids.org loads www.pbskids.org. A page with more frames can't tell which one was refused, so
 // none of them loads again.
 function loadAgain(url) { if (window.length === 1) window[0].location.replace(url); }
-chrome.tabs.onRemoved.addListener(async id => { if (HEARD.delete(id)) keepHeard(); await started; await setTab(id, false); });
+chrome.tabs.onRemoved.addListener(id => { navs = navs.then(() => started).then(async () => { if (TOPS.delete(id)) await keepTops(); await setTab(id, false); }).catch(() => {}); });
 
 // A board open before the Helper came (at sign-in) or before an update: cs.js goes into it, and says ready.
 async function inject() {

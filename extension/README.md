@@ -61,12 +61,14 @@ same key, same ID.
   the frame checks, `declarativeNetRequestWithHostAccess` for school sites, and access to every https site, since a
   window can show any site. No network of its own, no sign-in, and no Drive.
 - **Only the Helper's background page reads the board.** Its scripts in websites can't.
-- **School sites** act only in 21Board's own tabs. A tab is 21Board's from the moment it starts to load 21Board. A
-  listed site loses its frame and script protections there. A policy with `frame-ancestors` goes whole. The help
-  reaches every frame in a 21Board tab that loads a listed site, test widgets and frames other sites make too. A listed
-  site that's refused loads once more, if it's the only frame in its page. So you may see two requests for it. A listed
-  site that failed for any reason loads once more when the Helper starts or your list changes. Sign-in pages, Drive,
-  Docs, Clever, ClassLink, and `ccsd21.org` are never helped.
+- **School sites** act only in 21Board's own tabs, while 21Board shows in them. They need Chrome 141 or newer. On an
+  older Chrome, the other two parts still work. A listed site loses its frame and script protections there. A policy
+  with `frame-ancestors` goes whole. The help reaches every frame in a 21Board tab that loads a listed site, test
+  widgets and frames other sites make too. A listed site that's refused loads once more, if it's the only frame in its
+  page. So you may see two requests for it. A listed site that failed for any reason loads once more when the Helper
+  starts or your list changes. Sign-in pages, Drive, Docs, Clever, ClassLink, and `ccsd21.org` are never helped.
+- **Give 21Board a web address of its own,** with no other pages on it. Any page at that address can reach into
+  21Board's tabs, and so into the school sites there.
 - **Chrome Sync** is a Core Service of Workspace for Education. Workspace data regions list Drive, not Chrome Sync.
   In the Admin console, under **Devices › Chrome › Settings › Users & browsers**, turn on **Chrome Sync**, and leave
   **Extensions** out of the sync types turned off (`SyncTypesListDisabled`). Leave shared accounts out of the group.

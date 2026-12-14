@@ -48,16 +48,17 @@ test('the never list wins, and an empty list or no board tab gives no rules', ()
   assert.deepEqual(R.rules({ sites: ['pbskids.org'], host: 'board.example.org', tabs: null, keys: KEYS }), []);
 });
 
-test('N4: no rules where Chrome lacks tabIds, responseHeaders, or excludedResponseHeaders', () => {
-  for (const k of ['tabIds', 'responseHeaders', 'excludedResponseHeaders']) {
+test('N4: no rules where Chrome lacks tabIds, topDomains, responseHeaders, or excludedResponseHeaders', () => {
+  for (const k of ['tabIds', 'topDomains', 'responseHeaders', 'excludedResponseHeaders']) {
     assert.deepEqual(R.rules({ sites: ['pbskids.org'], host: 'b.org', tabs: [1], keys: KEYS.filter(x => x !== k) }), [], k);
+    assert.equal(R.state({ sites: ['pbskids.org'], host: 'b.org', keys: KEYS.filter(x => x !== k) }).able, false, k);
   }
-  // Without topDomains, the tab scope still holds.
-  const r = R.rules({ sites: ['pbskids.org'], host: 'b.org', tabs: [1], keys: KEYS.filter(x => x !== 'topDomains') });
+  // A Chrome that doesn't list its keys (141 to 144, and 140 and older): the rules are tried, always with topDomains.
+  // Chrome 140 and older refuse it, and a refusal means off, in sw.js.
+  const r = R.rules({ sites: ['pbskids.org'], host: 'b.org', tabs: [1], keys: null });
   assert.equal(r.length, 2);
-  assert.equal(r[0].condition.topDomains, undefined);
-  // A Chrome that doesn't list its keys: the rules are tried (and a refusal means off, in sw.js).
-  assert.equal(R.rules({ sites: ['pbskids.org'], host: 'b.org', tabs: [1], keys: null }).length, 2);
+  for (const x of r) assert.deepEqual(x.condition.topDomains, ['b.org']);
+  assert.equal(R.state({ sites: ['pbskids.org'], host: 'b.org', keys: null }).able, true);
 });
 
 test('siteOf: the listed site that covers a frame, never the never list or the board', () => {

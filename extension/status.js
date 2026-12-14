@@ -35,7 +35,7 @@
     const sites = B21Frames.sitesOf(pol.frameSites, B21.host).length;
     const parts = [
       ['Board in Chrome', !pol.boardInChrome ? 'Paused' : all[F.key.off] ? 'Off' : 'On'],
-      ['Sites that open inside 21Board', narrow ? 'Not in this build' : !sites ? 'Off' : `${sites} ${sites === 1 ? 'site' : 'sites'}. ${frames.on ? 'On in 21Board’s tabs.' : frames.able === false ? 'This Chrome can’t help them.' : 'On once 21Board is open.'}`],
+      ['Sites that open inside 21Board', narrow ? 'Not in this build' : !sites ? 'Off' : `${sites} ${sites === 1 ? 'site' : 'sites'}. ${frames.on ? 'On in 21Board’s tabs.' : frames.able === false ? 'Needs Chrome 141 or newer.' : 'On once 21Board is open.'}`],
       ['New-tab links', narrow ? 'Not in this build' : pol.keepLinks ? 'On' : 'Off']
     ];
     const pt = $('#parts'); pt.textContent = '';
