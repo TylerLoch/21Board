@@ -823,14 +823,14 @@
 
     // Config (Board21.saveConfig): { sound, warn, warnSound, autoNext, ring }. sound: 'chime', 'beep', 'bell',
     // 'marimba', 'gentle', 'alarm', or 'off', and Chime when none is saved. warn: the warning in minutes, 0 (Off), 1,
-    // 2, or 5, and 2 when none is saved. warnSound: true for a soft tone as the warning starts, off at first. ring: how
+    // 2, 5, or 10, and 2 when none is saved. warnSound: true for a soft tone as the warning starts, off at first. ring: how
     // long the sound rings (Rings for), 0 for once, 10, or 30 seconds, and 10 when none is saved. autoNext: Keep going,
     // which starts the next activity by itself at time's up, on unless it's saved false. It's saved true as the window
     // opens, if it isn't saved yet, because an older 21Board on another device reads none as off. The menu's row and
     // the editor's checkbox both change it. A Task Timer from before has no config: each reads its default.
     // Every key is kept, and each is checked when it is read. (board.js reads warn the same way for the Traffic Light, in
     // Timers.taskWarnMin, and autoNext in Timers.keepGoing: keep them in step.)
-    const WARNS = [0, 1, 2, 5];
+    const WARNS = [0, 1, 2, 5, 10];
     const readConfig = c => (c && typeof c === 'object' && !Array.isArray(c) ? Object.assign({}, c) : {});
     const soundName = () => (config.sound === false || config.sound === 'off' ? 'off' : Object.prototype.hasOwnProperty.call(SOUNDS, config.sound) ? config.sound : 'chime');
     const warnMin = () => (WARNS.includes(config.warn) ? config.warn : 2);
@@ -1233,7 +1233,7 @@
           { id: 'sound', label: Board21.ui('sound'), value: Board21.ui('sound.' + snd), sub: sounds },
           { separator: true },
           { heading: true, label: Board21.ui('warn') },
-          // Off, 1m, 2m, and 5m, as the Timer's.
+          // Off, 1m, 2m, 5m, and 10m, as the Timer's.
           { id: 'warn', label: Board21.ui('warn'), choices: WARNS.map(m => ({ id: 'warn:' + m, label: m === 0 ? Board21.ui('warn.off') : Board21.ui('warn.min', { n: m }), checked: w === m })) }
         ];
         if (w > 0 && snd !== 'off') items.push({ id: 'warnsound', label: Board21.ui('warn.sound'), checked: warnSoundOn() });
@@ -1255,7 +1255,7 @@
         if (config.sound !== 'off') playSound(SOUNDS[config.sound]);
       }
       else if (id === 'warnsound') { config.warnSound = !warnSoundOn(); keep(); }
-      else if (/^warn:\d$/.test(id) && WARNS.includes(+id.slice(5))) { config.warn = +id.slice(5); keep(); }
+      else if (/^warn:\d+$/.test(id) && WARNS.includes(+id.slice(5))) { config.warn = +id.slice(5); keep(); }
       else if (/^ring:\d+$/.test(id) && RINGS.includes(+id.slice(5))) { config.ring = +id.slice(5); keep(); }   // (a sound set ahead is set again: plan)
     }
 

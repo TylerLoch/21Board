@@ -1942,6 +1942,20 @@ module.exports = T => {
     a = await face();
     const saidNow = await ttIn(page, ik, () => window.__said);
     ok(!!a.almost && !saidNow.length, `Warning 5m picked with 4:00 left shows the warning and says nothing (${JSON.stringify({ almost: a.almost, said: saidNow })})`);
+    // Warning 10m: a 25-minute activity turns amber with 10:00 left, and screen readers hear 10 minutes left as it starts.
+    // A 20-minute one, no longer than twice the warning, gets none.
+    const T25 = [['📚', 'Reading', 25, '#4f8ef7'], ['✏️', 'Writing', 15, '#ffc048']];
+    await ttChoose(page, ik, 'warn:10');
+    await put(ttRun(660000, 0, T25)); await page.waitForTimeout(300);
+    const a11 = await face();
+    await ttIn(page, ik, () => { window.__said = []; });
+    await put(ttRun(601500, 0, T25));
+    const heard10 = await eventually(async () => (await ttIn(page, ik, () => window.__said)).some(t => t.includes('10 minutes left')), 4000);
+    const a9 = await face(), said10 = await ttIn(page, ik, () => window.__said);
+    await put(ttRun(540000)); await page.waitForTimeout(300);   // (Reading, 20 minutes)
+    const a20 = await face(), warn10 = ((await page.evaluate(k => window.__board21.state.conf.get(k), ik)) || {}).warn;
+    ok(warn10 === 10 && !a11.almost && !amber(a11.time.color) && !a11.edge && heard10 && !!a9.almost && amber(a9.time.color) && !!a9.edge && amber(a9.edge) && !a20.almost && !amber(a20.time.color) && !a20.edge,
+      `Warning 10m is saved. A 25-minute activity: not amber at 11:00 left; under 10:00 the time and the pie’s edge turn amber, Almost done shows, and screen readers hear “10 minutes left”. A 20-minute one gets none (${JSON.stringify({ warn10, a11: [a11.almost, a11.time.color, a11.edge], a9: [a9.almost, a9.time.color, a9.edge], said10, a20: [a20.almost, a20.time.color, a20.edge] })})`);
     await ttChoose(page, ik, 'warn:2');
     // Almost done in Español, Русский, and Українська on two lines at 560 × 420, English on one. At every size, two lines
     // only where one line wouldn't fit at that size, and side by side only while the picture over the time still shows
@@ -1968,6 +1982,15 @@ module.exports = T => {
     await page.evaluate(k => { const B = window.__board21, v = B.boundsRect(); B.setRect(k, { x: v.x + 700, y: v.y + 40, w: 300, h: 640 }); }, L);
     await ttChoose(page, L, 'follow');
     const lamp = () => ttIn(page, L, () => { const l = document.querySelector('.lamp.on'); return l ? l.dataset.c : null; });
+    // With Warning 10m: green at 11:00 left of a 25-minute activity, yellow at 9:00.
+    await ttChoose(page, ik, 'warn:10');
+    const seen10 = [];
+    for (const [want, data] of [['green', ttRun(660000, 0, T25)], ['yellow', ttRun(540000, 0, T25)]]) {
+      await ttIn(page, ik, d => Board21.save(d), data); await put(data);   // (as the Task Timer saves it)
+      seen10.push(await eventually(async () => await lamp() === want, 4000) ? want : `${await lamp()} for ${want}`);
+    }
+    ok(seen10.join() === 'green,yellow', `a Traffic Light on Follow timers follows a Task Timer’s 10m warning: green at 11:00 left of 25 minutes, yellow at 9:00 (${seen10.join(', ')})`);
+    await ttChoose(page, ik, 'warn:2');
     const seen = [];
     for (const [want, data] of [['green', ttRun(180000)], ['yellow', ttRun(90000)], ['red', ttPlan(TT_RWC, { secondsLeft: 0, alarm: true, endedAt: Date.now() })]]) {
       await ttIn(page, ik, d => Board21.save(d), data); await put(data);   // (as the Task Timer saves it)
@@ -1981,8 +2004,8 @@ module.exports = T => {
     const conf = async () => (await page.evaluate(k => window.__board21.state.conf.get(k), ik)) || {};
     const menuOf = () => page.evaluate(k => { const row = i => i.separator ? '—' : i.heading ? `[${i.label}]` : i.choices ? i.choices.map(c => (c.checked ? '✓ ' : '') + c.label).join(', ') : i.sub ? `${i.label} › ` + i.sub.map(row).join(' | ') : (i.checked ? '✓ ' : '') + i.label; return window.__board21.state.wins.get(k).menuItems.map(row).join(' | '); }, ik);
     const menu = await menuOf();
-    ok([/(^| \| )✓ Keep going( \||$)/, /(^| \| )Sound › ✓ Chime \| Beep \| Bell \| Marimba \| Gentle \| Alarm \| No sound \| — \| \[Rings for\] \| Once \| ✓ 10 seconds \| 30 seconds \| — \| \[Warning\]/, /\[Warning\] \| Off, 1m, ✓ 2m, 5m \| Warning sound( \||$)/].every(r => r.test(menu)) && !menu.includes('Play sound'),
-      `its menu: Keep going, checked, the Timer’s Sound with Chime and Rings for 10 seconds at first and no Play sound, Warning with 2 minutes at first, and Warning sound (${menu})`);
+    ok([/(^| \| )✓ Keep going( \||$)/, /(^| \| )Sound › ✓ Chime \| Beep \| Bell \| Marimba \| Gentle \| Alarm \| No sound \| — \| \[Rings for\] \| Once \| ✓ 10 seconds \| 30 seconds \| — \| \[Warning\]/, /\[Warning\] \| Off, 1m, ✓ 2m, 5m, 10m \| Warning sound( \||$)/].every(r => r.test(menu)) && !menu.includes('Play sound'),
+      `its menu: Keep going, checked, the Timer’s Sound with Chime and Rings for 10 seconds at first and no Play sound, Warning with Off, 1m, 2m, 5m, and 10m and 2 minutes at first, and Warning sound (${menu})`);
     const c0 = await conf(), end = Date.now() + 1000;
     await put(ttRun(0, 0, TT_RWC, { endsAt: end }));
     await eventually(async () => (await saved()).activeIndex === 1, 4000); await page.waitForTimeout(300);

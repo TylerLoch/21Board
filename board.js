@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.14-1';
-  const BOARD_BUILD = '64a087d3';
+  const BOARD_BUILD = 'fcf7db2b';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -2882,7 +2882,7 @@
     // partway. warnMs is its warning, 0 for an activity no longer than twice the warning. Ready at its full time, empty, a
     // time's up with no endedAt, and one from before today give none. The Task Timer's own rules
     // (widgets/task-timer/index.html: warnMin, readState, inWarn): keep the two in step.
-    taskWarnMin: c => (c && [0, 1, 2, 5].includes(c.warn) ? c.warn : 2),
+    taskWarnMin: c => (c && [0, 1, 2, 5, 10].includes(c.warn) ? c.warn : 2),
     ofTask(id, d, c, now) {
       const tasks = d && typeof d === 'object' && Array.isArray(d.tasks) ? d.tasks.slice(0, 50) : [];
       if (!tasks.length) return null;
