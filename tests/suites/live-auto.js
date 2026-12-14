@@ -558,6 +558,37 @@ module.exports = T => {
     noErrors(errors);
   }],
 
+  ['Live sync through the folder: a knock whose code a poll’s board took since, dialed as a wrong code (otherApp)', async (browser) => {
+    // ---- the stand-in on its own: on the newer server, a poll's code answers a plain sender otherApp at once, and
+    // charges nothing
+    const s = matchServer({ mode: 'new', still: true }), pb = s.poll('ACEH'), g = conn(s, 'g'), got = tryCode(g, 'ACEH');
+    ok(kinds(got()) === 'otherApp:That code is for another app.' && s.wrong() === 0 && s.bucket('school').tokens === 30 && !pb.got.some(m => m.type === 'senderConnecting'),
+      `the stand-in: a poll’s code answers a plain sender otherApp, and charges nothing (${kinds(got())}, wrong ${s.wrong()}, ${s.bucket('school').tokens} left)`);
+    let threw = false;
+    try { matchServer().poll('ACEH'); } catch (e) { threw = true; }
+    ok(threw, 'the stand-in: only the newer server has polls');
+
+    // ---- a knocker gone right after its knock, whose code a poll's board holds by the time it's dialed: 1 dial, answered
+    // otherApp, and 1 wrong by the smartboard's own count, as for a code that's gone. The server counts none.
+    const errors = [], server = matchServer({ mode: 'new' });
+    const T = await autoDev(browser, 'Room 8 smartboard', errors, server, { screen: { width: 3840, height: 2160 }, waits: { newcomer: 6000, dropHold: 6000 } });
+    const dead = await deadKnock(browser, T, 'Room 8 laptop', errors, server);
+    const kn = dead ? Object.keys(dead).find(n => !/\.21board$/i.test(n)) : '', rec = kn ? JSON.parse(dead[kn]) : null, code = rec && rec.knock ? rec.knock.code : '';
+    // (the laptop's page closed its socket: the stand-in lets go of the code, and a poll's board takes it)
+    const freed = !!code && await eventually(async () => !server.codes.has(code), 3000);
+    const poll = freed ? server.poll(code) : null;
+    const b = { d: await dials(server, T), w: server.wrong(), own: await ownWrong(T) };
+    await putFiles(T, dead);
+    const dialed = !!poll && await eventually(async () => await dials(server, T) === b.d + 1, 6000);
+    const counted = dialed && await eventually(async () => await ownWrong(T) === b.own + 1, 4000);
+    const other = server.frames.some(f => f.to === T.label && f.type === 'error' && f.text.includes('"errorType":"otherApp"'));
+    const over = await T.p.evaluate(() => window.__board21.live.dialing === null);
+    ok(counted && other && over && server.wrong() === b.w && !poll.got.some(m => m.type === 'senderConnecting'),
+      `a knock’s code a poll took: 1 dial, answered otherApp, and 1 wrong by the smartboard’s count, none by the server’s (${poll ? `${await dials(server, T) - b.d} dials, otherApp ${other}, its count ${await ownWrong(T) - b.own}, the server’s ${server.wrong() - b.w}, dial over ${over}` : `no poll: code ${code || 'none'}, freed ${freed}`})`);
+    noErrors(errors);
+    await T.c.close();
+  }],
+
   ['Live sync through the folder: crossed starts (A7), crossed knocks (A8, A24), three devices (A9), and knocks for someone else (A20)', async (browser) => {
     const errors = [], server = matchServer({ mode: 'new' }), big = { link: false, screen: { width: 3840, height: 2160 } };
     const S = await autoDev(browser, 'Room 8 smartboard', errors, server, big), L = await autoDev(browser, 'Room 8 laptop', errors, server, { link: false });

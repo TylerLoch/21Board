@@ -1434,19 +1434,22 @@ const CAST16 = 'ACEHKMPRWY234679';
 // Its clock: now() and every wait run on real time plus advance(ms), which fires what falls due, in order. still: true
 // stops real time for it, so a check with no browser moves only with advance(ms).
 // The suites use frames (every message, both ways), clients, codes, accept, open, drop, restart, mitm (a server that
-// lies, for the safety suite), display and castSender (21Cast's own pages, with no socket), silentDrop (a network that
-// stops carrying a socket's messages, with no close), advance, and the counts: held, maxHeld, sockets, refused, and wrong.
+// lies, for the safety suite), display and castSender (21Cast's own pages, with no socket), poll (a 21Board poll's board
+// on the newer server, with no socket), silentDrop (a network that stops carrying a socket's messages, with no close),
+// advance, and the counts: held, maxHeld, sockets, refused, and wrong.
 const MATCH_LIMIT = 64 * 1024;
 const RATE_LIMITED = 'Too many tries. Wait a minute, then try again.';
+const OTHER_APP = 'That code is for another app.';
 const later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; };
 // What each message does, by its type. d is the stand-in, c the client that sent it, and m the message.
 const MATCH_ON = {
-  registerReceiver(d, c) {
+  registerReceiver(d, c, m) {
     if (!d.claim(c, 'receiver')) return;
     if (c.code) { d.unpair(c); d.letGo(c); }
     const code = d.pickCode();
     if (!code) { d.fault(c, 'No codes available. Try again shortly.'); return; }
     c.code = code; d.codes.set(code, c.id); d.mark();
+    c.hub = d.mode === 'new' && m.app === '21board' && m.hub === true;   // (a poll's board: 21Cast's hub mode, POLL.md)
     d.holdOn(c);
     d.tell(c, { type: 'codeRegistered', code });
   },
@@ -1529,6 +1532,15 @@ class Matchmaker {
     this.queue.unshift(code);
     const answer = { type: 'answer', sdp: 'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n' };
     return this.puppet('cast-display', { type: 'registerReceiver' }, (m, say) => { if (m.type === 'senderOffer') say({ type: 'receiverAnswer', answer }); });
+  }
+  // A 21Board poll's board holding code, on the newer server (21Cast's hub mode, POLL.md). Codes don't mix: a sender that
+  // isn't one of its students (app: '21board' and hub: true) is answered otherApp, and charged nothing. So is a student
+  // on a display's code. Its students aren't modelled.
+  poll(code) {
+    if (this.mode !== 'new') throw new Error('matchServer: only the new server has polls');
+    if (this.codes.has(code)) throw new Error(`matchServer: ${code} is held`);
+    this.queue.unshift(code);
+    return this.puppet('poll-board', { type: 'registerReceiver', app: '21board', hub: true }, () => {});
   }
   castSender(code) {
     const offer = { type: 'offer', sdp: 'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n' };
@@ -1648,6 +1660,7 @@ class Matchmaker {
     let rx = [...code].every(ch => this.chars.includes(ch)) ? this.clients.get(this.codes.get(code)) : null;
     if (rx && lie && String(lie.code).toUpperCase() === code && c.label !== lie.label) rx = [...this.clients.values()].find(x => x.role === 'receiver' && x.label === lie.label);
     if (!rx) { charge(); this.fault(c, `Code ${code} not found or expired.`); return; }
+    if (!!rx.hub !== (m.app === '21board' && m.hub === true)) { back(); this.fault(c, OTHER_APP, 'otherApp'); return; }   // (not a wrong code)
     if (c.partner === rx.id) { back(); this.tell(c, { type: 'codeAccepted', receiverId: rx.id }); return; }
     const blocked = this.blocks.some(k => k.rx === rx.id && (k.tx === c.id ? now < k.until : k.addr === c.addr && now < k.addrUntil));
     if (rx.partner || blocked) {   // (in use: charged once a connection, as 21Board repeats it while it reconnects)

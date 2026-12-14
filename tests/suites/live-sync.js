@@ -134,6 +134,51 @@ module.exports = T => {
     for (const d of [A, B, C, D, E, F, K]) await d.c.close();
   }],
 
+  ['Live sync: a poll’s code (the card says it’s another app’s, then acts as for a wrong code, and a reconnect goes away)', async (browser) => {
+    // On the newer server, 21Cast's hub mode gives a 21Board poll's board a code. Live sync's sockets aren't its students,
+    // so a poll's code typed here, or reconnected to, is answered otherApp, "That code is for another app."
+    const errors = [], server = matchServer({ mode: 'new', codes: ['KMPR', 'WY23'] });
+    const A = await liveDev(browser, 'Room 18 laptop', errors, server), B = await liveDev(browser, 'Room 18 smartboard', errors, server);
+    const EN = 'That code is for another app.';
+    const row = await A.p.evaluate(() => { const w = ((self.BOARD21_WORDS || {}).board || {})['live.card.otherApp']; return w ? { en: w.en, es: w.es, ru: w.ru, uk: w.uk, note: w.note } : null; });
+    ok(row && row.en === EN && ['es', 'ru', 'uk'].every(l => typeof row[l] === 'string' && row[l] && row[l] !== EN) && !!row.note, `its words are a row of board-words.js, in all four languages, with a note: ${JSON.stringify(row)}`);
+    // typed: the card says so, then does what it does for a wrong code
+    const poll = server.poll('ACEH');
+    await enterCode(A, 'ACEH KMPR');
+    ok(await cardSays(A, EN), `a poll’s code typed: ${await cardText(A.p)}`);
+    const after = await A.p.evaluate(() => {
+      const L = window.__board21.live, q = s => document.querySelector('#live-card ' + s), btn = q('[data-lv="connect"]'), again = q('[data-lv="retry"]');
+      return { state: L.state, typed: L.typed, connect: !!btn && !btn.hidden && !btn.disabled, retry: !!again && !again.hidden, input: (q('input') || {}).value };
+    });
+    ok(after.state === 'entering' && after.typed === null && after.connect && !after.retry && after.input === 'ACEH KMPR',
+      `then as for a wrong code: Enter code again, with the code still typed and Connect ready (${JSON.stringify(after)})`);
+    ok(await eventually(async () => server.open('Room 18 laptop').length === 0, 3000), 'and its socket closes, as after a wrong code');
+    ok(server.wrong() === 0 && !poll.got.some(m => m.type === 'senderConnecting'), `the server counts no wrong code, and the poll hears from no one (wrong ${server.wrong()})`);
+    await A.p.evaluate(() => window.__board21.setBoardScale(1));
+    for (const [w, h] of [[1366, 768], [1920, 1080], [1024, 768]]) {   // (the words and layout suite's sizes, at Size 100%)
+      await A.p.setViewportSize({ width: w, height: h });
+      const bad = await fitsIn(A.p, '#live-card .lv-card');
+      ok(!bad.length, `${w} × ${h}: the card with its message fits${bad.length ? ': ' + bad.join('; ') : ''}`);
+    }
+    // a right code next connects
+    const code = await showCode(B);
+    await enterCode(A, code);
+    ok(await eventually(async () => await liveState(A.p) === 'live' && await liveState(B.p) === 'live', 12000), `then the right code connects (${code})`);
+    for (const d of [A, B]) await d.c.close();
+    // a remembered pair, reconnecting with its host's code, which a poll's board holds now: Not connected at once, as
+    // when that code is gone
+    const C = await liveDev(browser, 'Room 19 laptop', errors, server);
+    server.poll('WY23');
+    await C.p.evaluate(() => window.__board21.writer.put('link:live', 'link', { v: 1, auto: true, met: {}, wrong: { day: '', n: 0 },
+      pair: { dev: 'room19board', name: 'Room 19 smartboard', key: 'k'.repeat(43), role: 'guest', code: 'WY23', at: Date.now() } }));
+    await C.p.reload(); await T.boardUp(C.p); await liveWaits(C.p);
+    ok(await eventually(async () => await liveState(C.p) === 'away', 5000), `a reconnect to a poll’s code: Not connected (${await liveState(C.p)})`);
+    ok(server.frames.some(f => f.to === 'Room 19 laptop' && f.type === 'error' && f.text.includes('"errorType":"otherApp"')), 'it was answered otherApp');
+    ok(!!await pairOf(C.p) && server.open('Room 19 laptop').length === 0, 'it still remembers the pair, and holds no socket');
+    ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
+    await C.c.close();
+  }],
+
   ['Live sync: changes (a blank board takes, a note in about a second, pages, echo, refusals, with Board Sync)', async (browser) => {
     const errors = [], server = matchServer({ codes: ['K7QX', 'ACDE', 'FGHJ'] });
     const A = await liveDev(browser, 'Room 12 laptop', errors, server);
