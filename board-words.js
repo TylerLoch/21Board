@@ -4829,7 +4829,7 @@ self.BOARD21_WORDS = {
       uk: 'Повторне під’єднання…' },
     'live.card.otherApp': { note: 'Message on the Enter code card when the code typed belongs to something else, such as a class poll. Connect is ready again under it.',
       en: 'That code is for another app.',
-      es: 'Ese código es de otra aplicación.',
+      es: 'Ese código es de otra app.',
       ru: 'Этот код для другого приложения.',
       uk: 'Цей код для іншого застосунку.' },
 
@@ -5758,4 +5758,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.', 'history.line.tot.']
 };
-self.BOARD21_WORDS_BUILD = 'bb444714';
+self.BOARD21_WORDS_BUILD = 'dc5d1775';
