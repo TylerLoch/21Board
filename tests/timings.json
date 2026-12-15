@@ -222,7 +222,7 @@
   "Board Sync merge: Board history before merges, deleted pages, going back to another page’s version": 11,
   "Drag windows from inside": 11,
   "Player: pictures in two tabs, export and import, Board history (each picture kept once: what one version costs), going back and putting back": 11,
-  "Settings stays still when a section opens: its row stays put, the section opens below it, past the bottom if need be (1366 × 768, light, the usual size and 200%: Advanced, About, a license in About, the keyboard, closing)": 11,
+  "Settings stays still when a group opens: the list keeps its scroll and the row its place, and the column starts at its top (1366 × 768, light, the usual size and 200%: Advanced, About, a license in About, closing)": 11,
   "Copy: words no other suite checks (Widget Picker tooltips and its name, closing a window, Delete page with closed windows, Duplicate, Calendar, Timer, Task Timer, Board Sync with several devices, a photo that can’t be used, the widget dev window and lab, the docs)": 10,
   "Large sizes on small screens": 10,
   "This or That: colors in Edit, as four squares between the cards": 10,

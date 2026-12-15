@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="fcf7db2b">
+<html lang="en" data-build="ab082c38">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -20,6 +20,9 @@
       --primary-soft: rgba(37, 99, 235, 0.12);
       --board-bg: #f3f4f6;
       --surface: #ffffff;
+      --level-2: #f5f6f8;      /* Settings: a group's column, a shade darker than the list, and a license's beside it, darker again */
+      --level-3: #eceef2;
+      --sheet-w: 460px;        /* Settings, Board history, and each column in them: as wide as this, less on a narrow screen */
       --text: #1f2937;
       --muted: #6b7280;
       --border: #e5e7eb;
@@ -55,6 +58,8 @@
       --primary-soft: rgba(96, 165, 250, 0.18);
       --board-bg: #121212;
       --surface: #1e1e1e;
+      --level-2: #171717;
+      --level-3: #101010;
       --text: #f9fafb;
       --muted: #9ca3af;
       --border: #333333;
@@ -590,15 +595,16 @@
 
     /* ------------------------------------------------------------ Settings */
     .sheet {
+      --sw: min(var(--sheet-w), calc(100vw / var(--ui, 1) - 32px));   /* (a sheet's width, in its own px) */
       position: fixed; z-index: 1050; bottom: calc(84px + env(safe-area-inset-bottom)); top: 16px;
-      width: min(460px, calc(100vw / var(--ui, 1) - 32px)); display: none; flex-direction: column; /* zoomed: see --ui */
+      width: var(--sw); display: none; flex-direction: column; /* zoomed: see --ui */
       background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
       box-shadow: 0 20px 60px rgba(0, 0, 0, .25); overflow: hidden;
     }
     /* --col: Settings, Board history and a version are columns from that edge, each as wide as a sheet and 12 px
        apart (HistorySheet.place in board.js: one that doesn't fit covers the one before it, which is hidden). */
-    .sheet.left { left: calc(16px + env(safe-area-inset-left) + var(--col, 0) * (min(460px, calc(100vw / var(--ui, 1) - 32px)) + 12px)); transform-origin: bottom left; }
-    .sheet.right { right: calc(16px + env(safe-area-inset-right) + var(--col, 0) * (min(460px, calc(100vw / var(--ui, 1) - 32px)) + 12px)); transform-origin: bottom right; }
+    .sheet.left { left: calc(16px + env(safe-area-inset-left) + var(--col, 0) * (var(--sw) + 12px)); transform-origin: bottom left; }
+    .sheet.right { right: calc(16px + env(safe-area-inset-right) + var(--col, 0) * (var(--sw) + 12px)); transform-origin: bottom right; }
     .sheet.open { display: flex; animation: panel-in .18s ease-out; }
     .sheet.covered { visibility: hidden; }
     .sheet:focus { outline: none; }   /* (the keyboard is put on a column as it opens: Tab goes on into it) */
@@ -610,6 +616,38 @@
     .sheet-head button.back { width: auto; padding: 0 10px 0 2px; gap: 2px; border-radius: 10px; color: var(--primary); font-size: 15px; font-weight: 600; }
     .sheet-head .back svg { width: 22px; height: 22px; stroke-width: 2.4; }
     .sheet-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 6px 20px 24px; }
+    /* Settings as levels (Settings.place in board.js): the list, then a group's column, then a license's, side by side in
+       one panel, each as wide as the list inside the panel's border. The panel's width comes from place, and slides
+       when it changes. Its heading row is shared, so the line under every heading lines up and a heading that wraps
+       makes them all as tall. On the right the list stays at the edge, and the columns open to its left. A column that
+       doesn't fit covers the one before it, which is hidden (.out) and keeps its scroll. overflow: clip, so the keyboard
+       or a scroll never slides the columns sideways. */
+    #settings { overflow: clip; transition: none; --accent-base: var(--primary); }   /* (no motion but the slide's: Reduce motion's rule would make any change take a frame) */
+    #settings.open { display: grid; grid-template-rows: auto minmax(0, 1fr); grid-auto-flow: column; grid-auto-columns: calc(var(--sw) - 2px); }
+    #settings.right { justify-content: unsafe end; }
+    #settings.slide { transition: width .2s ease-out; }
+    #settings > .level { grid-row: span 2; display: grid; grid-template-rows: subgrid; min-width: 0; min-height: 0; color: var(--text); }
+    #settings > .level[hidden] { display: none; }
+    #settings > .level:focus { outline: none; }   /* (the keyboard is put on a column as it opens: Tab goes on into it) */
+    #settings > .level.out { position: absolute; top: 0; bottom: 0; left: 0; width: calc(var(--sw) - 2px); grid-template-rows: auto minmax(0, 1fr); visibility: hidden; }
+    #settings > .level.out .row-link a, #settings.covered .row-link a { visibility: hidden; }   /* (About's What's new? shows itself over its row: not where the row is hidden) */
+    #settings.right > .level-2 { order: -1; }
+    #settings.right > .level-3 { order: -2; }
+    #settings > .level.after { box-shadow: inset 1px 0 var(--border); }   /* (the line between two columns, inside the later one) */
+    #settings.right > .level.after { box-shadow: inset -1px 0 var(--border); }
+    #settings > .level.enter { animation: level-in .2s ease-out; }
+    @keyframes level-in { from { opacity: 0; } }
+    #settings > .level > .sheet-head { min-height: 71px; }   /* (as tall as Settings' own, with its ✕) */
+    #settings .sheet-head h2 { min-width: 0; overflow-wrap: break-word; }
+    .level-body { min-height: 0; overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; touch-action: pan-y; padding: calc(6px + var(--slack, 0px)) 20px 24px; }   /* (Settings keeps its place: render, keep) */
+    .level-body > .drawer { padding: 14px 0 0; }
+    .level-body > .drawer.inset { display: block; margin: 0; padding: 14px 0 0; border: 0; }   /* (no indent: the column is the indent) */
+    /* Each later column a shade darker. In light, a shaded column darkens its text, lines, fills, and accent with it, so
+       every word reads at least as well as on white. In dark, darker only adds contrast. */
+    #settings > .level-2 { background: var(--level-2); }
+    #settings > .level-3 { background: var(--level-3); }
+    body:not(.dark) #settings > .level-2 { --text: #19222e; --muted: #666c7a; --hover-bg: #eaecef; --border: #e0e3e7; --primary: color-mix(in srgb, var(--accent-base) 92%, #000); }
+    body:not(.dark) #settings > .level-3 { --text: #141b25; --muted: #5e6471; --hover-bg: #e1e4e9; --border: #d7dbe1; --primary: color-mix(in srgb, var(--accent-base) 88%, #000); }
     .sheet h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 22px 0 10px; }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; padding: 4px 0; }
     .row + .row { border-top: 1px solid var(--border); }
@@ -638,16 +676,21 @@
     .switch:disabled { opacity: .45; cursor: default; }
     .status-dot[hidden] { display: none; }
     /* Groups (settingsGroup in board.js): a row with the group's name, its value and a chevron, that opens the group
-       in place below it. A closed group is hidden, not left out. */
+       beside the column the row is in (Settings.place). A closed group is hidden under its row, not left out. */
     .row.disc { width: 100%; color: var(--text); text-align: left; border-radius: 0; flex-wrap: nowrap; }
     @media (hover: hover) { .row.disc:hover { background: none; } .row.disc:hover .chev { color: var(--text); } }
     .row.disc .txt { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
     .row.disc .val { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; font-size: 13.5px; color: var(--muted); }
     .row.disc .val .v { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .row.disc .chev { display: inline-flex; color: var(--muted); transition: transform .15s; }
+    .row.disc .chev { display: inline-flex; color: var(--muted); }
     .row.disc .chev svg { width: 20px; height: 20px; }
-    .row.disc[aria-expanded="true"] .chev { transform: rotate(90deg); }
     .row.disc[aria-expanded="true"] .lbl { font-weight: 600; }
+    /* The row whose group is open: a soft fill of the accent, 10 px past its words, without the lines above and below.
+       Its words stay in the text color, for 4.5:1 on the fill. › takes the accent, and never turns. */
+    #settings .row.disc[aria-expanded="true"] { margin: 0 -10px; padding-left: 10px; padding-right: 10px; width: calc(100% + 20px); border-radius: 12px; border-top-color: transparent; background: var(--primary-soft); }
+    #settings .row.disc[aria-expanded="true"] + .row, #settings .row.disc[aria-expanded="true"] + .row-link + .row { border-top-color: transparent; }
+    #settings .row.disc[aria-expanded="true"] :is(.lbl, .v, .hint), #settings .row.disc[aria-expanded="true"] + .row-link a { color: var(--text); }
+    #settings .row.disc[aria-expanded="true"] .chev { color: var(--primary); }
     .row.disc .status-dot { margin: 0; }
     .row.disc .val > :not(.v) { flex-shrink: 0; }
     /* A group's link (board.js settingsGroup: About's What's new?), in a layer over the row. The layer ends where the row
@@ -1366,9 +1409,20 @@
   <div id="pages-menu" class="menu" role="menu" aria-label="Pages" data-t-aria-label="pages.title"></div>
   <div id="page-flash" aria-live="polite" translate="no" hidden></div>
 
+  <!-- Settings: the list, and a column beside it for each group open (Settings.place in board.js). -->
   <section id="settings" class="sheet" role="dialog" aria-label="Settings" data-t-aria-label="common.settings" tabindex="-1">
-    <div class="sheet-head"><h2 data-t="common.settings">Settings</h2><button data-close aria-label="Close settings" data-t-aria-label="settings.close"></button></div>
-    <div class="sheet-body"></div>
+    <div class="level level-1">
+      <div class="sheet-head"><h2 data-t="common.settings">Settings</h2><button data-close aria-label="Close settings" data-t-aria-label="settings.close"></button></div>
+      <div class="sheet-body"></div>
+    </div>
+    <div class="level level-2" role="group" aria-labelledby="level-2-title" tabindex="-1" hidden>
+      <div class="sheet-head"><button class="back" data-level-back hidden></button><h2 id="level-2-title"></h2></div>
+      <div class="level-body"></div>
+    </div>
+    <div class="level level-3" role="group" aria-labelledby="level-3-title" tabindex="-1" hidden>
+      <div class="sheet-head"><button class="back" data-level-back hidden></button><h2 id="level-3-title"></h2></div>
+      <div class="level-body"></div>
+    </div>
   </section>
 
   <!-- Board history: the list of versions, and a version's own column beside it (HistorySheet in board.js). -->

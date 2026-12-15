@@ -1528,7 +1528,8 @@ module.exports = T => {
     await page.focus('[data-ctl="settings"]'); await page.keyboard.press('Enter');
     await page.waitForSelector('#settings.open [data-act="group"][data-val="saved"]');
     await page.focus('#settings [data-act="group"][data-val="saved"]'); await page.keyboard.press('Enter');   // (This page → Windows opens)
-    ok((await at()).act === 'group' && await page.locator('#settings [data-val="saved"][aria-expanded="true"]').count() === 1, 'a group in Settings opens by keyboard, and the keyboard stays on its row');
+    const inCol = await page.evaluate(() => { const c = document.getElementById('grp-saved').closest('[role="group"]'); return !!c && document.activeElement === c; });
+    ok(inCol && await page.locator('#settings [data-val="saved"][aria-expanded="true"]').count() === 1, 'a group in Settings opens by keyboard, with the keyboard in its column');
     await page.waitForSelector('#settings.open [data-act="inst-delete"]');
     await page.focus('#settings [data-act="inst-delete"]'); await page.keyboard.press('Enter'); await open();
     ok(await page.getByRole('dialog', { name: 'Delete Notes?', exact: true }).count() === 1, 'a dialog is announced by its title (“Delete Notes?”)');
@@ -2113,14 +2114,14 @@ module.exports = T => {
     const texts = [];   // { where, text }
     const add = (where, text) => texts.push({ where, text: String(text || '') });
     for (const w of await B(() => window.__board21.catalog().map(w => ({ id: w.id, d: w.description })))) add(`the registry, ${w.id}`, w.d);
-    // Settings, with Developer mode on and every group open (About too; not the license texts, which aren't ours).
+    // Settings, with Developer mode on: the list, then each group opened in turn, and its column's words (About too; not
+    // the license texts, which aren't ours).
     await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]'); await page.waitForTimeout(300);
-    for (let i = 0; i < 40; i++) {
-      const g = page.locator('#settings [data-act="group"][aria-expanded="false"]:not([data-val$="-license"])').first();
-      if (!await g.count()) break;
-      await g.click(); await page.waitForTimeout(150);
+    for (const g of await page.evaluate(() => [...document.querySelectorAll('#settings .sheet-body [data-act="group"]:not([data-val$="-license"])')].map(b => b.dataset.val))) {
+      await openSettings(page, [g]);
+      add(`Settings › ${g}`, await page.locator(`#grp-${g}`).innerText());
     }
-    add('Settings', await page.locator('#settings').innerText());
+    add('Settings', await page.locator('#settings .sheet-body').innerText());
     add('Settings (tooltips)', (await page.locator('#settings').evaluate(r => Array.from(r.querySelectorAll('[title], [aria-label], [aria-description], [placeholder]'), e => ['title', 'aria-label', 'aria-description', 'placeholder'].map(a => e.getAttribute(a) || '').join('\n')))).join('\n'));
     await page.keyboard.press('Escape'); await page.waitForTimeout(300);
     // The Widget Picker: its text and tooltips.

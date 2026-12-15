@@ -4,14 +4,15 @@ module.exports = T => {
   const {
     http, fs, path, ROOT, OUT, ok, freeBoard, openSettings, CLOCK, setClock, driveDevice, linkFolder, heard,
     eventually, release, stamped, SITES, deploy, marked, parts, boardUp, endWelcome, addWin, contrast, rgbOf, hexOf, mixOf, hslOf,
-    hueGap, BASE, hear, setTheme, syncDev, deliver, exchange, syncNow, addNote
+    hueGap, BASE, hear, setTheme, syncDev, deliver, exchange, syncNow, addNote, settingsStill
   } = T;
   // Settings › Advanced › Reduce motion, as it shows: the rows of Advanced, its words, its switch, and anything cut off,
-  // over the switch, or scrolling sideways.
+  // over the switch, or scrolling sideways in Advanced's column.
   const motionRow = p => p.evaluate(() => {
     const sw = document.querySelector('#settings [data-act="motion"]');
     if (!sw) return null;
-    const r = sw.closest('.row'), text = r.querySelector('.lbl').parentElement, d = sw.getAttribute('aria-describedby'), body = document.querySelector('#settings .sheet-body');
+    const r = sw.closest('.row'), text = r.querySelector('.lbl').parentElement, d = sw.getAttribute('aria-describedby');
+    let body = sw.parentElement; while (body && !/auto|scroll/.test(getComputedStyle(body).overflowY)) body = body.parentElement;
     const cut = [...r.querySelectorAll('.lbl, .hint')].filter(e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > r.getBoundingClientRect().right + 0.5).length;
     return { rows: [...document.getElementById('grp-advanced').children].filter(e => e.matches('.row') && e.querySelector('.lbl')).map(e => e.querySelector('.lbl').textContent),
       label: r.querySelector('.lbl').textContent, hints: [...r.querySelectorAll('.hint')].map(h => h.textContent), role: sw.getAttribute('role'), name: sw.getAttribute('aria-label'),
@@ -20,6 +21,30 @@ module.exports = T => {
   });
   const motionNow = p => p.evaluate(async () => { const st = window.__board21.state.settings, rec = (await window.__board21.store.getAll()).find(r => r.key === 'settings');
     return { motion: st.motion, at: typeof st.motionAt === 'number', stored: rec && rec.value.motion, calm: document.body.classList.contains('less-motion') }; });
+  // Settings as it shows, in screen px: the panel, the list (its body, its column, its heading's top, and whether it
+  // shows), and each open group that shows: its column, the column's heading and ‹, its drawer's role, and its row
+  // (marked: aria-expanded and a fill; its › turned). Then the rows marked, how many columns wide the panel is, the ✕s
+  // that show (by their heading), the headings and buttons in them cut off, the screen, --ui, and the board's Size.
+  const levels = p => p.evaluate(() => {
+    const s = document.getElementById('settings'), body = s.querySelector('.sheet-body'), head = s.querySelector('.sheet-head');
+    const box = e => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }; };
+    const seen = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[inert]');
+    const ui = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1, rows = [...s.querySelectorAll('[data-act="group"]')];
+    const open = [...s.querySelectorAll('.drawer')].filter(d => !d.hidden && seen(d)).map(d => {
+      const c = d.closest('[role="group"]'), r = rows.find(x => x.getAttribute('aria-controls') === d.id), h = c && c.querySelector('h2');
+      const bk = h && [...h.parentElement.querySelectorAll(':scope > button')].find(b => !b.matches('[data-close]') && seen(b));
+      return { key: d.id.replace(/^grp-/, ''), role: d.getAttribute('role'), col: c ? box(c) : null, head: h ? h.textContent : '', back: bk ? bk.textContent.trim() : '',
+        expanded: !!r && r.getAttribute('aria-expanded') === 'true', fill: !!r && !/^(rgba\(\d+, \d+, \d+, 0\)|transparent)$/.test(getComputedStyle(r).backgroundColor),
+        turned: !!r && getComputedStyle(r.querySelector('.chev')).transform !== 'none' };
+    });
+    return { panel: box(s), list: box(body), listCol: box(body.parentElement), listTop: box(head).t, listShows: seen(body), scroll: body.scrollTop, open,
+      marked: rows.filter(r => r.getAttribute('aria-expanded') === 'true').map(r => r.dataset.val), cols: Math.round((box(s).w - 2 * ui) / box(body).w),
+      closes: [...s.querySelectorAll('[data-close]')].filter(seen).map(x => (x.parentElement.querySelector('h2') || {}).textContent || '?'),
+      cut: [...s.querySelectorAll('h2, .sheet-head > button')].filter(seen).filter(e => e.scrollWidth > e.clientWidth + 0.5).map(e => e.textContent.trim()),
+      vw: innerWidth, vh: innerHeight, ui, size: window.__board21.state.board.scale };
+  });
+  const say = lv => `panel ${Math.round(lv.panel.l)}–${Math.round(lv.panel.r)}, list ${lv.listShows ? `${Math.round(lv.list.l)}–${Math.round(lv.list.r)}` : 'hidden'}` +
+    lv.open.map(o => `, ${o.key} ${o.col ? `${Math.round(o.col.l)}–${Math.round(o.col.r)}` : 'in no column'}`).join('');
   return [
   ['Board shape and scale (16:9 by default)', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
@@ -279,9 +304,10 @@ module.exports = T => {
       set.pills.join() === 'Custom…,Photo…' && !set.parts && !set.patterns && set.scope === 'This page only.',
       `Background is one set of choices, then Custom… and Photo…; Paper is #f3ede1 and Sand is gone; no patterns (${set.names.length} colors, ${set.pills.join(', ')})`);
     // Custom… and Photo… are two more choices on the dark colors' row: as tall as the swatches, after Black, inside
-    // Settings, in the same radio group (a screen reader hears one set). (row: where each sits, in screen px.)
+    // Background's column, in the same radio group (a screen reader hears one set). (row: where each sits, in screen px.)
     const row = (p = page) => p.evaluate(() => { const g = document.querySelector('#bg-block [role="radiogroup"]'), box = e => e.getBoundingClientRect();
-      const black = box(g.querySelector('[data-val="#0a0a0a"]')), slate = box(g.querySelector('[data-val="#334155"]')), white = box(g.querySelector('[data-val="#ffffff"]')), body = box(document.querySelector('#settings .sheet-body'));
+      let col = g.parentElement; while (col && !/auto|scroll/.test(getComputedStyle(col).overflowY)) col = col.parentElement;
+      const black = box(g.querySelector('[data-val="#0a0a0a"]')), slate = box(g.querySelector('[data-val="#334155"]')), white = box(g.querySelector('[data-val="#ffffff"]')), body = box(col);
       const pills = [...g.querySelectorAll('.pill')].map(e => { const b = box(e); return { name: e.textContent.trim(), top: b.top, h: b.height, left: b.left, right: b.right, inGroup: e.closest('[role="radiogroup"]') === g }; });
       return { pills, black: { top: black.top, h: black.height, right: black.right }, slateLeft: slate.left, whiteTop: white.top, bodyRight: body.right };
     });
@@ -376,16 +402,18 @@ module.exports = T => {
     ph = await photo(); pk = await picked();
     ok(!ph.shown && ph.kept && pk.custom && pk.chosen.join() === 'bg-custom✓', 'a custom color hides it too');
     await page.click('#bg-block .pill.photo'); await page.waitForTimeout(400);
-    // Nothing spills out of Settings, at 80% and at 200%; the choices stay big enough to tap.
+    // Nothing spills out of Background's column, at 80% and at 200%; the choices stay big enough to tap.
     for (const sc of [0.8, 2]) {
       await page.evaluate(sc => window.__board21.setBoardScale(sc), sc); await page.waitForTimeout(300);
       await openSettings(page, ['bg']);
       await page.evaluate(() => document.getElementById('bg-block').scrollIntoView());
-      const fit = await page.evaluate(() => { const body = document.querySelector('#settings .sheet-body'), r = body.getBoundingClientRect(), ui = +getComputedStyle(document.documentElement).getPropertyValue('--ui');
-        const out = [...document.querySelectorAll('#bg-block *, [data-act="group"][data-val="bg"] *')].filter(e => { const b = e.getBoundingClientRect(); return b.width && (b.left < r.left - 0.5 || b.right > r.right + 0.5); });
+      const fit = await page.evaluate(() => { let body = document.getElementById('bg-block').parentElement; while (body && !/auto|scroll/.test(getComputedStyle(body).overflowY)) body = body.parentElement;
+        const r = body.getBoundingClientRect(), ui = +getComputedStyle(document.documentElement).getPropertyValue('--ui'), l = document.querySelector('#settings .sheet-body').getBoundingClientRect();
+        const past = (q, b) => { const e = b.getBoundingClientRect(); return e.width && (e.left < q.left - 0.5 || e.right > q.right + 0.5); };   // (its row in the list, the choices in Background's column)
+        const out = [...document.querySelectorAll('#bg-block *')].filter(e => past(r, e)).concat([...document.querySelectorAll('[data-act="group"][data-val="bg"] *')].filter(e => past(l, e)));
         const small = [...document.querySelectorAll('#bg-block .swatch')].filter(e => { const b = e.getBoundingClientRect(); return b.width / ui < 43.5 || b.height / ui < 43.5; });
         return { wide: body.scrollWidth > body.clientWidth + 1, out: out.length, small: small.length, ui }; });
-      ok(!fit.wide && !fit.out && !fit.small, `at ${sc * 100}% (menus drawn at ${fit.ui.toFixed(2)}×), Background fits Settings and its choices are at least 44 px`);
+      ok(!fit.wide && !fit.out && !fit.small, `at ${sc * 100}% (menus drawn at ${fit.ui.toFixed(2)}×), Background fits its column and its choices are at least 44 px`);
       rw = await row();
       ok(inLine(rw), `and Custom… and Photo (with its picture) are still on the dark colors' row (${JSON.stringify(rw.pills.map(x => [x.name, Math.round(x.top), Math.round(x.h)]))})`);
       await page.screenshot({ path: OUT + `bg-options-${sc * 100}.png` });
@@ -480,7 +508,7 @@ module.exports = T => {
       `Off turns snapping off; Light, Medium and Firm turn it on with that push (${seen.join(', ')})`);
     await page.evaluate(() => { window.__board21.updateBoard({}); }); await page.waitForTimeout(150);
     sh = await shape();
-    ok(sh.groups.join() === 'widget-language hidden,saved open,bg hidden,advanced open,about hidden,code-license hidden,docs-license hidden', `open groups stay open while Settings is drawn again (${sh.groups.join(', ')})`);
+    ok(sh.groups.join() === 'widget-language hidden,saved hidden,bg hidden,advanced open,about hidden,code-license hidden,docs-license hidden', `one group at a time: Advanced replaced Windows, and stays open while Settings is drawn again (${sh.groups.join(', ')})`);
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     await openSettings(page);
     sh = await shape();
@@ -816,21 +844,22 @@ module.exports = T => {
     ok(waiting.every(w => w.lines[0] === `21Board ${VERSION} (${SITES.about.build}) · Widget SDK protocol 1` && w.lines[1] === 'Offline copy 2026.11.19-1 (abcd1234)' && !w.hanging),
       `an update waiting, the offline copy has a line of its own, and no “·” ends a line (${waiting.map(w => `${w.at}: ${w.lines.join(' / ')}${w.hanging ? ' (a “·” ends a line)' : ''}`).join('; ')})`);
 
-    // Reading a license, Settings drawn again (a window opens, so Windows changes) keeps the place, with its row
-    // still holding the keyboard, as after a tap.
+    // Reading a license, Settings drawn again (a window opens, so Windows changes) keeps the place in its column.
     await open(page, ['about']);
     await page.click('#settings [data-act="group"][data-val="code-license"]');
     await eventually(() => page.evaluate(() => document.querySelectorAll('#grp-code-license p').length > 20), 8000);
+    // (Code's column: where its text scrolls)
     const place = () => page.evaluate(() => {
-      const b = document.querySelector('#settings .sheet-body'), top = b.getBoundingClientRect().top;
-      const p = [...document.querySelectorAll('#grp-code-license p')].find(x => x.getBoundingClientRect().top >= top);
+      let b = document.getElementById('grp-code-license').parentElement; while (b && !/auto|scroll/.test(getComputedStyle(b).overflowY)) b = b.parentElement;
+      const top = b.getBoundingClientRect().top, p = [...document.querySelectorAll('#grp-code-license p')].find(x => x.getBoundingClientRect().top >= top);
       return { at: Math.round(b.scrollTop), first: p ? p.textContent.slice(0, 40) : '', keys: document.activeElement.dataset.val || document.activeElement.tagName };
     });
-    await page.evaluate(() => { const g = document.getElementById('grp-code-license'), b = document.querySelector('#settings .sheet-body'); b.scrollTop += g.getBoundingClientRect().top - b.getBoundingClientRect().top + 1500; });
+    await page.evaluate(() => { const g = document.getElementById('grp-code-license'); let b = g.parentElement; while (b && !/auto|scroll/.test(getComputedStyle(b).overflowY)) b = b.parentElement;
+      b.scrollTop += g.getBoundingClientRect().top - b.getBoundingClientRect().top + 1500; });
     const before = await place();
     await page.evaluate(() => window.__board21.openWidget('dice')); await page.waitForTimeout(600);
     const after = await place();
-    ok(before.keys === 'code-license' && before.at > 1000 && Math.abs(after.at - before.at) < 2 && after.first === before.first,
+    ok(before.at > 1000 && Math.abs(after.at - before.at) < 2 && after.first === before.first,
       `reading a license, Settings drawn again keeps the place (${JSON.stringify(before)} → ${JSON.stringify(after)})`);
     await shut(page);
 
@@ -841,34 +870,41 @@ module.exports = T => {
     await shut(page);
     await ctx.setOffline(true);
     await page.reload(); await boardUp(page);
-    await open(page, ['about', 'code-license', 'docs-license']);
-    const texts = () => page.evaluate(() => ['code-license', 'docs-license'].map(k => { const g = document.getElementById('grp-' + k); return g && !g.hidden ? g.innerText : ''; }));
-    let t = ['', ''];
-    await eventually(async () => { t = await texts(); return t.every(x => x.length > 5000); }, 5000);
+    // Code, then Docs, which replaces it: each one's text, and its headings, read while it's open.
+    await open(page, ['about', 'code-license']);
+    const text = k => page.evaluate(k => { const g = document.getElementById('grp-' + k); return g && !g.hidden ? g.innerText : ''; }, k);
+    const headsOf = k => page.evaluate(k => { const t = document.querySelector(`#grp-${k} .license-text`);
+      return { first: t && t.firstElementChild ? t.firstElementChild.innerText : '', heads: t ? [...t.querySelectorAll('h5')].map(h => h.innerText.replace(/\s+/g, ' ')) : [] }; }, k);
+    const t = ['', ''], heads = [];
+    const codeIn = await eventually(async () => (t[0] = await text('code-license')).length > 5000, 5000);
+    heads.push(await headsOf('code-license'));
+    // (Its paragraphs flow to the width of its column: no line sticks out.)
+    const flows = await page.evaluate(() => { const g = document.getElementById('grp-code-license'); if (!g) return false; const r = g.getBoundingClientRect(); return [...g.querySelectorAll('*')].every(e => e.getBoundingClientRect().right <= r.right + 1) && g.querySelectorAll('p').length > 20; });
+    await page.screenshot({ path: OUT + 'about-license-offline.png' });
+    await page.click('#settings [data-act="group"][data-val="docs-license"]');
+    const docsIn = await eventually(async () => (t[1] = await text('docs-license')).length > 5000, 5000);
+    heads.push(await headsOf('docs-license'));
     a = await about(page);
     ok(!!a && a.imgs.length === 2 && a.imgs.every(i => i.done) && a.imgs.map(i => `${i.w}×${i.h}`).join() === '880×880,618×733', `offline, both pictures load from the offline copy (${a && a.imgs.map(i => `${i.src} ${i.w}×${i.h}`).join(', ')})`);
-    ok(/Apache License\s+Version 2\.0, January 2004/.test(t[0]) && /END OF TERMS AND CONDITIONS/.test(t[0]), `offline, Code opens the Apache License 2.0 in full (${t[0].length} characters)`);
-    ok(/Attribution 4\.0 International/.test(t[1]) && /Creative Commons may be contacted at creativecommons\.org\./.test(t[1]), `and Docs the CC BY 4.0 license in full (${t[1].length} characters)`);
+    ok(codeIn && /Apache License\s+Version 2\.0, January 2004/.test(t[0]) && /END OF TERMS AND CONDITIONS/.test(t[0]), `offline, Code opens the Apache License 2.0 in full (${t[0].length} characters)`);
+    ok(docsIn && /Attribution 4\.0 International/.test(t[1]) && /Creative Commons may be contacted at creativecommons\.org\./.test(t[1]) && !await text('code-license'),
+      `and Docs, which replaces Code, the CC BY 4.0 license in full (${t[1].length} characters)`);
     // (A block of short lines keeps them: the Apache title. The files' headings are headings.)
-    const heads = await page.evaluate(() => ['code-license', 'docs-license'].map(k => { const t = document.querySelector(`#grp-${k} .license-text`);
-      return { first: t && t.firstElementChild ? t.firstElementChild.innerText : '', heads: t ? [...t.querySelectorAll('h5')].map(h => h.innerText.replace(/\s+/g, ' ')) : [] }; }));
     ok(heads[0].first === 'Apache License\nVersion 2.0, January 2004\nhttp://www.apache.org/licenses/'
       && heads[0].heads.join(' | ') === 'Apache License Version 2.0, January 2004 http://www.apache.org/licenses/ | TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION | END OF TERMS AND CONDITIONS | APPENDIX: How to apply the Apache License to your work.'
       && heads[1].heads[0] === 'Attribution 4.0 International' && heads[1].heads.filter(h => /^Section \d -- /.test(h)).length === 8,
       `the title keeps its lines, and the headings are headings (${JSON.stringify(heads[0].first)}; ${heads[0].heads.length} and ${heads[1].heads.length} headings)`);
-    // (Its paragraphs flow to the width of Settings: no line sticks out.)
-    const flows = await page.evaluate(() => { const g = document.getElementById('grp-code-license'); if (!g) return false; const r = g.getBoundingClientRect(); return [...g.querySelectorAll('*')].every(e => e.getBoundingClientRect().right <= r.right + 1) && g.querySelectorAll('p').length > 20; });
-    ok(flows, 'the license text flows in paragraphs, within Settings');
-    await page.screenshot({ path: OUT + 'about-license-offline.png' });
+    ok(flows, 'the license text flows in paragraphs, within its column');
     await shut(page);
     await ctx.setOffline(false);
 
     // ---- Tidy at Size 50% and 200%, on 1366 × 768 and 1920 × 1080, from either corner: nothing
-    // sticks out of Settings, and the pictures keep their size on screen.
+    // sticks out of About's column, and the pictures keep their size on screen.
     const fits = p => p.evaluate(() => {
-      const body = document.querySelector('#settings .sheet-body'), box = document.getElementById('grp-about');
+      const box = document.getElementById('grp-about');
       if (!box || box.hidden) return null;
-      const r = box.getBoundingClientRect();
+      let body = box.parentElement; while (body && !/auto|scroll/.test(getComputedStyle(body).overflowY)) body = body.parentElement;
+      const r = body.getBoundingClientRect();
       const out = [...box.querySelectorAll('*')].filter(e => { const q = e.getBoundingClientRect(); return q.width && (q.right > r.right + 1 || q.left < r.left - 1); }).map(e => e.tagName.toLowerCase() + (e.className ? '.' + e.className : ''));
       const ui = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1;
       return { wide: body.scrollWidth > body.clientWidth + 1, out, imgs: [...box.querySelectorAll('img')].map(i => Math.round(i.getBoundingClientRect().width / ui)) };
@@ -915,7 +951,13 @@ module.exports = T => {
     const codeText = () => np.evaluate(() => document.getElementById('grp-code-license').innerText.trim());
     let lic = '';
     await eventually(async () => (lic = await codeText()) !== 'Loading…', 5000);
-    const drawn = await np.evaluate(() => { document.querySelector('#settings [data-act="group"][data-val="docs-license"]').click(); return document.getElementById('grp-code-license').innerText.trim(); });
+    // (Settings drawn again, Code still open: a window opens, so Windows changes. Its text, as soon as it's drawn.)
+    const drawn = await np.evaluate(() => new Promise(res => {
+      const old = document.getElementById('grp-code-license'), mo = new MutationObserver(() => { const d = document.getElementById('grp-code-license'); if (d && d !== old) { mo.disconnect(); res(d.innerText.trim()); } });
+      mo.observe(document.getElementById('settings'), { childList: true, subtree: true });
+      window.__board21.openWidget('dice');
+      setTimeout(() => res('not drawn again'), 5000);   // (Settings is drawn again as the window opens)
+    }));
     ok(!fail && lic === 'Can’t load the license. Try again online.' && drawn === lic, `a license the host didn’t send: “${lic}”, and at once when Settings is drawn again (“${drawn}”)`);
     await np.click('#settings [data-act="group"][data-val="code-license"]'); await np.click('#settings [data-act="group"][data-val="code-license"]');
     await eventually(async () => /END OF TERMS AND CONDITIONS/.test(lic = await codeText()), 5000);
@@ -965,79 +1007,70 @@ module.exports = T => {
     await lab.close();
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
-  ['Settings stays still when a section opens: its row stays put, the section opens below it, past the bottom if need be (1366 × 768, light, the usual size and 200%: Advanced, About, a license in About, the keyboard, closing)', async (browser) => {
+  ['Settings stays still when a group opens: the list keeps its scroll and the row its place, and the column starts at its top (1366 × 768, light, the usual size and 200%: Advanced, About, a license in About, closing)', async (browser) => {
     const errors = [];
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, colorScheme: 'light' });
     const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await boardUp(page);
     const row = g => `#settings [data-act="group"][data-val="${g}"]`;
-    // A group's row on the screen (its top, in px), the sheet's scroll, and whether the group is open, runs past the
-    // sheet's bottom and has the keyboard.
+    // A group's row on the screen (its top, in px), the scroll of the column it's in, whether the group is open, and the
+    // scroll of the group's own column.
     const where = g => page.evaluate(s => {
-      const b = document.querySelector('#settings .sheet-body'), r = document.querySelector(s), box = document.getElementById(r.getAttribute('aria-controls'));
-      return { top: r.getBoundingClientRect().top, scroll: b.scrollTop, open: r.getAttribute('aria-expanded') === 'true' && !box.hidden,
-        past: !box.hidden && box.getBoundingClientRect().bottom > b.getBoundingClientRect().bottom + 1, keys: document.activeElement === r };
+      const up = e => { let x = e.parentElement; while (x && !/auto|scroll/.test(getComputedStyle(x).overflowY)) x = x.parentElement; return x; };
+      const r = document.querySelector(s), box = document.getElementById(r.getAttribute('aria-controls'));
+      return { top: r.getBoundingClientRect().top, scroll: up(r).scrollTop, open: r.getAttribute('aria-expanded') === 'true' && !box.hidden, starts: box.hidden ? null : up(box).scrollTop };
     }, row(g));
-    // Settings scrolled so that the row is near the bottom (all of it showing, 30 px above), at the very bottom of the
-    // sheet ('end'), or in the middle ('middle').
+    // The column a row is in, scrolled so that the row is near its bottom (all of it showing, 30 px above), at the very
+    // bottom ('end'), or in the middle ('middle').
     const scrollTo = (g, to) => page.evaluate(([s, to]) => {
-      const b = document.querySelector('#settings .sheet-body'), r = document.querySelector(s).getBoundingClientRect(), bb = b.getBoundingClientRect();
-      const ui = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1;   // (the sheet is drawn zoomed)
+      const r = document.querySelector(s), rr = r.getBoundingClientRect();
+      let b = r.parentElement; while (b && !/auto|scroll/.test(getComputedStyle(b).overflowY)) b = b.parentElement;
+      const bb = b.getBoundingClientRect(), ui = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1;   // (the sheet is drawn zoomed)
       if (to === 'end') b.scrollTop = b.scrollHeight;
-      else b.scrollTop += (to === 'middle' ? r.top + r.height / 2 - (bb.top + bb.height / 2) : r.bottom - (bb.bottom - 30)) / ui;
+      else b.scrollTop += (to === 'middle' ? rr.top + rr.height / 2 - (bb.top + bb.height / 2) : rr.bottom - (bb.bottom - 30)) / ui;
     }, [row(g), to]);
-    // The group opened or closed as a teacher does: a tap, or a key on its row (Enter or Space). What moved.
-    const toggle = async (g, how = 'tap') => {
-      if (how !== 'tap') await page.evaluate(s => document.querySelector(s).focus({ preventScroll: true }), row(g));
+    // The group opened or closed as a teacher does: a tap on its row, or, while its column covers the row, ‹ (back).
+    // What moved.
+    const toggle = async (g, back) => {
       const a = await where(g);
-      if (how === 'tap') await page.click(row(g)); else await page.keyboard.press(how);
-      await page.waitForTimeout(300);
+      if (back) await page.getByRole('button', { name: back, exact: true }).click(); else await page.click(row(g));
+      await settingsStill(page);
       const b = await where(g);
-      return { g, how, before: a, after: b, dy: Math.round((b.top - a.top) * 10) / 10, same: Math.abs(b.top - a.top) <= 1 && b.scroll === a.scroll };
+      return { g, before: a, after: b, dy: Math.round((b.top - a.top) * 10) / 10, same: Math.abs(b.top - a.top) <= 1 && Math.abs(b.scroll - a.scroll) <= 0.5 };
     };
-    const say = r => `${r.g} by ${r.how}: its row moved ${r.dy} px, scroll ${Math.round(r.before.scroll)} → ${Math.round(r.after.scroll)}, ${r.after.open ? 'open' : 'closed'}` +
-      `${r.after.past ? ', running past the bottom' : ''}${r.after.keys ? ', the keyboard on its row' : ''}`;
+    const say = r => `${r.g}: its row moved ${r.dy} px, scroll ${Math.round(r.before.scroll)} → ${Math.round(r.after.scroll)}, ${r.after.open ? `open, its column at ${Math.round(r.after.starts)}` : 'closed'}`;
     for (const scale of [null, 2]) {
       const size = scale ? '200%' : 'the usual size';
+      // (At 200% one column fits: a group covers the list, and ‹ closes it.)
+      const back = name => (scale ? `Back to ${name}` : null);
       if (scale) { await page.keyboard.press('Escape'); await page.evaluate(s => window.__board21.setBoardScale(s), scale); await page.waitForTimeout(300); }
-      // Tapped: Advanced near the bottom, then About near the bottom and at the very bottom with Advanced open above it,
-      // then a license in About (a group in a group) near the bottom, also once its text has come in, and again with
-      // its text already there.
-      await openSettings(page);
+      await openSettings(page); await settingsStill(page);
       await scrollTo('advanced');
       let r = await toggle('advanced');
-      ok(r.same && r.after.open && r.after.past && r.after.keys, `${size}: Advanced, tapped near the bottom, opens below its row, which stays put, and runs past the bottom; nothing scrolls (${say(r)})`);
+      ok(r.same && r.after.open && r.after.starts === 0, `${size}: Advanced, tapped near the bottom, opens beside the list: its row stays put, the list keeps its scroll, and the column starts at its top (${say(r)})`);
+      r = await toggle('advanced', back('Settings'));
+      ok(r.same && !r.after.open, `${size}: closed again, nothing moves (${say(r)})`);
       await scrollTo('about');
       r = await toggle('about');
-      ok(r.same && r.after.open && r.after.past, `${size}: About, tapped near the bottom with Advanced open, opens below its row, which stays put (${say(r)})`);
-      await toggle('about');   // (closed again: About is last, so the sheet gets shorter and the browser may pull it down)
+      ok(r.same && r.after.open && r.after.starts === 0, `${size}: About, tapped near the bottom, the same (${say(r)})`);
+      // Code, a license in About, near the bottom of About's column: About's column keeps its scroll, also once the
+      // license has come in, and comes back as it was when Code closes.
+      await scrollTo('code-license');
+      r = await toggle('code-license');
+      const read = await eventually(() => page.evaluate(() => document.querySelectorAll('#grp-code-license p').length > 20), 8000);
+      const then = await where('code-license');
+      ok(r.same && r.after.open && r.after.starts === 0 && read && Math.abs(then.top - r.before.top) <= 1 && then.scroll === r.before.scroll,
+        `${size}: Code opens beside About, whose column keeps its scroll, also once the license has come in (${say(r)}; then its row at ${Math.round(then.top - r.before.top)} px)`);
+      r = await toggle('code-license', back('About'));
+      ok(r.same && !r.after.open, `${size}: Code closed, About’s column is as it was (${say(r)})`);
+      r = await toggle('about', back('Settings'));
+      ok(r.same && !r.after.open, `${size}: About closed, the list is as it was (${say(r)})`);
       await scrollTo('about', 'end');
       r = await toggle('about');
-      ok(r.same && r.after.open && r.after.past, `${size}: About, tapped at the very bottom with Advanced open, opens below its row, which stays put (${say(r)})`);
-      await scrollTo('code-license');
-      r = await toggle('code-license');
-      await eventually(() => page.evaluate(() => document.querySelectorAll('#grp-code-license p').length > 20), 8000);
-      const read = await where('code-license');
-      ok(r.same && r.after.open && Math.abs(read.top - r.before.top) <= 1 && read.scroll === r.before.scroll && read.past,
-        `${size}: Code, a license inside About, opens below its row, which stays put, also once the license has come in (${say(r)}; then its row at ${Math.round(read.top - r.before.top)} px, scroll ${Math.round(read.scroll)})`);
-      await toggle('code-license');
-      await scrollTo('code-license');
-      r = await toggle('code-license');
-      ok(r.same && r.after.open && r.after.past, `${size}: Code, opened again near the bottom with its text already there, opens below its row, which stays put (${say(r)})`);
-      // Closed in the middle of the sheet: the row stays put too.
-      await scrollTo('advanced', 'middle');
-      r = await toggle('advanced');
-      ok(r.same && !r.after.open, `${size}: Advanced, closed in the middle of the sheet, stays put (${say(r)})`);
-      // The keyboard: Enter on Advanced near the bottom, Space on About at the very bottom. The keyboard stays on the row.
+      ok(r.same && r.after.open && r.after.starts === 0, `${size}: About, tapped at the very bottom of the list, the same (${say(r)})`);
       await page.keyboard.press('Escape'); await page.waitForTimeout(200);
       await openSettings(page);
       ok(await page.evaluate(() => document.querySelector('#settings .sheet-body').scrollTop) === 0, `${size}: Settings still opens at the top`);
-      await scrollTo('advanced');
-      r = await toggle('advanced', 'Enter');
-      ok(r.same && r.after.open && r.after.past && r.after.keys, `${size}: Enter on Advanced near the bottom opens it below its row, which stays put, with the keyboard on it (${say(r)})`);
-      await scrollTo('about', 'end');
-      r = await toggle('about', 'Space');
-      ok(r.same && r.after.open && r.after.past && r.after.keys, `${size}: Space on About at the very bottom opens it below its row, which stays put, with the keyboard on it (${say(r)})`);
       if (scale) await page.screenshot({ path: OUT + 'settings-still-200.png' });
     }
     await ctx.close();
@@ -1045,15 +1078,15 @@ module.exports = T => {
     const touch = await browser.newContext({ viewport: { width: 1366, height: 768 }, colorScheme: 'light', hasTouch: true });
     const tp = await touch.newPage(); tp.on('pageerror', e => errors.push(e.message));
     await tp.goto(BASE); await boardUp(tp);
-    await tp.tap('.picker-btn.left'); await tp.tap('.panel.open [data-ctl="settings"]'); await tp.waitForSelector('#settings.open'); await tp.waitForTimeout(400);
+    await tp.tap('.picker-btn.left'); await tp.tap('.panel.open [data-ctl="settings"]'); await tp.waitForSelector('#settings.open'); await settingsStill(tp);
     await tp.evaluate(s => { const b = document.querySelector('#settings .sheet-body'), r = document.querySelector(s).getBoundingClientRect(), bb = b.getBoundingClientRect();
       b.scrollTop += (r.bottom - (bb.bottom - 30)) / (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1); }, row('advanced'));
     await tp.waitForTimeout(200);
     const spot = () => tp.evaluate(s => ({ top: document.querySelector(s).getBoundingClientRect().top, scroll: document.querySelector('#settings .sheet-body').scrollTop, open: document.querySelector(s).getAttribute('aria-expanded') }), row('advanced'));
     const t0 = await spot();
-    await tp.tap(row('advanced')); await tp.waitForTimeout(300);
+    await tp.tap(row('advanced')); await settingsStill(tp);
     const t1 = await spot();
-    ok(Math.abs(t1.top - t0.top) <= 1 && t1.scroll === t0.scroll && t1.open === 'true', `a finger’s tap on Advanced near the bottom opens it below its row, which stays put (its row moved ${Math.round(t1.top - t0.top)} px, scroll ${Math.round(t0.scroll)} → ${Math.round(t1.scroll)})`);
+    ok(Math.abs(t1.top - t0.top) <= 1 && t1.scroll === t0.scroll && t1.open === 'true', `a finger’s tap on Advanced near the bottom opens it beside the list, its row staying put (its row moved ${Math.round(t1.top - t0.top)} px, scroll ${Math.round(t0.scroll)} → ${Math.round(t1.scroll)})`);
     await touch.close();
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
@@ -1069,34 +1102,309 @@ module.exports = T => {
       await page.goto(BASE); await boardUp(page);
       if (scale) { await page.evaluate(s => window.__board21.setBoardScale(s), scale); await page.waitForTimeout(300); }
       await page.setInputFiles('#photo-input', path.join(ROOT, 'icons/goat.png')); await page.waitForTimeout(1200);   // (a photo: Background shows Fit)
-      await openSettings(page, ['bg', 'widget-language', 'advanced']);
-      // The control scrolled to the middle of the sheet (as far as the sheet goes), or left where it is ('here'), and
-      // tapped: how far it moved, also once what comes in later (the device's answer) has come in.
+      await openSettings(page); await settingsStill(page);
+      // The control scrolled to the middle of the column it's in (as far as the column goes), or left where it is
+      // ('here'), and tapped: how far it moved, also once what comes in later (the device's answer) has come in.
       const tap = async (sel, what, wait = 300, here) => {
-        const at = () => page.evaluate(s => ({ top: document.querySelector(s).getBoundingClientRect().top, scroll: document.querySelector('#settings .sheet-body').scrollTop }), sel);
-        if (!here) await page.evaluate(s => { const b = document.querySelector('#settings .sheet-body'), r = document.querySelector(s).getBoundingClientRect(), bb = b.getBoundingClientRect();
-          b.scrollTop += (r.top + r.height / 2 - (bb.top + bb.height / 2)) / (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1); }, sel);
+        const at = () => page.evaluate(s => { const c = document.querySelector(s); let b = c.parentElement; while (b && !/auto|scroll/.test(getComputedStyle(b).overflowY)) b = b.parentElement;
+          return { top: c.getBoundingClientRect().top, scroll: b.scrollTop }; }, sel);
+        if (!here) await page.evaluate(s => { const c = document.querySelector(s), r = c.getBoundingClientRect(); let b = c.parentElement; while (b && !/auto|scroll/.test(getComputedStyle(b).overflowY)) b = b.parentElement;
+          const bb = b.getBoundingClientRect(); b.scrollTop += (r.top + r.height / 2 - (bb.top + bb.height / 2)) / (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1); }, sel);
         await page.waitForTimeout(150);
         const a = await at();
         await page.click(sel); await page.waitForTimeout(wait);
         const b = await at(), dy = Math.round((b.top - a.top) * 10) / 10;
-        ok(Math.abs(b.top - a.top) <= 1, `${size}: ${what} stays under the finger (moved ${dy} px; the sheet scrolled ${Math.round(a.scroll)} → ${Math.round(b.scroll)})`);
+        ok(Math.abs(b.top - a.top) <= 1, `${size}: ${what} stays under the finger (moved ${dy} px; its column scrolled ${Math.round(a.scroll)} → ${Math.round(b.scroll)})`);
       };
-      const ctl = (act, val) => `#settings .sheet-body [data-act="${act}"]` + (val ? `[data-val="${val}"]` : '');
+      const ctl = (act, val) => `#settings [data-act="${act}"]` + (val ? `[data-val="${val}"]` : '');
+      // One group at a time: the list first, then Background, Default widget language, and Advanced in turn. (At 200%
+      // each covers the list.)
       await tap(ctl('awake'), 'Stay awake, turned on: its warning, then the device’s no, come in beside it,', 900);
       // (Off where it was turned on: at the usual size its row is near the top, and a sheet at the top can't scroll up.)
       await tap(ctl('awake'), 'Stay awake, turned off again: both lines go,', 300, true);
+      await openSettings(page, ['bg']);
       await tap(ctl('photo-fit', 'whole'), 'Photo Fit, Whole photo: the hint above it goes,');
       await tap(ctl('photo-fit', 'fill'), 'Photo Fit, Fill the board: the hint comes back,');
-      await tap(ctl('clock', 'on'), 'Clock in the corner, On,');
-      await tap(ctl('clock', 'auto'), 'Clock in the corner, Auto again,');
+      if (scale) await page.getByRole('button', { name: 'Back to Settings', exact: true }).click();
+      await openSettings(page, ['widget-language']);
       await tap(ctl('widget-language', 'es'), 'Default widget language, a card tapped,');
       await tap(ctl('widget-language', 'en'), 'Default widget language, English again,');
+      if (scale) await page.getByRole('button', { name: 'Back to Settings', exact: true }).click();
+      await openSettings(page, ['advanced']);
+      await tap(ctl('clock', 'on'), 'Clock in the corner, On,');
+      await tap(ctl('clock', 'auto'), 'Clock in the corner, Auto again,');
       // Size: the sheet drawn larger or smaller. (At 200% the screen holds Settings at the size of 175% too: − twice.)
       for (const [act, what] of scale ? [['scale-down', '− (175%)'], ['scale-down', '− (150%): the sheet drawn smaller,'], ['scale-up', '+ (175%): larger again,'], ['scale-up', '+ (200%)']]
         : [['scale-up', '+: the sheet drawn larger,'], ['scale-down', '−: back again,']]) await tap(ctl(act), `Size ${what}`);
       await ctx.close();
     }
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+  // ---- Settings as levels (board.js, Settings.place): a row with › opens its group as a column beside the column its
+  // row is in, inside the same panel, which grows to hold it. One group at a time; a license in About is a third column.
+  // When the next column doesn't fit, it covers the one before it, with ‹ and that column's name.
+  ['Settings: a group opens beside the list (one at a time, the marked row, a second tap, both sides, Left or Right)', async (browser) => {
+    const errors = [];
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    await addWin(page, 'notes'); await addWin(page, 'timer');
+    await openSettings(page); await settingsStill(page);
+    const row = g => `#settings [data-act="group"][data-val="${g}"]`;
+    const tap = async (g, p = page) => { await p.click(row(g)); await settingsStill(p); return levels(p); };
+    const keys = lv => lv.open.map(o => o.key).join();
+    const before = await levels(page), rowTop = () => page.evaluate(s => document.querySelector(s).getBoundingClientRect().top, row('saved'));
+    const top0 = await rowTop();
+    let lv = await tap('saved'), w = lv.open.find(o => o.key === 'saved');
+    ok(!!w && !!w.col && Math.abs(w.col.l - lv.list.r) <= 1 && Math.abs(w.col.w - lv.list.w) <= 1 && Math.abs(w.col.t - lv.listTop) <= 1,
+      `Windows opens in a column beside the list, as wide as it, with the same top (${say(lv)})`);
+    const top1 = await rowTop();
+    ok(Math.abs(lv.list.l - before.list.l) <= 1 && Math.abs(lv.list.w - before.list.w) <= 1 && Math.abs(lv.scroll - before.scroll) <= 1 && Math.abs(top1 - top0) <= 1,
+      `the list doesn’t move: its edge, its width, its scroll, and Windows’ row (${Math.round(before.list.l)} → ${Math.round(lv.list.l)}, row ${Math.round(top0)} → ${Math.round(top1)})`);
+    ok(!!w && w.expanded && w.fill && !w.turned, `Windows’ row is marked: aria-expanded, a soft fill, its › not turned (${JSON.stringify(w && { expanded: w.expanded, fill: w.fill, turned: w.turned })})`);
+    const named = page.getByRole('group', { name: 'Windows', exact: true });
+    ok(!!w && w.head === 'Windows' && w.role === null && await named.count() === 1 && await named.locator('#grp-saved').count() === 1,
+      `the column’s heading reads Windows, the column is a group named by it, and the drawer has no role of its own (${JSON.stringify(w && { head: w.head, role: w.role })})`);
+    ok(lv.closes.join() === 'Settings', `one ✕ shows in the panel, in Settings’ heading (${lv.closes.join() || 'none'})`);
+    // One at a time: Background replaces Windows. A second tap closes it, and the panel is the list's width again.
+    lv = await tap('bg');
+    ok(keys(lv) === 'bg' && !(await levels(page)).marked.includes('saved') && lv.cols === 2, `Background’s column replaces Windows’, whose row isn’t marked, and the panel holds two columns (${say(lv)})`);
+    lv = await tap('bg');
+    ok(!lv.open.length && lv.cols === 1 && !lv.marked.length, `a second tap on Background closes its column, and the panel is the list’s width (${say(lv)})`);
+    // A license in About is a third column, beside About's.
+    await tap('about'); lv = await tap('code-license');
+    const [ab, co] = ['about', 'code-license'].map(k => lv.open.find(o => o.key === k));
+    ok(keys(lv) === 'about,code-license' && lv.cols === 3 && Math.abs(ab.col.l - lv.list.r) <= 1 && Math.abs(co.col.l - ab.col.r) <= 1 && lv.marked.join() === 'about,code-license',
+      `About, then Code: three columns side by side, the list, About, and Code, with About’s and Code’s rows marked (${say(lv)}; marked ${lv.marked.join()})`);
+    lv = await tap('saved');
+    ok(keys(lv) === 'saved' && lv.cols === 2 && lv.marked.join() === 'saved', `then Windows replaces About, and Code closes (${say(lv)})`);
+    // Widget Picker → Right, from Advanced: Settings moves to the right edge as it is, its column's scroll kept.
+    lv = await tap('advanced');
+    const advScroll = (set) => page.evaluate(set => { const d = document.getElementById('grp-advanced'); let x = d.parentElement;
+      while (x && !/auto|scroll/.test(getComputedStyle(x).overflowY)) x = x.parentElement; if (set != null) x.scrollTop = set; return Math.round(x.scrollTop); }, set);
+    await advScroll(30);
+    // (a tap where Right is: Playwright's own click would scroll it whole into view first)
+    const right = await page.locator('#settings [data-act="corners"][data-val="right"]').boundingBox();
+    await page.mouse.click(right.x + right.width / 2, right.y + right.height / 2); await settingsStill(page);
+    lv = await levels(page);
+    const sc = await advScroll();
+    ok(await page.locator('#settings.open.right').count() === 1 && keys(lv) === 'advanced' && sc === 30, `Widget Picker → Right moves Settings to the right edge with Advanced still open, its scroll kept (${say(lv)}; scroll ${sc})`);
+    // On the right: the list stays at the edge, 16 own px in, and Windows opens to its left. Its › isn't mirrored.
+    lv = await tap('saved'); w = lv.open.find(o => o.key === 'saved');
+    ok(Math.abs(lv.vw - lv.list.r - 16 * lv.ui) <= 1.5 && !!w && Math.abs(w.col.r - lv.list.l) <= 1 && !w.turned,
+      `on the right, the list’s right edge is 16 own px from the screen’s, Windows’ column is to its left, and its › isn’t mirrored (${say(lv)})`);
+    await page.screenshot({ path: OUT + 'settings-levels-right.png' });
+    await ctx.close();
+    // 1920 × 1080, and an iPad held upright, where both fit with less than 24 px of board left.
+    for (const vp of [{ width: 1920, height: 1080 }, { width: 768, height: 1024 }]) {
+      const c = await browser.newContext({ viewport: vp }), p = await c.newPage(); p.on('pageerror', e => errors.push(e.message));
+      await p.goto(BASE); await boardUp(p); await openSettings(p);
+      lv = await tap('saved', p); w = lv.open.find(o => o.key === 'saved');
+      const left = lv.vw - lv.panel.r;
+      ok(!!w && Math.abs(w.col.l - lv.list.r) <= 1 && lv.panel.l >= 0 && lv.panel.r <= lv.vw && (vp.width > 1000 || left < 24),
+        `${vp.width} × ${vp.height}: Windows opens beside the list, all on screen${vp.width > 1000 ? '' : `, with ${Math.round(left)} px of board left`} (${say(lv)})`);
+      await c.close();
+    }
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+  ['Settings: when the next column doesn’t fit (Size 100% and 150%, ‹ About and ‹ Settings, wider again)', async (browser) => {
+    const errors = [];
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    const keys = lv => lv.open.map(o => o.key).join();
+    // Where a group's drawer is: its column hidden, and out of Tab's reach.
+    const gone = g => page.evaluate(g => { const d = document.getElementById('grp-' + g), c = d && d.closest('[role="group"]'); return !!c && getComputedStyle(c).visibility === 'hidden' && !!d.closest('[inert]'); }, g);
+    const focusOn = () => page.evaluate(() => { const a = document.activeElement; return (a.dataset && a.dataset.val) || a.id || a.tagName; });
+    // Size 100%: two fit. Code covers About, with ‹ About; Settings' ✕ stays.
+    await page.evaluate(() => window.__board21.setBoardScale(1));
+    await openSettings(page, ['about', 'code-license']);
+    let lv = await levels(page), co = lv.open.find(o => o.key === 'code-license');
+    const back = name => page.getByRole('button', { name, exact: true });
+    ok(keys(lv) === 'code-license' && !!co && Math.abs(co.col.l - lv.list.r) <= 1 && await gone('about') && lv.cols === 2,
+      `Size 100%: About, then Code. Code’s column shows beside the list; About’s is hidden and out of reach (${say(lv)})`);
+    ok(await back('Back to About').count() === 1 && (await back('Back to About').textContent()).trim() === 'About' && co.back === 'About' && lv.closes.join() === 'Settings',
+      `Code’s heading starts with ‹ About, heard as “Back to About”; Settings’ ✕ still shows (${co && co.back}; ✕ ${lv.closes.join() || 'none'})`);
+    await back('Back to About').click(); await settingsStill(page);
+    lv = await levels(page);
+    const ab = lv.open.find(o => o.key === 'about');
+    ok(keys(lv) === 'about' && !!ab && Math.abs(ab.col.l - lv.list.r) <= 1 && await focusOn() === 'code-license', `‹ About closes Code: About shows beside the list again, with the keyboard on Code’s row (${say(lv)}; keyboard on ${await focusOn()})`);
+    // Size 150%: one fits. Windows covers the list, with ‹ Settings, and no ✕.
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => window.__board21.setBoardScale(1.5));
+    await openSettings(page, ['saved']);
+    lv = await levels(page);
+    let w = lv.open.find(o => o.key === 'saved');
+    const through = await page.evaluate(() => [...document.querySelector('#settings .sheet-body').querySelectorAll('*')].filter(e => e.checkVisibility({ visibilityProperty: true })).map(e => e.textContent.trim()));
+    ok(!lv.listShows && !through.length && !!w && Math.abs(w.col.l - lv.panel.l - lv.ui) <= 1 && w.back === 'Settings' && await back('Back to Settings').count() === 1 && !lv.closes.length,
+      `Size 150%: Windows covers the list, at its edge, with ‹ Settings heard as “Back to Settings”, no ✕, and nothing of the list showing through (${say(lv)}; ‹ ${w && w.back}; ✕ ${lv.closes.join() || 'none'}; ${through.join(', ') || 'nothing'})`);
+    await back('Back to Settings').click(); await settingsStill(page);
+    lv = await levels(page);
+    ok(lv.listShows && !lv.open.length && await focusOn() === 'saved', `‹ Settings: the list shows, with the keyboard on Windows’ row (${say(lv)}; keyboard on ${await focusOn()})`);
+    // Wider again: the list comes back, Windows' row still marked.
+    await page.click('#settings [data-act="group"][data-val="saved"]'); await settingsStill(page);
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    const wide = await eventually(async () => { lv = await levels(page); w = lv.open.find(o => o.key === 'saved'); return lv.listShows && !!w && Math.abs(w.col.l - lv.list.r) <= 1; }, 3000);
+    ok(wide && lv.marked.join() === 'saved', `widened to 1920 × 1080, Windows shows beside the list, its row still marked (${say(lv)})`);
+    await page.keyboard.press('Escape');
+    // Size from 80% to 200% with + in Advanced: on screen, no column over another, no heading or ‹ cut off.
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.evaluate(() => window.__board21.setBoardScale(0.8));
+    await openSettings(page, ['advanced']);
+    const steps = [];
+    for (let i = 0; i < 8; i++) {
+      if (i) { await page.click('#settings [data-act="scale-up"]'); await settingsStill(page); }
+      lv = await levels(page);
+      const cols = (lv.listShows ? [lv.listCol] : []).concat(lv.open.map(o => o.col));
+      const over = cols.some((a, j) => cols.some((b, k) => j < k && a.l < b.r - 0.5 && b.l < a.r - 0.5));
+      steps.push({ size: lv.size, on: lv.panel.l >= 0 && lv.panel.r <= lv.vw && lv.panel.t >= 0 && lv.panel.b <= lv.vh, over, cut: lv.cut, open: keys(lv) });
+    }
+    ok(steps.length === 8 && steps[7].size === 2 && steps.every(s => s.on && !s.over && !s.cut.length && s.open === 'advanced'),
+      `Size 80% to 200% with + in Advanced: the panel stays on screen, no column overlaps another, and nothing in a heading is cut off (${JSON.stringify(steps)})`);
+    await page.evaluate(() => window.__board21.setBoardScale(0.8));
+    await ctx.close();
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+  ['Settings: keys and taps around a column (Tab, Shift+Tab, Enter, Escape with Board history beside it, taps)', async (browser) => {
+    const errors = [];
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    await addWin(page, 'notes'); await addWin(page, 'timer');
+    await page.evaluate(() => window.__board21.history.cfg({ skipOpen: true }));
+    await page.evaluate(() => window.__board21.history.save('Monday'));
+    const row = g => `#settings [data-act="group"][data-val="${g}"]`;
+    const keys = async () => (await levels(page)).open.map(o => o.key).join();
+    // Where the keyboard is: a group's column itself, a row, or a control (by its act and value, and the column it's in).
+    const at = () => page.evaluate(() => { const a = document.activeElement, d = a.querySelector && a.querySelector(':scope .drawer:not([hidden])');
+      if (a.matches('[role="group"]') && d && d.id) return 'column ' + d.id.replace(/^grp-/, '');
+      return (a.dataset && a.dataset.act ? `${a.dataset.act}${a.dataset.val ? '=' + a.dataset.val : ''}` : a.className || a.tagName); });
+    // The controls Tab stops at in Windows' column, in order, and the first one after Windows' row in the list.
+    const stops = () => page.evaluate(() => {
+      const tab = e => e.matches('button:not([disabled]), a[href], input:not([type="hidden"]):not([disabled]), [tabindex]:not([tabindex="-1"])') && e.tabIndex >= 0 && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
+      const name = a => `${a.dataset.act}${a.dataset.val ? '=' + a.dataset.val : ''}`;
+      const d = document.getElementById('grp-saved'), c = d.closest('[role="group"]') || d, inCol = [...c.querySelectorAll('*')].filter(tab);
+      const list = [...document.querySelector('#settings .sheet-body').querySelectorAll('*')].filter(tab), r = document.querySelector('#settings [data-act="group"][data-val="saved"]');
+      const after = list.find(e => (r.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING) && !d.contains(e));
+      return { first: inCol[0] && name(inCol[0]), last: inCol.length ? name(inCol[inCol.length - 1]) : '', after: after && name(after) };
+    });
+    // Enter and Space on a row open its column, with the keyboard on the column.
+    await openSettings(page);
+    await page.focus(row('saved')); await page.keyboard.press('Enter'); await settingsStill(page);
+    const enter = await at();
+    await page.focus(row('bg')); await page.keyboard.press('Space'); await settingsStill(page);
+    const space = await at();
+    ok(enter === 'column saved' && space === 'column bg', `Enter on Windows’ row and Space on Background’s each open the column, with the keyboard on it (${enter}; ${space})`);
+    // Tab and Shift+Tab: as if the column sat under its row.
+    await page.focus(row('saved')); await page.keyboard.press('Enter'); await settingsStill(page);
+    const s = await stops(), seen = [];
+    for (const k of ['Tab', 'Shift+Tab', 'Tab']) { await page.keyboard.press(k); seen.push(await at()); }
+    await page.evaluate(() => { const c = document.getElementById('grp-saved').closest('[role="group"]') || document.getElementById('grp-saved');
+      const t = [...c.querySelectorAll('button:not([disabled]), a[href], input:not([disabled])')].filter(e => e.tabIndex >= 0 && e.getClientRects().length); if (t.length) t[t.length - 1].focus(); });
+    for (const k of ['Tab', 'Shift+Tab']) { await page.keyboard.press(k); seen.push(await at()); }
+    ok(seen.join(' / ') === [s.first, 'group=saved', s.first, s.after, s.last].join(' / '),
+      `Tab goes into Windows’ column, Shift+Tab back to its row, Tab from its last control to the next control in the list, and Shift+Tab back (${seen.join(' / ')}; expected ${[s.first, 'group=saved', s.first, s.after, s.last].join(' / ')})`);
+    // No arrow keys between columns.
+    await page.focus(row('bg')); await page.keyboard.press('ArrowRight');
+    await page.focus(row('saved')); await page.keyboard.press('ArrowLeft'); await settingsStill(page);
+    ok(await keys() === 'saved', `→ on Background’s row opens nothing, and ← on Windows’ row closes nothing (${await keys()})`);
+    // Escape closes all of Settings, the keyboard on ▦ on its side.
+    await page.focus('#grp-saved button'); await page.keyboard.press('Escape');
+    const leftEsc = await page.evaluate(() => !document.getElementById('settings').classList.contains('open') && document.activeElement.matches('.picker-btn.left'));
+    await openSettings(page, ['saved'], 'right');
+    await page.focus('#grp-saved button'); await page.keyboard.press('Escape');
+    const rightEsc = await page.evaluate(() => !document.getElementById('settings').classList.contains('open') && document.activeElement.matches('.picker-btn.right'));
+    ok(leftEsc && rightEsc, `Escape in Windows’ column closes Settings, with the keyboard on ▦ on its side (left ${leftEsc}, right ${rightEsc})`);
+    // With Board history and a version beside Settings, one Escape closes all three.
+    await openSettings(page);
+    await page.click('#settings [data-act="hist-open"]'); await page.waitForSelector('#history.open .hist-row');
+    await page.locator('#history .hist-row').first().click(); await page.waitForSelector('#history-detail.open');
+    await page.keyboard.press('Escape');
+    const all = await page.evaluate(() => ({ open: ['settings', 'history', 'history-detail'].filter(id => document.getElementById(id).classList.contains('open')), picker: document.activeElement.matches('.picker-btn.left') }));
+    ok(!all.open.length && all.picker, `Board history…, a version, then Escape: Settings, Board history, and the version close at once, the keyboard on ▦ (${JSON.stringify(all)})`);
+    // Taps: inside a column keeps it open; a second tap on its row closes it; the board and ✕ close everything.
+    await openSettings(page, ['saved']);
+    await page.click('#grp-saved .hint'); await settingsStill(page);
+    const inside = await keys();
+    await page.click(row('saved')); await settingsStill(page);
+    const second = await keys();
+    await openSettings(page, ['saved']);
+    const empty = await page.evaluate(() => { for (let y = 60; y < 700; y += 20) for (let x = 1350; x > 900; x -= 20) { const e = document.elementFromPoint(x, y); if (e && (e.id === 'desk' || e.closest('#layout-frame') || e === document.body)) return [x, y]; } return null; });
+    await page.mouse.click(empty[0], empty[1]); await page.waitForTimeout(200);
+    const board = await page.evaluate(() => document.getElementById('settings').classList.contains('open'));
+    await openSettings(page, ['saved']);
+    await page.click('#settings [data-close]'); await page.waitForTimeout(200);
+    const x = await page.evaluate(() => document.getElementById('settings').classList.contains('open'));
+    ok(inside === 'saved' && second === '' && !board && !x, `a tap inside Windows’ column keeps it open, a second tap on its row closes it, and a tap on the board or ✕ closes Settings (${JSON.stringify({ inside, second, board, x })})`);
+    // Board history… closes an open group, and a group closes Board history.
+    await openSettings(page, ['saved']);
+    await page.click('#settings [data-act="hist-open"]'); await page.waitForSelector('#history.open .hist-row'); await settingsStill(page);
+    const beside = await page.evaluate(() => { const s = document.getElementById('settings').getBoundingClientRect(), h = document.getElementById('history').getBoundingClientRect(), ui = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui'));
+      return { gap: Math.round((h.left - s.right) / ui), saved: document.getElementById('grp-saved').hidden }; });
+    await page.click(row('bg')); await settingsStill(page);
+    const bg = await page.evaluate(() => ({ history: document.getElementById('history').classList.contains('open'), bg: !document.getElementById('grp-bg').hidden }));
+    ok(beside.saved && beside.gap === 12 && !bg.history && bg.bg, `Board history… closes Windows and opens beside Settings, 12 px apart; then Background closes Board history and opens its column (${JSON.stringify(beside)}; ${JSON.stringify(bg)})`);
+    await ctx.close();
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+  ['Settings: shades and motion (light and dark, Reduce motion)', async (browser) => {
+    const errors = [];
+    // Each column's background as it shows, a hint's contrast on it, and the marked rows' words.
+    const shades = p => p.evaluate(() => {
+      const s = document.getElementById('settings'), rgb = c => c.match(/[\d.]+/g).map(Number);
+      const lum = c => { const [r, g, b] = rgb(c).slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+      const over = (top, under) => { const t = rgb(top), u = rgb(under), al = t.length > 3 ? t[3] : 1; return `rgb(${[0, 1, 2].map(i => Math.round(t[i] * al + u[i] * (1 - al))).join(', ')})`; };
+      const bg = e => { for (let x = e; x; x = x.parentElement) { const c = getComputedStyle(x).backgroundColor; if (rgb(c).length < 4 || rgb(c)[3] > 0) return c; } return 'rgb(255, 255, 255)'; };
+      // (a hint's color there: one put in for a moment, in a row of the list or in the group)
+      const hint = where => { const h = document.createElement('span'); h.className = 'hint'; h.textContent = 'Hint'; where.append(h); const c = getComputedStyle(h).color; h.remove(); return c; };
+      return ['about', 'code-license'].reduce((o, k) => {
+        const d = document.getElementById('grp-' + k), r = s.querySelector(`[data-act="group"][data-val="${k}"]`), b = bg(d), rb = over(getComputedStyle(r).backgroundColor, bg(r.parentElement));
+        const text = getComputedStyle(r.closest('[role="group"]') || s).color;
+        o.cols.push({ k, bg: b, hint: ratio(hint(d), b) });
+        o.rows.push({ k, text, words: [...r.querySelectorAll('.lbl, .v, .hint')].map(e => getComputedStyle(e).color), link: (() => { const a = r.nextElementSibling && r.nextElementSibling.querySelector('a'); return a ? { color: getComputedStyle(a).color, ratio: ratio(getComputedStyle(a).color, rb) } : null; })() });
+        return o;
+      }, { list: bg(s.querySelector('.sheet-body')), listHint: ratio(hint(s.querySelector('.sheet-body .row')), bg(s.querySelector('.sheet-body'))), cols: [], rows: [] });
+    });
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    await openSettings(page, ['about', 'code-license']);
+    let sh = await shades(page);
+    const marked = sh.rows.every(r => r.words.length && r.words.every(c => c === r.text));
+    ok(sh.list === 'rgb(255, 255, 255)' && sh.cols.map(c => c.bg).join(' / ') === 'rgb(245, 246, 248) / rgb(236, 238, 242)' && sh.listHint >= 4.5 && sh.cols.every(c => c.hint >= 4.5),
+      `light: the list white, About a shade darker, Code a shade darker again, and a hint reads at 4.5:1 or more in each (${sh.list} / ${sh.cols.map(c => `${c.bg} ${c.hint.toFixed(2)}:1`).join(' / ')}; the list’s ${sh.listHint.toFixed(2)}:1)`);
+    const link = sh.rows[0].link;
+    ok(marked && !!link && link.color === sh.rows[0].text && link.ratio >= 4.5, `the marked rows’ names and values are in the text color, and so is About’s What’s new?, at ${link ? link.ratio.toFixed(2) : '?'}:1 (${JSON.stringify(sh.rows)})`);
+    await page.screenshot({ path: OUT + 'settings-levels-light.png' });
+    await ctx.close();
+    const dark = await browser.newContext({ viewport: { width: 1366, height: 768 }, colorScheme: 'dark' });
+    const dp = await dark.newPage(); dp.on('pageerror', e => errors.push(e.message));
+    await dp.goto(BASE); await boardUp(dp);
+    await openSettings(dp, ['about', 'code-license']);
+    sh = await shades(dp);
+    ok(sh.list === 'rgb(30, 30, 30)' && sh.cols.map(c => c.bg).join(' / ') === 'rgb(23, 23, 23) / rgb(16, 16, 16)', `dark: each later column darker (${sh.list} / ${sh.cols.map(c => c.bg).join(' / ')})`);
+    await dp.screenshot({ path: OUT + 'settings-levels-dark.png' });
+    // Motion: the panel's width slides in 200 ms while Windows' column fades in.
+    await dp.keyboard.press('Escape');
+    await openSettings(dp);
+    const moving = () => dp.evaluate(() => { const s = document.getElementById('settings'), c = document.getElementById('grp-saved').closest('[role="group"]');
+      const all = s.getAnimations({ subtree: true }).filter(a => a.playState === 'running');
+      return { width: s.getAnimations().filter(a => a.transitionProperty === 'width').map(a => a.effect.getComputedTiming().duration), fade: !!c && c.getAnimations().some(a => a.playState === 'running'),
+        longest: Math.max(0, ...all.map(a => a.effect.getComputedTiming().duration)) }; });
+    await dp.click('#settings [data-act="group"][data-val="saved"]');
+    const m = await moving();
+    ok(m.width.join() === '200' && m.fade, `tap Windows: the panel’s width slides in 200 ms, and Windows’ column fades in (${JSON.stringify(m)})`);
+    await settingsStill(dp);
+    // Reduce motion: nothing moves, and the panel is at its width on the next frame.
+    await openSettings(dp, ['advanced']);
+    await dp.click('#settings [data-act="motion"]'); await dp.click('#settings [data-act="group"][data-val="advanced"]'); await settingsStill(dp);
+    await dp.click('#settings [data-act="group"][data-val="saved"]');
+    const calm = await moving();
+    const width = await dp.evaluate(() => new Promise(r => requestAnimationFrame(() => { const s = document.getElementById('settings').getBoundingClientRect(), l = document.querySelector('#settings .sheet-body').getBoundingClientRect();
+      r({ panel: s.width, list: l.width, ui: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) }); })));
+    ok(calm.longest <= 1 && Math.abs(width.panel - 2 * width.list - 2 * width.ui) <= 1, `Reduce motion: nothing in Settings moves longer than 1 ms, and the panel is two columns wide on the next frame (${JSON.stringify(calm)}; ${JSON.stringify(width)})`);
+    await dark.close();
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
   ['Large sizes on small screens', async (browser) => {

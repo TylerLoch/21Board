@@ -138,8 +138,15 @@ back. District apps and videos keep their own.
 ### Settings
 
 The gear in either Widget Picker opens Settings on that side. Rows marked ▸ are groups. Each shows what it's set to,
-such as a small preview, "Standard", or "3 windows". It opens below its row, which stays put. Groups start closed each
+such as a small preview, "Standard", or "3 windows". A tap opens it beside the list, and Settings grows to hold it.
+Each column is a shade darker than the one before it. One group opens at a time, and its row stays marked. Tap the row
+again to close it. A license in About opens beside About. Each column scrolls on its own. Groups start closed each
 time Settings opens.
+
+When the next column doesn't fit, it covers the one before it, as Board history's do. ‹ and that column's name go
+back. The list stays in view until only one column fits. An iPad held upright fits two at the usual size. On the
+right, the list stays at the edge, and columns open toward the middle. The keyboard moves into a column as it opens,
+and Tab goes through Settings in list order, each open group right after its row. Escape closes all of Settings.
 
 - **At the top, when needed:** a save problem with *Back up now*, or *A new version is ready* with *Update now*.
 - **Board Sync**, in Chrome and Edge: one board on all your devices, the smartboard too, through a folder in your
@@ -153,7 +160,7 @@ time Settings opens.
   - **Default widget language:** English, Spanish, Russian, or Ukrainian, for windows opened from now on. Open windows
     keep theirs. With Board Sync, on all your devices.
   - **Go back to an earlier version:** *Board history…* opens beside Settings, which stays open. Tap it again to
-    close it. A line here says when history is paused or short of space. See
+    close it. It closes an open group. A line here says when history is paused or short of space. See
     [Board history](#board-history).
   - **Close all windows** on this page. Their content is kept.
   - **Stay awake:** a switch that keeps the Chromebook, iPad, or panel from dimming and sleeping while 21Board is on
@@ -990,9 +997,10 @@ column.
 Opened from a window's *Go back…*, a message, or the empty board, Board history opens alone at the screen
 edge, and a version is the second column. Each column is as wide as Settings at the chosen size of windows and
 menus. On a 1366 × 768 Chromebook all three fit side by side at the usual size. Where one doesn't fit, such as on an
-iPad or at a large size, it covers the column before it, with *‹ Settings* or *‹ Board history* to go back. Escape
-closes the outermost column first. Closing Settings closes Board history too, and moving the Widget Picker to the
-other side in Settings → Advanced takes the columns with it. The keyboard moves into Settings and each column as it
+iPad or at a large size, it covers the column before it, with *‹ Settings* or *‹ Board history* to go back. Opened on
+its own, Escape closes the outermost column first. Opened from Settings, Escape closes Settings, Board history, and
+the version together. Closing Settings closes Board history too. Opening a group in Settings closes Board history, and
+*Board history…* closes an open group. The keyboard moves into Settings and each column as it
 opens, and back to what opened it as it closes. *Go back*, *Put back*, *Undo*, *Bring back*, and a folder copy close
 every column, Settings too, so you see the board.
 

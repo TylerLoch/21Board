@@ -448,9 +448,9 @@ module.exports = T => {
         }
         const shown = e => e && (getComputedStyle(e).display === 'contents' ? shown(e.parentElement) : e.checkVisibility({ visibilityProperty: true }));
         els = els.filter(shown);
-        // (A part of Settings is scrolled to the top of the sheet, so its screenshot shows it. Its words don't change. The
-        // sheet is drawn zoomed by --ui, as Settings' own scrolling allows for.)
-        const sheet = els[0] && els[0].closest('.sheet-body'), zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1;
+        // (A part of Settings is scrolled to the top of the column it's in, the list or a group's, so its screenshot shows
+        // it. Its words don't change. The sheet is drawn zoomed by --ui, as Settings' own scrolling allows for.)
+        const sheet = els[0] && els[0].closest('.sheet-body, .level-body'), zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1;
         if (sheet) sheet.scrollTop += (els[0].getBoundingClientRect().top - sheet.getBoundingClientRect().top) / zoom - 8;
         // The names allowed outside ［ ］ as whole phrases, longest first. Names only: a phrase that is also plain
         // English (a widget's name or tooltip, a month, "English") is allowed only exactly, where it shows (below).
@@ -759,7 +759,8 @@ module.exports = T => {
     await B(() => { window.__board21.state.sw.updateReady = true; window.__board21.boardPseudo(true); }); await page.waitForTimeout(400);
     await look('Settings › the top: a new version ready', 3, { section: 0, must: true });
     await B(was => { window.__board21.state.sw.updateReady = was; window.__board21.boardPseudo(true); }, wasReady); await page.waitForTimeout(300);
-    // Erase everything's question, from Advanced (open above).
+    // Erase everything's question, from Advanced.
+    await openSettings(page, ['advanced']);
     await page.click('#settings [data-act="erase"]');
     if (await modalShown('Erase everything’s question')) await look('Erase everything, asked', 3, { sel: '#modal' });
     await closeModal();

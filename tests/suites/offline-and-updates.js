@@ -148,7 +148,9 @@ module.exports = T => {
     const B = fn => page.evaluate(fn);
     const stored = async () => JSON.stringify(await storedRecords(page));
     const noteShown = () => page.locator('.save-note.left:visible').count();
-    const settingsText = async () => { await openSettings(page, ['saved', 'advanced', 'about']); const t = await page.locator('#settings .sheet-body').innerText(); await page.keyboard.press('Escape'); return t; };
+    // (Settings' words: the list, then Windows, Advanced, and About, each opened in turn, from its column)
+    const settingsText = async () => { const t = []; for (const g of ['saved', 'advanced', 'about']) { await openSettings(page, [g]); t.push(await page.locator(`#grp-${g}`).innerText()); }
+      t.unshift(await page.locator('#settings .sheet-body').innerText()); await page.keyboard.press('Escape'); return t.join('\n'); };
     const toastGone = text => page.waitForFunction(text => !Array.from(document.querySelectorAll('#toasts .toast')).some(t => t.textContent.includes(text)), text, { timeout: 15000 });
     // The database disappears behind the open board (as when the browser throws its damaged storage away).
     const loseDatabase = () => page.evaluate(() => new Promise(res => { const r = indexedDB.deleteDatabase('21Board'); r.onsuccess = r.onerror = r.onblocked = () => res(); }));
@@ -1793,8 +1795,13 @@ module.exports = T => {
     await eventually(async () => { lic = (await a.locator('#grp-code-license').innerText()).trim(); return lic !== 'Loading…'; }, 5000);
     const pics = await a.evaluate(() => [...document.querySelectorAll('#grp-about img')].map(i => i.complete && i.naturalWidth > 0));
     ok(pics.length === 2 && pics.every(Boolean) && lic === 'Can’t show the license here. See the LICENSE file.', `and its two pictures, and for the license “${lic.slice(0, 60)}”`);
-    // (Opening Docs draws Settings again: Code shows that at once, and isn't read again.)
-    const again = await a.evaluate(() => { document.querySelector('#settings [data-act="group"][data-val="docs-license"]').click(); return document.getElementById('grp-code-license').innerText.trim(); });
+    // (A window opening draws Settings again, Code still open: Code shows that at once, and isn't read again.)
+    const again = await a.evaluate(() => new Promise(res => {
+      const old = document.getElementById('grp-code-license'), mo = new MutationObserver(() => { const d = document.getElementById('grp-code-license'); if (d && d !== old) { mo.disconnect(); res(d.innerText.trim()); } });
+      mo.observe(document.getElementById('settings'), { childList: true, subtree: true });
+      window.__board21.openWidget('dice');
+      setTimeout(() => res('not drawn again'), 5000);   // (Settings is drawn again as the window opens)
+    }));
     ok(again === 'Can’t show the license here. See the LICENSE file.', `drawn again, it shows that at once, with no “Loading…” (“${again}”)`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();

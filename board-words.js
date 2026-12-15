@@ -637,11 +637,16 @@ self.BOARD21_WORDS = {
       uk: 'Сторінка {number} з {count}, {name}. Меню сторінок' },
 
     // ---- Settings (section 12)
-    'settings.close': { note: 'Screen readers say it for the × on Settings.',
+    'settings.close': { note: 'Screen readers say it for the × on Settings. It closes Settings and every column beside it.',
       en: 'Close settings',
       es: 'Cerrar Configuración',
       ru: 'Закрыть Настройки',
       uk: 'Закрити Налаштування' },
+    'settings.level.back': { note: 'Screen readers say it for ‹ at the top of a column in Settings, when the column before it is covered. {name} is that column’s name, such as About. ‹ Settings and ‹ Board history have rows of their own.', fill: { name: 'About' },
+      en: 'Back to {name}',
+      es: 'Volver a la sección {name}',
+      ru: 'Назад к разделу «{name}»',
+      uk: 'Назад до розділу «{name}»' },
     'settings.scope.pageSynced': { note: 'Grey line under a setting the page keeps with Board Sync on, such as Background.',
       en: 'This page, on all your devices.',
       es: 'Esta página, en todos tus dispositivos.',
@@ -2239,7 +2244,7 @@ self.BOARD21_WORDS = {
       es: 'Cargando…',
       ru: 'Загрузка…',
       uk: 'Завантаження…' },
-    'history.sheet.backToSettings': { note: 'The spoken label of the back button in Board history’s header.',
+    'history.sheet.backToSettings': { note: 'The spoken label of ‹ Settings: in Board history’s header, and over a column in Settings that covers the list.',
       en: 'Back to Settings',
       es: 'Volver a Configuración',
       ru: 'Назад к Настройкам',
@@ -5621,4 +5626,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.', 'history.line.tot.']
 };
-self.BOARD21_WORDS_BUILD = 'fcf7db2b';
+self.BOARD21_WORDS_BUILD = 'ab082c38';

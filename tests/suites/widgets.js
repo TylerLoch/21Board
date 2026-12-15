@@ -3713,7 +3713,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     ok(!!frameOf(page, '21doccam') && await frameOf(page, '21doccam').title() === '21DocCam stand-in' && await focused() === '21doccam:1', '“Refresh 21DocCam” in its menu loads it again once the site answers');
 
     // ---- Settings says the app keeps its own work; deleting the window leaves that work alone.
-    await openSettings(page, ['saved', 'advanced']);
+    await openSettings(page, ['saved']);
     const row = await page.locator('#settings .inst', { hasText: '21Sketch' }).first().innerText();
     ok(/21Sketch keeps its own work on this device/.test(row) && !/\d B|saved/.test(row), 'Settings’ window list says 21Sketch keeps its own work on this device (no size, no “saved”): ' + row.replace(/\n/g, ' '));
     await page.locator('#settings .inst', { hasText: '21DocCam' }).locator('[data-act="inst-delete"]').click(); await page.waitForTimeout(300);
@@ -3722,6 +3722,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     await page.locator('#modal.open .btn', { hasText: 'Cancel' }).click(); await page.waitForTimeout(200);
     // Erase everything and Export don't reach the apps' work, and say so.
     const allNamed = t => Object.values(APPS).every(([name]) => t.includes(name));
+    await openSettings(page, ['advanced']);
     await page.click('#settings [data-act="erase"]'); await page.waitForTimeout(300);
     let said = await page.locator('#modal.open').innerText();
     ok(allNamed(said) && /Work in 21Sketch and 21DocCam isn’t erased here\. Clear it in each app\./.test(said), 'Erase everything says the apps keep their own work, which it doesn’t erase: ' + said.replace(/\n/g, ' '));

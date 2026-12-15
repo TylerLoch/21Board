@@ -2,7 +2,7 @@
 'use strict';
 module.exports = T => {
   const {
-    path, OUT, ok, freeBoard, openSettings, fillNote, driveDevice, readFolder, seedFolder, linkFolder, syncNow,
+    path, OUT, ok, freeBoard, openSettings, settingsStill, fillNote, driveDevice, readFolder, seedFolder, linkFolder, syncNow,
     eventually, readHistory, writeHistory, STORAGE_FAULTS, storedRecords, marked, parts, boardUp, endWelcome, D1, stubVideos,
     ytShow, TESTS_DIR, BASE, addWin, CH_AUDIO, CH_WATCH
   } = T;
@@ -706,7 +706,7 @@ module.exports = T => {
     await page.click('#settings [data-act="hist-every"][data-val="0"]');
     const asked = await page.locator('#modal.open').textContent();
     await modal('Turn off');
-    ok(/when it opens/.test(asked) && /before Reset, Delete, Close all/.test(asked) && /One is still saved before big changes, like Close all\./.test(await page.locator('#settings .sheet-body').textContent()),
+    ok(/when it opens/.test(asked) && /before Reset, Delete, Close all/.test(asked) && /One is still saved before big changes, like Close all\./.test(await page.locator('#settings').textContent()),
       'the Off question says what Off stops (also the version saved when 21Board opens) and what is still saved; Settings says one is still saved before big changes');
     await page.keyboard.press('Escape');
     const nOff = await count();
@@ -887,19 +887,12 @@ module.exports = T => {
     await page.click('#history-detail [data-close]'); await page.waitForTimeout(300);
     f = await focus(page);
     ok(ids(await cols(page)) === 'settings,history' && f.col === 'history' && f.act === 'sel' && f.val === sel.id, `its ✕ closes it, and the keyboard goes back to the version (${JSON.stringify(f)})`);
-    // Escape: the outermost column first, the keyboard going back to what opened each.
+    // Escape, beside Settings: all of it closes at once, the keyboard going back to ▦.
     await page.keyboard.press('Enter'); await page.waitForTimeout(400);   // (the version, from the keyboard)
     ok(ids(await cols(page)) === 'settings,history,history-detail' && (await focus(page)).col === 'history-detail', 'Enter on a version opens it, with the keyboard in its column');
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
-    f = await focus(page);
-    ok(ids(await cols(page)) === 'settings,history' && f.col === 'history' && f.val === sel.id, `Escape closes the version first, the keyboard back on it in the list (${JSON.stringify(f)})`);
-    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
-    f = await focus(page);
-    ok(ids(await cols(page)) === 'settings' && f.col === 'settings' && f.act === 'hist-open' && await page.locator('#settings [data-act="hist-open"][aria-expanded="false"]').count() === 1,
-      `then Board history, the keyboard back on “Board history…” in Settings (${JSON.stringify(f)})`);
-    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     f = await page.evaluate(() => document.activeElement.matches('.picker-btn.left'));
-    ok(!(await cols(page)).length && f, `then Settings, the keyboard back on ▦ (${f})`);
+    ok(!(await cols(page)).length && f, `Escape closes Settings, Board history, and the version at once, the keyboard back on ▦ (${f})`);
     // Settings opened from the keyboard (▦, then its gear) takes the keyboard too, as each column does.
     await page.keyboard.press('Enter'); await page.waitForSelector('.panel.open [data-ctl="settings"]');
     await page.locator('.panel.open [data-ctl="settings"]').focus(); await page.keyboard.press('Enter'); await page.waitForSelector('#settings.open'); await page.waitForTimeout(200);
@@ -948,16 +941,18 @@ module.exports = T => {
       return { inside: r.right <= rr.right + 0.5, cut: t.scrollWidth > t.clientWidth, ellipsis: getComputedStyle(t).textOverflow, title: t.title, row: t.closest('.hist-row').textContent.includes('literacy centers and reading groups”') }; });
     ok(tag.inside && tag.cut && tag.ellipsis === 'ellipsis' && tag.title === `Then called “${long}”` && tag.row, `a long page name in “Then called …” ends in … inside its row, the whole of it in the tooltip (${JSON.stringify(tag)})`);
     await page.screenshot({ path: OUT + '83-history-columns-right.png' });
-    // Widget Picker → Left (Settings → Advanced) moves Settings to the other edge as it is, and Board history and the
-    // version go with it, as they are.
-    const was = await page.evaluate(() => window.__board21.historySheet.sel);
-    await page.click('#settings [data-act="group"][data-val="advanced"]'); await page.waitForTimeout(300);
-    await page.click('#settings [data-act="corners"][data-val="left"]'); await page.waitForTimeout(500);
+    // One thing beside the list at a time: opening Advanced closes Board history and the version. Then Widget Picker →
+    // Left (Settings → Advanced) moves Settings to the other edge as it is, Advanced's column with it.
+    await page.click('#settings [data-act="group"][data-val="advanced"]'); await settingsStill(page);
     c = await cols(page);
-    const moved = await page.evaluate(() => ({ sel: window.__board21.historySheet.sel, marked: document.querySelectorAll('#history .hist-row.sel').length, side: window.__board21.historySheet.side,
-      open: !!document.querySelector('#settings [data-act="hist-open"][aria-expanded="true"]'), advanced: document.querySelector('#settings [data-act="group"][data-val="advanced"]').getAttribute('aria-expanded') }));
-    ok(ids(c) === 'settings,history,history-detail' && apart(c) && onScreen(c, vp) && c[0].l < 20 && c[1].l > c[0].r && c[2].l > c[1].r && moved.sel === was && moved.marked === 1 && moved.side === 'left' && moved.open && moved.advanced === 'true',
-      `Widget Picker → Left: Settings moves to the left edge with Advanced still open, Board history and the version beside it, still open (${say(c)}; ${JSON.stringify(moved)})`);
+    const shut = await page.evaluate(() => ({ open: !!document.querySelector('#settings [data-act="hist-open"][aria-expanded="true"]'), advanced: !document.getElementById('grp-advanced').hidden }));
+    ok(ids(c) === 'settings' && !shut.open && shut.advanced, `opening Advanced closes Board history and the version (${say(c)}; ${JSON.stringify(shut)})`);
+    await page.click('#settings [data-act="corners"][data-val="left"]'); await settingsStill(page);
+    c = await cols(page);
+    const moved = await page.evaluate(() => ({ advanced: document.querySelector('#settings [data-act="group"][data-val="advanced"]').getAttribute('aria-expanded'), col: document.getElementById('grp-advanced').getBoundingClientRect().left,
+      list: document.querySelector('#settings .sheet-body').getBoundingClientRect().right }));
+    ok(ids(c) === 'settings' && onScreen(c, vp) && c[0].l < 20 && moved.advanced === 'true' && moved.col >= moved.list,
+      `Widget Picker → Left: Settings moves to the left edge with Advanced still open beside the list (${say(c)}; ${JSON.stringify(moved)})`);
     await page.click('#settings [data-act="corners"][data-val="both"]'); await page.waitForTimeout(300);
     await ctx.close();
 
