@@ -228,5 +228,6 @@
 {"v": "2026.12.15-1", "s": "a group in Settings opens beside the list, each column a shade darker, and Settings grows to hold it", "k": "better"},
 {"v": "2026.12.15-2", "s": "Board history opens inside Settings, beside the list, and a version opens beside Board history in the same panel", "k": "better"},
 {"v": "2026.12.16-1", "s": "Developer mode gets one feature early, ahead of its January debut", "k": "behind"},
-{"v": "2026.12.16-2", "s": "Old Picture leaves Developer mode, and a saved Picture window still opens as a Player", "k": "behind"}
+{"v": "2026.12.16-2", "s": "Old Picture leaves Developer mode, and a saved Picture window still opens as a Player", "k": "behind"},
+{"v": "2026.12.16-3", "s": "Help opens the Teacher Guide at its new address", "k": "behind"}
 ]

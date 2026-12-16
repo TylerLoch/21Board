@@ -2,8 +2,8 @@ The Teacher Guide: 21Board for K-8 teachers, with every widget.
 
 It's published at https://claude.ai/artifact/2vXnMT4JJAkm5y6dnjC8YG.
 
-Teachers open it from Help in the Widget Picker, at https://static.ccsd21.org/21boardguide. GitHub Pages serves a
-copy at https://tylerloch.github.io/21Board/docs/teacher-guide/.
+Teachers open it from Help in the Widget Picker, at https://static.ccsd21.org/21board/teacherguide/. GitHub Pages serves
+a copy at https://tylerloch.github.io/21Board/docs/teacher-guide/.
 
 ## Update it
 

@@ -268,7 +268,7 @@ module.exports = T => {
     }
     // Help: a tap opens the Teacher Guide in a new tab, with no way back to the board (noopener), and the Widget Picker
     // closes. (Its request is aborted: nothing reaches the Internet.)
-    const GUIDE = 'https://static.ccsd21.org/21boardguide';
+    const GUIDE = 'https://static.ccsd21.org/21board/teacherguide/';
     const asked = [];
     await ctx.route(u => u.hostname === 'static.ccsd21.org', r => { asked.push(r.request().url()); return r.abort('internetdisconnected').catch(() => {}); });
     const tabs = []; ctx.on('page', t => tabs.push(t));

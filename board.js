@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.16-2';
-  const BOARD_BUILD = 'c2592c9c';
+  const BOARD_VERSION = '2026.12.16-3';
+  const BOARD_BUILD = 'c3d66bb6';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -4364,7 +4364,7 @@
   // =====================================================================
   // Help, first in the row of buttons, opens the Teacher Guide in a new tab. Not in kiosk mode (a kiosk can't open a tab),
   // and never while the board is locked: ▦ doesn't open, and no control works (control).
-  const GUIDE_URL = 'https://static.ccsd21.org/21boardguide';
+  const GUIDE_URL = 'https://static.ccsd21.org/21board/teacherguide/';
   // What's new?, a link on both update messages (section 15) and beside the version in Settings › About (aboutSettings),
   // opens this page in a new tab. Not in kiosk mode, and not while the board is locked (toast).
   const WHATS_NEW_URL = 'https://static.ccsd21.org/21board/whatsnew/';
