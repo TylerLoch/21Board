@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.15-2';
-  const BOARD_BUILD = '21157ccb';
+  const BOARD_BUILD = '823a9cdc';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -7762,15 +7762,18 @@
       while (vis.length > 1 && vis.length * W > room - 32) vis.splice(vis.length - 2, 1);
       const width = vis.length * (W - 2) + 2;
       const move = !!moving && chain.length > 0 && this.width > 0 && !document.body.classList.contains('less-motion');
+      // (Drawn again while the edge slides, as when Board history's versions come in. The slide goes on.)
+      const sliding = !move && this.el.classList.contains('slide') && Math.abs(width - this.width) <= 0.5, right = this.el.classList.contains('right');
       const a = document.activeElement, had = chain.length && a && a !== document.body ? chain.findIndex(c => c.contains(a)) : -1;
       for (const c of this.levels.concat([H.el, H.det])) {
         if (!c) continue;
         const i = chain.indexOf(c), mine = c === H.el || c === H.det;
         if (i < 0) {
-          if (c.hidden) continue;
+          if (c.hidden || (sliding && c.classList.contains('leaving'))) continue;
           c.inert = true; c.classList.remove('enter');
-          // (still there while the edge slides back over it: hidden once it has, by settle)
-          if (move && !c.classList.contains('out') && (width < this.width - 0.5 || c.classList.contains('leaving'))) c.classList.add('leaving');
+          // (A column deeper than the new path stays, in its place, while the edge slides back over it: hidden once it
+          // has, by settle. One that another column takes the place of goes at once.)
+          if (move && !c.classList.contains('out') && +c.dataset.at >= chain.length && (width < this.width - 0.5 || c.classList.contains('leaving'))) c.classList.add('leaving');
           else this.hide(c);
           continue;
         }
@@ -7779,6 +7782,7 @@
         c.classList.remove('leaving');
         c.classList.toggle('out', !on);
         c.classList.toggle('after', on && c !== vis[0]);
+        c.dataset.at = i; c.style.order = String(right ? -i : i);   // (its place in the path: on the right, leftward)
         if (move && moving.has(c) && on) { c.classList.remove('enter'); void c.offsetWidth; c.classList.add('enter'); }
         if (mine) {
           c.classList.toggle('covered', !on);
@@ -7807,7 +7811,7 @@
       if (had >= 0 && !vis.includes(chain[had])) this.scroller(vis.find(c => chain.indexOf(c) > had)).focus({ preventScroll: true });
       // (A tap while it slides: from where it is to the new width. A Size change or a new size of window: at once.)
       if (move && Math.abs(width - this.width) > 0.5) { this.el.classList.add('slide'); clearTimeout(this.settling); this.settling = setTimeout(() => this.settle(), 300); }
-      else if (!move) this.settle();
+      else if (!move && !sliding) this.settle();
       this.el.style.width = width + 'px';
       this.width = width;
     },

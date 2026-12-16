@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="21157ccb">
+<html lang="en" data-build="823a9cdc">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -629,8 +629,6 @@
     #settings .level-body:focus { outline: none; }   /* (the keyboard is put on a column's scroll area as it opens: the arrow keys scroll it, and Tab goes on into it) */
     #settings > .level.out { position: absolute; top: 0; bottom: 0; left: 0; width: calc(var(--sw) - 2px); grid-template-rows: auto minmax(0, 1fr); visibility: hidden; }
     #settings > .level.out .row-link a { visibility: hidden; }   /* (About's What's new? shows itself over its row: not where the row is hidden) */
-    #settings.right > :is(.level-2, #history) { order: -1; }
-    #settings.right > :is(.level-3, #history-detail) { order: -2; }
     #settings > .level.after { box-shadow: inset 1px 0 var(--border); }   /* (the line between two columns, inside the later one) */
     #settings.right > .level.after { box-shadow: inset -1px 0 var(--border); }
     #settings > .level.enter { animation: level-in .2s ease-out; }
@@ -1113,8 +1111,11 @@
     .hist-hero b { font-size: 15px; color: var(--text); }
     .chips { display: flex; flex-wrap: wrap; gap: 4px; }
     .chip, .tag, .pill { font-size: 11.5px; line-height: 1.5; padding: 1px 8px; border-radius: 9px; background: var(--hover-bg); color: var(--muted); white-space: nowrap; }
-    .hist-row.sel .chip { background: var(--surface); }
+    .hist-row.sel :is(.chip, .tag:not(.big)) { background: var(--surface); }
     .tag { background: var(--primary-soft); color: var(--primary); }
+    /* (Grey or accent words on a grey or soft fill read under 4.5:1. A touch of the text color lifts them.) */
+    :is(#history, #history-detail) :is(.chip, .pill:not(.diff), .inst .meta > span) { color: color-mix(in srgb, var(--muted) 85%, var(--text)); }
+    :is(#history, #history-detail) .tag:not(.big) { color: color-mix(in srgb, var(--primary) 85%, var(--text)); }
     .hist-row .tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }   /* (a long page name: … in its row, the whole of it in the tooltip) */
     .tag.big, .pill.diff { background: #fef3c7; color: #92400e; }
     body.dark .tag.big, body.dark .pill.diff { background: rgba(251, 191, 36, .18); color: #fcd34d; }

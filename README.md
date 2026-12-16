@@ -143,10 +143,10 @@ Each column is a shade darker than the one before it. One group opens at a time,
 again to close it. A license in About opens beside About. Each column scrolls on its own. Groups start closed each
 time Settings opens.
 
-When the next column doesn't fit, it covers the one before it, as Board history's do. ‹ and that column's name go
-back. The list stays in view until only one column fits. An iPad held upright fits two at the usual size. On the
-right, the list stays at the edge, and columns open toward the middle. The keyboard moves into a column as it opens,
-and Tab goes through Settings in list order, each open group right after its row. Escape closes all of Settings.
+When the next column doesn't fit, it covers the one before it. ‹ and that column's name go back. The list stays in view
+until only one column fits. An iPad held upright fits two at the usual size. On the right, the list stays at the edge,
+and columns open toward the middle. The keyboard moves into a column as it opens, and Tab goes through Settings in list
+order, each open group right after its row. Escape closes all of Settings.
 
 - **At the top, when needed:** a save problem with *Back up now*, or *A new version is ready* with *Update now*.
 - **Board Sync**, in Chrome and Edge: one board on all your devices, the smartboard too, through a folder in your
