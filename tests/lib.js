@@ -54,22 +54,30 @@ async function freeBoard(page) {
   await page.waitForTimeout(100);
 }
 
-// Settings, opened from the ▦ in that corner (left or right), with the groups named open: Settings starts with every
-// group closed, and a control inside one can't be tapped until it is open. The groups: 'saved' (This page → Windows),
-// 'bg' (Appearance → Background) and 'advanced'. Settings already open on that side
-// stays open (its open groups too).
+// Settings, opened from the ▦ in that corner (left or right), with a path of groups open, each inside the one before
+// it, such as ['about', 'code-license']. Settings starts with every group closed, and a control inside one can't be
+// tapped until it is open. A group opens beside the column its row is in, one at a time: a group at the same level as
+// an open one replaces it. The groups: 'saved' (This page → Windows), 'bg' (Appearance → Background), 'advanced', and
+// the like. Settings already open on that side stays open, with what's open in it. After the last tap, it waits for
+// that group's column to show and stop moving.
 async function openSettings(p, groups = [], side = 'left') {
   if (!await p.locator(`#settings.open.${side}`).count()) {
     if (!await p.locator(`#panel.open.${side}`).count()) await p.click(`.picker-btn.${side}`);
     await p.click('.panel.open [data-ctl="settings"]');
     await p.waitForSelector('#settings.open');
   }
-  for (const g of [].concat(groups)) {
+  const path = [].concat(groups);
+  for (const g of path) {
     const b = p.locator(`#settings [data-act="group"][data-val="${g}"]`);
     if (await b.getAttribute('aria-expanded') !== 'true') await b.click();
   }
-  await p.waitForTimeout(250);
+  if (path.length) await p.waitForFunction(g => { const d = document.getElementById('grp-' + g);
+    return !!d && !d.hidden && d.getClientRects().length > 0 && !document.getElementById('settings').getAnimations({ subtree: true })
+      .some(a => a.playState === 'running' && a.effect && a.effect.getComputedTiming().endTime !== Infinity); }, path[path.length - 1]);
 }
+// Settings and its columns, once nothing in them moves (a column sliding out or in, or fading in).
+const settingsStill = p => p.waitForFunction(() => !document.getElementById('settings').getAnimations({ subtree: true })
+  .some(a => a.playState === 'running' && a.effect && a.effect.getComputedTiming().endTime !== Infinity));
 
 // Settings › Appearance › Theme ('light', 'dark' or 'system'), chosen as a teacher does, and Settings closed again.
 async function setTheme(p, theme) {
@@ -1458,7 +1466,7 @@ const setSuite = t => { SUITE = t; };
 const counts = () => ({ passes, fails, skips });
 
 module.exports = {
-  chromium, http, fs, path, ROOT, OUT, TYPES, ghEscape, VERBOSE, ok, skip, freeBoard, openSettings, setTheme, lockBoard,
+  chromium, http, fs, path, ROOT, OUT, TYPES, ghEscape, VERBOSE, ok, skip, freeBoard, openSettings, settingsStill, setTheme, lockBoard,
   unlockBoard, setCornerClock, renamePage, fillNote, DEV_WIDGET, AWAY, DEV_ROUTES, DRIVE_PICK, CLOCK, setClock,
   driveDevice, readFolder, fileText, putText, readPhotos, addPhotos, ownFile, deliver, dupFolder, seedFolder,
   setUpSync, setupStep, setupSaid, SHORT, syncWaits, nameDevice, linkFolder, syncNow, shownBoard, sorted, sameBoards, notesText,

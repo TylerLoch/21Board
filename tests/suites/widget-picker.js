@@ -604,10 +604,13 @@ module.exports = T => {
     const back11 = await allWins(p4.wid);
     ok(back11 === n11 && /Eli/.test(await pinNames(p4.wid)), `11. Undo: the pin and its windows are back, on both pages, with the name typed after Unpin (${back11} of ${n11}; ${await pinNames(p4.wid)})`);
 
-    // 12. Edit from the right: Settings opens on the right at Pinned.
+    // 12. Edit from the right: Settings opens on the right at Pinned, its column beside the list, with the keyboard on it.
     await openPicker('right'); await page.click('#panel [data-pin-edit]'); await page.waitForTimeout(600);
-    const ed = await B(() => { const s = document.getElementById('settings'), g = s.querySelector('[data-act="group"][data-val="pinned"]'); if (!g) return null; const r = g.getBoundingClientRect(), b = s.querySelector('.sheet-body').getBoundingClientRect(); return { right: s.classList.contains('right'), open: g.getAttribute('aria-expanded'), inView: r.top >= b.top - 1 && r.bottom <= b.bottom + 1, panel: document.getElementById('panel').classList.contains('open') }; });
-    ok(ed && ed.right && ed.open === 'true' && ed.inView && !ed.panel, `12. Edit: the picker closes, and Settings opens on the right with Pinned open and in view (${JSON.stringify(ed)})`);
+    const ed = await B(() => { const s = document.getElementById('settings'), g = s.querySelector('[data-act="group"][data-val="pinned"]'), d = document.getElementById('grp-pinned'); if (!g || !d) return null;
+      const r = g.getBoundingClientRect(), b = s.querySelector('.sheet-body').getBoundingClientRect(), c = d.closest('[role="group"]');
+      return { right: s.classList.contains('right'), open: g.getAttribute('aria-expanded'), inView: r.top >= b.top - 1 && r.bottom <= b.bottom + 1, panel: document.getElementById('panel').classList.contains('open'),
+        beside: !d.hidden && !!c && Math.abs(c.getBoundingClientRect().right - b.left) <= 1, keys: c.contains(document.activeElement) }; });
+    ok(ed && ed.right && ed.open === 'true' && ed.inView && !ed.panel && ed.beside && ed.keys, `12. Edit: the picker closes, and Settings opens on the right with Pinned’s row in view and its column beside the list, the keyboard on it (${JSON.stringify(ed)})`);
     await closeAll();
 
     // 13. A copy pin's tile.

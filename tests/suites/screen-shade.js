@@ -4,7 +4,7 @@
 'use strict';
 module.exports = T => {
   const {
-    fs, path, ROOT, BASE, ok, boardUp, openSettings, setTheme, lockBoard, unlockBoard, setCornerClock, addWin, addNote, typeNote, noteOf,
+    fs, path, ROOT, BASE, ok, boardUp, openSettings, settingsStill, setTheme, lockBoard, unlockBoard, setCornerClock, addWin, addNote, typeNote, noteOf,
     ikOf, syncDev, linkFolder, deliver, exchange, ownJSON, stubVideos, ytShow, hear, heard, deploy, marked, updateCheck, UPDATE_WAITS, RING_SPY,
     frameNamed, drawPic, mixOf, VID, eventually
   } = T;
@@ -403,7 +403,7 @@ module.exports = T => {
     await p.keyboard.press('Escape'); await p.waitForTimeout(300);
     ok(under && zs.tab < zs.panel && zs.panel < zs.menu && dlg, `a window in the top corner goes under the pull tab; the Widget Picker (${zs.panel}), a window menu (${zs.menu}), and a dialog open over it (${zs.tab}; ${under}, ${dlg})`);
     // Settings open on the left: no pull tab above it or beside its corner. Closed: it's back.
-    await openSettings(p);
+    await openSettings(p); await settingsStill(p);   // (opened, and done growing in)
     const sv = await p.evaluate(() => {
       const s = document.getElementById('settings').getBoundingClientRect(), hit = (x, y) => { const e = document.elementFromPoint(x, y); return !!e && !!e.closest('.shade-tab'); };
       const t = document.querySelector('.shade-tab.left'), f = t && t.querySelector('.face').getBoundingClientRect();

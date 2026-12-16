@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.14-1';
-  const BOARD_BUILD = 'fcf7db2b';
+  const BOARD_VERSION = '2026.12.15-1';
+  const BOARD_BUILD = 'fdb96323';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -1877,6 +1877,10 @@
     return l && typeof l.w === 'number' && typeof l.h === 'number' && l.w >= 200 && l.h >= 150 && l.w < 20000 && l.h < 20000 ? { w: Math.round(l.w), h: Math.round(l.h) } : null;
   }
 
+  // A sheet's width in its own px (Settings, Board history, and each column in them), less on a narrow screen: index.html's
+  // --sheet-w, read once.
+  let sheetWidth = 0;
+  const sheetW = () => sheetWidth || (sheetWidth = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sheet-w')));
   // Menus and the rest drawn at the board's size sc, as they fit this screen.
   const uiAt = sc => Math.max(0.4, Math.min(sc, (window.innerWidth || Zoom.vw) / UI_FIT_W, (window.innerHeight || Zoom.vh) / UI_FIT_H));
   // How much bigger than its CSS size a resize handle is drawn (CSS --zi), so it stays touchable where the board is drawn small.
@@ -1922,6 +1926,7 @@
     BoardPhoto.place();
     CornerClock.place();   // section 12b: beside a Widget Picker button, at --ui
     HistorySheet.place();  // section 13c: Board history's columns, at --ui
+    Settings.place();      // section 12: Settings' columns, at --ui
     EmojiSheet.place();    // section 11a: beside its window, at --ui
     Shade.resized();       // section 12b: a pull is cut off, and the shade and its pull tabs drawn again
   }
@@ -5718,9 +5723,9 @@
   //                and storage, Developer mode
   //   About ▸      the 21 gear, the team's line, the release and where the work is stored, License, Credits, the goat
   //                (aboutSettings)
-  // ▸ is a group shown as one row with its value, that opens in place (settingsGroup; Settings.groups). A group that
-  // is closed is still in the page, hidden, so whatever looks for its parts (refreshStatus, the clock's fit note)
-  // finds them.
+  // ▸ is a group shown as one row with its value, that opens beside the list as a column (settingsGroup; Settings.path).
+  // A group that is closed is still in the page, hidden, so whatever looks for its parts (refreshStatus, the clock's fit
+  // note) finds them. Open, its parts are in its column, still inside #settings.
   // Settings → Appearance → Background: one set of choices (the theme's, colors, Custom…, the photo). It's this
   // page's background (board.background, and its photo in media:<b>:background*).
   // =====================================================================
@@ -5783,7 +5788,7 @@
   function pinnedAct(act, val) {
     if (!/^pinned-(rename|unpin|back)$/.test(act)) return false;
     if (Lock.on()) return true;   // (locked meanwhile: nothing)
-    const keyTo = sel => { if (!Settings.isOpen) return; Settings.render(true); const b = $(sel, Settings.body); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest' }); } };
+    const keyTo = sel => { if (!Settings.isOpen) return; Settings.render(true); const b = $(sel, Settings.el); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest' }); } };
     if (act === 'pinned-rename') { const p = Pins.byWid(val); if (p) Pins.askRename(p); }
     else if (act === 'pinned-unpin') {
       // (a window of it open here keeps everything, the one on top; else it asks, and Recently unpinned keeps it, in view)
@@ -6355,8 +6360,8 @@
       inset.style.cssText = 'position:fixed;top:0;left:0;width:env(safe-area-inset-top,0px);height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
       document.body.append(inset);
       if (window.ResizeObserver) new ResizeObserver(() => this.insets()).observe(inset);
-      // The Widget Picker, Settings, and Board history coming and going (and growing to their full size): a pull tab they
-      // cover hides (cover).
+      // The Widget Picker, Settings, and Board history coming and going (and growing to their full size, or Settings to
+      // hold a group: transitionend): a pull tab they cover hides (cover).
       if (window.MutationObserver) {
         const mo = new MutationObserver(() => this.cover());
         for (const id of ['panel', 'settings', 'history', 'history-detail']) {
@@ -6364,6 +6369,7 @@
           if (!x) continue;
           mo.observe(x, { attributes: true, attributeFilter: ['class', 'style'] });
           x.addEventListener('animationend', () => this.cover());
+          x.addEventListener('transitionend', e => { if (e.target === x) this.cover(); });
         }
       }
       // A reload keeps it down. Any other start shows the board: a new tab, or one the browser duplicated, reopened, or
@@ -6765,10 +6771,10 @@
     // stays where it is on the screen (it sits in the middle of its row, beside the line).
     paint() {
       if (!Settings.isOpen) return;
-      const line = $('#set-awake-status', Settings.body);
+      const line = $('#set-awake-status', Settings.el);
       const html = this.statusHTML();   // (only when it changes: a screen reader reads the line out again)
       if (!line || line.innerHTML === html) return;
-      const sw = $('[data-act="awake"]', Settings.body), spot = sw && Settings.shows(sw) ? Settings.spot(sw) : null;
+      const sw = $('[data-act="awake"]', Settings.el), spot = sw && Settings.shows(sw) ? Settings.spot(sw) : null;
       line.innerHTML = html; line.hidden = !html;
       if (spot) Settings.keep(spot);
     }
@@ -6927,7 +6933,7 @@
     },
     // Settings, if open, says what doesn't fit (the clock came or went, or the window changed).
     note() {
-      const note = Settings.isOpen && $('#set-clock-fit', Settings.body);
+      const note = Settings.isOpen && $('#set-clock-fit', Settings.el);
       if (note) note.textContent = this.fitNote();
     },
     // How far in from its edge the clock reaches (CSS px at the board's size, with a gap), or 0 if it doesn't fit:
@@ -7084,12 +7090,11 @@
   // (describedBy: the id of a line a screen reader reads with the switch, such as a warning that comes with it on.)
   const switchHTML = (act, on, label, disabled, describedBy) => `<button class="switch${on ? ' on' : ''}" role="switch" aria-checked="${!!on}" aria-label="${esc(label)}"${describedBy ? ` aria-describedby="${describedBy}"` : ''} data-act="${act}"${disabled ? ' disabled' : ''}></button>`;
 
-  // A group in Settings: one row (a button) with its name and what it's set to, that opens the group in place, below
-  // it. Nothing scrolls as it opens or closes: the row stays where it is on the screen, and the group may run past the
-  // bottom, for the teacher to scroll to. (Closed near the end, the sheet may get too short to stay where it was: the
-  // browser then pulls it down as far as it must.) Which groups are open is Settings.groups: it lasts while Settings
-  // stays open (Settings is drawn again on every change), and every group starts closed each time Settings opens. A
-  // closed group is still in the page, hidden.
+  // A group in Settings: one row (a button) with its name and what it's set to, that opens the group beside the column
+  // the row is in, as a column of its own (Settings.lend and Settings.place). Nothing scrolls as it opens or closes: the
+  // row stays where it is on the screen. What's open is Settings.path: it lasts while Settings stays open (Settings is
+  // drawn again on every change), and every group starts closed each time Settings opens. A closed group is still in
+  // the page, hidden under its row.
   // opts: sub (a grey line under the name), preview (HTML before the value), valueId, warn (an amber dot, shown while
   // true: something inside needs a look; warnLabel, what a screen reader says for it), inset (drawn indented, with a
   // line beside it), link ({ label, href }: a link at the end of the grey line, opened in a new tab).
@@ -7097,7 +7102,7 @@
   // (.row-link), laid out as the row is, with all but the link hidden, and only the link takes taps. The grey line
   // keeps the link's room (.hint-link), so the two wrap alike. A tap anywhere else is the row's.
   function settingsGroup(key, label, value, content, opts = {}) {
-    const open = Settings.groups.has(key), id = 'grp-' + key, link = opts.sub && opts.link;
+    const open = Settings.path.includes(key), id = 'grp-' + key, link = opts.sub && opts.link;
     return `<button class="row disc" data-act="group" data-val="${key}" aria-expanded="${open}" aria-controls="${id}">` +
       `<span class="txt"><span class="lbl">${label}</span>${opts.sub ? `<span class="hint">${opts.sub}${link ? `<span class="hint-link" data-link="${esc(link.label)}" aria-hidden="true"></span>` : ''}</span>` : ''}</span>` +
       `<span class="val">${'warn' in opts ? `<span class="status-dot warn" id="${id}-warn" role="img" aria-label="${opts.warnLabel || ui.html('settings.needsLook')}"${opts.warn ? '' : ' hidden'}></span>` : ''}${opts.preview || ''}` +
@@ -7328,10 +7333,13 @@
 
   const Settings = {
     el: null,
-    body: null,
+    body: null,          // the list's scroll area (its groups' columns are .level-body)
+    levels: [],          // the list's column, then a group's column, then a license's (index.html)
     side: 'left',
     isOpen: false,
-    groups: new Set(),   // the groups open now (settingsGroup): none each time Settings opens
+    path: [],            // what's open: each group a level deeper than the one before, such as ['about', 'code-license']
+    width: 0,            // the panel's width, in its own px, as place last set it
+    moving: null,        // while a path changes (go): the levels with a group new to them
     linkShown: '',       // the Board Sync section as last drawn
     drawn: '',           // all of Settings as last drawn (see refresh)
     syncingOff: 0,       // "Syncing…" goes in a moment (see putStatus)
@@ -7343,7 +7351,7 @@
     // place, so a screen reader, a tap and a name being typed aren't disturbed; anything else draws Settings again.
     linkRefresh() {
       if (!this.linkChanged()) return;
-      const html = linkSettings(switchHTML), el = $('#set-link-status', this.body);
+      const html = linkSettings(switchHTML), el = $('#set-link-status', this.el);
       if (el && noStatus(html) === noStatus(this.linkShown)) { this.putStatus(el); this.linkShown = html; return; }
       this.render();
     },
@@ -7358,16 +7366,16 @@
       const t = document.createElement('template');
       t.innerHTML = html;
       for (const b of t.content.querySelectorAll('[data-act="theme"], [data-act="accent"], [data-act="accent-custom"], [data-act="widget-language"], [data-act="accent-custom"] > .dot, [data-act="motion"]')) {
-        const el = b.matches('.dot') ? $('[data-act="accent-custom"] > .dot', this.body) : b.dataset.val === undefined ? $(`[data-act="${b.dataset.act}"]`, this.body)
-          : $(`[data-act="${b.dataset.act}"][data-val="${CSS.escape(b.dataset.val)}"]`, this.body);
+        const el = b.matches('.dot') ? $('[data-act="accent-custom"] > .dot', this.el) : b.dataset.val === undefined ? $(`[data-act="${b.dataset.act}"]`, this.el)
+          : $(`[data-act="${b.dataset.act}"][data-val="${CSS.escape(b.dataset.val)}"]`, this.el);
         if (!el) continue;
         for (const a of ['class', 'style', 'aria-checked']) if (el.getAttribute(a) !== b.getAttribute(a)) { if (b.hasAttribute(a)) el.setAttribute(a, b.getAttribute(a)); else el.removeAttribute(a); }
         const tick = $(':scope > .tick', b), had = $(':scope > .tick', el);   // (the color or language that is ticked)
         if (tick && !had) el.appendChild(tick.cloneNode(true)); else if (!tick && had) had.remove();
       }
-      const ci = $('#set-accent-custom', t.content), ci0 = $('#set-accent-custom', this.body);   // (where the picker opens next)
+      const ci = $('#set-accent-custom', t.content), ci0 = $('#set-accent-custom', this.el);   // (where the picker opens next)
       if (ci && ci0 && ci0.value !== ci.getAttribute('value')) ci0.value = ci.getAttribute('value');
-      const lv = $('[data-act="group"][data-val="widget-language"] .v', t.content), lel = $('[data-act="group"][data-val="widget-language"] .v', this.body);
+      const lv = $('[data-act="group"][data-val="widget-language"] .v', t.content), lel = $('[data-act="group"][data-val="widget-language"] .v', this.el);
       if (lv && lel && lel.innerHTML !== lv.innerHTML) lel.innerHTML = lv.innerHTML;
     },
     // Accent color › Custom…: a color picked. The board, its widgets and Custom…'s dot follow at once. Settings isn't
@@ -7391,7 +7399,7 @@
     putStatus(el) {
       const t = Link.status();
       if (el.textContent !== t) el.textContent = t;   // (only a change: nothing for a screen reader to notice otherwise)
-      const s = $('#set-link-syncing', this.body);
+      const s = $('#set-link-syncing', this.el);
       if (!s) return;
       // "Syncing…" shows at once, and goes only once nothing has been on its way for a moment: a write is followed at
       // once by a change of its own (when the last backup was), which would make it blink.
@@ -7403,9 +7411,14 @@
     init() {
       this.el = $('#settings');
       this.body = $('.sheet-body', this.el);
+      this.levels = $$('.level', this.el);
       const closeBtn = $('[data-close]', this.el);
       closeBtn.innerHTML = svg('close');
       closeBtn.addEventListener('click', () => this.close(true));
+      // ‹ at the top of a column that covers the one before it: closes the column it's in (go).
+      this.levels.forEach((c, i) => { const bk = $('[data-level-back]', c); if (bk) bk.addEventListener('click', () => this.go(this.path.slice(0, i - 1))); });
+      this.el.addEventListener('transitionend', e => { if (e.target === this.el && e.propertyName === 'width') this.settle(); });
+      this.el.addEventListener('keydown', e => { if (e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.metaKey) this.tab(e); });
       // A group's link (settingsGroup) opens in a new tab, and nothing else happens. One tab at a time: a second tap,
       // middle click, or Enter within a second opens nothing more, as after a hurried double tap.
       let tabAt = -Infinity;
@@ -7413,8 +7426,8 @@
         if (e.type === 'auxclick' && e.button !== 1) return;
         if (performance.now() - tabAt < 1000) e.preventDefault(); else tabAt = performance.now();
       };
-      this.body.addEventListener('auxclick', e => { if (e.target.closest('a[data-act="new-tab"]')) newTab(e); });
-      this.body.addEventListener('click', e => {
+      this.el.addEventListener('auxclick', e => { if (e.target.closest('a[data-act="new-tab"]')) newTab(e); });
+      this.el.addEventListener('click', e => {
         const b = e.target.closest('[data-act]');
         if (!b || b.disabled) return;
         if (b.dataset.act === 'new-tab') return newTab(e);
@@ -7422,7 +7435,7 @@
         this.tapped = this.spot(b);
         try { this.act(b.dataset.act, b.dataset.val, b); } finally { this.tapped = null; }
       });
-      this.body.addEventListener('change', e => {
+      this.el.addEventListener('change', e => {
         if (e.target.id === 'set-link-label') {
           // (Saved once the keyboard has gone on: Tab moves it as the field is left, and Settings, drawn again, puts
           // it back on the control it went to.)
@@ -7433,27 +7446,27 @@
           if (e.target.id === 'set-accent-custom') this.customAccent(e.target);   // (some browsers send only this)
           this.picking = false;
           this.render(true);
-          const b = $(`[data-act="${e.target.id === 'set-bg-custom' ? 'bg-custom' : 'accent-custom'}"]`, this.body);
+          const b = $(`[data-act="${e.target.id === 'set-bg-custom' ? 'bg-custom' : 'accent-custom'}"]`, this.el);
           if (b && (!document.activeElement || document.activeElement === document.body)) b.focus({ preventScroll: true });
         }
       });
-      this.body.addEventListener('input', e => {
+      this.el.addEventListener('input', e => {
         if (e.target.id === 'set-bg-custom') {
           // While the color picker is open: the board, the preview and the name follow (rebuilding Settings would
           // close it). A color picked hides the photo, as the other colors do (it's kept: see backgroundSettings).
           const color = e.target.value;
           updateBoard({ background: Object.assign({}, S.board.background, { color }) });
           if ((BoardPhoto.settings() || {}).on) BoardPhoto.update({ on: false });
-          const pv = $('#bg-preview', this.body);
+          const pv = $('#bg-preview', this.el);
           if (pv) { pv.style.backgroundColor = color; const ph = $('.ph', pv); if (ph) ph.remove(); }
-          const nm = $('#bg-color-name', this.body); if (nm) nm.textContent = bgColorName(color);
+          const nm = $('#bg-color-name', this.el); if (nm) nm.textContent = bgColorName(color);
           const dot = e.target.parentNode.querySelector('.dot'); if (dot) dot.style.background = color;
         }
         if (e.target.id === 'set-accent-custom') this.customAccent(e.target);
         if (e.target.id === 'photo-fade') {
           const fade = Math.max(0, Math.min(0.7, e.target.value / 100));
           BoardPhoto.update({ fade });
-          const th = $('#photo-thumb', this.body); if (th) th.style.setProperty('--fade', String(fade));
+          const th = $('#photo-thumb', this.el); if (th) th.style.setProperty('--fade', String(fade));
         }
       });
       // Tap the preview: that spot of the photo stays in view however the board is shaped. A tap, not a
@@ -7461,12 +7474,12 @@
       const clamp01 = x => Math.max(0, Math.min(1, x));
       const setFocus = focus => { BoardPhoto.update({ focus }); this.render(); };
       let press = null;
-      this.body.addEventListener('pointerdown', e => {
+      this.el.addEventListener('pointerdown', e => {
         const th = e.target.closest('#photo-thumb.pick');
         press = th && e.isPrimary && e.button === 0 ? { id: e.pointerId, x: e.clientX, y: e.clientY, th } : null;
       });
-      this.body.addEventListener('pointercancel', () => { press = null; });   // the browser took it for scrolling
-      this.body.addEventListener('pointerup', e => {
+      this.el.addEventListener('pointercancel', () => { press = null; });   // the browser took it for scrolling
+      this.el.addEventListener('pointerup', e => {
         const p = press; press = null;
         if (!p || p.id !== e.pointerId || !p.th.isConnected || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) return;
         const m = BoardPhoto.media(), im = BoardPhoto.settings();
@@ -7476,7 +7489,7 @@
         setFocus({ x: clamp01((u - g.ox) / g.dw), y: clamp01((v - g.oy) / g.dh) });
       });
       // Keyboard: arrow keys move the spot that stays in view.
-      this.body.addEventListener('keydown', e => {
+      this.el.addEventListener('keydown', e => {
         if (!e.target.matches || !e.target.matches('#photo-thumb.pick')) return;
         const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
         const im = BoardPhoto.settings();
@@ -7484,7 +7497,7 @@
         e.preventDefault();
         const step = e.shiftKey ? 0.2 : 0.05;
         setFocus({ x: clamp01(im.focus.x + d[0] * step), y: clamp01(im.focus.y + d[1] * step) });
-        const th = $('#photo-thumb', this.body); if (th) th.focus({ preventScroll: true });
+        const th = $('#photo-thumb', this.el); if (th) th.focus({ preventScroll: true });
       });
       $('#photo-input').addEventListener('change', async e => {
         const f = e.target.files && e.target.files[0];
@@ -7508,23 +7521,23 @@
       });
     },
 
-    // opts.again: moved to the other side (Widget Picker: Left or Right), with the same groups open, where it was, and
-    // Board history's columns beside it (moved too, as they are). Otherwise it opens at the top (the browser keeps where
-    // it was scrolled to while it's hidden). The keyboard goes into it, as into those columns.
+    // opts.again: moved to the other side (Widget Picker: Left or Right), with the same groups open and each column
+    // where it was. Otherwise it opens at the top with every group closed (the browser keeps where it was scrolled to
+    // while it's hidden), but one asked for: Edit, beside Pinned (opts.group). The keyboard goes into it, as into Board
+    // history's columns: onto Settings, or onto the column asked for.
     open(side, opts = {}) {
       if (Lock.on() || Shade.blocks()) return;   // (section 12b)
-      const groups = new Set(this.groups), top = this.body.scrollTop, keep = !!opts.again && HistorySheet.beside;
-      closePopups({ keepSettings: keep, keepHistory: keep });
+      const path = this.path.slice(), tops = this.levels.map(c => this.scroller(c).scrollTop);
+      closePopups();
       this.side = side === 'right' ? 'right' : 'left';
       this.el.classList.remove('left', 'right');
       this.el.classList.add(this.side, 'open');
-      this.groups = opts.again ? groups : new Set(opts.group ? [opts.group] : []);   // (every group starts closed, but one asked for: Edit, beside Pinned)
+      this.path = opts.again ? path : opts.group ? [opts.group] : [];
       this.isOpen = true;
       this.render();
-      this.body.scrollTop = opts.again ? top : 0;
-      if (keep) HistorySheet.move(this.side);
+      this.levels.forEach((c, i) => { this.scroller(c).scrollTop = opts.again ? tops[i] : 0; });
       const row = opts.group && $(`[data-act="group"][data-val="${CSS.escape(opts.group)}"]`, this.body);
-      if (row) { this.body.scrollTop += (row.getBoundingClientRect().top - this.body.getBoundingClientRect().top) / (Zoom.ui || 1) - 8; row.focus({ preventScroll: true }); }
+      if (row && this.path.length && this.levels[1]) { this.body.scrollTop += (row.getBoundingClientRect().top - this.body.getBoundingClientRect().top) / (Zoom.ui || 1) - 8; this.scroller(this.levels[1]).focus({ preventScroll: true }); }
       else if (!this.el.contains(document.activeElement)) this.el.focus({ preventScroll: true });
       this.refreshStatus();
     },
@@ -7535,6 +7548,7 @@
       const a = document.activeElement, mine = !a || a === document.body || this.el.contains(a) || (HistorySheet.beside && (HistorySheet.el.contains(a) || HistorySheet.det.contains(a)));
       this.isOpen = false;
       this.el.classList.remove('open');
+      this.settle();
       if (HistorySheet.beside) HistorySheet.close(true);   // (Board history's columns beside it go with it)
       const btn = back && mine && $(`.picker-btn.${this.side}`);
       if (btn && btn.getClientRects().length) btn.focus({ preventScroll: true });
@@ -7547,7 +7561,7 @@
       // Don't yank a text field out from under someone who is typing in it, nor the color picker (it would close; see
       // picker for the keyboard's) or a slider being moved. (Drawn again at the next change; Board Sync's part at the
       // next look at the folder.)
-      if (!force && (this.picking || (this.body.contains(document.activeElement) && document.activeElement.matches('input[type="text"], input[type="color"], input[type="range"]')))) return;
+      if (!force && (this.picking || (this.el.contains(document.activeElement) && document.activeElement.matches('input[type="text"], input[type="color"], input[type="range"]')))) return;
       const st = S.settings, seg = segHTML, sw = switchHTML;
       const note = SaveNote.state() ? SaveNote.info() : null;
 
@@ -7606,7 +7620,7 @@
           <button class="btn primary" data-act="dev-upload">${svg('import')}${ui.html('settings.dev.upload')}</button>
           ${devList ? `<div class="inst-list">${devList}</div>` : ''}</div>` : ''}` : ''}`;
       // The keyboard stays on the control it was on (a group's row, a choice): Settings is drawn afresh below.
-      const was = this.body.contains(document.activeElement) && document.activeElement.dataset.act ? document.activeElement : null;
+      const was = this.el.contains(document.activeElement) && document.activeElement.dataset.act ? document.activeElement : null;
       const link = this.linkShown = Link.supported ? linkSettings(sw, seg) : !LAB && !KIOSK ? noSyncSettings() : '';   // (see linkChanged)
       const inside = [ui.html('common.widgetPicker')].concat(LAB || !shadeOn() ? [] : [ui.html('settings.advanced.shade')], LAB ? [] : [ui.html('settings.advanced.clock')], [ui.html('settings.advanced.size')], LAB ? [] : [ui.html('settings.advanced.motion')], [ui.html('settings.advanced.movingWindows')],
         !LAB && BoardHistory.enabled() ? [ui.html('settings.advanced.history')] : [], LAB ? [] : [ui.html('settings.advanced.backups')], dev ? [ui.html('settings.advanced.developer')] : [], [ui.html('settings.advanced.erase')]);   // (the Widget Picker's name first: its row has its own capital)
@@ -7634,44 +7648,216 @@
         ${aboutSettings(note)}`;
       if (ifChanged && noLook(noStatus(html)) === noLook(noStatus(this.drawn))) {
         if (noStatus(html) !== noStatus(this.drawn)) this.putLook(html);
-        const line = $('#set-link-status', this.body);
+        const line = $('#set-link-status', this.el);
         if (line) this.putStatus(line);
         this.drawn = html; this.refreshStatus(true); return;
       }
       // The control just tapped stays where it was tapped; or else the one with the keyboard, if it shows.
-      const top = this.body.scrollTop, spot = this.tapped || (was && this.shows(was) ? this.spot(was) : null);
+      const tops = this.levels.map(c => this.scroller(c).scrollTop), spot = this.tapped || (was && this.shows(was) ? this.spot(was) : null);
       this.body.innerHTML = this.drawn = html;
-      LicenseText.fill(this.body);   // (About's license texts, in the groups that are open: before anything below lays the page out)
+      const keys = this.lend();   // (the open groups into their columns)
+      LicenseText.fill(this.el);   // (About's license texts, in the groups that are open: before anything below lays the page out)
       // The photo's pictures get it here (never as text inside the HTML above).
       const pm = BoardPhoto.media(), fadeTo = (S.board.background && S.board.background.color) || 'var(--board-bg)';   // as on the board
-      const shows = [$('#photo-thumb', this.body), $('#bg-preview .ph', this.body)].filter(Boolean), pics = $$('.bg-pic', this.body);
+      const shows = [$('#photo-thumb', this.el), $('#bg-preview .ph', this.el)].filter(Boolean), pics = $$('.bg-pic', this.el);
       shows.forEach(el => el.style.setProperty('--fade-color', fadeTo));
       // (One call for all of them: the board's own call at the same moment gets the same URL, see BoardPhoto.objectUrl.)
       if (pm && (shows.length || pics.length)) BoardPhoto.objectUrl(pm).then(u => shows.concat(pics).forEach(el => { el.style.backgroundImage = `url("${u}")`; }), () => {});
       this.refreshStatus(true);   // (its lines filled in at once, before anything lays the page out)
-      // Then where it was scrolled to (every row is new: the browser's scroll anchoring would pick another to keep in
-      // place, and could move the sheet), and the control back on its spot: lines above it, or in its row, may have
-      // come or gone. (Set only if it moved, so a finger's scroll isn't stopped.)
-      if (this.body.scrollTop !== top) this.body.scrollTop = top;
+      this.place(this.moving);
+      // Then where each column was scrolled to (every row is new: the browser's scroll anchoring would pick another to
+      // keep in place, and could move the sheet). A column that shows another group now starts at its top. Then the
+      // control back on its spot: lines above it, or in its row, may have come or gone. (Set only if it moved, so a
+      // finger's scroll isn't stopped.)
+      this.levels.forEach((c, i) => { const b = this.scroller(c), to = !i || keys[i] || i > this.path.length ? tops[i] : 0; if (b.scrollTop !== to) b.scrollTop = to; });
       if (spot) this.keep(spot);
       if (was) {
-        const again = $$(`[data-act="${CSS.escape(was.dataset.act)}"]`, this.body).find(b => b.dataset.val === was.dataset.val);
+        const again = $$(`[data-act="${CSS.escape(was.dataset.act)}"]`, this.el).find(b => b.dataset.val === was.dataset.val);
         if (again) again.focus({ preventScroll: true });
       }
     },
 
+    // ---- Levels. What's open is one path (settingsGroup): level 1 is the list, a group is level 2, and a license in
+    // About is level 3. Each opens as a column beside the one its row is in.
+    // A path just changed (a row tapped, ‹): drawn again, the panel's far edge sliding out or back, and a new column
+    // fading in (place). The keyboard goes onto a new column's scroll area, so the arrow keys scroll it and Tab goes on
+    // into it, or back onto the row of the column that closed, if it shows.
+    // calm: at once, with no motion (Board history… closing a group).
+    go(next, calm) {
+      const was = this.path;
+      this.path = next;
+      next.forEach((k, i) => { if (was[i] !== k) LicenseText.again(k); });   // (a license that couldn't be read is tried again)
+      const a = document.activeElement, mine = !a || a === document.body || this.el.contains(a);
+      this.moving = calm ? null : new Set(next.map((k, i) => (was[i] !== k ? i + 1 : 0)).filter(Boolean));   // (the levels with a group new to them)
+      try { this.render(true); } finally { this.moving = null; }
+      if (!mine || !this.isOpen) return;
+      const top = this.path.length, c = this.levels[top];
+      if (top && was[top - 1] !== this.path[top - 1] && c && !c.hidden) return this.scroller(c).focus({ preventScroll: true });
+      const gone = was[next.length], r = gone && $$(`[data-act="group"][data-val="${CSS.escape(gone)}"]`, this.el).find(b => !b.closest('[inert], .out'));
+      if (r) r.focus({ preventScroll: true });
+    },
+    // A row with ›, tapped: its group opens beside the column the row is in, in place of the one there (and any deeper),
+    // and a second tap closes it. One thing beside the list at a time: Board history beside Settings closes first.
+    toggle(key, row) {
+      const at = row ? Math.max(0, this.levels.indexOf(row.closest('.level'))) : 0;
+      if (HistorySheet.beside) HistorySheet.close(true);
+      this.go(this.path[at] === key ? this.path.slice(0, at) : this.path.slice(0, at).concat(key));
+    },
+    // A column's scroll area: the list's, or a group's.
+    scroller(c) { return $('.sheet-body, .level-body', c); },
+    // After each drawing: each open group's drawer moves into its column, its ids, its controls, and its row's
+    // aria-controls kept, and its heading is the group's name as its row shows it. In its column the drawer drops its own
+    // role and name, which the column has, so the name isn't heard twice. Closed groups stay under their rows, hidden,
+    // so their parts are found there (refreshStatus, the clock's note). A group no longer drawn (Pinned with no pins
+    // left) ends the path there. A column the path no longer reaches keeps what it showed, with nothing in it to find or
+    // use, until place hides it. Returns, for each level, whether it shows the group it showed before.
+    lend() {
+      const same = [true];
+      let from = this.body;
+      this.levels.slice(1).forEach((c, k) => {
+        const key = this.path[k], d = key && from && $(`#grp-${CSS.escape(key)}`, from), body = $('.level-body', c);
+        const row = d && $(`[data-act="group"][data-val="${CSS.escape(key)}"]`, from);
+        same.push(!!d && c.dataset.key === key);
+        if (!d || !row) {
+          if (key) this.path = this.path.slice(0, k);
+          from = null;
+          for (const e of $$('*', body)) for (const at of ['id', 'data-act', 'aria-controls', 'aria-describedby', 'for']) e.removeAttribute(at);
+          delete c.dataset.key;
+          return;
+        }
+        d.hidden = false; d.removeAttribute('role'); d.removeAttribute('aria-label');
+        if (c.dataset.key !== key) body.style.removeProperty('--slack');
+        body.replaceChildren(d);
+        $('h2', c).textContent = $('.lbl', row).textContent;
+        c.dataset.key = key;
+        from = d;
+      });
+      return same;
+    },
+    // Where Settings' columns go, after each drawing and at every change of size (updateZoom): the list, then a column
+    // for each level of the path, each as wide as the list. In own px (screen px ÷ --ui), each sheet is W wide, as
+    // today, 16 from both edges of the screen, and n columns fit while n × W fit in the room left: no gap is drawn
+    // between them, so none is counted. While they don't fit, the second-to-last hides, and the newest covers it in its
+    // place, with ‹ and that column's name, as Board history's columns do (HistorySheet.place). Only the list has ✕, so
+    // a column over it has none. The panel's border isn't repeated: n columns make it n × (W − 2) + 2 wide.
+    // moving (go): the levels with a group new to them. The far edge slides out or back in 0.2 s while the list holds
+    // still, and a new column fades in where it lands. A column that closes stays while the edge slides back over it
+    // (settle). Otherwise, as after a Size change, at once.
+    place(moving) {
+      if (!this.el) return;
+      const room = window.innerWidth / (Zoom.ui || 1), W = Math.min(sheetW(), room - 32);
+      const n = this.path.length + 1, vis = Array.from({ length: n }, (_, i) => i);
+      while (vis.length > 1 && vis.length * W > room - 32) vis.splice(vis.length - 2, 1);
+      const width = vis.length * (W - 2) + 2;
+      const move = !!moving && this.isOpen && this.width > 0 && !document.body.classList.contains('less-motion');
+      const a = document.activeElement, had = this.isOpen && a && a !== document.body ? this.levels.findIndex(c => c.contains(a)) : -1;
+      this.levels.forEach((c, i) => {
+        if (i >= n) {
+          if (c.hidden) return;
+          c.inert = true; c.classList.remove('enter');
+          // (still there while the edge slides back over it: hidden once it has, by settle)
+          if (move && !c.classList.contains('out') && (width < this.width - 0.5 || c.classList.contains('leaving'))) c.classList.add('leaving');
+          else this.hide(c);
+          return;
+        }
+        const on = vis.includes(i), before = i && on && !vis.includes(i - 1) ? i - 1 : -1;
+        c.hidden = false; c.inert = !on;
+        c.classList.remove('leaving');
+        c.classList.toggle('out', !on);
+        c.classList.toggle('after', on && i !== vis[0]);
+        if (move && moving.has(i) && on) { c.classList.remove('enter'); void c.offsetWidth; c.classList.add('enter'); }
+        const bk = $('[data-level-back]', c);
+        if (!bk) return;
+        bk.hidden = before < 0;
+        if (before < 0) return;
+        // ‹ and the name of the column it covers: Settings over the list, or the group's name.
+        const name = before ? $('h2', this.levels[before]).textContent : ui('common.settings');
+        bk.innerHTML = `${svg('chevLeft')}<span></span>`;
+        bk.lastChild.textContent = name;
+        bk.setAttribute('aria-label', before ? ui('settings.level.back', { name }) : ui('history.sheet.backToSettings'));
+      });
+      // (The keyboard in a column that just hid, as the window narrowed: onto the column that covers it.)
+      if (had >= 0 && had < n && !vis.includes(had)) this.scroller(this.levels[vis.find(v => v > had)]).focus({ preventScroll: true });
+      // (A tap while it slides: from where it is to the new width. A Size change or a new size of window: at once.)
+      if (move && Math.abs(width - this.width) > 0.5) { this.el.classList.add('slide'); clearTimeout(this.settling); this.settling = setTimeout(() => this.settle(), 300); }
+      else if (!move) this.settle();
+      this.el.style.width = width + 'px';
+      this.width = width;
+    },
+    // The slide is over: a column that closed goes.
+    settle() {
+      clearTimeout(this.settling);
+      this.el.classList.remove('slide');
+      for (const c of this.levels) if (c.classList.contains('leaving')) this.hide(c);
+    },
+    hide(c) {
+      c.hidden = true; c.inert = false;
+      c.classList.remove('leaving', 'out', 'after', 'enter');
+      $('.level-body', c).replaceChildren();
+      $('.level-body', c).style.removeProperty('--slack');
+      delete c.dataset.key;
+    },
+    // Tab and Shift+Tab go as if each open column sat under its row, where its drawer was: the marked row (and About's
+    // What's new?), then that column, then on in the column the row is in. A hidden column's place goes to the column
+    // that covers it. Past either end, the keyboard leaves Settings, as from its first or last control today. A column
+    // with nothing in it to stop at, such as a license's text, is a stop itself, where the arrow keys scroll it.
+    tab(e) {
+      const a = document.activeElement;
+      if (!this.isOpen || a === this.el || !this.el.contains(a)) return;
+      const seq = this.order(), step = e.shiftKey ? -1 : 1;
+      let j = seq.indexOf(a);
+      if (j < 0) return;
+      do j += step; while (j >= 0 && j < seq.length && seq[j].matches('.sheet-body, .level-body') && !this.reads(seq[j]));
+      if (j >= 0 && j < seq.length) { e.preventDefault(); seq[j].focus(); return; }
+      const all = this.tabbables(this.el), edge = e.shiftKey ? all[0] : all[all.length - 1];   // (the browser's own Tab goes on from there)
+      if (edge && edge !== a) edge.focus({ preventScroll: true });
+    },
+    // Every stop, in that order. Each column that shows is in it too, by its scroll area, just before its first control,
+    // so Tab and Shift+Tab work from the column itself.
+    order() {
+      const walk = i => {
+        const c = this.levels[i];
+        if (!c || c.hidden || c.inert && !c.classList.contains('out')) return [];
+        if (c.classList.contains('out')) return walk(i + 1);
+        const key = this.path[i], row = key && $$(`[data-act="group"][data-val="${CSS.escape(key)}"]`, c)[0];
+        const link = row && row.nextElementSibling && row.nextElementSibling.matches('.row-link') ? row.nextElementSibling : null;
+        const out = [this.scroller(c)];
+        let sub = null;
+        for (const el of this.tabbables(c)) {
+          if (sub && !(link && link.contains(el))) { out.push(...sub); sub = null; }
+          out.push(el);
+          if (el === row) sub = walk(i + 1);
+        }
+        return sub ? out.concat(sub) : out;
+      };
+      return walk(0);
+    },
+    reads(b) { return !this.tabbables(b).length && b.scrollHeight > b.clientHeight + 1; },   // (a scroll area with nothing in it to stop at)
+    tabbables(root) {
+      return $$('a[href], button, input, select, textarea, [tabindex]', root).filter(e => e.tabIndex >= 0 && !e.disabled && !e.closest('[inert], [hidden]') && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
+    },
+
     // A control's spot on the screen: which control (its act and value, and which of the controls with both), and its
-    // top. keep puts it back there by scrolling the sheet, unless one of those controls came or went, or it's hidden.
+    // top. keep puts it back there by scrolling the column it's in, unless one of those controls came or went, or it's
+    // hidden. (A Size change can move it sideways: a group may cover the list, or stop covering it.)
     spot(el) {
-      const same = $$(`[data-act="${CSS.escape(el.dataset.act)}"]`, this.body).filter(b => b.dataset.val === el.dataset.val);
+      const same = $$(`[data-act="${CSS.escape(el.dataset.act)}"]`, this.el).filter(b => b.dataset.val === el.dataset.val);
       return { act: el.dataset.act, val: el.dataset.val, i: same.indexOf(el), n: same.length, top: el.getBoundingClientRect().top };
     },
     keep(s) {
-      const same = $$(`[data-act="${CSS.escape(s.act)}"]`, this.body).filter(b => b.dataset.val === s.val), el = same.length === s.n && same[s.i];
-      const dy = el && el.getClientRects().length ? el.getBoundingClientRect().top - s.top : 0;
-      if (Math.abs(dy) > 0.5) this.body.scrollTop += dy / (Zoom.ui || 1);   // (the sheet is drawn zoomed: see --ui)
+      const same = $$(`[data-act="${CSS.escape(s.act)}"]`, this.el).filter(b => b.dataset.val === s.val), el = same.length === s.n && same[s.i];
+      const dy = el && el.getClientRects().length ? el.getBoundingClientRect().top - s.top : 0, b = el && el.closest('.sheet-body, .level-body');
+      if (!b || Math.abs(dy) <= 0.5) return;
+      const d = dy / (Zoom.ui || 1);   // (the sheet is drawn zoomed: see --ui)
+      if (b === this.body) { b.scrollTop += d; return; }
+      // A group's column can be too short to scroll, or already at its top. Room above its group (--slack) makes up for
+      // a line that went above the control, and goes first when one comes back. It goes when the column shows another
+      // group (lend).
+      const slack = parseFloat(b.style.getPropertyValue('--slack')) || 0, to = b.scrollTop - slack + d;
+      if (to < 0) b.style.setProperty('--slack', -to + 'px'); else b.style.removeProperty('--slack');
+      b.scrollTop = Math.max(0, to);
     },
-    shows(el) { const r = el.getBoundingClientRect(), b = this.body.getBoundingClientRect(); return r.bottom > b.top && r.top < b.bottom; },   // (some of it, at least)
+    shows(el) { const r = el.getBoundingClientRect(), b = (el.closest('.sheet-body, .level-body') || this.body).getBoundingClientRect(); return r.bottom > b.top && r.top < b.bottom; },   // (some of it, at least)
 
     // The amber dot on Advanced: only a backup overdue, so making one clears it: none in the last week, or never one
     // and the board has had windows for a week, on any page (an empty or brand-new board has nothing to lose yet, as
@@ -7687,8 +7873,8 @@
 
     async refreshStatus(quick) {
       if (!this.isOpen) return;
-      const off = $('#st-offline', this.body), sto = $('#st-storage', this.body), per = $('#st-persist', this.body), cache = $('#st-cache', this.body);
-      const up = $('#st-update', this.body);
+      const off = $('#st-offline', this.el), sto = $('#st-storage', this.el), per = $('#st-persist', this.el), cache = $('#st-cache', this.el);
+      const up = $('#st-update', this.el);
       if (up) up.hidden = !S.sw.updateReady;   // (at the top, where it is seen: the prompt on the board goes away by itself)
       if (off) {
         const s = S.sw.state;
@@ -7700,7 +7886,7 @@
       // (The offline copy is named only when it isn't the version this tab runs: see section 15.)
       if (cache) cache.textContent = S.sw.version && S.sw.build !== BOARD_BUILD ? (S.sw.build ? ui('settings.status.offlineCopyBuild', { version: S.sw.version, build: S.sw.build }) : ui('settings.status.offlineCopy', { version: S.sw.version })) : '';
       const renderPersist = () => {
-        const per2 = $('#st-persist', this.body), hint = $('#st-persist-hint', this.body), bk = $('#st-backup', this.body);
+        const per2 = $('#st-persist', this.el), hint = $('#st-persist-hint', this.el), bk = $('#st-backup', this.el);
         if (bk) { const line = backupLine(this.needsLook()); if (bk.outerHTML !== line) bk.outerHTML = line; }
         if (!per2 || !hint) return;
         const st = Persist.state;
@@ -7728,7 +7914,7 @@
           if (per2.querySelector('[data-act="install"]')) per2.innerHTML = `<span class="hint"><span class="status-dot warn"></span>${ui.html('settings.status.notYet')}</span>`;
           hint.textContent = ui('settings.status.kioskHint');
         }
-        const dot = $('#grp-advanced-warn', this.body);   // (the amber dot on Advanced)
+        const dot = $('#grp-advanced-warn', this.el);   // (the amber dot on Advanced)
         if (dot) dot.hidden = !this.needsLook();
       };
       if (quick && this._statusCache && sto) sto.textContent = this._statusCache.storage;
@@ -7741,21 +7927,18 @@
       } catch (e) { /* ignore */ }
       this._statusCache = { storage };
       if (!this.isOpen) return;
-      const sto2 = $('#st-storage', this.body);
+      const sto2 = $('#st-storage', this.el);
       if (sto2) sto2.textContent = storage;
       renderPersist();
     },
 
-    async act(act, val) {
+    async act(act, val, el) {
       if (classroomAct(act, val)) { this.render(); return; }   // section 12b
       switch (act) {
-        case 'group':   // a group opens or closes below its row, and nothing scrolls (settingsGroup)
-          if (this.groups.has(val)) this.groups.delete(val); else { this.groups.add(val); LicenseText.again(val); }
-          this.render();
-          break;
+        case 'group': this.toggle(val, el); break;   // a group opens or closes beside its row's column (settingsGroup)
         case 'theme': updateSettings({ theme: val }); break;
         case 'accent': if (accentKey(val)) updateSettings(accentSet(val)); break;
-        case 'accent-custom': this.picker($('#set-accent-custom', this.body)); break;   // (from the keyboard, as Background's, below)
+        case 'accent-custom': this.picker($('#set-accent-custom', this.el)); break;   // (from the keyboard, as Background's, below)
         // Windows stop at each other's edges: Off (no snapping), or how hard a push overlaps them anyway.
         case 'snap': {
           const r = { light: 'gentle', medium: 'normal', firm: 'strong' }[val];
@@ -7780,7 +7963,7 @@
           break;
         // Patterns (removed 2026-11-16; uncomment to bring them back):
         // case 'pattern': updateBoard({ background: Object.assign({}, S.board.background, { pattern: val }) }); this.render(); break;
-        case 'bg-custom': this.picker($('#set-bg-custom', this.body)); break;
+        case 'bg-custom': this.picker($('#set-bg-custom', this.el)); break;
         case 'photo-add': $('#photo-input').click(); break;
         case 'photo-show': BoardPhoto.update({ on: true }); this.render(); break;
         case 'photo-fit': BoardPhoto.update({ fit: val }); this.render(); break;
@@ -7814,7 +7997,9 @@
         }
         case 'install': await Install.run(); this.refreshStatus(); break;
         case 'backup': await doExport('all'); this.refreshStatus(); break;
-        case 'hist-open': if (HistorySheet.beside) HistorySheet.close(); else HistorySheet.open(this.side, { beside: true }); break;
+        // (One thing beside the list at a time: an open group closes at once, with no slide, so Settings is one column
+        // wide before Board history opens beside it.)
+        case 'hist-open': if (HistorySheet.beside) HistorySheet.close(); else { if (this.path.length) this.go([], true); HistorySheet.open(this.side, { beside: true }); } break;
         case 'hist-every': {
           if (val === '0') {
             const ok = await dialog({ title: ui('settings.historyOff.ask'), message: ui('settings.historyOff.text'), actions: [{ label: ui('settings.historyOff.yes'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] });
@@ -12114,7 +12299,7 @@
       closePopups({ keepHistory: true, keepSettings: !!opts.beside });
       this.side = side === 'right' ? 'right' : 'left';
       this.beside = !!opts.beside && Settings.isOpen;
-      this.back = opts.back || (this.beside ? () => $('[data-act="hist-open"]', Settings.body) : from && from !== document.body ? () => from : null);
+      this.back = opts.back || (this.beside ? () => $('[data-act="hist-open"]', Settings.el) : from && from !== document.body ? () => from : null);
       this.ikey = opts.ikey || null;
       this.sel = null; this.showOthers = false;
       for (const el of [this.el, this.det]) { el.classList.remove('left', 'right', 'open'); el.classList.add(this.side); }
@@ -12140,16 +12325,10 @@
       const back = !quiet && mine && this.back && this.back();
       if (back && back.isConnected && back.getClientRects().length) back.focus({ preventScroll: true });
     },
-    // Escape: the outermost column first.
+    // Escape, opened on its own: the outermost column first. (Beside Settings, Escape closes all of it: Settings.close.)
     escape() { if (this.sel) this.select(null); else this.close(); },
-    // Settings moved to the other edge (Widget Picker: Left or Right): its columns go with it, as they are.
-    move(side) {
-      this.side = side;
-      for (const el of [this.el, this.det]) { el.classList.remove('left', 'right'); el.classList.add(side); }
-      this.place();
-    },
     // Settings' Board history… is marked while its column is open.
-    marked() { const b = Settings.isOpen && $('[data-act="hist-open"]', Settings.body); if (b) b.setAttribute('aria-expanded', String(this.beside)); },
+    marked() { const b = Settings.isOpen && $('[data-act="hist-open"]', Settings.el); if (b) b.setAttribute('aria-expanded', String(this.beside)); },
     // Where the columns go: Settings (when beside), the list, the version. Each is as wide as Settings and drawn at
     // its size (--ui), so in its own px each is 460 wide (less on a very narrow screen), 16 in from the edge and 12
     // from the next. One that doesn't fit the screen covers the one before it (hidden meanwhile), with ‹ Back in
@@ -12157,7 +12336,7 @@
     place() {
       if (!this.el) return;
       const cols = [this.beside ? Settings.el : null, this.isOpen ? this.el : null, this.isOpen && this.sel ? this.det : null].filter(Boolean);
-      const room = window.innerWidth / (Zoom.ui || 1), W = Math.min(460, room - 32);
+      const room = window.innerWidth / (Zoom.ui || 1), W = Math.min(sheetW(), room - 32);
       const fit = Math.max(1, Math.floor((room - 32 + 12) / (W + 12)));
       for (const el of [Settings.el, this.el, this.det]) {
         el.classList.remove('covered');
@@ -15938,8 +16117,8 @@
       else if (Pages.open) { Pages.closeMenu(); const ind = $('[data-ctl="pages"]', Picker.el); if (ind) ind.focus(); }
       else if (LockNotice.open) LockNotice.close('escape');   // (the board stays locked)
       else if (Picker.side) Picker.close();
-      else if (HistorySheet.isOpen) HistorySheet.escape();   // (a version's column, then the list, then Settings)
-      else if (Settings.isOpen) Settings.close(true);
+      else if (HistorySheet.isOpen && !HistorySheet.beside) HistorySheet.escape();   // (on its own: a version's column, then the list)
+      else if (Settings.isOpen) Settings.close(true);   // (all of Settings, Board history beside it too)
     });
     // No browser menu on a right-click, a long press, or the menu key. Links keep it, for Copy link address and Open in
     // new tab. Text boxes keep it too, for spell-check, Cut, Copy, and Paste. Developer mode keeps it everywhere, for

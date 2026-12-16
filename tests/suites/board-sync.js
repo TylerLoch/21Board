@@ -2,7 +2,7 @@
 'use strict';
 module.exports = T => {
   const {
-    fs, path, OUT, ok, freeBoard, openSettings, lockBoard, unlockBoard, renamePage, fillNote, DRIVE_PICK, CLOCK,
+    fs, path, OUT, ok, freeBoard, openSettings, settingsStill, lockBoard, unlockBoard, renamePage, fillNote, DRIVE_PICK, CLOCK,
     setClock, driveDevice, readFolder, fileText, putText, readPhotos, addPhotos, ownFile, deliver, dupFolder,
     seedFolder, syncWaits, nameDevice, linkFolder, syncNow, shownBoard, sorted, sameBoards, notesText, loseLedger,
     typeNote, addNote, noteOf, addWin, winList, copiesOf, ikOf, saveData, syncDev, exchange, ownJSON, hear, heard,
@@ -2367,7 +2367,7 @@ module.exports = T => {
     ok(await look(A.p) === 'system blue light built-in' && await look(B.p) === 'system blue light built-in', '(both start with Auto and Blue)');
 
     // The laptop sets Dark and Green while Settings is open on the smartboard, scrolled down, the keyboard on Auto.
-    await openSettings(B.p);
+    await openSettings(B.p); await settingsStill(B.p);   // (opened, and done growing in)
     await B.p.evaluate(() => { const body = document.querySelector('#settings .sheet-body'); body.scrollTop = 0; body.scrollTop = Math.min(220, body.scrollHeight - body.clientHeight); });
     await B.p.focus('#settings [data-act="theme"][data-val="system"]');
     const top0 = await B.p.evaluate(() => document.querySelector('#settings .sheet-body').scrollTop);

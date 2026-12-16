@@ -16,7 +16,7 @@
     "tests/suites/offline-and-updates.js": { "waits": 65, "eventually": 9 },
     "tests/suites/picture.js": { "waits": 14, "eventually": 12 },
     "tests/suites/sdk.js": { "waits": 32, "eventually": 21 },
-    "tests/suites/settings.js": { "waits": 46, "eventually": 15 },
+    "tests/suites/settings.js": { "waits": 46, "eventually": 13 },
     "tests/suites/this-or-that.js": { "waits": 17, "eventually": 2 },
     "tests/suites/timers.js": { "waits": 28, "eventually": 20 },
     "tests/suites/video-player.js": { "waits": 23, "eventually": 21 },

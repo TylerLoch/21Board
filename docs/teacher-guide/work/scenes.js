@@ -913,13 +913,14 @@ SCENES.history = async () => {
 };
 
 // ---- 9b. appearance.jpg: a photo behind the board and a Purple accent, with Settings › Appearance › Background open
+// beside the list. The windows sit to the right of both columns, so their purple title bars show.
 SCENES.appearance = async () => {
   const { ctx, p } = await newBoard();
   const ik = {};
   for (const id of ['clock', 'notes', 'timer']) ik[id] = await addWin(p, id);
-  await setRect(p, ik.clock, { x: 1000, y: 120, w: 640, h: 400 });
-  await setRect(p, ik.notes, { x: 1000, y: 560, w: 820, h: 620 });
-  await setRect(p, ik.timer, { x: 1700, y: 120, w: 620, h: 400 });
+  await setRect(p, ik.clock, { x: 1380, y: 120, w: 520, h: 400 });
+  await setRect(p, ik.notes, { x: 1380, y: 560, w: 820, h: 620 });
+  await setRect(p, ik.timer, { x: 1940, y: 120, w: 420, h: 400 });
   await wait(p, 800);
   await choose(p, ik.clock, 'Digital', { exact: true });
   await choose(p, ik.clock, 'Analog', { exact: true });   // (digital alone)
