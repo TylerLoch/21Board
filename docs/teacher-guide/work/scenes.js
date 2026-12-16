@@ -866,8 +866,9 @@ SCENES.pinned = async () => {
   await ctx.close();
 };
 
-// ---- 8. history.jpg: Board history beside Settings, with a version open. The story: the board was set up at 7:45,
-// saved by hand, then a curious student closed every window at 8:05. At 8:20 the teacher opens Board history.
+// ---- 8. history.jpg: Board history inside Settings, beside the list, with a version open. The story: the board was
+// set up at 7:45, saved by hand, then a curious student closed every window at 8:05. At 8:20 the teacher opens Board
+// history.
 async function untilQuiet(p, ms = 30000) { for (const end = Date.now() + ms; Date.now() < end; await wait(p, 500)) if (!(await S.toastsShown(p)).length) return true; return false; }
 SCENES.history = async () => {
   const { ctx, p } = await newBoard({ at: S.MORNING - 35 * 60000 });   // 7:45 AM
@@ -888,7 +889,7 @@ SCENES.history = async () => {
   await p.click('#settings [data-act="hist-open"]'); await wait(p, 1200);
   await p.click('#history [data-act="save"]'); await p.waitForSelector('#modal.open input');
   await p.fill('#modal.open input', 'Friday setup'); await p.click('#modal.open .btn.primary'); await wait(p, 800);
-  await p.keyboard.press('Escape'); await wait(p, 300); await p.keyboard.press('Escape'); await wait(p, 300);
+  await p.keyboard.press('Escape'); await wait(p, 300);
   await untilQuiet(p);
   // 8:05: everything closed (Settings → Close all)
   await S.later(p, 20 * 60000);

@@ -73,7 +73,7 @@ module.exports = T => {
     const devWin = await page.evaluate(() => Array.from(window.__board21.state.wins.values()).filter(w => w.widget.dev).map(w => [w.ikey, w.connected, w.widget.sealed]));
     ok(devWin.length === 1 && devWin[0][1] && devWin[0][2], 'developer can test an unregistered widget by uploading its file (it runs sealed off): ' + JSON.stringify(devWin));
     // Settings, with Advanced beside the list, covers the Playground. Close it first.
-    await page.click('#settings [data-close]');
+    await page.click('#settings .level-1 [data-close]');
     await page.waitForFunction(() => !document.getElementById('settings').classList.contains('open'), null, { timeout: 2000 });
     await btn('Board21.window.close'); await page.waitForTimeout(400);
     ok(!(await page.evaluate(ik => window.__board21.state.wins.has(ik), ik)), 'close() from the widget closes its window');

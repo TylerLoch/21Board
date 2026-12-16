@@ -55,7 +55,7 @@ self.BOARD21_WORDS = {
       es: 'Volver a una versión anterior',
       ru: 'Вернуться к более ранней версии',
       uk: 'Повернутися до попередньої версії' },
-    'common.boardHistory': { note: 'The sheet that keeps earlier versions of the board. Its name and heading.',
+    'common.boardHistory': { note: 'The sheet that keeps earlier versions of the board. Its name and heading. Also the panel’s name when Board history opens on its own.',
       en: 'Board history',
       es: 'Historial del tablero',
       ru: 'История доски',
@@ -1344,16 +1344,11 @@ self.BOARD21_WORDS = {
       uk: 'Повернутися' },
 
     // ---- Board history (section 13c)
-    'history.close': { note: 'Screen readers say it for the × on Board history.',
+    'history.close': { note: 'Screen readers say it for the × on Board history, when it opens on its own. It closes Board history and its version.',
       en: 'Close Board history',
       es: 'Cerrar el Historial del tablero',
       ru: 'Закрыть Историю доски',
       uk: 'Закрити Історію дошки' },
-    'history.closeVersion': { note: 'Screen readers say it for the × on one version’s column in Board history.',
-      en: 'Close this version',
-      es: 'Cerrar esta versión',
-      ru: 'Закрыть эту версию',
-      uk: 'Закрити цю версію' },
     'history.goBackUnsaved.title': { note: 'Title of a dialog when going back in Board history. The board as it is now couldn’t be saved first.',
       en: 'Go back anyway?',
       es: '¿Volver de todos modos?',
@@ -2249,7 +2244,7 @@ self.BOARD21_WORDS = {
       es: 'Volver a Configuración',
       ru: 'Назад к Настройкам',
       uk: 'Назад до Налаштувань' },
-    'history.sheet.backToHistory': { note: 'The spoken label of the back button over a window’s versions.',
+    'history.sheet.backToHistory': { note: 'The spoken label of ‹ Board history, over a version that covers Board history.',
       en: 'Back to Board history',
       es: 'Volver al Historial del tablero',
       ru: 'Назад к Истории доски',
@@ -5626,4 +5621,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.', 'history.line.tot.']
 };
-self.BOARD21_WORDS_BUILD = 'fdb96323';
+self.BOARD21_WORDS_BUILD = '823a9cdc';

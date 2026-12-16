@@ -230,7 +230,7 @@ module.exports = T => {
 
     // ---- start-up throws: a page from another version than board.js (here: from before Board history)
     await faults(null);
-    await page.route(BASE, r => r.fulfill({ contentType: 'text/html', body: fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').replace(/<section id="history"[\s\S]*?<\/section>/, '') }));
+    await page.route(BASE, r => r.fulfill({ contentType: 'text/html', body: fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').replace(/<div id="history" [\s\S]*?<div class="level-body"[^>]*><\/div>\s*<\/div>/, '') }));
     await page.reload(); await failed();
     ok(/couldn’t start/.test(await page.locator('#startup h3').innerText()) && await page.locator('#startup [data-go]').count() === 1, 'if start-up throws, 21Board says it couldn’t start, with Try again');
     await B(() => { window.__board21.openWidget('notes'); window.__board21.setBoardShape('16:9'); });

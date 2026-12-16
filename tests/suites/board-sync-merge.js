@@ -807,7 +807,7 @@ module.exports = T => {
     const act0 = await actOf('Gym');
     await B.p.evaluate(b => window.__board21.pages.purge([b]), gym);   // (as the Undo's timer does, 23 s after)
     ok(act0 === 'bring-now' && await eventually(async () => await actOf('Gym') === 'bring', 5000), `Deleted pages: its Undo while that runs, then its kept version once it is over (${act0} → ${await actOf('Gym')})`);
-    const look = await B.p.evaluate(() => { const h = getComputedStyle(document.querySelector('#history .sheet-body > .hint')), i = getComputedStyle(document.querySelector('#history .hist-intro')); return { size: h.fontSize, muted: h.color === i.color }; });
+    const look = await B.p.evaluate(() => { const h = getComputedStyle(document.querySelector('#history .level-body > .hint')), i = getComputedStyle(document.querySelector('#history .hist-intro')); return { size: h.fontSize, muted: h.color === i.color }; });
     ok(look.size === '13px' && look.muted, `its hint is set as a hint: 13 px, muted (${JSON.stringify(look)})`);
     await B.p.locator('#history .inst', { hasText: '“Gym” · deleted' }).locator('button', { hasText: 'Bring back' }).click();
     // (Bring back makes the page and goes to it, then puts its windows back. It is done once it says so.)

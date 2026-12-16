@@ -122,7 +122,7 @@ widget.
 | **Import** | Pick a `.21board` file, or drop it on the board. The suggested choice is *Open as a new page*. The others are *Replace this page* and *Add to this page*. For a file of several pages, choose *Add these pages* or *Replace all pages*, which has Undo. *Replace this page* keeps the page itself and takes the file's theme, accent color, and default widget language, and says so when they differ. With Board Sync, the new windows, content, theme, accent color, and default widget language reach your other devices too. Its Undo puts back the page, theme, accent color, and default widget language it replaced. The other choices leave the theme, accent color, and default widget language alone. A Board Sync device file opens as a backup of every page. |
 | **Paste** | Ctrl+V or ⌘V opens a copied picture, PDF, or link to a video or Google file in a new Player. Dropping one on the board does the same. Other text goes to the selected window. In To Do, each line becomes an item. An animation copied from a web page pastes as a still. Open or drop its file to keep it moving. |
 | **Different screens** | The board is 16:9 and scales like a picture to fit any screen, so your layout looks the same on a laptop and the smartboard. In Settings, *Fill* lets the board take any window's shape, and you can change the size of windows and menus. |
-| **Board history** | Undo a big change, or recover from a curious student. Settings → Classroom → **Board history…** lists earlier versions in a column beside Settings. Tap one to see it in a third column, with a small preview and what changed. *Go back* restores the whole board, and can be undone. *Put back* brings back one window. Undo also appears after Reset, Delete, Close all, and Import. An empty board offers *Go back to an earlier version*. Each window's menu has *Go back…*, for that window's earlier versions. |
+| **Board history** | Undo a big change, or recover from a curious student. Settings → Classroom → **Board history…** lists earlier versions inside Settings, beside the list. Tap one to see it in a third column, with a small preview and what changed. *Go back* restores the whole board, and can be undone. *Put back* brings back one window. Undo also appears after Reset, Delete, Close all, and Import. An empty board offers *Go back to an earlier version*. Each window's menu has *Go back…*, for that window's earlier versions. |
 | **Lock** | Tap **Lock** in the Widget Picker, then choose. *Lock everything*: nothing on the board responds. Timers and videos keep going. *Widgets still work*: windows can't move, resize, or close, and widgets can still be used. A widget can hold back its own editing, as the Calendar does with marks and First/Then with its cards. Either way ▦ stays put and won't open. A tap says “The board is locked.” A 🔒 sits in each top corner above ▦, in place of the screen shade's pull tab. To unlock, hold 🔒 for 2 seconds. Right after you lock, a notice shows this for 3 seconds. Tap *Cancel* on it to undo the lock. A quick tap on 🔒 shows *Hold to unlock*. On a keyboard, press Enter on 🔒, then *Unlock*. Every tab on this device locks and unlocks together. Messages show without their buttons or links. Links in Notes and window menus don't open a tab either. A video's own player can still link out. Under *Widgets still work*, a file dropped on the board asks to unlock first. *Lock everything* refuses it. |
 | **Screen shade** | A pull tab in each top corner, above ▦, pulls a shade down over the whole board. It shows the page's background, or black, with nothing on it. It follows your hand and stops only all the way down or all the way up. Let go, and it goes the way you last moved it. A tap drops it or raises it. On a keyboard, press Tab to reach a pull tab. Down or End drops it, Up or Home raises it, and Enter or Space drops it or raises it. Timers and videos keep going behind it, with sound. Nothing on the board takes a tap while it's down, and paste and drops do nothing. The pull tabs follow the Widget Picker's corners and sit below an iPad's status bar. On a locked board the padlocks take their place, and the shade stays up. A lock from another browser tab raises it. A reload keeps it down. Any other start shows the board. Each browser tab has its own. |
 | **Kiosk mode** | For a ChromeOS kiosk with no sign-in, add `?kiosk=yes` to the address. Full screen and Board Sync go away, and a red ✕ Quit follows the Settings gear. See [Kiosk mode](#kiosk-mode). |
@@ -143,10 +143,10 @@ Each column is a shade darker than the one before it. One group opens at a time,
 again to close it. A license in About opens beside About. Each column scrolls on its own. Groups start closed each
 time Settings opens.
 
-When the next column doesn't fit, it covers the one before it, as Board history's do. ‹ and that column's name go
-back. The list stays in view until only one column fits. An iPad held upright fits two at the usual size. On the
-right, the list stays at the edge, and columns open toward the middle. The keyboard moves into a column as it opens,
-and Tab goes through Settings in list order, each open group right after its row. Escape closes all of Settings.
+When the next column doesn't fit, it covers the one before it. ‹ and that column's name go back. The list stays in view
+until only one column fits. An iPad held upright fits two at the usual size. On the right, the list stays at the edge,
+and columns open toward the middle. The keyboard moves into a column as it opens, and Tab goes through Settings in list
+order, each open group right after its row. Escape closes all of Settings.
 
 - **At the top, when needed:** a save problem with *Back up now*, or *A new version is ready* with *Update now*.
 - **Board Sync**, in Chrome and Edge: one board on all your devices, the smartboard too, through a folder in your
@@ -159,8 +159,8 @@ and Tab goes through Settings in list order, each open group right after its row
     pin unpinned here for 30 days, with *Bring back*, on this device only. Shown once you pin a window.
   - **Default widget language:** English, Spanish, Russian, or Ukrainian, for windows opened from now on. Open windows
     keep theirs. With Board Sync, on all your devices.
-  - **Go back to an earlier version:** *Board history…* closes an open group and opens beside Settings, which stays
-    open. Tap it again to close it. A line here says when history is paused or short of space. See
+  - **Go back to an earlier version:** *Board history…* opens Board history inside Settings, beside the list, in place
+    of an open group. Tap it again to close it. A line here says when history is paused or short of space. See
     [Board history](#board-history).
   - **Close all windows** on this page. Their content is kept.
   - **Stay awake:** a switch that keeps the Chromebook, iPad, or panel from dimming and sleeping while 21Board is on
@@ -986,23 +986,19 @@ content is never saved twice. A Player's picture or PDF is kept once, however ma
 this version now* keeps a named version until you delete it. A version keeps a pinned window's content. Going back
 brings a pin back.
 
-**Columns.** Opened from Settings → Classroom → *Board history…*, Board history is a column beside Settings, on the
-side away from the screen edge. Settings stays open and usable. Tap a version to open it in a third column, and it
-stays marked in the list. That column shows the version's time, a preview with each window, what changed after it,
-and how it differs from now, then *Go back to …*, then each window of that version with *Put back* where it differs.
-Tap the version again, or its ✕, to close the column. The Undo strip, the suggestion *Before the last big change*,
-*Deleted pages*, *Save this version now*, what's kept, and the copies in the Google Drive folder stay in the list's
-column.
+**Columns.** Opened from Settings → Classroom → *Board history…*, Board history opens inside Settings, beside the
+list. Tap a version to open it beside Board history, and it stays marked in the list. That column shows the version's
+time, a preview with each window, what changed after it, and how it differs from now, then *Go back to …*, then each
+window of that version with *Put back* where it differs. Tap the version again to close it. The Undo strip, the
+suggestion *Before the last big change*, *Deleted pages*, *Save this version now*, what's kept, and the copies in the
+Google Drive folder stay in Board history's column.
 
-Opened from a window's *Go back…*, a message, or the empty board, Board history opens alone at the screen
-edge, and a version is the second column. Each column is as wide as Settings at the chosen size of windows and
-menus. On a 1366 × 768 Chromebook all three fit side by side at the usual size. Where one doesn't fit, such as on an
-iPad or at a large size, it covers the column before it, with *‹ Settings* or *‹ Board history* to go back. When
-Board history opens on its own, Escape closes the outermost column first. From Settings, Escape closes Settings, Board
-history, and the version together. Closing Settings closes Board history too. Opening a group in Settings closes Board
-history, and *Board history…* closes an open group. The keyboard moves into Settings and each column as it
-opens, and back to what opened it as it closes. *Go back*, *Put back*, *Undo*, *Bring back*, and a folder copy close
-every column, Settings too, so you see the board.
+Opened from a window's *Go back…*, a message, or the empty board, the same panel opens at the screen edge with Board
+history first, and a version beside it. Each column is as wide as Settings at the chosen size of windows and menus. On
+a 1366 × 768 Chromebook all three fit side by side at the usual size. Where one doesn't fit, such as at a large size,
+it covers the column before it, with *‹ Settings* or *‹ Board history* to go back. Escape closes the whole panel. The
+keyboard moves into each column as it opens, and back to what opened it as it closes. *Go back*, *Put back*, *Undo*,
+*Bring back*, and a folder copy close the whole panel, so you see the board.
 
 **Off**, in Settings → Advanced → *Save a version automatically*, stops the first three. Nothing is saved while you
 work, when 21Board opens, or when a note is cleared. A version is still saved before each risky action, so Undo keeps
