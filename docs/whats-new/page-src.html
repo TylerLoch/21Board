@@ -76,6 +76,8 @@ b { font-weight: 800; color: var(--ui-ink); }
   transform: rotate(-4deg); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.12), 0 16px 30px rgba(0, 0, 0, 0.35); }
 .sticker svg { width: 40px; height: 40px; flex: none; }
 .sticker .nw { white-space: nowrap; }
+.sticker > span { font-weight: 600; }   /* (the words around the names lighter, so the names stand out) */
+.sticker .wn { font-weight: 900; }
 /* Too narrow for two lines, the sticker takes three, and stays snug around them. */
 @media (max-width: 479px) { .sticker .nw:last-child { display: block; } }
 .sticker:hover { transform: rotate(-2deg) scale(1.04); }
@@ -98,9 +100,18 @@ b { font-weight: 800; color: var(--ui-ink); }
 .tray { height: 14px; background: var(--tray); border-radius: 0 0 6px 6px; box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.12); }
 
 /* Contents */
-.toc { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 26px 6px; }
-.toc a { text-decoration: none; color: var(--ink); background: var(--surface); border: 1px solid var(--line); padding: 7px 14px; border-radius: 999px; font-size: 16px; font-weight: 700; }
-.toc a:hover { border-color: var(--accent); color: var(--accent); }
+/* On this page: a tile for each part, its icon over its name and a short line, as in the Teacher Guide. */
+.toc { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; padding-block: 28px 6px; }
+.toc a { position: relative; display: grid; gap: 4px; align-content: start; text-decoration: none; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px 14px 16px; box-shadow: var(--shadow); }
+.toc .ticon { margin-bottom: 8px; }
+.toc strong { font-size: 18px; line-height: 1.25; font-weight: 800; }
+.toc span:last-child { font-size: 14.5px; line-height: 1.35; color: var(--muted); text-wrap: balance; }
+.toc .new { position: absolute; top: 12px; right: 12px; font-size: 12px; padding: 1px 8px; }
+.toc a:hover { border-color: var(--accent); }
+.toc a:hover strong { color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) { .toc a { transition: transform 0.15s ease-out, border-color 0.15s; } .toc a:hover, .toc a:focus-visible { transform: translateY(-2px); } }
+@media (max-width: 1100px) { .toc { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .toc { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .toc a { padding: 12px 12px 14px; } .toc a:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 
 section.block { padding-block: 56px 8px; display: grid; gap: 26px; scroll-margin-top: 12px; }
 .block > header { display: grid; gap: 10px; max-width: 66ch; }
@@ -198,7 +209,7 @@ footer.end b { color: var(--ink); font-weight: 700; }
     <div class="title"><img class="logo" src="shots/logo.png" width="512" height="512" alt="21Board logo"><div class="kicker">Issue 1 · <span style="white-space:nowrap">December 2026</span></div><h1>What’s New<br>in 21Board?</h1></div>
     <p class="lede">Three new widgets, plus PDFs and Google files in the Player.</p>
     <div class="facts"><span>Updates arrive by themselves</span><span>Your boards stay as they are</span></div>
-    <a class="sticker" href="#new"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="9" fill="#2563eb"/><path d="M11.5 20.5l6 6 11-13" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Meet To Do,<br><span class="nw">This or That,</span> <span class="nw">and Chance!</span></span></a>
+    <a class="sticker" href="#new"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="9" fill="#2563eb"/><path d="M11.5 20.5l6 6 11-13" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Meet <span class="wn">To Do</span>,<br><span class="nw"><span class="wn">This or That</span>,</span> <span class="nw">and <span class="wn">Chance</span>!</span></span></a>
     <div class="screen"><div class="wins">
       <img src="shots/w-todo.jpg" width="1120" height="984" alt="A To Do list titled Morning jobs, with Unpack and Morning work checked off.">
       <img src="shots/w-youtube-player-sheet.jpg" width="1098" height="846" alt="A Player showing a Sheet, a reading log with eight students’ minutes for each school day.">
@@ -212,7 +223,13 @@ footer.end b { color: var(--ink); font-weight: 700; }
 <div class="wrap">
 
 <nav class="toc" aria-label="On this page">
-  <a href="#todo">To Do</a><a href="#this-or-that">This or That</a><a href="#chance">Chance</a><a href="#player">Player</a><a href="#name-picker">Picker</a><a href="#clock">Clock</a><a href="#more">And more</a>
+  <a href="#todo">{{icon:todo}}<strong>To Do</strong><span class="new">New</span><span>Lists to check off</span></a>
+  <a href="#this-or-that">{{icon:this-or-that}}<strong>This or That</strong><span class="new">New</span><span>A quick class vote</span></a>
+  <a href="#chance">{{icon:dice}}<strong>Chance</strong><span class="new">New</span><span>Dice, a coin, and a D20</span></a>
+  <a href="#player">{{icon:youtube-player}}<strong>Player</strong><span>PDFs and Google files</span></a>
+  <a href="#name-picker">{{icon:name-picker}}<strong>Picker</strong><span>Any list, and who’s absent</span></a>
+  <a href="#clock">{{icon:clock}}<strong>Clock</strong><span>Set the clock, in words</span></a>
+  <a href="#more"><span class="ticon" style="--c:#64748b" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M11 3.5l1.7 4.4 4.4 1.7-4.4 1.7L11 15.7l-1.7-4.4-4.4-1.7 4.4-1.7z"/><path d="M18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z"/></svg></span><strong>And more</strong><span>Eighteen smaller changes</span></a>
 </nav>
 
 <section class="block" id="new">
