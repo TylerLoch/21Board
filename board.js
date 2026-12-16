@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.16-1';
-  const BOARD_BUILD = '3b594d84';
+  const BOARD_VERSION = '2026.12.16-2';
+  const BOARD_BUILD = 'fa78f6f3';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -9804,8 +9804,9 @@
       const clone = this.cloneOf(sync, me);
       if (clone) peers.push(clone.peer);
       const idle = d => { const p = (sync.peers || {})[d] || {}; return !!p.left || now - (p.changedAt || 0) >= this.waits.idle; };
-      const state = Merge.join(ledger, peers, { dev: me, now, idle, left: d => !!((sync.peers || {})[d] || {}).left, mode, first: !!sync.first, aheadMax: LINK_AHEAD_MS,
-        isLater: id => (getWidget(id) || {}).clash === 'later' });
+      // (A Picture window still waiting for the next start keeps the later change, as its Player will.)
+      const isLater = id => (getWidget(Merge.isMoved(id) && Merge.MOVED[id].keep ? Merge.MOVED[id].to : id) || {}).clash === 'later';
+      const state = Merge.join(ledger, peers, { dev: me, now, idle, left: d => !!((sync.peers || {})[d] || {}).left, mode, first: !!sync.first, aheadMax: LINK_AHEAD_MS, isLater });
       // (A page deleted here whose Undo is still offered, and that the folder's board has but the ledger doesn't, such as
       // this device's own page in a folder it switches back to: the mode waits until that Undo is over. A held page is
       // neither stamped nor merged, and this device's own file, which may hold its latest version, is merged only in
@@ -9815,7 +9816,7 @@
       const hmax = await BoardHistory.maxBoard().catch(() => 0);
       const T = Date.now(), histFailed = new Set();
       const planOf = () => Merge.plan(state, local, ledger, { dev: me, now: T, mode, holds: this.holds(r, local), place: (uid, rect, near) => placeCopy(uid, rect, near), zTop: uid => zTop(uid),
-        freeIds: this.freeIds(r, hmax), isSingle: id => !!(getWidget(id) || {}).single, isLater: id => (getWidget(id) || {}).clash === 'later', names: this.names(), pageShown: S.board.uid,
+        freeIds: this.freeIds(r, hmax), isSingle: id => !!(getWidget(id) || {}).single, isLater, names: this.names(), pageShown: S.board.uid,
         photos, pics, histFailed, dropHere });
       let plan = planOf();
       // Board history keeps a version of each page first, where it must (BoardHistory.beforeMerge).
@@ -11492,7 +11493,7 @@
         };
         return [['a', a], ['b', b]].map(([s, count]) => ui('history.line.tot', { word: word(s), count })).join(', ');
       },
-      image: d => typeof d.src === 'string' && d.src ? strOf(d.name) || ui('history.line.pastedPicture') : '',   // (Old Picture's, and the Player's picture)
+      image: d => typeof d.src === 'string' && d.src ? strOf(d.name) || ui('history.line.pastedPicture') : '',   // (a Picture window's content, and the Player's picture)
       // The place and the day its forecast arrived ("Wheeling forecast, Nov 23"), not the forecast's numbers. A window
       // with no settings saved is on Wheeling. A saved forecast for another place than the window's says nothing.
       weather: (d, c) => {
@@ -11545,12 +11546,13 @@
     },
     // Each window: [open, createdAt, content's hash, config's hash, content's length, excerpt, filled, wid, and for a
     // pinned window [pin's wid, pin's name]]. A widget that isn't installed gets no excerpt: its row reads Widget not
-    // installed.
+    // installed. A Picture window still waiting for the next start gets its picture's name, as its Player will.
     winsOf(exp) {
       const w = {}, names = new Map(((exp.pinned || {}).instances || []).filter(e => e && !e.unpinned).map(e => [e.wid, e.name]));
+      const lined = id => !!getWidget(id) || (Merge.isMoved(id) && Merge.MOVED[id].keep);
       for (const i of exp.instances) {
         const d = i.data == null ? '' : JSON.stringify(i.data), c = i.config == null ? '' : JSON.stringify(i.config);
-        const line = getWidget(i.widgetId) ? this.excerptOf(i.data, i.widgetId, i.config, exp.exportedAt) : '';
+        const line = lined(i.widgetId) ? this.excerptOf(i.data, i.widgetId, i.config, exp.exportedAt) : '';
         const row = [i.open ? 1 : 0, i.createdAt || 0, d ? hash53(d) : '', c ? hash53(c) : '', d.length, line, i.maximized ? 1 : 0];
         if (i.wid || i.pin) row.push(i.wid || '');   // (index 7: every window with a wid)
         if (i.pin) row.push([i.pin, names.get(i.pin) || '']);
@@ -15953,7 +15955,8 @@
   // already has just goes, except that a Picture window's picture or fit, changed later than that Player's, becomes
   // the Player's (Merge.movedOnto: the later change wins). A Player's picture and fit are as old as the change they came
   // from. Board Sync shares the changes as this device's own. A Picture or 21Timer window that Board Sync brings later,
-  // from a device on an older release, waits for the next start (a Picture window opens as Old Picture until then).
+  // from a device on an older release, waits for the next start. Until then it keeps its records and doesn't show, like
+  // any window whose widget isn't installed.
   // ---------------------------------------------------------------------
   const Numbers = {
     async tidy() {
