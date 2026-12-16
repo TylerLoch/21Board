@@ -2,7 +2,7 @@
 'use strict';
 module.exports = T => {
   const {
-    path, OUT, ok, freeBoard, openSettings, settingsStill, fillNote, driveDevice, readFolder, seedFolder, linkFolder, syncNow,
+    path, OUT, ok, freeBoard, openSettings, settingsStill, setTheme, fillNote, driveDevice, readFolder, seedFolder, linkFolder, syncNow,
     eventually, readHistory, writeHistory, STORAGE_FAULTS, storedRecords, marked, parts, boardUp, endWelcome, D1, stubVideos,
     ytShow, TESTS_DIR, BASE, addWin, CH_AUDIO, CH_WATCH
   } = T;
@@ -15,6 +15,43 @@ module.exports = T => {
   };
   // A Notes window's text now, or null while its page loads.
   const textNow = (p, ik) => p.frameLocator(`.win[data-ikey="${ik}"] iframe`).locator('#t').inputValue({ timeout: 1000 }).catch(() => null);
+  // A board with a few versions, in a new context of that size: Notes, then Timer, then Dice opened, a version saved by
+  // hand after each.
+  const versioned = async (browser, vp, opts, errors) => {
+    const ctx = await browser.newContext(Object.assign({ viewport: vp }, opts));
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    await page.evaluate(async () => {
+      const b = window.__board21, wait = ms => new Promise(r => setTimeout(r, ms));
+      b.history.cfg({ skipOpen: true });
+      b.openWidget('notes'); await wait(900); await b.history.save('Monday setup');
+      b.openWidget('timer'); await wait(700); await b.history.save('With a timer');
+      b.openWidget('dice'); await wait(700); await b.history.save('');
+    });
+    return { ctx, page };
+  };
+  // The panel's columns that show, in screen px, in the panel's order: the list (settings), a group's column (group),
+  // Board history (history), and a version (history-detail). A column that's closing, out of reach while the panel's
+  // edge slides back over it, doesn't count. Each with whether it's inside the panel, whether it has a border or shadow
+  // of its own (the line between two columns is an inset one), its background as it shows, its text color, and the ‹
+  // and ✕ in its heading that show.
+  const panelCols = p => p.evaluate(() => {
+    const s = document.getElementById('settings');
+    const seen = e => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && !!e.closest('.open') && !e.closest('[inert]');
+    const fill = e => { for (; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (!/^(rgba\(\d+, \d+, \d+, 0\)|transparent)$/.test(c)) return c; } return ''; };
+    return [['settings', s.querySelector('.level-1')], ['group', s.querySelector('.level-2')], ['group', s.querySelector('.level-3')], ['history', document.getElementById('history')], ['history-detail', document.getElementById('history-detail')]]
+      .filter(([, e]) => seen(e)).map(([id, e]) => {
+        const r = e.getBoundingClientRect(), cs = getComputedStyle(e), shown = q => [...e.querySelectorAll(`:scope > .sheet-head > ${q}`)].find(seen);
+        const bk = shown('[data-back], [data-level-back]'), x = shown('[data-close]');
+        return { id, l: r.left, r: r.right, t: r.top, b: r.bottom, inside: e !== s && s.contains(e), own: parseFloat(cs.borderLeftWidth) > 0 || (cs.boxShadow !== 'none' && !/inset/.test(cs.boxShadow)),
+          bg: fill(e), text: cs.color, back: bk ? `${bk.textContent.trim()} (${bk.getAttribute('aria-label')})` : '', close: x ? x.getAttribute('aria-label') : '' };
+      });
+  });
+  const apart = cs => cs.every((a, i) => cs.every((b, j) => i >= j || a.r <= b.l + 0.5 || b.r <= a.l + 0.5));
+  const onScreen = (cs, vp) => cs.every(c => c.l >= 0 && c.r <= vp.width && c.t >= 0 && c.b <= vp.height);
+  const ids = cs => cs.map(c => c.id).join();
+  const say = cs => cs.map(c => `${c.id} ${Math.round(c.l)}–${Math.round(c.r)}`).join(', ');
+  const meets = (a, b) => Math.abs(a - b) <= 1;   // (one column's edge on the next one's, ±1 px)
   return [
   // ---- end of Board Sync suites ----
   ['Board history', async (browser) => {
@@ -736,7 +773,7 @@ module.exports = T => {
     await H(() => { window.__failHist = 'read'; });
     await settings(); await page.click('#settings [data-act="hist-open"]');
     await page.waitForSelector('#history.open [data-act="retry"]');
-    const sheet = await page.locator('#history .sheet-body').textContent();
+    const sheet = await page.locator('#history .level-body').textContent();
     ok(/Couldn’t read Board history\. Your earlier versions haven’t been deleted\./.test(sheet) && !/No earlier versions yet/.test(sheet), 'when board history can’t be read, the sheet says so (not “No earlier versions yet”)');
     await page.keyboard.press('Escape'); await settings();
     const st = await page.locator('#settings .sheet-body').textContent();
@@ -799,31 +836,13 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Board history: columns beside Settings (1366 × 768 from either side, 1920 × 1080, a window’s menu, iPad), what’s kept', async (browser) => {
+  ['Board history: columns inside Settings (1366 × 768 from either side, 1920 × 1080, a window’s menu, iPad), what’s kept', async (browser) => {
     const errors = [];
-    // The columns shown (open and not covered), in screen px; whether none overlaps another; whether all are on screen.
-    const cols = p => p.evaluate(() => ['settings', 'history', 'history-detail'].map(id => { const e = document.getElementById(id), r = e.getBoundingClientRect();
-      return { id, shown: e.classList.contains('open') && getComputedStyle(e).visibility !== 'hidden', l: r.left, r: r.right, t: r.top, b: r.bottom }; }).filter(c => c.shown));
-    const apart = cs => cs.every((a, i) => cs.every((b, j) => i >= j || a.r <= b.l + 0.5 || b.r <= a.l + 0.5));
-    const onScreen = (cs, vp) => cs.every(c => c.l >= 0 && c.r <= vp.width && c.t >= 0 && c.b <= vp.height);
-    const ids = cs => cs.map(c => c.id).join();
-    const say = cs => cs.map(c => `${c.id} ${Math.round(c.l)}–${Math.round(c.r)}`).join(', ');
+    // The panel's columns that show: the list (settings), Board history, and the version.
+    const cols = async p => (await panelCols(p)).filter(c => c.id !== 'group');
     // Where the keyboard is: in which column, and on what.
     const focus = p => p.evaluate(() => { const a = document.activeElement; return { col: (a.closest('#history-detail, #history, #settings') || {}).id || a.tagName, act: (a.dataset && a.dataset.act) || '', val: (a.dataset && a.dataset.val) || '', cls: String(a.className) }; });
-    // A board with a few versions (each window opened, then a version saved by hand).
-    const start = async (vp, opts = {}) => {
-      const ctx = await browser.newContext(Object.assign({ viewport: vp }, opts));
-      const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
-      await page.goto(BASE); await boardUp(page);
-      await page.evaluate(async () => {
-        const b = window.__board21, wait = ms => new Promise(r => setTimeout(r, ms));
-        b.history.cfg({ skipOpen: true });
-        b.openWidget('notes'); await wait(900); await b.history.save('Monday setup');
-        b.openWidget('timer'); await wait(700); await b.history.save('With a timer');
-        b.openWidget('dice'); await wait(700); await b.history.save('');
-      });
-      return { ctx, page };
-    };
+    const start = (vp, opts = {}) => versioned(browser, vp, opts, errors);
     const history = async (page, side) => { await openSettings(page, [], side); await page.click('#settings [data-act="hist-open"]'); await page.waitForSelector('#history.open .hist-row'); await page.waitForTimeout(300); };
     const row = (page, n) => page.locator('#history .hist-row').nth(n);
 
@@ -832,10 +851,8 @@ module.exports = T => {
     let { ctx, page } = await start(vp);
     await history(page, 'left');
     let c = await cols(page), f = await focus(page);
-    ok(ids(c) === 'settings,history' && apart(c) && onScreen(c, vp) && c[1].l > c[0].r, `from the left, Board history opens as a column beside Settings, which stays open: nothing overlaps, all on screen (${say(c)})`);
+    ok(ids(c) === 'settings,history' && apart(c) && onScreen(c, vp) && meets(c[1].l, c[0].r), `from the left, Board history opens as a column inside Settings, beside the list: nothing overlaps, all on screen (${say(c)})`);
     ok(f.col === 'history' && await page.locator('#settings [data-act="hist-open"][aria-expanded="true"]').count() === 1, `the keyboard goes into Board history, and Settings’ “Board history…” is marked as open (${JSON.stringify(f)})`);
-    const heads = await page.evaluate(() => ['settings', 'history', 'history-detail'].map(id => { const e = document.getElementById(id); return [e.querySelector('h2').tagName, e.querySelector('[data-close]').getAttribute('aria-label')]; }));
-    ok(heads.map(h => h[1]).join() === 'Close settings,Close Board history,Close this version', `each column has a heading and a close button that says what it closes (${heads.map(h => h[1]).join(', ')})`);
     // What's kept: a list a screen reader reads as one, a tier a line.
     const keeps = page.getByRole('list', { name: 'Board history keeps, on this device:' });
     const tiers = await keeps.getByRole('listitem').allTextContents();
@@ -861,11 +878,12 @@ module.exports = T => {
     await row(page, 1).click(); await page.waitForTimeout(400);
     c = await cols(page); f = await focus(page);
     const sel = await page.evaluate(() => { const r = document.querySelectorAll('#history .hist-row')[1]; return { sel: r.classList.contains('sel'), exp: r.getAttribute('aria-expanded'), id: r.dataset.val, marked: document.querySelectorAll('#history .hist-row.sel').length }; });
-    ok(ids(c) === 'settings,history,history-detail' && apart(c) && onScreen(c, vp) && c[2].l > c[1].r, `a version opens a third column beside the list: three side by side on a 1366 × 768 screen (${say(c)})`);
+    ok(ids(c) === 'settings,history,history-detail' && apart(c) && onScreen(c, vp) && meets(c[2].l, c[1].r), `a version opens a third column beside Board history: three side by side on a 1366 × 768 screen (${say(c)})`);
     ok(sel.sel && sel.exp === 'true' && sel.marked === 1 && f.col === 'history-detail', `the version stays marked in the list, and the keyboard goes into its column (${JSON.stringify(sel)}; ${f.col})`);
+    ok(c.map(x => x.close).join() === 'Close settings,,', `one ✕, in the first column’s heading, says what it closes (${c.map(x => x.close || '–').join(', ')})`);
     // In it: the summary, then Go back, then each window.
     const order = await page.evaluate(() => {
-      const d = document.querySelector('#history-detail .sheet-body'), parts = [['summary with its preview', '.hist-sum:has(> .minimap:first-child)'], ['go back', '[data-act="go"]'], ['windows', '.inst-list']];
+      const d = document.querySelector('#history-detail .level-body'), parts = [['summary with its preview', '.hist-sum:has(> .minimap:first-child)'], ['go back', '[data-act="go"]'], ['windows', '.inst-list']];
       const at = parts.map(([n, q]) => [n, d.querySelector(q)]), all = [...d.querySelectorAll('*')];
       return { order: at.filter(x => x[1]).sort((a, b) => all.indexOf(a[1]) - all.indexOf(b[1])).map(x => x[0]).join(', '), sum: d.querySelector('.hist-sum').innerText.replace(/\s+/g, ' '), go: (d.querySelector('[data-act="go"]') || {}).textContent,
         rows: d.querySelectorAll('.inst-list .inst').length, title: document.querySelector('#history-detail h2').textContent, put: [...d.querySelectorAll('.inst-list .inst')].some(i => /Not on the board now|Closed now|Different now/.test(i.textContent) && i.querySelector('[data-act="put"]')) };
@@ -880,14 +898,14 @@ module.exports = T => {
     await page.locator('#toasts .toast', { hasText: 'Updated from the laptop.' }).locator('button', { hasText: 'Undo' }).click(); await page.waitForTimeout(300);
     c = await cols(page);
     ok(await page.evaluate(() => window.__undone) && ids(c) === 'settings,history,history-detail', `a merge’s message tapped (its Undo) leaves Settings, Board history and the version open (${say(c)})`);
-    // Tapping it again closes the column; so does its ✕ (the keyboard goes back to the version in the list).
+    // Tapping it again closes the column (the keyboard on the version in the list).
     await row(page, 1).click(); await page.waitForTimeout(300);
     ok(ids(await cols(page)) === 'settings,history' && await page.locator('#history .hist-row.sel').count() === 0, 'tapping the version again closes its column');
     await row(page, 1).click(); await page.waitForTimeout(300);
-    await page.click('#history-detail [data-close]'); await page.waitForTimeout(300);
+    await row(page, 1).click(); await page.waitForTimeout(300);
     f = await focus(page);
-    ok(ids(await cols(page)) === 'settings,history' && f.col === 'history' && f.act === 'sel' && f.val === sel.id, `its ✕ closes it, and the keyboard goes back to the version (${JSON.stringify(f)})`);
-    // Escape, beside Settings: all of it closes at once, the keyboard going back to ▦.
+    ok(ids(await cols(page)) === 'settings,history' && f.col === 'history' && f.act === 'sel' && f.val === sel.id, `a second tap closes it, and the keyboard is on the version (${JSON.stringify(f)})`);
+    // Escape, from Settings: the whole panel closes at once, the keyboard going back to ▦.
     await page.keyboard.press('Enter'); await page.waitForTimeout(400);   // (the version, from the keyboard)
     ok(ids(await cols(page)) === 'settings,history,history-detail' && (await focus(page)).col === 'history-detail', 'Enter on a version opens it, with the keyboard in its column');
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
@@ -904,7 +922,7 @@ module.exports = T => {
     await page.click('#settings [data-act="hist-open"]'); await page.waitForTimeout(200);
     ok(ids(await cols(page)) === 'settings', 'tapping “Board history…” again closes it');
     await page.click('#settings [data-act="hist-open"]'); await page.waitForSelector('#history.open .hist-row'); await row(page, 0).click(); await page.waitForTimeout(300);
-    await page.click('#settings [data-close]'); await page.waitForTimeout(200);
+    await page.click('#settings .level-1 [data-close]'); await page.waitForTimeout(200);
     ok(!(await cols(page)).length, 'closing Settings closes Board history’s columns with it');
     await history(page, 'left'); await row(page, 0).click(); await page.waitForTimeout(300);
     const empty = await page.evaluate(() => { for (let y = 60; y < 700; y += 20) for (let x = 1350; x > 1150; x -= 20) { const e = document.elementFromPoint(x, y); if (e && (e.id === 'desk' || e.closest('#layout-frame') || e === document.body)) return [x, y]; } return null; });
@@ -914,14 +932,14 @@ module.exports = T => {
     await page.locator('.win[data-ikey="notes:1"] .win-label').click(); await page.waitForTimeout(250);
     await page.click('#menu [data-act="history"]'); await page.waitForSelector('#history.open [data-act="whole"]'); await page.waitForTimeout(300);
     c = await cols(page);
-    ok(ids(c) === 'history' && c[0].l < 20 && /Earlier versions of Notes/.test(await page.locator('#history .hist-intro').textContent()), `from a window’s menu, Board history opens on its own at the edge, Settings closed (${say(c)})`);
+    ok(ids(c) === 'history' && c[0].inside && c[0].l < 20 && /Earlier versions of Notes/.test(await page.locator('#history .hist-intro').textContent()), `from a window’s menu, the panel opens at the edge with Board history first and no list (${say(c)})`);
     await page.click('#history [data-act="whole"]'); await page.waitForSelector('#history .hist-row');
     await row(page, 0).click(); await page.waitForTimeout(300);
     c = await cols(page);
-    ok(ids(c) === 'history,history-detail' && apart(c) && onScreen(c, vp) && c[1].l > c[0].r, `and a version opens as the second column (${say(c)})`);
-    await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    ok(ids(c) === 'history,history-detail' && apart(c) && onScreen(c, vp) && meets(c[1].l, c[0].r), `and a version opens as the second column (${say(c)})`);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     f = await page.evaluate(() => document.activeElement.classList.contains('win-label') && document.activeElement.closest('.win').dataset.ikey);
-    ok(!(await cols(page)).length && f === 'notes:1', `Escape twice closes both, and the keyboard goes back to the window’s name (${f})`);
+    ok(!(await cols(page)).length && f === 'notes:1', `one Escape closes both, and the keyboard goes back to the window’s name (${f})`);
     await ctx.close();
 
     // ---- 1366 × 768, from the right: the same, mirrored. (The newest version was saved under a long page name.)
@@ -934,7 +952,7 @@ module.exports = T => {
     }, long);
     await history(page, 'right'); await row(page, 0).click(); await page.waitForTimeout(400);
     c = await cols(page);
-    ok(ids(c) === 'settings,history,history-detail' && apart(c) && onScreen(c, vp) && c[0].r > vp.width - 20 && c[1].r <= c[0].l && c[2].r <= c[1].l,
+    ok(ids(c) === 'settings,history,history-detail' && apart(c) && onScreen(c, vp) && c[0].r > vp.width - 20 && meets(c[1].r, c[0].l) && meets(c[2].r, c[1].l),
       `from the right, the columns go leftwards: Settings at the edge, then Board history, then the version (${say(c)})`);
     // A long name in “Then called …” ends in … inside its row; the whole name is in its tooltip and in the row's name.
     const tag = await page.evaluate(() => { const t = [...document.querySelectorAll('#history .hist-row .tag')].find(x => /Room 214/.test(x.textContent)), r = t.getBoundingClientRect(), rr = t.closest('.hist-row').getBoundingClientRect();
@@ -989,23 +1007,182 @@ module.exports = T => {
       const portrait = ipad.width < ipad.height;
       await history(page, 'left');
       c = await cols(page);
-      const backOf = id => page.evaluate(id => { const b = document.querySelector(`#${id} [data-back]`), x = document.querySelector(`#${id} [data-close]`); return b.hidden ? (x.hidden ? 'none' : '✕') : `${b.textContent} (${b.getAttribute('aria-label')})`; }, id);
-      if (portrait) ok(ids(c) === 'history' && onScreen(c, ipad) && await backOf('history') === 'Settings (Back to Settings)', `iPad portrait: Board history covers Settings, with ‹ Settings in place of ✕ (${say(c)}; ${await backOf('history')})`);
-      else ok(ids(c) === 'settings,history' && apart(c) && onScreen(c, ipad) && await backOf('history') === '✕', `iPad landscape: Settings and Board history side by side (${say(c)})`);
+      const backOf = id => page.evaluate(id => { const b = document.querySelector(`#${id} [data-back]`), x = document.querySelector(`#${id} [data-close]`); return b.hidden ? (!x || x.hidden ? 'none' : '✕') : `${b.textContent} (${b.getAttribute('aria-label')})`; }, id);
+      ok(ids(c) === 'settings,history' && apart(c) && onScreen(c, ipad) && await backOf('history') === 'none', `iPad ${portrait ? 'portrait' : 'landscape'}: the list and Board history side by side, with no ✕ on Board history (${say(c)}; ${await backOf('history')})`);
       await row(page, 0).click(); await page.waitForTimeout(400);
       c = await cols(page);
-      ok(ids(c) === (portrait ? 'history-detail' : 'settings,history-detail') && apart(c) && onScreen(c, ipad) && await backOf('history-detail') === 'Board history (Back to Board history)',
+      ok(ids(c) === 'settings,history-detail' && apart(c) && onScreen(c, ipad) && await backOf('history-detail') === 'Board history (Back to Board history)',
         `${portrait ? 'portrait' : 'landscape'}: the version covers Board history, with ‹ Board history; nothing off screen (${say(c)})`);
       if (portrait) await page.screenshot({ path: OUT + '84-history-ipad-portrait.png' });
       await page.locator('#history-detail [data-back]').tap(); await page.waitForTimeout(300);
       c = await cols(page);
-      ok(ids(c) === (portrait ? 'history' : 'settings,history') && await page.locator('#history .hist-row.sel').count() === 0, `‹ Board history goes back to the list (${say(c)})`);
-      if (portrait) {
-        await page.locator('#history [data-back]').tap(); await page.waitForTimeout(300);
-        ok(ids(await cols(page)) === 'settings', '‹ Settings goes back to Settings');
+      ok(ids(c) === 'settings,history' && await page.locator('#history .hist-row.sel').count() === 0, `‹ Board history goes back to the list (${say(c)})`);
+      await ctx.close();
+    }
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+  ['Board history: inside Settings (levels 2 and 3, both sides, 1024 × 768, 768 × 1024, Size 150%)', async (browser) => {
+    const errors = [];
+    // Settings on that side, Board history…, then the newest version, each once nothing in the panel moves.
+    const hist = async (page, side = 'left') => {
+      await openSettings(page, [], side);
+      await page.click('#settings [data-act="hist-open"]'); await page.waitForSelector('#history.open .hist-row'); await settingsStill(page);
+    };
+    const version = async page => { await page.locator('#history .hist-row').first().click(); await page.waitForSelector('#history-detail.open'); await settingsStill(page); };
+    const vp = { width: 1366, height: 768 };
+    // ---- 1366 × 768 (a Chromebook), from the left: Settings, Board history, and a version, one panel.
+    let { ctx, page } = await versioned(browser, vp, { deviceScaleFactor: 2 }, errors);
+    await hist(page);
+    let c = await panelCols(page);
+    ok(ids(c) === 'settings,history' && c[1].inside && meets(c[1].l, c[0].r), `Board history… opens Board history inside Settings, beside the list, its near edge on the list’s far edge (${say(c)})`);
+    await version(page);
+    c = await panelCols(page);
+    ok(ids(c) === 'settings,history,history-detail' && c.every(x => x.inside && !x.own) && meets(c[2].l, c[1].r) && apart(c) && onScreen(c, vp),
+      `a version opens beside Board history: three columns in one panel, none with a border or shadow of its own, nothing overlapping (${say(c)}; ${JSON.stringify(c.map(x => [x.id, x.inside, x.own]))})`);
+    const mark = await page.evaluate(() => { const b = document.querySelector('#settings [data-act="hist-open"]'); return { expanded: b.getAttribute('aria-expanded'), fill: getComputedStyle(b).backgroundColor }; });
+    await page.click('#settings [data-act="hist-open"]'); await settingsStill(page);
+    c = await panelCols(page);
+    ok(mark.expanded === 'true' && !/^(rgba\(\d+, \d+, \d+, 0\)|transparent)$/.test(mark.fill) && ids(c) === 'settings' && !await page.locator('#history.open, #history-detail.open').count(),
+      `Board history… is marked while Board history is open, and a second tap closes Board history and the version (${JSON.stringify(mark)}; ${say(c)})`);
+    // ---- The same from the right, mirrored. Then the shades by level, light and dark: Board history level 2, the version
+    // level 3. A picked version's grey line is in the text color.
+    const shades = async () => { const cs = await panelCols(page); return { bg: cs.map(x => x.bg).join(' / '), what: await page.evaluate(() => { const w = document.querySelector('#history .hist-row.sel .what'); return !!w && getComputedStyle(w).color === getComputedStyle(document.getElementById('history')).color; }) }; };
+    await hist(page, 'right'); await version(page);
+    c = await panelCols(page);
+    ok(ids(c) === 'settings,history,history-detail' && c.every(x => x.inside) && c[0].r > vp.width - 20 && meets(c[1].r, c[0].l) && meets(c[2].r, c[1].l) && apart(c) && onScreen(c, vp),
+      `from the right: the list at the right edge, then Board history, then the version, leftward (${say(c)})`);
+    const light = await shades();
+    await setTheme(page, 'dark'); await hist(page, 'right'); await version(page);
+    const dark = await shades();
+    ok(light.bg === 'rgb(255, 255, 255) / rgb(245, 246, 248) / rgb(236, 238, 242)' && dark.bg === 'rgb(30, 30, 30) / rgb(23, 23, 23) / rgb(16, 16, 16)' && light.what && dark.what,
+      `shades by level: the list, Board history a shade darker, the version darker again, light and dark, and a picked version’s grey line in the text color (light ${light.bg}, ${light.what}; dark ${dark.bg}, ${dark.what})`);
+    await ctx.close();
+    // ---- An iPad: the list and the version, with ‹ Board history, which shows Board history again.
+    for (const ipad of [{ width: 1024, height: 768 }, { width: 768, height: 1024 }]) {
+      ({ ctx, page } = await versioned(browser, ipad, { hasTouch: true }, errors));
+      await hist(page); await version(page);
+      c = await panelCols(page);
+      ok(ids(c) === 'settings,history-detail' && c.every(x => x.inside) && c[1].back === 'Board history (Back to Board history)' && meets(c[1].l, c[0].r) && onScreen(c, ipad),
+        `${ipad.width} × ${ipad.height}: the list and the version, with ‹ Board history (${say(c)}; ${c.map(x => x.back || '–').join(', ')})`);
+      if (ipad.width === 1024) {
+        await page.locator('#history-detail [data-back]').tap(); await settingsStill(page);
+        c = await panelCols(page);
+        ok(ids(c) === 'settings,history' && !await page.locator('#history-detail.open').count(), `‹ Board history shows Board history again, beside the list (${say(c)})`);
       }
       await ctx.close();
     }
+    // ---- Size 150%: the version alone, with ‹ Board history; ‹ shows Board history alone, with ‹ Settings.
+    ({ ctx, page } = await versioned(browser, vp, {}, errors));
+    await page.evaluate(() => window.__board21.setBoardScale(1.5));
+    await hist(page); await version(page);
+    c = await panelCols(page);
+    ok(ids(c) === 'history-detail' && c[0].inside && c[0].back === 'Board history (Back to Board history)' && !c[0].close && onScreen(c, vp), `Size 150%: the version alone, with ‹ Board history (${say(c)}; ${c.map(x => x.back || '–').join(', ')})`);
+    await page.click('#history-detail [data-back]'); await settingsStill(page);
+    c = await panelCols(page);
+    ok(ids(c) === 'history' && c[0].inside && c[0].back === 'Settings (Back to Settings)' && !c[0].close, `‹ Board history shows Board history alone, with ‹ Settings (${say(c)}; ${c.map(x => x.back || '–').join(', ')})`);
+    await ctx.close();
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+  ['Board history on its own: the first level of the panel (a window’s menu, the empty board, a message)', async (browser) => {
+    const errors = [];
+    // The panel's name, and whether the list shows in it.
+    const named = page => page.evaluate(() => { const s = document.getElementById('settings'), l = s.querySelector('.level-1');
+      return { name: s.classList.contains('open') && s.contains(document.getElementById('history')) ? s.getAttribute('aria-label') : '(Board history isn’t in it)', list: s.classList.contains('open') && !!l && l.getClientRects().length > 0 }; });
+    // A window's Go back…, then the whole board's versions, then the newest.
+    const fromMenu = async page => {
+      await page.locator('.win[data-ikey="notes:1"] .win-label').click(); await page.click('#menu [data-act="history"]');
+      await page.waitForSelector('#history.open [data-act="whole"]'); await settingsStill(page);
+    };
+    const version = async page => {
+      await page.click('#history [data-act="whole"]'); await page.locator('#history .hist-row').first().click();
+      await page.waitForSelector('#history-detail.open'); await settingsStill(page);
+    };
+    // ---- 1366 × 768: from a window's Go back…, at the screen edge, Board history first.
+    const vp = { width: 1366, height: 768 };
+    let { ctx, page } = await versioned(browser, vp, {}, errors);
+    await fromMenu(page);
+    let c = await panelCols(page), n = await named(page);
+    ok(ids(c) === 'history' && c[0].inside && c[0].l < 20 && n.name === 'Board history' && !n.list && c[0].close === 'Close Board history',
+      `from a window’s Go back…, the panel opens at the screen edge, named Board history, with no list, and Board history’s ✕ (${say(c)}; ${JSON.stringify(n)}; ✕ ${c.map(x => x.close || '–').join(', ')})`);
+    await version(page);
+    c = await panelCols(page);
+    ok(ids(c) === 'history,history-detail' && c.every(x => x.inside && !x.own) && meets(c[1].l, c[0].r) && c[0].close && !c[1].close,
+      `a version opens beside it in the same panel, with no ✕ (${say(c)}; ✕ ${c.map(x => x.close || '–').join(', ')})`);
+    ok(c.map(x => x.bg).join(' / ') === 'rgb(255, 255, 255) / rgb(245, 246, 248)', `shades: Board history as the list is, the version a shade darker (${c.map(x => x.bg).join(' / ')})`);
+    await page.keyboard.press('Escape'); await settingsStill(page);
+    // ---- A message's Board history (a note that couldn't be read): the same panel.
+    await fillNote(page.frameLocator('.win[data-ikey="notes:1"] iframe'), 'Read me');
+    await page.waitForFunction(async () => (await window.__board21.store.getAll()).some(r => r.key === 'data:1:notes:1'));
+    await ctx.addInitScript(STORAGE_FAULTS);
+    await page.evaluate(() => localStorage.setItem('test-faults', JSON.stringify({ readKey: 'data:1:notes:1' })));
+    await page.reload(); await boardUp(page);
+    await page.locator('#toasts .toast', { hasText: 'Board history may still have' }).locator('button', { hasText: 'Board history' }).click();
+    await page.waitForSelector('#history.open .hist-row'); await settingsStill(page);
+    c = await panelCols(page); n = await named(page);
+    ok(ids(c) === 'history' && c[0].inside && n.name === 'Board history' && !n.list, `a message’s Board history opens the same panel (${say(c)}; ${JSON.stringify(n)})`);
+    await page.keyboard.press('Escape'); await settingsStill(page);
+    await page.evaluate(() => localStorage.removeItem('test-faults'));
+    // ---- The empty board's Go back to an earlier version: the same panel.
+    await page.evaluate(() => Array.from(window.__board21.state.insts.keys()).forEach(k => window.__board21.closeWin(k)));
+    await page.locator('#empty-hint .rescue button').click(); await page.waitForSelector('#history.open .hist-row'); await settingsStill(page);
+    c = await panelCols(page); n = await named(page);
+    ok(ids(c) === 'history' && c[0].inside && c[0].l < 20 && n.name === 'Board history' && !n.list, `the empty board’s Go back to an earlier version opens the same panel (${say(c)}; ${JSON.stringify(n)})`);
+    await ctx.close();
+    // ---- An iPad held upright: Board history and the version side by side.
+    const ipad = { width: 768, height: 1024 };
+    ({ ctx, page } = await versioned(browser, ipad, { hasTouch: true }, errors));
+    await fromMenu(page); await version(page);
+    c = await panelCols(page);
+    ok(ids(c) === 'history,history-detail' && c.every(x => x.inside) && apart(c) && onScreen(c, ipad) && meets(c[1].l, c[0].r), `768 × 1024: Board history and the version side by side (${say(c)})`);
+    await ctx.close();
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+  ['Board history: keys and taps in the panel', async (browser) => {
+    const errors = [];
+    const vp = { width: 1366, height: 768 };
+    const { ctx, page } = await versioned(browser, vp, {}, errors);
+    // Where the keyboard is: in which column, and on what.
+    const where = () => page.evaluate(() => { const a = document.activeElement;
+      return { col: (a.closest('#history-detail, #history') || {}).id || (a.closest('#settings') ? 'settings' : a.tagName), act: (a.dataset && a.dataset.act) || '', picker: a.matches('.picker-btn.left'),
+        win: a.classList.contains('win-label') ? a.closest('.win').dataset.ikey : '', first: a === [...document.querySelectorAll('#history button, #history a[href]')].find(b => b.tabIndex >= 0 && b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden') }; });
+    const anyOpen = () => page.locator('#settings.open, #history.open, #history-detail.open').count();
+    const hist = async () => { await openSettings(page); await page.click('#settings [data-act="hist-open"]'); await page.waitForSelector('#history.open .hist-row'); await settingsStill(page); };
+    const version = async (n = 0) => { await page.locator('#history .hist-row').nth(n).click(); await page.waitForSelector('#history-detail.open'); await settingsStill(page); };
+    // ---- Escape, from Settings with a version open: the whole panel, the keyboard on ▦.
+    await hist(); await version();
+    await page.keyboard.press('Escape');
+    let w = await where();
+    ok(!await anyOpen() && w.picker, `from Settings, with a version open, one Escape closes the whole panel, the keyboard on ▦ (${JSON.stringify(w)})`);
+    // ---- On its own, from a window's menu, with a version open: the whole panel, the keyboard on the window's name.
+    await page.locator('.win[data-ikey="notes:1"] .win-label').click(); await page.click('#menu [data-act="history"]'); await page.waitForSelector('#history.open [data-act="whole"]');
+    await page.click('#history [data-act="whole"]'); await version();
+    await page.keyboard.press('Escape');
+    w = await where();
+    ok(!await anyOpen() && w.win === 'notes:1', `on its own, with a version open, one Escape closes the whole panel, the keyboard back on the window’s name (${JSON.stringify(w)})`);
+    // ---- Tab: Board history's column follows Board history…, and the version's follows its row.
+    await hist();
+    await page.focus('#settings [data-act="hist-open"]'); await page.keyboard.press('Tab');
+    const into = await where();
+    await page.keyboard.press('Shift+Tab');
+    const out = await where();
+    await version(2);   // (an older version: it has Go back)
+    await page.locator('#history .hist-row').nth(2).focus(); await page.keyboard.press('Tab');
+    const ver = await where();
+    ok(into.col === 'history' && into.first && out.act === 'hist-open' && ver.col === 'history-detail',
+      `Tab from Board history… goes into Board history’s column, Shift+Tab from its first control back to Board history…, and Tab from the version’s row into the version (${JSON.stringify([into, out, ver])})`);
+    // ---- Taps: a message's Undo keeps the panel open, a tap on the board closes it, and so does Go back.
+    await page.evaluate(() => window.__board21.mergeUI.say('Updated from the laptop.', { action: 'Undo', timeout: 0, onAction: () => { window.__undone = true; } }));
+    await page.locator('#toasts .toast', { hasText: 'Updated from the laptop.' }).locator('button', { hasText: 'Undo' }).click();
+    const kept = await page.evaluate(() => !!window.__undone && ['settings', 'history', 'history-detail'].every(id => document.getElementById(id).classList.contains('open')));
+    const shut = () => page.waitForFunction(() => !document.querySelector('#settings.open, #history.open, #history-detail.open'), null, { timeout: 3000 }).then(() => true, () => false);
+    const empty = await page.evaluate(() => { for (let y = 60; y < 700; y += 20) for (let x = 1350; x > 1150; x -= 20) { const e = document.elementFromPoint(x, y); if (e && (e.id === 'desk' || e.closest('#layout-frame') || e === document.body)) return [x, y]; } return null; });
+    await page.mouse.click(empty[0], empty[1]);
+    const board = await shut();
+    await hist(); await version(2);
+    await page.click('#history-detail [data-act="go"]');
+    const goBack = await shut();
+    ok(kept && board && goBack, `a message’s Undo keeps the panel open, a tap on the board closes it, and so does Go back (${JSON.stringify({ kept, board, goBack })})`);
+    await ctx.close();
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
   ['Board history: pinned widgets (a version keeps the pin’s content, a pin’s own history, a moved window keeps its history, Go back over a pin changed elsewhere, Put back, emptied in two windows, an older device’s typing, Unpin and back, and Erase and back)', async (browser) => {

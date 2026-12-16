@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.15-1';
-  const BOARD_BUILD = 'fdb96323';
+  const BOARD_VERSION = '2026.12.15-2';
+  const BOARD_BUILD = '21157ccb';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -1925,8 +1925,7 @@
     ShapeHint.update();
     BoardPhoto.place();
     CornerClock.place();   // section 12b: beside a Widget Picker button, at --ui
-    HistorySheet.place();  // section 13c: Board history's columns, at --ui
-    Settings.place();      // section 12: Settings' columns, at --ui
+    Settings.place();      // section 12: Settings' columns and Board history's, at --ui
     EmojiSheet.place();    // section 11a: beside its window, at --ui
     Shade.resized();       // section 12b: a pull is cut off, and the shade and its pull tabs drawn again
   }
@@ -5715,7 +5714,7 @@
   //   (banners: a save problem, a new version ready)
   //   Board Sync   (Chrome and Edge: section 13b) the folder and how syncing is going (Change…, Unlink), this
   //                device's name, history copies in the folder
-  //   Classroom    Go back to an earlier version (Board history, as a column beside Settings: section 13c), Close all
+  //   Classroom    Go back to an earlier version (Board history, as a column of Settings: section 13c), Close all
   //                windows, Stay awake
   //   This page    Windows ▸
   //   Appearance   Theme, Background ▸, Accent color, Board shape
@@ -7334,12 +7333,13 @@
   const Settings = {
     el: null,
     body: null,          // the list's scroll area (its groups' columns are .level-body)
-    levels: [],          // the list's column, then a group's column, then a license's (index.html)
+    levels: [],          // the list's column, then a group's column, then a license's (index.html). Board history's
+                         // two columns are in the panel too (HistorySheet).
     side: 'left',
     isOpen: false,
     path: [],            // what's open: each group a level deeper than the one before, such as ['about', 'code-license']
     width: 0,            // the panel's width, in its own px, as place last set it
-    moving: null,        // while a path changes (go): the levels with a group new to them
+    moving: null,        // while a path changes (go, show): the columns new to it
     linkShown: '',       // the Board Sync section as last drawn
     drawn: '',           // all of Settings as last drawn (see refresh)
     syncingOff: 0,       // "Syncing…" goes in a moment (see putStatus)
@@ -7411,7 +7411,7 @@
     init() {
       this.el = $('#settings');
       this.body = $('.sheet-body', this.el);
-      this.levels = $$('.level', this.el);
+      this.levels = $$('.level-1, .level-2, .level-3', this.el);
       const closeBtn = $('[data-close]', this.el);
       closeBtn.innerHTML = svg('close');
       closeBtn.addEventListener('click', () => this.close(true));
@@ -7429,7 +7429,7 @@
       this.el.addEventListener('auxclick', e => { if (e.target.closest('a[data-act="new-tab"]')) newTab(e); });
       this.el.addEventListener('click', e => {
         const b = e.target.closest('[data-act]');
-        if (!b || b.disabled) return;
+        if (!b || b.disabled || this.hist(b)) return;   // (Board history's columns answer their own: HistorySheet.act)
         if (b.dataset.act === 'new-tab') return newTab(e);
         // (Where it was before anything changed: Size changes the page before Settings is drawn again.)
         this.tapped = this.spot(b);
@@ -7543,13 +7543,14 @@
     },
 
     // back: ✕ or Escape, so the keyboard goes back to ▦ on that side (otherwise something else takes it, or a tap).
+    // The whole panel closes: Board history and a version beside the list too.
     close(back) {
       if (!this.isOpen) return;
-      const a = document.activeElement, mine = !a || a === document.body || this.el.contains(a) || (HistorySheet.beside && (HistorySheet.el.contains(a) || HistorySheet.det.contains(a)));
+      const a = document.activeElement, mine = !a || a === document.body || this.el.contains(a);
       this.isOpen = false;
       this.el.classList.remove('open');
       this.settle();
-      if (HistorySheet.beside) HistorySheet.close(true);   // (Board history's columns beside it go with it)
+      if (HistorySheet.isOpen) HistorySheet.close(true);
       const btn = back && mine && $(`.picker-btn.${this.side}`);
       if (btn && btn.getClientRects().length) btn.focus({ preventScroll: true });
     },
@@ -7620,7 +7621,7 @@
           <button class="btn primary" data-act="dev-upload">${svg('import')}${ui.html('settings.dev.upload')}</button>
           ${devList ? `<div class="inst-list">${devList}</div>` : ''}</div>` : ''}` : ''}`;
       // The keyboard stays on the control it was on (a group's row, a choice): Settings is drawn afresh below.
-      const was = this.el.contains(document.activeElement) && document.activeElement.dataset.act ? document.activeElement : null;
+      const was = this.el.contains(document.activeElement) && document.activeElement.dataset.act && !this.hist(document.activeElement) ? document.activeElement : null;
       const link = this.linkShown = Link.supported ? linkSettings(sw, seg) : !LAB && !KIOSK ? noSyncSettings() : '';   // (see linkChanged)
       const inside = [ui.html('common.widgetPicker')].concat(LAB || !shadeOn() ? [] : [ui.html('settings.advanced.shade')], LAB ? [] : [ui.html('settings.advanced.clock')], [ui.html('settings.advanced.size')], LAB ? [] : [ui.html('settings.advanced.motion')], [ui.html('settings.advanced.movingWindows')],
         !LAB && BoardHistory.enabled() ? [ui.html('settings.advanced.history')] : [], LAB ? [] : [ui.html('settings.advanced.backups')], dev ? [ui.html('settings.advanced.developer')] : [], [ui.html('settings.advanced.erase')]);   // (the Widget Picker's name first: its row has its own capital)
@@ -7678,33 +7679,43 @@
     },
 
     // ---- Levels. What's open is one path (settingsGroup): level 1 is the list, a group is level 2, and a license in
-    // About is level 3. Each opens as a column beside the one its row is in.
+    // About is level 3. Each opens as a column beside the one its row is in. Board history… opens Board history as level
+    // 2 in place of a group, and a version tapped in it as level 3 (HistorySheet).
     // A path just changed (a row tapped, ‹): drawn again, the panel's far edge sliding out or back, and a new column
     // fading in (place). The keyboard goes onto a new column's scroll area, so the arrow keys scroll it and Tab goes on
     // into it, or back onto the row of the column that closed, if it shows.
-    // calm: at once, with no motion (Board history… closing a group).
-    go(next, calm) {
+    go(next) {
       const was = this.path;
       this.path = next;
       next.forEach((k, i) => { if (was[i] !== k) LicenseText.again(k); });   // (a license that couldn't be read is tried again)
       const a = document.activeElement, mine = !a || a === document.body || this.el.contains(a);
-      this.moving = calm ? null : new Set(next.map((k, i) => (was[i] !== k ? i + 1 : 0)).filter(Boolean));   // (the levels with a group new to them)
-      try { this.render(true); } finally { this.moving = null; }
+      this.show(new Set(next.map((k, i) => (was[i] !== k ? this.levels[i + 1] : null)).filter(Boolean)));
       if (!mine || !this.isOpen) return;
       const top = this.path.length, c = this.levels[top];
       if (top && was[top - 1] !== this.path[top - 1] && c && !c.hidden) return this.scroller(c).focus({ preventScroll: true });
       const gone = was[next.length], r = gone && $$(`[data-act="group"][data-val="${CSS.escape(gone)}"]`, this.el).find(b => !b.closest('[inert], .out'));
       if (r) r.focus({ preventScroll: true });
     },
+    // Drawn again with the columns new to the panel (moving: as in place) sliding and fading in.
+    show(moving) { this.moving = moving; try { this.render(true); } finally { this.moving = null; } },
     // A row with ›, tapped: its group opens beside the column the row is in, in place of the one there (and any deeper),
-    // and a second tap closes it. One thing beside the list at a time: Board history beside Settings closes first.
+    // and a second tap closes it. One thing beside the list at a time: a group takes Board history's place.
     toggle(key, row) {
       const at = row ? Math.max(0, this.levels.indexOf(row.closest('.level'))) : 0;
-      if (HistorySheet.beside) HistorySheet.close(true);
+      if (HistorySheet.fromSettings) HistorySheet.close(true, true);
       this.go(this.path[at] === key ? this.path.slice(0, at) : this.path.slice(0, at).concat(key));
     },
-    // A column's scroll area: the list's, or a group's.
+    // A column's scroll area: the list's, a group's, or Board history's.
     scroller(c) { return $('.sheet-body, .level-body', c); },
+    // Whether el is in Board history's columns, which answer their own taps and draw themselves (HistorySheet).
+    hist(el) { return !!el.closest('#history, #history-detail'); },
+    // The panel's columns as the path asks for them, from its edge: the list (but for Board history on its own), then a
+    // group's column and a license's, or Board history and the version tapped in it.
+    chain() {
+      const H = HistorySheet, out = this.isOpen ? [this.levels[0]] : [];
+      if (H.isOpen) return out.concat(H.sel ? [H.el, H.det] : [H.el]).filter(Boolean);
+      return (this.isOpen ? out.concat(this.levels.slice(1, this.path.length + 1)) : out).filter(Boolean);   // (none: a page from before levels)
+    },
     // After each drawing: each open group's drawer moves into its column, its ids, its controls, and its row's
     // aria-controls kept, and its heading is the group's name as its row shows it. In its column the drawer drops its own
     // role and name, which the column has, so the name isn't heard twice. Closed groups stay under their rows, hidden,
@@ -7734,50 +7745,66 @@
       });
       return same;
     },
-    // Where Settings' columns go, after each drawing and at every change of size (updateZoom): the list, then a column
-    // for each level of the path, each as wide as the list. In own px (screen px ÷ --ui), each sheet is W wide, as
-    // today, 16 from both edges of the screen, and n columns fit while n × W fit in the room left: no gap is drawn
-    // between them, so none is counted. While they don't fit, the second-to-last hides, and the newest covers it in its
-    // place, with ‹ and that column's name, as Board history's columns do (HistorySheet.place). Only the list has ✕, so
-    // a column over it has none. The panel's border isn't repeated: n columns make it n × (W − 2) + 2 wide.
-    // moving (go): the levels with a group new to them. The far edge slides out or back in 0.2 s while the list holds
+    // Where the panel's columns go, after each drawing, each change of path, and every change of size (updateZoom): the
+    // columns of chain, each as wide as the list. In own px (screen px ÷ --ui), each is W wide, as Settings was, 16 from
+    // both edges of the screen, and n columns fit while n × W fit in the room left: no gap is drawn between them, so none
+    // is counted. While they don't fit, the second-to-last hides, and the newest covers it in its place, with ‹ and that
+    // column's name. Only the first column has ✕: the list's, or Board history's on its own. So a column over it has
+    // none. The panel's border isn't repeated: n columns make it n × (W − 2) + 2 wide. Board history's columns take their
+    // level's shade (data-depth), and the panel takes Board history's name while it's first.
+    // moving (go, show): the columns new to the panel. The far edge slides out or back in 0.2 s while the list holds
     // still, and a new column fades in where it lands. A column that closes stays while the edge slides back over it
     // (settle). Otherwise, as after a Size change, at once.
     place(moving) {
       if (!this.el) return;
-      const room = window.innerWidth / (Zoom.ui || 1), W = Math.min(sheetW(), room - 32);
-      const n = this.path.length + 1, vis = Array.from({ length: n }, (_, i) => i);
+      const H = HistorySheet, room = window.innerWidth / (Zoom.ui || 1), W = Math.min(sheetW(), room - 32);
+      const chain = this.chain(), vis = chain.slice();
       while (vis.length > 1 && vis.length * W > room - 32) vis.splice(vis.length - 2, 1);
       const width = vis.length * (W - 2) + 2;
-      const move = !!moving && this.isOpen && this.width > 0 && !document.body.classList.contains('less-motion');
-      const a = document.activeElement, had = this.isOpen && a && a !== document.body ? this.levels.findIndex(c => c.contains(a)) : -1;
-      this.levels.forEach((c, i) => {
-        if (i >= n) {
-          if (c.hidden) return;
+      const move = !!moving && chain.length > 0 && this.width > 0 && !document.body.classList.contains('less-motion');
+      const a = document.activeElement, had = chain.length && a && a !== document.body ? chain.findIndex(c => c.contains(a)) : -1;
+      for (const c of this.levels.concat([H.el, H.det])) {
+        if (!c) continue;
+        const i = chain.indexOf(c), mine = c === H.el || c === H.det;
+        if (i < 0) {
+          if (c.hidden) continue;
           c.inert = true; c.classList.remove('enter');
           // (still there while the edge slides back over it: hidden once it has, by settle)
           if (move && !c.classList.contains('out') && (width < this.width - 0.5 || c.classList.contains('leaving'))) c.classList.add('leaving');
           else this.hide(c);
-          return;
+          continue;
         }
-        const on = vis.includes(i), before = i && on && !vis.includes(i - 1) ? i - 1 : -1;
+        const on = vis.includes(c), before = i && on && !vis.includes(chain[i - 1]) ? chain[i - 1] : null;
         c.hidden = false; c.inert = !on;
         c.classList.remove('leaving');
         c.classList.toggle('out', !on);
-        c.classList.toggle('after', on && i !== vis[0]);
-        if (move && moving.has(i) && on) { c.classList.remove('enter'); void c.offsetWidth; c.classList.add('enter'); }
-        const bk = $('[data-level-back]', c);
-        if (!bk) return;
-        bk.hidden = before < 0;
-        if (before < 0) return;
-        // ‹ and the name of the column it covers: Settings over the list, or the group's name.
-        const name = before ? $('h2', this.levels[before]).textContent : ui('common.settings');
+        c.classList.toggle('after', on && c !== vis[0]);
+        if (move && moving.has(c) && on) { c.classList.remove('enter'); void c.offsetWidth; c.classList.add('enter'); }
+        if (mine) {
+          c.classList.toggle('covered', !on);
+          if (i) c.dataset.depth = i + 1; else delete c.dataset.depth;
+          // (Board history first: its ✕ closes the panel, and the panel has its name, so the column has no role of its own.)
+          if (c === H.el) {
+            $('[data-close]', c).hidden = i > 0;
+            if (i) { c.setAttribute('role', 'group'); c.setAttribute('aria-labelledby', 'history-title'); } else { c.removeAttribute('role'); c.removeAttribute('aria-labelledby'); }
+          }
+        }
+        const bk = $('[data-level-back], [data-back]', c);
+        if (!bk) continue;
+        bk.hidden = !before;
+        if (!before) continue;
+        // ‹ and the name of the column it covers: Settings over the list, Board history over Board history, or the
+        // group's name.
+        const list = before === this.levels[0], name = list ? ui('common.settings') : before === H.el ? ui('common.boardHistory') : $('h2', before).textContent;
         bk.innerHTML = `${svg('chevLeft')}<span></span>`;
         bk.lastChild.textContent = name;
-        bk.setAttribute('aria-label', before ? ui('settings.level.back', { name }) : ui('history.sheet.backToSettings'));
-      });
+        bk.setAttribute('aria-label', list ? ui('history.sheet.backToSettings') : before === H.el ? ui('history.sheet.backToHistory') : ui('settings.level.back', { name }));
+      }
+      const named = this.isOpen || !H.isOpen ? 'common.settings' : 'common.boardHistory';
+      if (this.el.getAttribute('data-t-aria-label') !== named) { this.el.setAttribute('data-t-aria-label', named); this.el.setAttribute('aria-label', ui(named)); }
+      if (!chain.length) return this.settle();   // (closed: as it is, for the next time it opens)
       // (The keyboard in a column that just hid, as the window narrowed: onto the column that covers it.)
-      if (had >= 0 && had < n && !vis.includes(had)) this.scroller(this.levels[vis.find(v => v > had)]).focus({ preventScroll: true });
+      if (had >= 0 && !vis.includes(chain[had])) this.scroller(vis.find(c => chain.indexOf(c) > had)).focus({ preventScroll: true });
       // (A tap while it slides: from where it is to the new width. A Size change or a new size of window: at once.)
       if (move && Math.abs(width - this.width) > 0.5) { this.el.classList.add('slide'); clearTimeout(this.settling); this.settling = setTimeout(() => this.settle(), 300); }
       else if (!move) this.settle();
@@ -7788,13 +7815,17 @@
     settle() {
       clearTimeout(this.settling);
       this.el.classList.remove('slide');
-      for (const c of this.levels) if (c.classList.contains('leaving')) this.hide(c);
+      for (const c of this.el.children) if (c.classList.contains('leaving')) this.hide(c);
     },
+    // A column the path no longer reaches. A group's or a license's is emptied. The list and Board history's columns
+    // keep what they drew, for the next time they show.
     hide(c) {
       c.hidden = true; c.inert = false;
-      c.classList.remove('leaving', 'out', 'after', 'enter');
-      $('.level-body', c).replaceChildren();
-      $('.level-body', c).style.removeProperty('--slack');
+      c.classList.remove('leaving', 'out', 'after', 'enter', 'covered');
+      const b = $('.level-body', c);
+      if (!b || this.hist(c)) return;
+      b.replaceChildren();
+      b.style.removeProperty('--slack');
       delete c.dataset.key;
     },
     // Tab and Shift+Tab go as if each open column sat under its row, where its drawer was: the marked row (and About's
@@ -7803,7 +7834,7 @@
     // with nothing in it to stop at, such as a license's text, is a stop itself, where the arrow keys scroll it.
     tab(e) {
       const a = document.activeElement;
-      if (!this.isOpen || a === this.el || !this.el.contains(a)) return;
+      if (!this.el.classList.contains('open') || a === this.el || !this.el.contains(a)) return;
       const seq = this.order(), step = e.shiftKey ? -1 : 1;
       let j = seq.indexOf(a);
       if (j < 0) return;
@@ -7813,13 +7844,21 @@
       if (edge && edge !== a) edge.focus({ preventScroll: true });
     },
     // Every stop, in that order. Each column that shows is in it too, by its scroll area, just before its first control,
-    // so Tab and Shift+Tab work from the column itself.
+    // so Tab and Shift+Tab work from the column itself. What opened each column: a group's row, Board history…, or the
+    // version's row (or the suggestion above the list) in Board history.
     order() {
+      const H = HistorySheet, chain = this.chain();
+      const opener = (c, i) => {
+        const next = chain[i + 1];
+        if (next === H.el) return $('[data-act="hist-open"]', c);
+        if (next === H.det) return $(`.${H.selFrom}[data-val="${CSS.escape(H.sel)}"]`, c) || $(`[data-act="sel"][data-val="${CSS.escape(H.sel)}"]`, c);
+        return next ? $$(`[data-act="group"][data-val="${CSS.escape(this.path[i])}"]`, c)[0] : null;
+      };
       const walk = i => {
-        const c = this.levels[i];
+        const c = chain[i];
         if (!c || c.hidden || c.inert && !c.classList.contains('out')) return [];
         if (c.classList.contains('out')) return walk(i + 1);
-        const key = this.path[i], row = key && $$(`[data-act="group"][data-val="${CSS.escape(key)}"]`, c)[0];
+        const row = opener(c, i);
         const link = row && row.nextElementSibling && row.nextElementSibling.matches('.row-link') ? row.nextElementSibling : null;
         const out = [this.scroller(c)];
         let sub = null;
@@ -7997,9 +8036,8 @@
         }
         case 'install': await Install.run(); this.refreshStatus(); break;
         case 'backup': await doExport('all'); this.refreshStatus(); break;
-        // (One thing beside the list at a time: an open group closes at once, with no slide, so Settings is one column
-        // wide before Board history opens beside it.)
-        case 'hist-open': if (HistorySheet.beside) HistorySheet.close(); else { if (this.path.length) this.go([], true); HistorySheet.open(this.side, { beside: true }); } break;
+        // (Board history opens beside the list, in place of an open group: HistorySheet.open.)
+        case 'hist-open': if (HistorySheet.fromSettings) HistorySheet.close(); else HistorySheet.open(this.side, { fromSettings: true }); break;
         case 'hist-every': {
           if (val === '0') {
             const ok = await dialog({ title: ui('settings.historyOff.ask'), message: ui('settings.historyOff.text'), actions: [{ label: ui('settings.historyOff.yes'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] });
@@ -10742,7 +10780,7 @@
     open(from) {
       if (!this.el) this.build();
       if (!this.on) this.back = document.activeElement;   // (the keyboard goes back there afterwards, as after a dialog)
-      closePopups({ keepSettings: true, keepHistory: true });
+      closePopups({ keepPanel: true });
       this.from = from || 'settings'; this.first = null; this.on = true;
       document.body.classList.add('ss-open');
       this.el.classList.add('open');
@@ -12244,7 +12282,7 @@
   };
 
   // Settings → Classroom → Go back to an earlier version: opens Board history (which lists the versions) as a column
-  // beside Settings, and closes it again (HistorySheet: the button is marked while it's open).
+  // of Settings beside the list, and closes it again (HistorySheet: the button is marked while it's open).
   // Only something wrong is said here, in one line: history paused or short of space, or unreadable just now.
   function historyOpenRow() {
     const H = BoardHistory;
@@ -12252,7 +12290,7 @@
     if (!H.enabled()) return `<div class="row"><div><div class="lbl">${ui.html('common.goBackEarlier')}</div><div class="hint">${ui.html('history.unavailable')}</div></div></div>`;
     const warn = H.paused === 'quota' ? ui.html('history.paused') : H.paused === 'over' ? ui.html('history.overShare') : H.low || H.tight ? ui.html(H.thinned ? 'history.spaceLowThinned' : 'history.spaceLow') : H.status === 'too-big' ? ui.html('history.tooBig') : H.unread ? ui.html('history.readFailed') : '';
     return `<div class="row"><div><div class="lbl">${ui.html('common.goBackEarlier')}</div>${warn ? `<div class="hint warn-line"><span class="status-dot warn"></span>${warn}</div>` : ''}</div>
-        <button class="btn" data-act="hist-open" aria-controls="history" aria-expanded="${HistorySheet.beside}">${svg('history')}${ui.html('history.openButton')}</button></div>`;
+        <button class="btn" data-act="hist-open" aria-controls="history" aria-expanded="${HistorySheet.fromSettings}">${svg('history')}${ui.html('history.openButton')}</button></div>`;
   }
   // Settings → Advanced → Board history: how often a version is saved, and deleting them. (Copies in the Google Drive
   // folder: Settings → Board Sync → Keep history copies in the folder, linkSettings.)
@@ -12264,97 +12302,80 @@
       <div class="row"><div><div class="lbl">${ui.html('history.settings.deleteAll')}</div><div class="hint">${ui.html('history.settings.deleteAllHint')}</div></div><button class="btn small danger" data-act="hist-delete">${ui.html('history.settings.deleteButton')}</button></div>`;
   }
 
-  // Board history: every version of the board, in columns from a screen edge, each as wide as Settings (place):
-  //   Settings (when Board history was opened from it: Settings → Classroom → Board history…; it stays open and
-  //   usable), the list of versions (#history), and the version tapped in it (#history-detail: a preview and what
-  //   changed, Go back, then each window with Put back). Opened from elsewhere (a window's menu, a message, the empty
-  //   board), the list is the first column. Escape closes the outermost column; the keyboard goes into a column as
-  //   it opens, and back to what opened it as it closes.
+  // Board history: every version of the board, as columns of the panel Settings is (Settings.place): the list of versions
+  // (#history), and the version tapped in it (#history-detail: a preview and what changed, Go back, then each window
+  // with Put back). Opened from Settings (Settings → Classroom → Board history…), they're its levels 2 and 3, beside the
+  // list, in place of an open group. Opened from elsewhere (a window's menu, a message, the empty board), the panel
+  // opens with Board history first and no list. Escape closes the whole panel; the keyboard goes into a column as it
+  // opens, and back to what opened it as it closes.
   const HistorySheet = {
     el: null, body: null, side: 'left', isOpen: false, sel: null, ikey: null, now: null, folder: [], showOthers: false, thumbs: new Map(), rt: 0, deleted: [],
-    beside: false,   // opened from Settings, as the column next to it (closing Settings closes it)
+    fromSettings: false,   // opened from Settings, beside the list (closing Settings closes it)
     det: null, detBody: null, selFrom: 'hist-row',   // the version's column, and what opened it (its row, or the suggestion above the list)
     back: null,      // what the keyboard goes back to when Board history closes (a function: Settings is drawn afresh)
 
     init() {
       this.el = $('#history');
-      this.body = $('.sheet-body', this.el);
+      this.body = $('.level-body, .sheet-body', this.el);   // (.sheet-body: a page from before Board history moved into Settings)
       this.det = $('#history-detail');
-      this.detBody = $('.sheet-body', this.det);
-      // ✕, or ‹ Back where a column covers the one before it (place): both close that column.
-      for (const [el, shut] of [[this.el, () => this.close()], [this.det, () => this.select(null)]]) {
-        $('[data-close]', el).innerHTML = svg('close');
-        $$('[data-close], [data-back]', el).forEach(b => b.addEventListener('click', shut));
-        $('.sheet-body', el).addEventListener('click', e => {
+      this.detBody = $('.level-body, .sheet-body', this.det);
+      // ✕, on Board history first, closes the panel. ‹ Settings or ‹ Board history, where a column covers the one
+      // before it (Settings.place), closes the column it's in.
+      const x = $('[data-close]', this.el);
+      x.innerHTML = svg('close');
+      x.addEventListener('click', () => this.close());
+      $('[data-back]', this.el).addEventListener('click', () => this.close());
+      $('[data-back]', this.det).addEventListener('click', () => this.select(null));
+      for (const body of [this.body, this.detBody]) {
+        body.addEventListener('click', e => {
           const b = e.target.closest('[data-act]');
           if (b && !b.disabled) this.act(b.dataset.act, b.dataset.val, b);
         });
       }
     },
-    // opts: ikey (one window's versions), beside (from Settings, which stays open), back (a function: what the
-    // keyboard goes back to afterwards; otherwise where it was).
+    // opts: ikey (one window's versions), fromSettings (beside the list, in place of an open group), back (a function:
+    // what the keyboard goes back to afterwards; otherwise where it was). On its own, Settings closes, and the panel
+    // opens on that side with Board history first.
     async open(side, opts = {}) {
       if (Lock.on() || Shade.blocks()) return;   // (section 12b)
-      const from = document.activeElement;
-      closePopups({ keepHistory: true, keepSettings: !!opts.beside });
-      this.side = side === 'right' ? 'right' : 'left';
-      this.beside = !!opts.beside && Settings.isOpen;
-      this.back = opts.back || (this.beside ? () => $('[data-act="hist-open"]', Settings.el) : from && from !== document.body ? () => from : null);
+      const from = document.activeElement, fromSettings = !!opts.fromSettings && Settings.isOpen;
+      closePopups({ keepPanel: true });
+      if (!fromSettings) Settings.close();
+      this.side = fromSettings ? Settings.side : side === 'right' ? 'right' : 'left';
+      this.fromSettings = fromSettings;
+      this.back = opts.back || (fromSettings ? () => $('[data-act="hist-open"]', Settings.el) : from && from !== document.body ? () => from : null);
       this.ikey = opts.ikey || null;
       this.sel = null; this.showOthers = false;
-      for (const el of [this.el, this.det]) { el.classList.remove('left', 'right', 'open'); el.classList.add(this.side); }
+      this.det.classList.remove('open');
       this.el.classList.add('open');
       this.isOpen = true;
-      this.marked();
-      this.place();
       this.body.innerHTML = `<p class="hist-intro">${ui.html('history.sheet.loading')}</p>`;
-      this.el.focus({ preventScroll: true });
+      if (fromSettings) { Settings.path = []; Settings.show(new Set([this.el])); }   // (it fades in where a group was, or the panel slides out to hold it)
+      else { Settings.el.classList.remove('left', 'right'); Settings.el.classList.add(this.side, 'open'); Settings.place(); }
+      this.marked();
+      this.body.focus({ preventScroll: true });
       await BoardHistory.reload();
       await this.loadExtras();
       this.render();
-      if (this.beside) Settings.render();   // (its Go back row says when history can't be read: now it's known)
+      if (this.fromSettings) Settings.render();   // (its Go back row says when history can't be read: now it's known)
     },
-    // quiet: Settings closed it, or something else is opening (the keyboard isn't put back).
-    close(quiet) {
+    // quiet: Settings closed it, or something else is opening (the keyboard isn't put back). replaced: a group opens in
+    // its place (Settings.toggle), which draws and places the panel. Beside the list, the panel's far edge slides back
+    // over it. On its own, the panel closes.
+    close(quiet, replaced) {
       if (!this.isOpen) return;
       const a = document.activeElement, mine = !a || a === document.body || this.el.contains(a) || this.det.contains(a);
-      this.isOpen = false; this.beside = false; this.sel = null;
+      const beside = this.fromSettings && Settings.isOpen;
+      this.isOpen = false; this.fromSettings = false; this.sel = null;
       this.el.classList.remove('open'); this.det.classList.remove('open');
       this.marked();
-      this.place();
+      if (!beside) { Settings.el.classList.remove('open'); Settings.place(); }
+      else if (!replaced) Settings.place(new Set());
       const back = !quiet && mine && this.back && this.back();
       if (back && back.isConnected && back.getClientRects().length) back.focus({ preventScroll: true });
     },
-    // Escape, opened on its own: the outermost column first. (Beside Settings, Escape closes all of it: Settings.close.)
-    escape() { if (this.sel) this.select(null); else this.close(); },
     // Settings' Board history… is marked while its column is open.
-    marked() { const b = Settings.isOpen && $('[data-act="hist-open"]', Settings.el); if (b) b.setAttribute('aria-expanded', String(this.beside)); },
-    // Where the columns go: Settings (when beside), the list, the version. Each is as wide as Settings and drawn at
-    // its size (--ui), so in its own px each is 460 wide (less on a very narrow screen), 16 in from the edge and 12
-    // from the next. One that doesn't fit the screen covers the one before it (hidden meanwhile), with ‹ Back in
-    // place of ✕: on a 1366 × 768 Chromebook at the usual size all three fit; on an iPad the version covers the list.
-    place() {
-      if (!this.el) return;
-      const cols = [this.beside ? Settings.el : null, this.isOpen ? this.el : null, this.isOpen && this.sel ? this.det : null].filter(Boolean);
-      const room = window.innerWidth / (Zoom.ui || 1), W = Math.min(sheetW(), room - 32);
-      const fit = Math.max(1, Math.floor((room - 32 + 12) / (W + 12)));
-      for (const el of [Settings.el, this.el, this.det]) {
-        el.classList.remove('covered');
-        el.style.removeProperty('--col');
-        const bk = $('[data-back]', el);
-        if (bk) { bk.hidden = true; $('[data-close]', el).hidden = false; }
-      }
-      cols.forEach((el, k) => {
-        const at = Math.min(k, fit - 1);
-        el.style.setProperty('--col', String(at));
-        if (at === k) return;
-        const under = cols[k - 1], toSettings = under === Settings.el, bk = $('[data-back]', el);
-        under.classList.add('covered');
-        bk.innerHTML = `${svg('chevLeft')}<span>${ui.html(toSettings ? 'common.settings' : 'common.boardHistory')}</span>`;
-        bk.setAttribute('aria-label', ui(toSettings ? 'history.sheet.backToSettings' : 'history.sheet.backToHistory'));
-        bk.hidden = false; $('[data-close]', el).hidden = true;
-      });
-    },
+    marked() { const b = Settings.isOpen && $('[data-act="hist-open"]', Settings.el); if (b) b.setAttribute('aria-expanded', String(this.fromSettings)); },
     async loadExtras() {
       try {
         const exp = await buildExport('full');
@@ -12418,7 +12439,7 @@
     renderSel() {
       const metas = BoardHistory.metas, i = this.ikey || !this.sel ? -1 : metas.findIndex(m => m.id === this.sel);
       const m = metas[i], open = !!m, was = this.det.classList.contains('open') ? this.det.dataset.id : null;
-      if (!open && this.det.contains(document.activeElement)) this.el.focus({ preventScroll: true });   // (the version has gone)
+      if (!open && this.det.contains(document.activeElement)) this.body.focus({ preventScroll: true });   // (the version has gone)
       this.sel = open ? m.id : null;
       if (open) {
         $('h2', this.det).textContent = dayTime(m.at);
@@ -12426,20 +12447,21 @@
         this.fill(this.detBody, this.renderDetail(m, metas[i - 1]), was === m.id ? this.detBody.scrollTop : 0);
       }
       this.det.classList.toggle('open', open);
-      this.place();
+      // (A version opened or closed: the panel's far edge slides. Another shown instead: it fades in.)
+      Settings.place(this.sel === was ? null : new Set(open ? [this.det] : []));
     },
-    // Tapping a version opens it beside the list (the keyboard goes into it); tapping it again, ✕ or Escape closes it
-    // (the keyboard goes back to the version in the list).
+    // Tapping a version opens it beside the list (the keyboard goes into it); tapping it again, or ‹ Board history where
+    // it covers the list, closes it (the keyboard goes back to the version in the list).
     select(id, from) {
       const was = this.sel;
       if (from) this.selFrom = from.classList.contains('hist-hero') ? 'hist-hero' : 'hist-row';
       this.sel = id || null;
       const a = document.activeElement, mine = !a || a === document.body || this.det.contains(a);
       this.render();
-      if (this.sel && !was) this.det.focus({ preventScroll: true });
+      if (this.sel && !was) this.detBody.focus({ preventScroll: true });
       else if (!this.sel && was && mine) {
         const b = $(`.${this.selFrom}[data-val="${CSS.escape(was)}"]`, this.body) || $(`[data-val="${CSS.escape(was)}"]`, this.body);
-        (b || this.el).focus({ preventScroll: true });
+        (b || this.body).focus({ preventScroll: true });
       }
     },
     renderBoard() {
@@ -12576,7 +12598,7 @@
           if (Pages.ids().includes(b)) toast(ui('history.pageBack', { name }), { noTranslate: true });
           break;
         }
-        case 'retry': await H.reload(); await this.loadExtras(); this.render(); if (this.beside) Settings.render(); break;
+        case 'retry': await H.reload(); await this.loadExtras(); this.render(); if (this.fromSettings) Settings.render(); break;
         case 'others': this.showOthers = !this.showOthers; this.render(); break;
         case 'save': {
           const r = await dialog({ title: ui('history.sheet.saveTitle'), message: ui('history.sheet.saveMessage'), input: { label: ui('history.sheet.saveName'), placeholder: ui('history.sheet.savePlaceholder'), maxlength: 60 }, actions: [{ label: ui('history.sheet.saveButton'), value: true, kind: 'primary' }, { label: ui('common.cancel'), value: false }] });
@@ -14641,7 +14663,7 @@
   // keyboard goes to the first button instead (on a touch screen, a field given the keyboard brings up the on-screen one).
   // html: more under the message, as markup (the caller escapes what goes in it). cls: a class for the card.
   function dialog({ title, message, actions, input, html, cls }) {
-    closePopups({ keepSettings: true, keepHistory: true });
+    closePopups({ keepPanel: true });
     if (dialogResolve) dialogResolve(null);
     const modal = $('#modal'), card = $('.modal-card', modal);
     const back = document.activeElement;   // where the keyboard was: it goes back there afterwards (dialogBack)
@@ -14905,13 +14927,13 @@
     }
   };
 
+  // keepPanel: Settings and Board history stay open (a dialog, Board Sync's set-up, or Board history opening).
   function closePopups(opts = {}) {
     EmojiSheet.close();
     Picker.close();
     Pages.closeMenu();
     Menu.close();
-    if (!opts.keepSettings) Settings.close();
-    if (!opts.keepHistory) HistorySheet.close();
+    if (!opts.keepPanel) { Settings.close(); HistorySheet.close(); }
   }
 
   // =====================================================================
@@ -16083,11 +16105,11 @@
       if (Pages.open && !t.closest('#pages-menu') && !t.closest('[data-ctl="pages"]')) Pages.closeMenu();
       if (Picker.side && !t.closest('#panel') && !t.closest('.picker-btn') && !t.closest('#pages-menu')) Picker.close();
       if (Menu.win && !t.closest('#menu') && !t.closest('#menu-sub') && !t.closest('.win-label')) Menu.close();
-      // (Settings and Board history's columns beside it count as one: a tap in either leaves both open. So does a tap on a
-      // message, as for Board history on its own: a merge's Undo while looking through Board history.)
-      const cols = HistorySheet.beside && t.closest('#settings, #history, #history-detail, #toasts');
-      if (Settings.isOpen && !cols && !t.closest('#settings') && !t.closest('#modal') && !t.closest('#sync-setup') && !t.closest('.picker-btn') && !t.closest('#panel')) Settings.close();
-      if (HistorySheet.isOpen && !cols && !t.closest('#history, #history-detail') && !t.closest('#modal') && !t.closest('#sync-setup') && !t.closest('#toasts') && !t.closest('.picker-btn') && !t.closest('#panel') && !t.closest('#empty-hint')) HistorySheet.close();
+      // (The panel, Settings with Board history or either alone, is one: a tap in it leaves it open, and a tap on the board
+      // closes all of it. A dialog, Board Sync's set-up, ▦, and the Widget Picker leave it open too. So do a message and
+      // the empty board's Go back to an earlier version, while Board history is open: a merge's Undo while looking
+      // through Board history.)
+      if ((Settings.isOpen || HistorySheet.isOpen) && !t.closest('#settings, #modal, #sync-setup, .picker-btn, #panel') && !(HistorySheet.isOpen && t.closest('#toasts, #empty-hint'))) { Settings.close(); HistorySheet.close(); }
     }, true);
     // Focus moving into a widget iframe closes popups. Tab into one brings its window forward. So does a tap inside a
     // district app, since the board learns of it no other way. A tap on 21Sketch's drawing surface doesn't reach the
@@ -16117,8 +16139,8 @@
       else if (Pages.open) { Pages.closeMenu(); const ind = $('[data-ctl="pages"]', Picker.el); if (ind) ind.focus(); }
       else if (LockNotice.open) LockNotice.close('escape');   // (the board stays locked)
       else if (Picker.side) Picker.close();
-      else if (HistorySheet.isOpen && !HistorySheet.beside) HistorySheet.escape();   // (on its own: a version's column, then the list)
-      else if (Settings.isOpen) Settings.close(true);   // (all of Settings, Board history beside it too)
+      else if (Settings.isOpen) Settings.close(true);   // (the whole panel, Board history beside the list too: the keyboard on ▦)
+      else if (HistorySheet.isOpen) HistorySheet.close();   // (on its own: the whole panel, the keyboard back on what opened it)
     });
     // No browser menu on a right-click, a long press, or the menu key. Links keep it, for Copy link address and Open in
     // new tab. Text boxes keep it too, for spell-check, Cut, Copy, and Paste. Developer mode keeps it everywhere, for

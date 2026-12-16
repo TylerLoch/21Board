@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="fdb96323">
+<html lang="en" data-build="21157ccb">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -601,12 +601,9 @@
       background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
       box-shadow: 0 20px 60px rgba(0, 0, 0, .25); overflow: hidden;
     }
-    /* --col: Settings, Board history and a version are columns from that edge, each as wide as a sheet and 12 px
-       apart (HistorySheet.place in board.js: one that doesn't fit covers the one before it, which is hidden). */
-    .sheet.left { left: calc(16px + env(safe-area-inset-left) + var(--col, 0) * (var(--sw) + 12px)); transform-origin: bottom left; }
-    .sheet.right { right: calc(16px + env(safe-area-inset-right) + var(--col, 0) * (var(--sw) + 12px)); transform-origin: bottom right; }
+    .sheet.left { left: calc(16px + env(safe-area-inset-left)); transform-origin: bottom left; }
+    .sheet.right { right: calc(16px + env(safe-area-inset-right)); transform-origin: bottom right; }
     .sheet.open { display: flex; animation: panel-in .18s ease-out; }
-    .sheet.covered { visibility: hidden; }
     .sheet:focus { outline: none; }   /* (the keyboard is put on a column as it opens: Tab goes on into it) */
     .sheet-head { display: flex; align-items: center; gap: 10px; padding: 14px 12px 12px 20px; border-bottom: 1px solid var(--border); }
     .sheet-head h2 { flex: 1; font-size: 20px; }
@@ -616,8 +613,9 @@
     .sheet-head button.back { width: auto; padding: 0 10px 0 2px; gap: 2px; border-radius: 10px; color: var(--primary); font-size: 15px; font-weight: 600; }
     .sheet-head .back svg { width: 22px; height: 22px; stroke-width: 2.4; }
     .sheet-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 6px 20px 24px; }
-    /* Settings as levels (Settings.place in board.js): the list, then a group's column, then a license's, side by side in
-       one panel, each as wide as the list inside the panel's border. The panel's width comes from place, and slides
+    /* Settings as levels (Settings.place in board.js): the list, then a group's column and a license's, or Board history
+       and a version, side by side in one panel, each as wide as the list inside the panel's border. Opened on its own,
+       Board history is the first column, and the list is hidden. The panel's width comes from place, and slides
        when it changes. Its heading row is shared, so the line under every heading lines up and a heading that wraps
        makes them all as tall. On the right the list stays at the edge, and the columns open to its left. A column that
        doesn't fit covers the one before it, which is hidden (.out) and keeps its scroll. overflow: clip, so the keyboard
@@ -630,9 +628,9 @@
     #settings > .level[hidden] { display: none; }
     #settings .level-body:focus { outline: none; }   /* (the keyboard is put on a column's scroll area as it opens: the arrow keys scroll it, and Tab goes on into it) */
     #settings > .level.out { position: absolute; top: 0; bottom: 0; left: 0; width: calc(var(--sw) - 2px); grid-template-rows: auto minmax(0, 1fr); visibility: hidden; }
-    #settings > .level.out .row-link a, #settings.covered .row-link a { visibility: hidden; }   /* (About's What's new? shows itself over its row: not where the row is hidden) */
-    #settings.right > .level-2 { order: -1; }
-    #settings.right > .level-3 { order: -2; }
+    #settings > .level.out .row-link a { visibility: hidden; }   /* (About's What's new? shows itself over its row: not where the row is hidden) */
+    #settings.right > :is(.level-2, #history) { order: -1; }
+    #settings.right > :is(.level-3, #history-detail) { order: -2; }
     #settings > .level.after { box-shadow: inset 1px 0 var(--border); }   /* (the line between two columns, inside the later one) */
     #settings.right > .level.after { box-shadow: inset -1px 0 var(--border); }
     #settings > .level.enter { animation: level-in .2s ease-out; }
@@ -643,11 +641,12 @@
     .level-body > .drawer { padding: 14px 0 0; }
     .level-body > .drawer.inset { display: block; margin: 0; padding: 14px 0 0; border: 0; }   /* (no indent: the column is the indent) */
     /* Each later column a shade darker. In light, a shaded column darkens its text, lines, fills, and accent with it, so
-       every word reads at least as well as on white. In dark, darker only adds contrast. */
-    #settings > .level-2 { background: var(--level-2); }
-    #settings > .level-3 { background: var(--level-3); }
-    body:not(.dark) #settings > .level-2 { --text: #19222e; --muted: #666c7a; --hover-bg: #eaecef; --border: #e0e3e7; --primary: color-mix(in srgb, var(--accent-base) 92%, #000); }
-    body:not(.dark) #settings > .level-3 { --text: #141b25; --muted: #5e6471; --hover-bg: #e1e4e9; --border: #d7dbe1; --primary: color-mix(in srgb, var(--accent-base) 88%, #000); }
+       every word reads at least as well as on white. In dark, darker only adds contrast. Board history's columns take
+       their level from data-depth: 2 and 3 from Settings, none and 2 on their own. */
+    #settings > :is(.level-2, [data-depth="2"]) { background: var(--level-2); }
+    #settings > :is(.level-3, [data-depth="3"]) { background: var(--level-3); }
+    body:not(.dark) #settings > :is(.level-2, [data-depth="2"]) { --text: #19222e; --muted: #666c7a; --hover-bg: #eaecef; --border: #e0e3e7; --primary: color-mix(in srgb, var(--accent-base) 92%, #000); }
+    body:not(.dark) #settings > :is(.level-3, [data-depth="3"]) { --text: #141b25; --muted: #5e6471; --hover-bg: #e1e4e9; --border: #d7dbe1; --primary: color-mix(in srgb, var(--accent-base) 88%, #000); }
     .sheet h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 22px 0 10px; }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; padding: 4px 0; }
     .row + .row { border-top: 1px solid var(--border); }
@@ -1103,6 +1102,7 @@
     .hist-row, .hist-hero { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px; border-radius: 12px; text-align: left; color: var(--text); justify-content: flex-start; }
     .hist-row:hover, .hist-hero:hover { background: var(--hover-bg); }
     .hist-row.sel, .hist-hero.sel { background: var(--primary-soft); }
+    .hist-row.sel .what, .hist-hero.sel > span { color: var(--text); }   /* (grey on the soft fill reads under 4.5:1) */
     .hist-row .minimap, .hist-hero .minimap { width: 64px; height: 36px; flex: 0 0 64px; border-radius: 6px; box-shadow: 0 0 0 1px var(--border); }
     .hist-row .meta2 { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
     .hist-row .when { font-size: 17px; font-weight: 700; line-height: 1.1; }
@@ -1134,7 +1134,7 @@
     .hist-keeps p { margin: 0; }
     .hist-keeps ul { margin: 0; padding: 0 0 0 18px; list-style: disc; color: var(--text); }
     .hist-keeps li { margin: 1px 0; }
-    #history .sheet-body > .hint { font-size: 13px; color: var(--muted); line-height: 1.4; margin: 2px 0 8px; }   /* (Deleted pages, the folder's copies: hints, as elsewhere) */
+    #history .level-body > .hint { font-size: 13px; color: var(--muted); line-height: 1.4; margin: 2px 0 8px; }   /* (Deleted pages, the folder's copies: hints, as elsewhere) */
     .hist-undo { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; margin: 6px 0; border-radius: 12px; background: var(--primary-soft); font-size: 14px; }
     .hist-foot { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; }
     .hist-foot .btn { min-height: 48px; justify-content: center; }
@@ -1409,7 +1409,8 @@
   <div id="pages-menu" class="menu" role="menu" aria-label="Pages" data-t-aria-label="pages.title"></div>
   <div id="page-flash" aria-live="polite" translate="no" hidden></div>
 
-  <!-- Settings: the list, and a column beside it for each group open (Settings.place in board.js). -->
+  <!-- Settings: the list, then a column for each level open beside it (Settings.place in board.js): a group and a license,
+       or Board history and a version (HistorySheet). Opened on its own, Board history is the first column. -->
   <section id="settings" class="sheet" role="dialog" aria-label="Settings" data-t-aria-label="common.settings" tabindex="-1">
     <div class="level level-1">
       <div class="sheet-head"><h2 data-t="common.settings">Settings</h2><button data-close aria-label="Close settings" data-t-aria-label="settings.close"></button></div>
@@ -1423,16 +1424,15 @@
       <div class="sheet-head"><button class="back" data-level-back hidden></button><h2 id="level-3-title"></h2></div>
       <div class="level-body" tabindex="-1"></div>
     </div>
-  </section>
-
-  <!-- Board history: the list of versions, and a version's own column beside it (HistorySheet in board.js). -->
-  <section id="history" class="sheet" role="dialog" aria-label="Board history" data-t-aria-label="common.boardHistory" tabindex="-1" translate="no">
-    <div class="sheet-head"><button class="back" data-back hidden></button><h2 data-t="common.boardHistory">Board history</h2><button data-close aria-label="Close Board history" data-t-aria-label="history.close"></button></div>
-    <div class="sheet-body"></div>
-  </section>
-  <section id="history-detail" class="sheet" role="dialog" aria-labelledby="history-detail-title" tabindex="-1" translate="no">
-    <div class="sheet-head"><button class="back" data-back hidden></button><h2 id="history-detail-title"></h2><button data-close aria-label="Close this version" data-t-aria-label="history.closeVersion"></button></div>
-    <div class="sheet-body"></div>
+    <!-- Board history: the list of versions, and a version's own column beside it (HistorySheet in board.js). -->
+    <div id="history" class="level" role="group" aria-labelledby="history-title" translate="no" hidden>
+      <div class="sheet-head"><button class="back" data-back hidden></button><h2 id="history-title" data-t="common.boardHistory">Board history</h2><button data-close aria-label="Close Board history" data-t-aria-label="history.close" hidden></button></div>
+      <div class="level-body" tabindex="-1"></div>
+    </div>
+    <div id="history-detail" class="level" role="group" aria-labelledby="history-detail-title" translate="no" hidden>
+      <div class="sheet-head"><button class="back" data-back hidden></button><h2 id="history-detail-title"></h2></div>
+      <div class="level-body" tabindex="-1"></div>
+    </div>
   </section>
 
   <div id="modal" role="dialog" aria-modal="true"><div class="modal-card"></div></div>

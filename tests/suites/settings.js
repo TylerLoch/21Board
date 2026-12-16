@@ -1357,17 +1357,17 @@ module.exports = T => {
     await page.mouse.click(empty[0], empty[1]);
     const board = !(await shut());
     await openSettings(page, ['saved']);
-    await page.click('#settings [data-close]');
+    await page.click('#settings .level-1 [data-close]');
     const x = !(await shut());
     ok(inside === 'saved' && second === '' && !board && !x, `a tap inside Windows’ column keeps it open, a second tap on its row closes it, and a tap on the board or ✕ closes Settings (${JSON.stringify({ inside, second, board, x })})`);
-    // Board history… closes an open group, and a group closes Board history.
+    // Board history… takes an open group's place, and a group takes Board history's.
     await openSettings(page, ['saved']);
     await page.click('#settings [data-act="hist-open"]'); await page.waitForSelector('#history.open .hist-row'); await settingsStill(page);
-    const beside = await page.evaluate(() => { const s = document.getElementById('settings').getBoundingClientRect(), h = document.getElementById('history').getBoundingClientRect(), ui = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui'));
+    const beside = await page.evaluate(() => { const s = document.querySelector('#settings .level-1').getBoundingClientRect(), h = document.getElementById('history').getBoundingClientRect(), ui = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui'));
       return { gap: Math.round((h.left - s.right) / ui), saved: document.getElementById('grp-saved').hidden }; });
     await page.click(row('bg')); await settingsStill(page);
     const bg = await page.evaluate(() => ({ history: document.getElementById('history').classList.contains('open'), bg: !document.getElementById('grp-bg').hidden }));
-    ok(beside.saved && beside.gap === 12 && !bg.history && bg.bg, `Board history… closes Windows and opens beside Settings, 12 px apart; then Background closes Board history and opens its column (${JSON.stringify(beside)}; ${JSON.stringify(bg)})`);
+    ok(beside.saved && beside.gap === 0 && !bg.history && bg.bg, `Board history… opens beside the list in Windows’ place; then Background takes Board history’s place (${JSON.stringify(beside)}; ${JSON.stringify(bg)})`);
     await ctx.close();
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
@@ -1448,9 +1448,9 @@ module.exports = T => {
       await page.tap(`.picker-btn.${side}`); await page.waitForTimeout(250);
     }
     await page.tap('.picker-btn.left'); await page.waitForTimeout(250); await page.tap('.panel.open [data-ctl="settings"]'); await page.waitForTimeout(500);
-    const sheet = await page.evaluate(() => { const r = document.getElementById('settings').getBoundingClientRect(), x = document.querySelector('#settings [data-close]').getBoundingClientRect(); return { r: r.right, x: x.right }; });
+    const sheet = await page.evaluate(() => { const r = document.getElementById('settings').getBoundingClientRect(), x = document.querySelector('#settings .level-1 [data-close]').getBoundingClientRect(); return { r: r.right, x: x.right }; });
     ok(sheet.r <= 768 && sheet.x <= 768, `Settings fits the screen, close button included (right edge ${Math.round(sheet.r)})`);
-    await page.tap('#settings [data-close]'); await page.waitForTimeout(300);
+    await page.tap('#settings .level-1 [data-close]'); await page.waitForTimeout(300);
     // Toasts wrap instead of running off both edges.
     await page.setViewportSize({ width: 1024, height: 768 }); await page.waitForTimeout(400);
     await page.evaluate(() => { window.__board21.openWidget('timer'); }); await page.waitForTimeout(1000);
