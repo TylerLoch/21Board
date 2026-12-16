@@ -2277,7 +2277,7 @@
   "ru": "Показать",
   "uk": "Показати",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "The heading of an empty Picture window names what to do, like a button: \"Mostrar una imagen\", \"Показать картинку\", \"Показати картинку\". The Player's link box has the button \"Show\": \"Mostrar\", \"Показать\", \"Показати\". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases. Clock's Read the clock: \"Mostrar la hora\", \"Показать время\", \"Показати час\"."
+  "note": "A heading that names what to do reads like a button. The Player's link box has the button \"Show\": \"Mostrar\", \"Показать\", \"Показати\". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases. Clock's Read the clock: \"Mostrar la hora\", \"Показать время\", \"Показати час\"."
  },
  {
   "en": "picture",

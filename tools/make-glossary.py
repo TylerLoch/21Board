@@ -547,7 +547,7 @@ add(C, 'screen shade', 'cortina de pantalla', 'шторка экрана', 'шт
 
 C = 'Pictures and files'
 add(C, 'show (button or heading)', 'Mostrar', 'Показать', 'Показати', [],
-    'The heading of an empty Picture window names what to do, like a button: "Mostrar una imagen", "Показать картинку", "Показати картинку". The Player\'s link box has the button "Show": "Mostrar", "Показать", "Показати". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases. Clock\'s Read the clock: "Mostrar la hora", "Показать время", "Показати час".')
+    'A heading that names what to do reads like a button. The Player\'s link box has the button "Show": "Mostrar", "Показать", "Показати". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases. Clock\'s Read the clock: "Mostrar la hora", "Показать время", "Показати час".')
 add(C, 'picture', 'imagen', 'картинка', 'картинка', [],
     'The everyday word a child reads aloud, as in picture-in-picture: "Imagen dentro de imagen", "Картинка в картинке", "Картинка в картинці". ru "изображение" and uk "зображення" are correct but formal. A pasted picture\'s screen reader name: "Imagen", "Картинка", "Картинка". "That picture is too large": "Esa imagen es demasiado grande", "Эта картинка слишком большая", "Ця картинка завелика".')
 add(C, 'photo', 'foto', 'фото', 'фото', [],
