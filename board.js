@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.15-2';
-  const BOARD_BUILD = '823a9cdc';
+  const BOARD_VERSION = '2026.12.16-1';
+  const BOARD_BUILD = '5c5ba2b5';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -6255,8 +6255,10 @@
   //   spots, in CORNER_TOP), never the shade.
   // - Only a hand, a key, or a lock raises it. A lock raises it at once (locked), and the padlocks take the pull tabs'
   //   place. A locked board shows no pull tabs.
-  // - Each browser tab keeps its own, in sessionStorage, through a reload only (init). The three settings belong to this
-  //   device (DEFAULT_SETTINGS, "Classroom features"). Not in the widget dev window.
+  // - Each browser tab keeps its own, in sessionStorage, through a reload only (init, restore). The three settings belong
+  //   to this device (DEFAULT_SETTINGS, "Classroom features"). Not in the widget dev window.
+  // - In Developer mode only, for now (shadeAllowed). Without it there are no pull tabs, no rows in Settings, and no
+  //   shade. Its three settings keep what they hold.
   const SHADE_KEY = '21board-shade';
   const SHADE_MS = 320;   // the slide, as index.html's transition
   // Letting go: the speed that counts as moving (screens a second, the last move's quickest tenth of a second), and what
@@ -6264,7 +6266,10 @@
   const SHADE_TUNE = { gentle: { min: 0.04, still: 'near' }, firm: { min: 0.30, still: 'near' }, back: { min: 0.04, still: 'back' } };
   // The last move is the last run of 2% of the screen or more one way. A hand that rests 0.4 s after it is still.
   const SHADE_MOVE = 0.02, SHADE_REST = 400;
-  const shadeOn = () => !LAB && S.settings.shade !== 'off';
+  // Whether the shade exists: everything that shows, places, or takes it asks this first. Developer mode only until
+  // Tyler announces it in January. To bring it back, return `!LAB` here.
+  const shadeAllowed = () => !LAB && !!S.settings.devMode;
+  const shadeOn = () => shadeAllowed() && S.settings.shade !== 'off';
   const shadeColor = () => (S.settings.shadeColor === 'black' ? 'black' : 'board');
   const shadeRelease = () => (Object.prototype.hasOwnProperty.call(SHADE_TUNE, S.settings.shadeRelease) ? S.settings.shadeRelease : 'gentle');
   // The hand's last move, from samples { t, y } (y: the shade's lower edge, screen px; t: ms): its way (1 down, -1 up),
@@ -6311,6 +6316,7 @@
     eat: false, pressId: null, eatT: 0,   // the browser's click after a press, as for the padlocks
     geo: null,        // the faces' middles at rest, up and down, on the screen: { up, down, ui, sc, vw, vh }
     ty: 0,            // how far the pull tabs are moved now (their own px)
+    restoring: false, // a reload found this tab's down: decided once the settings are read (restore)
 
     init() {
       if (this.ready || LAB) return;
@@ -6371,16 +6377,25 @@
           x.addEventListener('transitionend', e => { if (e.target === x) this.cover(); });
         }
       }
-      // A reload keeps it down. Any other start shows the board: a new tab, or one the browser duplicated, reopened, or
-      // restored with this tab's storage. (A lock drops it at start too, once the settings are read: locked.)
+      // A reload keeps it down, in Developer mode (restore). Any other start shows the board: a new tab, or one the
+      // browser duplicated, reopened, or restored with this tab's storage. (A lock raises it at start too: locked.)
       let saved = null;
       try { saved = sessionStorage.getItem(SHADE_KEY); } catch (e) { /* none: it starts up */ }
       const nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
-      if (saved === 'down' && nav.type === 'reload') { this.at = this.to = 1; this.covering = true; }
-      else this.keep(false);
+      this.restoring = saved === 'down' && nav.type === 'reload';
+      if (!this.restoring) this.keep(false);
       this.label();
       this.draw();
       this.sync();
+    },
+    // A reload with this tab's down saved: down again, before the board first shows, if the shade is allowed. If not, the
+    // key goes. Once, with the first settings read (applyShade, in the first applySettings).
+    restore() {
+      if (!this.restoring || (!Store.loaded && !Known.has(Keys.settings))) return;
+      this.restoring = false;
+      if (!shadeAllowed()) { this.keep(false); return; }
+      this.at = this.to = 1; this.covering = true;
+      this.label(); this.draw(); this.sync();
     },
     // The words init sets, and boardPseudo again: each pull tab's name and tooltip, and whether it's down.
     label() {
@@ -6396,7 +6411,7 @@
     active() { return this.at > 0 || this.to > 0 || this.sliding || !!(this.pull && this.pull.moved); },
     // Moving or down: nothing opens over it (Picker.toggle, Menu.open, Settings.open and the rest), and paste, drops,
     // and files opened with 21Board do nothing.
-    blocks() { return this.ready && (this.at > 0 || this.to > 0 || this.sliding || !!(this.pull && this.pull.moved)); },
+    blocks() { return this.ready && shadeAllowed() && (this.at > 0 || this.to > 0 || this.sliding || !!(this.pull && this.pull.moved)); },
     down() { return this.ready && this.covering; },
     state() {
       const d = this.pull;
@@ -6451,14 +6466,14 @@
       const color = bg.color || (resolvedTheme() === 'dark' ? '#121212' : '#f3f4f6'), dark = bgInk(bg.color).dark;
       this.hem.style.backgroundColor = black ? '#262626' : mixHex(color, dark ? '#ffffff' : '#000000', dark ? 0.1 : 0.12);
     },
-    // Which pull tabs show (where ▦ shows, unlocked, and with Screen shade on or the shade moving or down), with their
-    // spots. Then the board's inert parts, and the keyboard, if its pull tab went.
+    // Which pull tabs show (in Developer mode, where ▦ shows, unlocked, and with Screen shade on or the shade moving or
+    // down), with their spots. Then the board's inert parts, and the keyboard, if its pull tab went.
     place() {
       if (!this.ready) return;
       const locked = Lock.on(), act = this.active();
       let changed = false, lost = null;
       for (const side of ['left', 'right']) {
-        const b = this.tabs[side], show = !locked && !Lock.keep && !Picker.btns[side].hidden && (shadeOn() || act);
+        const b = this.tabs[side], show = shadeAllowed() && !locked && !Lock.keep && !Picker.btns[side].hidden && (shadeOn() || act);
         if (b.hidden === !show) continue;
         if (!show && document.activeElement === b) lost = side;
         if (!show && this.pull && this.pull.side === side) this.cut();   // (its side turned off: the pull is cut off)
@@ -6513,7 +6528,7 @@
       if (!e.isTrusted) return;   // (a script's press is no pull)
       this.eat = true; this.pressId = e.pointerId; clearTimeout(this.eatT);
       closePopups();
-      if (this.pull || Lock.on() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (this.pull || Lock.on() || !shadeAllowed() || (e.pointerType === 'mouse' && e.button !== 0)) return;
       try { this.tabs[side].setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       this.begin(side, e.clientX, e.clientY, e.timeStamp, e.pointerType, e.pointerId);
     },
@@ -6640,6 +6655,16 @@
       if (!Store.loaded) { this.at = this.to = 0; this.covering = false; this.keep(false); this.label(); this.draw(); this.settle(); return; }
       this.go(0, { kind: 'lock' });
     },
+    // Developer mode off (shadeAllowed): it's up at once, with no slide, from wherever it is. A pull ends there, and its
+    // hand's later moves and lift do nothing. The key goes.
+    off() {
+      if (!this.ready || !(this.active() || this.covering || this.pull)) return;
+      if (this.pull) this.stopPull(this.pull);
+      clearTimeout(this.slideT); this.sliding = false;
+      document.body.classList.remove('shade-slide');
+      this.at = 0;
+      this.go(0, { kind: 'off' });
+    },
 
     // ---- A click, a key. A press's own click is swallowed (eat), so a tap never counts twice. A click with no press
     // before it (Enter, Space, a screen reader, Switch Access) drops it or raises it. A script's click does nothing.
@@ -6650,7 +6675,7 @@
     },
     clicked(e, side) {
       if (this.eat) { this.eat = false; e.preventDefault(); return; }
-      if (!e.isTrusted || this.pull || Lock.on()) return;
+      if (!e.isTrusted || this.pull || Lock.on() || !shadeAllowed()) return;
       this.used = side;
       closePopups();
       this.go(this.to ? 0 : 1, { kind: 'click' });
@@ -6660,7 +6685,7 @@
       const k = e.key, drop = k === 'ArrowDown' || k === 'End', raise = k === 'ArrowUp' || k === 'Home';
       if (!drop && !raise) { if (this.pull && (k === 'Enter' || k === ' ')) e.preventDefault(); return; }
       e.preventDefault();
-      if (this.pull || Lock.on()) return;
+      if (this.pull || Lock.on() || !shadeAllowed()) return;
       this.used = side;
       closePopups();
       this.go(drop ? 1 : 0, { kind: 'key' });
@@ -6668,11 +6693,13 @@
   };
 
   // Lock and the screen shade take turns (section 12b): after applyLock, in applyClassroom. A lock sends it up and hides
-  // the pull tabs in the same frame Lock.place shows the padlocks.
+  // the pull tabs in the same frame Lock.place shows the padlocks. Developer mode turned off sends it up too, at once.
   function applyShade() {
     Shade.init();
     if (!Shade.ready) return;
-    if (Lock.on()) Shade.locked();
+    Shade.restore();
+    if (!shadeAllowed()) Shade.off();
+    else if (Lock.on()) Shade.locked();
     Shade.look();
     Shade.place();
   }
@@ -6686,9 +6713,10 @@
     for (const el of $$('.picker-btn, .corner-clock, #welcome')) if (el.inert !== down) el.inert = down;
   }
 
-  // Settings › Appearance, after Background: Screen shade, and its Color while it's on. This device only.
+  // Settings › Appearance, after Background: Screen shade, and its Color while it's on. This device only. In Developer
+  // mode only, for now.
   function shadeSettings(sw, seg) {
-    if (LAB) return '';
+    if (!shadeAllowed()) return '';
     const on = shadeOn();
     return `<div class="row"><div><div class="lbl">${ui.html('shade.title')}</div>${deviceOnly() ? `<div class="hint">${deviceOnly()}</div>` : ''}<div class="hint">${ui.html('shade.hint')}</div></div>${sw('shade', on, ui('shade.title'))}</div>` +
       (on ? `<div class="row"><div class="lbl">${ui.html('shade.color')}</div>${seg('shade-color', shadeColor(), [['black', ui.html('look.bg.black')], ['board', ui.html('shade.board')]], false, ui('shade.color'))}</div>` : '');
@@ -6696,7 +6724,7 @@
   // Settings › Advanced, after Widget Picker, while Screen shade is on: which way it goes when let go, with the chosen
   // one's line. A trial: a later release keeps the one Tyler picks and removes the row.
   function shadeReleaseSettings(seg) {
-    if (LAB || !shadeOn()) return '';
+    if (!shadeOn()) return '';
     const v = shadeRelease(), line = { gentle: ui.html('shade.release.gentleHint'), firm: ui.html('shade.release.firmHint'), back: ui.html('shade.release.backHint') }[v];
     return `<div class="row"><div><div class="lbl">${ui.html('shade.title')}</div>${deviceOnly() ? `<div class="hint">${deviceOnly()}</div>` : ''}<div class="hint" id="set-shade-release">${line}</div></div>
       ${seg('shade-release', v, [['gentle', ui.html('shade.release.gentle')], ['firm', ui.html('shade.release.firm')], ['back', ui.html('shade.release.back')]], false, ui('shade.title'), 'set-shade-release')}</div>`;
@@ -7623,7 +7651,7 @@
       // The keyboard stays on the control it was on (a group's row, a choice): Settings is drawn afresh below.
       const was = this.el.contains(document.activeElement) && document.activeElement.dataset.act && !this.hist(document.activeElement) ? document.activeElement : null;
       const link = this.linkShown = Link.supported ? linkSettings(sw, seg) : !LAB && !KIOSK ? noSyncSettings() : '';   // (see linkChanged)
-      const inside = [ui.html('common.widgetPicker')].concat(LAB || !shadeOn() ? [] : [ui.html('settings.advanced.shade')], LAB ? [] : [ui.html('settings.advanced.clock')], [ui.html('settings.advanced.size')], LAB ? [] : [ui.html('settings.advanced.motion')], [ui.html('settings.advanced.movingWindows')],
+      const inside = [ui.html('common.widgetPicker')].concat(shadeOn() ? [ui.html('settings.advanced.shade')] : [], LAB ? [] : [ui.html('settings.advanced.clock')], [ui.html('settings.advanced.size')], LAB ? [] : [ui.html('settings.advanced.motion')], [ui.html('settings.advanced.movingWindows')],
         !LAB && BoardHistory.enabled() ? [ui.html('settings.advanced.history')] : [], LAB ? [] : [ui.html('settings.advanced.backups')], dev ? [ui.html('settings.advanced.developer')] : [], [ui.html('settings.advanced.erase')]);   // (the Widget Picker's name first: its row has its own capital)
 
       const html = `
@@ -7991,7 +8019,7 @@
         case 'dragcontent': updateSettings({ dragFromContent: S.settings.dragFromContent === false }); break;
         case 'motion': if (!deviceMotion()) updateSettings({ motion: S.settings.motion === 'less' ? 'auto' : 'less' }); break;   // (Reduce motion)
         // The screen shade (section 12b): on or off, its Color, and which way it goes when let go. This device only.
-        case 'shade': if (!LAB) updateSettings({ shade: shadeOn() ? 'off' : 'on' }); break;
+        case 'shade': if (shadeAllowed()) updateSettings({ shade: S.settings.shade !== 'off' ? 'off' : 'on' }); break;   // (the saved setting, not the gate's)
         case 'shade-color': if (val === 'black' || val === 'board') updateSettings({ shadeColor: val }); break;
         case 'shade-release': if (Object.prototype.hasOwnProperty.call(SHADE_TUNE, val)) updateSettings({ shadeRelease: val }); break;
         case 'scale-down': case 'scale-up': scaleStep(act === 'scale-up' ? 1 : -1); this.render(); break;

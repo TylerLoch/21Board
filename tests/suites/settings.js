@@ -443,6 +443,7 @@ module.exports = T => {
     const stored = await storedTheme();
     await page.reload(); await boardUp(page);
     ok(stored === 'system' && await page.evaluate(() => window.__board21.state.settings.theme === 'system' && document.body.classList.contains('dark')), `and it stays Auto after a reload (saved: ${stored})`);
+    await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);   // (Developer mode on: the screen shade's rows show only there, until January)
     await openSettings(page);
     const shape = () => page.evaluate(() => ({ heads: [...document.querySelectorAll('#settings .sheet-body > h3')].map(h => h.textContent), theme: (document.querySelector('#settings [data-act="theme"].on') || {}).textContent,
       groups: [...document.querySelectorAll('#settings [data-act="group"]')].map(b => b.dataset.val + (b.getAttribute('aria-expanded') === 'true' ? ' open' : '') + (document.getElementById(b.getAttribute('aria-controls')).hidden ? ' hidden' : '')),
@@ -732,6 +733,7 @@ module.exports = T => {
     await ctx.route(u => u.hostname === 'static.ccsd21.org', r => { asked.push(r.request().url()); return r.abort('internetdisconnected').catch(() => {}); });
     const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
     await page.goto(url); await boardUp(page);
+    await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);   // (Developer mode on: the screen shade's rows show only there, until January)
     await open(page);
     let a = await about(page);
     ok(!!a && a.afterAdvanced && a.last && a.groups.slice(-2).join() === 'advanced,about' && !a.open && a.hidden && a.label === 'About',
