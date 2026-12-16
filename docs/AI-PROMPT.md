@@ -14,7 +14,7 @@ writes one HTML file, and its preview shows the widget in a real 21Board window,
 ## How to use the prompt
 
 1. **Start a new chat** in your AI tool, in the mode that previews web pages. In Gemini, use *Canvas* and turn
-   *Thinking level* to *High*.
+   *Thinking level* to *Medium* or higher.
 2. **Attach the prompt.** Download [21Board-AI-prompt.md](21Board-AI-prompt.md), the full prompt on its own, and
    attach it to the chat. Or paste a prompt from this page with the copy button at the top right of its box. Then
    **describe your widget** (see the next section) and send it.
