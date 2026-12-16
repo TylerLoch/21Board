@@ -584,6 +584,25 @@ SCENES['w-name-picker-absent'] = async () => {
   await ctx.close();
 };
 
+// ---- 4f. w-name-picker-breaks.jpg: the wheel with a list of brain breaks, not names, for What's New's Picker card.
+const BREAKS = ['Stretch', 'Dance party', 'Jumping jacks', 'Simon says', 'Freeze', 'Yoga pose', 'Deep breaths', 'Air guitar'];
+SCENES['w-name-picker-breaks'] = async () => {
+  const { ctx, p } = await newBoard();
+  const ik = await addWin(p, 'name-picker');
+  await setRect(p, ik, { x: 750, y: 295, w: 900, h: 700 });   // (the wheel's size and place: W['name-picker'])
+  await wait(p, 800);
+  await addNames(p, ik, BREAKS);
+  await choose(p, ik, 'Spinning wheel', { exact: true });
+  // The wheel lands on Dance party every time: the fair draw takes this random number.
+  await frame(p, ik).locator('html').evaluate(() => { crypto.getRandomValues = a => { a[0] = 1; return a; }; });
+  await pickName(p, ik);
+  await deselect(p);
+  await wait(p, 300);
+  log('  foot', JSON.stringify(await frame(p, ik).locator('.foot').innerText()));
+  await shot(p, 'w-name-picker-breaks.jpg', await around(p, ik, 24));
+  await ctx.close();
+};
+
 // The Traffic Light on its side, following a Timer in its warning (Follow timers): yellow beside the amber Timer.
 SCENES['w-traffic-light'] = async () => {
   const { ctx, p, blocked } = await newBoard();
