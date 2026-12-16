@@ -478,6 +478,105 @@ SCENES['w-todo'] = async () => {
   await shot(p, 'w-todo.jpg', await around(p, ik, 24));
   await ctx.close();
 };
+// ---- w-todo.gif: a teacher puts the morning in order and checks two off, for What's New's To Do card. A finger's soft
+// shadow shows each touch, only while it touches. The board is driven with the mouse, parked out of the way between
+// touches so nothing shows hover. Frames are taken as fast as Chromium gives them and played at 25 fps (gif.js).
+SCENES['w-todo-anim'] = async () => {
+  const { makeGif } = require('./gif.js');
+  const fs = require('fs');
+  const { ctx, p } = await newBoard();
+  const ik = await addWin(p, 'todo');
+  const rect = { x: Math.round((2400 - TODO_R.w) / 2), y: Math.round((1290 - TODO_R.h) / 2), w: TODO_R.w, h: TODO_R.h };
+  await setRect(p, ik, rect);
+  await wait(p, 800);
+  // The list, out of order: Reading, Unpack, Clean up, Morning work, Line up.
+  const f = frame(p, ik);
+  await choose(p, ik, 'Title', { exact: true });
+  await f.locator('#title').click(); await p.keyboard.type('Morning jobs'); await wait(p, 300);
+  await f.locator('#add').click(); await wait(p, 300);
+  const names = ['Reading', 'Unpack', 'Clean up', 'Morning work', 'Line up'];
+  for (let i = 0; i < names.length; i++) { if (i) await p.keyboard.press('Enter'); await p.keyboard.type(names[i]); await wait(p, 900); }
+  await p.keyboard.press('Escape'); await wait(p, 600);
+  await setRect(p, ik, rect); await wait(p, 800);
+  await deselect(p);
+  const park = () => p.mouse.move(683, 5);
+  // The window selected, as a touch leaves it: its frame shows from the start, not from the first touch.
+  { const b = await rectOf(p, ik); await p.mouse.click(b.x + 40, b.y + 8); }
+  await park(); await wait(p, 600);
+  // The finger's shadow, over everything, taking no taps.
+  await p.evaluate(() => {
+    const d = document.createElement('div');
+    // (A popover, so it sits in the top layer, over the windows.)
+    d.id = '__touch'; d.setAttribute('popover', 'manual');
+    d.style.cssText = 'position:fixed;inset:auto;left:0;top:0;width:46px;height:46px;margin:-23px 0 0 -23px;padding:0;border:0;overflow:visible;border-radius:50%;pointer-events:none;opacity:0;transform:scale(.6);' +
+      'background:radial-gradient(circle,rgba(30,41,59,.46) 0,rgba(30,41,59,.40) 55%,rgba(30,41,59,.30) 100%);box-shadow:0 0 0 2px rgba(255,255,255,.75),0 3px 12px rgba(15,23,42,.32);' +
+      'transition:opacity 120ms ease-out,transform 160ms cubic-bezier(.2,.9,.3,1.2)';
+    document.body.appendChild(d); d.showPopover();
+    window.__touch = { at(x, y) { d.style.left = x + 'px'; d.style.top = y + 'px'; }, down() {
+        d.hidePopover(); d.showPopover();   // (last in the top layer, over anything opened since)
+        d.style.transition = 'none'; d.style.opacity = '0'; d.style.transform = 'scale(.6)'; void d.offsetWidth;
+        d.style.transition = 'opacity 90ms ease-out,transform 140ms cubic-bezier(.2,.9,.3,1.2)'; d.style.opacity = '1'; d.style.transform = 'scale(1)';
+      },
+      up() { d.style.transition = 'opacity 260ms ease-in,transform 260ms ease-out'; d.style.opacity = '0'; d.style.transform = 'scale(1.18)'; } };
+  });
+  const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  let fx = 0, fy = 0;
+  const touchAt = (x, y) => p.evaluate(([x, y]) => window.__touch.at(x, y), [x, y]);
+  async function down(x, y) { fx = x; fy = y; await touchAt(x, y); await p.mouse.move(x, y); await p.evaluate(() => window.__touch.down()); await p.mouse.down(); }
+  async function up() { await p.mouse.up(); await p.evaluate(() => window.__touch.up()); await park(); }
+  async function glide(x, y, ms) {
+    const x0 = fx, y0 = fy, t0 = Date.now();
+    for (;;) {
+      const k = Math.min(1, (Date.now() - t0) / ms), e = ease(k), nx = x0 + (x - x0) * e, ny = y0 + (y - y0) * e;
+      await Promise.all([p.mouse.move(nx, ny), touchAt(nx, ny)]);
+      if (k >= 1) break;
+      await wait(p, 12);
+    }
+    fx = x; fy = y;
+  }
+  async function tap(x, y) { await down(x, y); await wait(p, 110); await up(); }
+  const mid = async loc => { const b = await loc.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const row = n => f.locator('#list .row', { has: f.locator('.name', { hasText: new RegExp('^' + n + '$') }) });
+  async function drag(nameFrom, nameTo) {
+    const [mx, my] = await mid(row(nameFrom).locator('.more'));
+    const toBox = await row(nameTo).boundingBox(), fromBox = await row(nameFrom).boundingBox();
+    const ty = my + (toBox.y - fromBox.y);
+    await down(mx, my); await wait(p, 160);
+    await glide(mx, my - 6, 60);
+    await glide(mx + 2, ty, 750);
+    await wait(p, 220);
+    await up();
+  }
+  // Frames, as fast as they come, with when each was asked for.
+  const clip = await around(p, ik, 24);
+  const cdp = await p.context().newCDPSession(p);
+  const frames = [];
+  let rec = true;
+  const taking = (async () => {
+    while (rec) {
+      const t = Date.now();
+      const r = await cdp.send('Page.captureScreenshot', { format: 'png', clip: Object.assign({ scale: 2 }, clip), optimizeForSpeed: true });
+      frames.push({ t, png: Buffer.from(r.data, 'base64') });
+    }
+  })();
+  await wait(p, 900);
+  await drag('Unpack', 'Reading');                       // Unpack to the top
+  await wait(p, 650);
+  await drag('Morning work', 'Reading');                 // Morning work up under it
+  await wait(p, 700);
+  await tap(...await mid(row('Unpack').locator('.check')));
+  await wait(p, 750);
+  await tap(...await mid(row('Morning work').locator('.check')));
+  await wait(p, 2400);
+  rec = false; await taking;
+  const span = frames[frames.length - 1].t - frames[0].t;
+  log(`  ${frames.length} frames in ${(span / 1000).toFixed(1)} s, ${(frames.length / span * 1000).toFixed(1)} a second`);
+  log('  items', JSON.stringify(await f.locator('#list .row').evaluateAll(rs => rs.map(r => (r.classList.contains('done') ? '✓ ' : '') + r.querySelector('.name').textContent))));
+  const gif = makeGif(frames, { fps: 25, dip: 0.5, log });
+  fs.writeFileSync(path.join(S.SHOTS, 'w-todo.gif'), gif);
+  log(`  wrote w-todo.gif (${gif.length} bytes) clip ${JSON.stringify(clip)}`);
+  await ctx.close();
+};
 SCENES['w-todo-search'] = async () => {
   const { ctx, p } = await newBoard();
   const ik = await addWin(p, 'todo');

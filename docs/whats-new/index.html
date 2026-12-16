@@ -120,6 +120,7 @@ section.block { padding-block: 56px 8px; display: grid; gap: 26px; scroll-margin
 .w .shot { float: right; width: max(46%, 500px); margin: 0 0 22px 30px; background: var(--soft); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 14px; }
 .w .shot.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
 .w .shot img { width: 100%; border-radius: 8px; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12); }
+.shot picture { display: contents; }   /* (a moving picture, or its still with Reduce motion: the picture is the img) */
 .w .txt { padding-bottom: 22px; }
 .w .txt > * + * { margin-top: 16px; }
 .head { display: flex; gap: 14px; align-items: center; }
@@ -226,7 +227,7 @@ footer.end b { color: var(--ink); font-weight: 700; }
   <header><h2>New widgets</h2><p>Tap <svg class="waf" viewBox="0 0 24 24" role="img" aria-label="the Widget Picker button"><rect x="3" y="3" width="5" height="5" rx="1.2"/><rect x="9.5" y="3" width="5" height="5" rx="1.2"/><rect x="16" y="3" width="5" height="5" rx="1.2"/><rect x="3" y="9.5" width="5" height="5" rx="1.2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.2"/><rect x="16" y="9.5" width="5" height="5" rx="1.2"/><rect x="3" y="16" width="5" height="5" rx="1.2"/><rect x="9.5" y="16" width="5" height="5" rx="1.2"/><rect x="16" y="16" width="5" height="5" rx="1.2"/></svg> to find them in the Widget Picker.</p></header>
 
   <article class="w" id="todo">
-    <figure class="shot"><img src="../teacher-guide/shots/w-todo.jpg" width="1120" height="984" loading="lazy" alt="To Do titled Morning jobs, with five items: Unpack, Morning work, Reading, Clean up, and Line up. Unpack and Morning work are checked, their names faded with a line through them. Each item has its emoji between its box and its name."><img src="../teacher-guide/shots/w-todo-search.jpg" width="1972" height="1056" loading="lazy" alt="The same list with the emoji picker beside it. Its search box holds Reading, and five books show."></figure>
+    <figure class="shot"><picture><source srcset="../teacher-guide/shots/w-todo.jpg" media="(prefers-reduced-motion: reduce)"><img src="../teacher-guide/shots/w-todo.gif" width="1120" height="984" loading="lazy" alt="To Do titled Morning jobs. A finger drags Unpack to the top of the list, then Morning work up under it, and checks both off. Reading, Clean up, and Line up follow. Each item has its emoji between its box and its name."></picture><img src="../teacher-guide/shots/w-todo-search.jpg" width="1972" height="1056" loading="lazy" alt="The same list with the emoji picker beside it. Its search box holds Reading, and five books show."></figure>
     <div class="txt">
       <div class="head"><span class="ticon" style="--c:#4338ca" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="7" rx="1.8"/><path d="M4.9 7.6l1.5 1.5 2.6-3"/><path d="M13.5 7.5h7.5"/><rect x="3" y="13.5" width="7" height="7" rx="1.8"/><path d="M13.5 17h7.5"/></svg></span><div><h3>To Do <span class="new">New</span></h3><p>A list for the class, with big boxes to check off.</p></div></div>
       <div><h4>Try it</h4><ol><li>Tap <b>Add item</b> and type. Press Enter for the next one.</li><li>Tap a box to check an item off.</li><li>Check them all, and a 🎉 pops up.</li></ol></div>

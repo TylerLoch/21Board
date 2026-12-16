@@ -43,8 +43,8 @@ if (left) throw new Error('Unfilled placeholder: ' + left[0]);
 
 fs.mkdirSync(DIST, { recursive: true });
 fs.writeFileSync(path.join(DIST, 'page.html'), t);
-STATIC.write(HERE, t, { fix: html => html.replace(/(\ssrc=")shots\//g, '$1../teacher-guide/shots/') });
-const used = [...new Set([...t.matchAll(/src="(shots\/[^"]+)"/g)].map(m => m[1]))].sort();
+STATIC.write(HERE, t, { fix: html => html.replace(/(\s(?:src|srcset)=")shots\//g, '$1../teacher-guide/shots/') });
+const used = [...new Set([...t.matchAll(/\b(?:src|srcset)="(shots\/[^"]+)"/g)].map(m => m[1]))].sort();
 const files = Object.fromEntries(used.map(u => [u, path.join(GUIDE, u)]));
 for (const [u, f] of Object.entries(files)) if (!fs.existsSync(f)) throw new Error('Missing screenshot: ' + u);
 fs.writeFileSync(path.join(DIST, 'files.json'), JSON.stringify(files, null, 1) + '\n');
