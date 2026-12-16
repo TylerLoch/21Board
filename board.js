@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.15-1';
-  const BOARD_BUILD = 'ab082c38';
+  const BOARD_BUILD = 'fdb96323';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -7537,7 +7537,7 @@
       this.render();
       this.levels.forEach((c, i) => { this.scroller(c).scrollTop = opts.again ? tops[i] : 0; });
       const row = opts.group && $(`[data-act="group"][data-val="${CSS.escape(opts.group)}"]`, this.body);
-      if (row && this.path.length && this.levels[1]) { this.body.scrollTop += (row.getBoundingClientRect().top - this.body.getBoundingClientRect().top) / (Zoom.ui || 1) - 8; this.levels[1].focus({ preventScroll: true }); }
+      if (row && this.path.length && this.levels[1]) { this.body.scrollTop += (row.getBoundingClientRect().top - this.body.getBoundingClientRect().top) / (Zoom.ui || 1) - 8; this.scroller(this.levels[1]).focus({ preventScroll: true }); }
       else if (!this.el.contains(document.activeElement)) this.el.focus({ preventScroll: true });
       this.refreshStatus();
     },
@@ -7680,7 +7680,8 @@
     // ---- Levels. What's open is one path (settingsGroup): level 1 is the list, a group is level 2, and a license in
     // About is level 3. Each opens as a column beside the one its row is in.
     // A path just changed (a row tapped, ‹): drawn again, the panel's far edge sliding out or back, and a new column
-    // fading in (place). The keyboard goes onto a new column, or back onto the row of the one that closed, if it shows.
+    // fading in (place). The keyboard goes onto a new column's scroll area, so the arrow keys scroll it and Tab goes on
+    // into it, or back onto the row of the column that closed, if it shows.
     // calm: at once, with no motion (Board history… closing a group).
     go(next, calm) {
       const was = this.path;
@@ -7691,7 +7692,7 @@
       try { this.render(true); } finally { this.moving = null; }
       if (!mine || !this.isOpen) return;
       const top = this.path.length, c = this.levels[top];
-      if (top && was[top - 1] !== this.path[top - 1] && c && !c.hidden) return c.focus({ preventScroll: true });
+      if (top && was[top - 1] !== this.path[top - 1] && c && !c.hidden) return this.scroller(c).focus({ preventScroll: true });
       const gone = was[next.length], r = gone && $$(`[data-act="group"][data-val="${CSS.escape(gone)}"]`, this.el).find(b => !b.closest('[inert], .out'));
       if (r) r.focus({ preventScroll: true });
     },
@@ -7749,6 +7750,7 @@
       while (vis.length > 1 && vis.length * W > room - 32) vis.splice(vis.length - 2, 1);
       const width = vis.length * (W - 2) + 2;
       const move = !!moving && this.isOpen && this.width > 0 && !document.body.classList.contains('less-motion');
+      const a = document.activeElement, had = this.isOpen && a && a !== document.body ? this.levels.findIndex(c => c.contains(a)) : -1;
       this.levels.forEach((c, i) => {
         if (i >= n) {
           if (c.hidden) return;
@@ -7774,6 +7776,8 @@
         bk.lastChild.textContent = name;
         bk.setAttribute('aria-label', before ? ui('settings.level.back', { name }) : ui('history.sheet.backToSettings'));
       });
+      // (The keyboard in a column that just hid, as the window narrowed: onto the column that covers it.)
+      if (had >= 0 && had < n && !vis.includes(had)) this.scroller(this.levels[vis.find(v => v > had)]).focus({ preventScroll: true });
       // (A tap while it slides: from where it is to the new width. A Size change or a new size of window: at once.)
       if (move && Math.abs(width - this.width) > 0.5) { this.el.classList.add('slide'); clearTimeout(this.settling); this.settling = setTimeout(() => this.settle(), 300); }
       else if (!move) this.settle();
@@ -7795,20 +7799,21 @@
     },
     // Tab and Shift+Tab go as if each open column sat under its row, where its drawer was: the marked row (and About's
     // What's new?), then that column, then on in the column the row is in. A hidden column's place goes to the column
-    // that covers it. Past either end, the keyboard leaves Settings, as from its first or last control today.
+    // that covers it. Past either end, the keyboard leaves Settings, as from its first or last control today. A column
+    // with nothing in it to stop at, such as a license's text, is a stop itself, where the arrow keys scroll it.
     tab(e) {
       const a = document.activeElement;
       if (!this.isOpen || a === this.el || !this.el.contains(a)) return;
       const seq = this.order(), step = e.shiftKey ? -1 : 1;
       let j = seq.indexOf(a);
       if (j < 0) return;
-      do j += step; while (j >= 0 && j < seq.length && this.levels.includes(seq[j]));
+      do j += step; while (j >= 0 && j < seq.length && seq[j].matches('.sheet-body, .level-body') && !this.reads(seq[j]));
       if (j >= 0 && j < seq.length) { e.preventDefault(); seq[j].focus(); return; }
       const all = this.tabbables(this.el), edge = e.shiftKey ? all[0] : all[all.length - 1];   // (the browser's own Tab goes on from there)
       if (edge && edge !== a) edge.focus({ preventScroll: true });
     },
-    // Every stop, in that order. Each column that shows is in it too, just before its first control, so Tab and
-    // Shift+Tab work from the column itself.
+    // Every stop, in that order. Each column that shows is in it too, by its scroll area, just before its first control,
+    // so Tab and Shift+Tab work from the column itself.
     order() {
       const walk = i => {
         const c = this.levels[i];
@@ -7816,7 +7821,7 @@
         if (c.classList.contains('out')) return walk(i + 1);
         const key = this.path[i], row = key && $$(`[data-act="group"][data-val="${CSS.escape(key)}"]`, c)[0];
         const link = row && row.nextElementSibling && row.nextElementSibling.matches('.row-link') ? row.nextElementSibling : null;
-        const out = [c];
+        const out = [this.scroller(c)];
         let sub = null;
         for (const el of this.tabbables(c)) {
           if (sub && !(link && link.contains(el))) { out.push(...sub); sub = null; }
@@ -7827,6 +7832,7 @@
       };
       return walk(0);
     },
+    reads(b) { return !this.tabbables(b).length && b.scrollHeight > b.clientHeight + 1; },   // (a scroll area with nothing in it to stop at)
     tabbables(root) {
       return $$('a[href], button, input, select, textarea, [tabindex]', root).filter(e => e.tabIndex >= 0 && !e.disabled && !e.closest('[inert], [hidden]') && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
     },

@@ -1247,9 +1247,18 @@ module.exports = T => {
     const wide = await eventually(async () => { lv = await levels(page); w = lv.open.find(o => o.key === 'saved'); return lv.listShows && !!w && Math.abs(w.col.l - lv.list.r) <= 1; }, 3000);
     ok(wide && lv.marked.join() === 'saved', `widened to 1920 × 1080, Windows shows beside the list, its row still marked (${say(lv)})`);
     await page.keyboard.press('Escape');
-    // Size from 80% to 200% with + in Advanced: on screen, no column over another, no heading or ‹ cut off.
+    // Narrowed with the keyboard in About's column: About hides, and the keyboard goes to Code's column, over it.
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.evaluate(() => window.__board21.setBoardScale(0.8));
+    await openSettings(page, ['about', 'code-license']);
+    await page.focus('#settings [data-act="group"][data-val="docs-license"]');
+    await page.setViewportSize({ width: 1024, height: 768 });
+    const hid = await eventually(() => gone('about'), 3000);   // (the board's resize)
+    const keysIn = await page.evaluate(() => { const a = document.activeElement, c = a.closest('#settings [role="group"]'), d = c && c.querySelector('.drawer:not([hidden])'); return d ? d.id : a.id || a.tagName; });
+    ok(hid && keysIn === 'grp-code-license', `narrowed to 1024 × 768 with the keyboard on Docs’ row, About hides and the keyboard goes to Code’s column (${hid}; keyboard in ${keysIn})`);
+    await page.keyboard.press('Escape');
+    // Size from 80% to 200% with + in Advanced: on screen, no column over another, no heading or ‹ cut off.
+    await page.setViewportSize({ width: 1366, height: 768 });
     await openSettings(page, ['advanced']);
     const steps = [];
     for (let i = 0; i < 8; i++) {
@@ -1275,9 +1284,9 @@ module.exports = T => {
     await page.evaluate(() => window.__board21.history.save('Monday'));
     const row = g => `#settings [data-act="group"][data-val="${g}"]`;
     const keys = async () => (await levels(page)).open.map(o => o.key).join();
-    // Where the keyboard is: a group's column itself, a row, or a control (by its act and value, and the column it's in).
-    const at = () => page.evaluate(() => { const a = document.activeElement, d = a.querySelector && a.querySelector(':scope .drawer:not([hidden])');
-      if (a.matches('[role="group"]') && d && d.id) return 'column ' + d.id.replace(/^grp-/, '');
+    // Where the keyboard is: a group's column itself (or its scroll area), a row, or a control (by its act and value).
+    const at = () => page.evaluate(() => { const a = document.activeElement, c = a.closest('#settings [role="group"]'), d = c && c.querySelector('.drawer:not([hidden])');
+      if (c && (a === c || a.parentElement === c) && d && d.id) return 'column ' + d.id.replace(/^grp-/, '');
       return (a.dataset && a.dataset.act ? `${a.dataset.act}${a.dataset.val ? '=' + a.dataset.val : ''}` : a.className || a.tagName); });
     // The controls Tab stops at in Windows' column, in order, and the first one after Windows' row in the list.
     const stops = () => page.evaluate(() => {
@@ -1308,6 +1317,19 @@ module.exports = T => {
     await page.focus(row('bg')); await page.keyboard.press('ArrowRight');
     await page.focus(row('saved')); await page.keyboard.press('ArrowLeft'); await settingsStill(page);
     ok(await keys() === 'saved', `→ on Background’s row opens nothing, and ← on Windows’ row closes nothing (${await keys()})`);
+    // A license by keyboard: Enter on Code puts the keyboard on its column, where ↓ and Page Down scroll the text. Tab
+    // goes from Code's row to its text, then to Docs' row, and Shift+Tab back.
+    await openSettings(page, ['about']);
+    await page.focus(row('code-license')); await page.keyboard.press('Enter'); await settingsStill(page);
+    await page.waitForSelector('#grp-code-license .license-text p:nth-of-type(6)');
+    const read = () => page.evaluate(() => { let b = document.getElementById('grp-code-license'); while (b && !/auto|scroll/.test(getComputedStyle(b).overflowY)) b = b.parentElement; return b ? b.scrollTop : -1; });
+    const lic = [await at()];
+    for (const k of ['ArrowDown', 'ArrowDown', 'PageDown']) await page.keyboard.press(k);
+    const down = await eventually(async () => await read() > 0, 1500);   // (a smooth scroll)
+    for (const k of ['Shift+Tab', 'Tab', 'Tab', 'Shift+Tab']) { await page.keyboard.press(k); lic.push(await at()); }
+    const want = ['column code-license', 'group=code-license', 'column code-license', 'group=docs-license', 'column code-license'].join(' / ');
+    ok(down && lic.join(' / ') === want, `Enter on Code: ↓ and Page Down scroll its text (${down}), and Tab goes from Code’s row to its text, then to Docs’ row (${lic.join(' / ')}; expected ${want})`);
+    await page.click(row('saved')); await settingsStill(page);
     // Escape closes all of Settings, the keyboard on ▦ on its side.
     await page.focus('#grp-saved button'); await page.keyboard.press('Escape');
     const leftEsc = await page.evaluate(() => !document.getElementById('settings').classList.contains('open') && document.activeElement.matches('.picker-btn.left'));
@@ -1330,11 +1352,13 @@ module.exports = T => {
     const second = await keys();
     await openSettings(page, ['saved']);
     const empty = await page.evaluate(() => { for (let y = 60; y < 700; y += 20) for (let x = 1350; x > 900; x -= 20) { const e = document.elementFromPoint(x, y); if (e && (e.id === 'desk' || e.closest('#layout-frame') || e === document.body)) return [x, y]; } return null; });
-    await page.mouse.click(empty[0], empty[1]); await page.waitForTimeout(200);
-    const board = await page.evaluate(() => document.getElementById('settings').classList.contains('open'));
+    // (whether Settings closes: it stays open, or isn't closed within 2 s)
+    const shut = () => page.waitForFunction(() => !document.getElementById('settings').classList.contains('open'), null, { timeout: 2000 }).then(() => true, () => false);
+    await page.mouse.click(empty[0], empty[1]);
+    const board = !(await shut());
     await openSettings(page, ['saved']);
-    await page.click('#settings [data-close]'); await page.waitForTimeout(200);
-    const x = await page.evaluate(() => document.getElementById('settings').classList.contains('open'));
+    await page.click('#settings [data-close]');
+    const x = !(await shut());
     ok(inside === 'saved' && second === '' && !board && !x, `a tap inside Windows’ column keeps it open, a second tap on its row closes it, and a tap on the board or ✕ closes Settings (${JSON.stringify({ inside, second, board, x })})`);
     // Board history… closes an open group, and a group closes Board history.
     await openSettings(page, ['saved']);

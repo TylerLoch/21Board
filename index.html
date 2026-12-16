@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="ab082c38">
+<html lang="en" data-build="fdb96323">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -628,7 +628,7 @@
     #settings.slide { transition: width .2s ease-out; }
     #settings > .level { grid-row: span 2; display: grid; grid-template-rows: subgrid; min-width: 0; min-height: 0; color: var(--text); }
     #settings > .level[hidden] { display: none; }
-    #settings > .level:focus { outline: none; }   /* (the keyboard is put on a column as it opens: Tab goes on into it) */
+    #settings .level-body:focus { outline: none; }   /* (the keyboard is put on a column's scroll area as it opens: the arrow keys scroll it, and Tab goes on into it) */
     #settings > .level.out { position: absolute; top: 0; bottom: 0; left: 0; width: calc(var(--sw) - 2px); grid-template-rows: auto minmax(0, 1fr); visibility: hidden; }
     #settings > .level.out .row-link a, #settings.covered .row-link a { visibility: hidden; }   /* (About's What's new? shows itself over its row: not where the row is hidden) */
     #settings.right > .level-2 { order: -1; }
@@ -1415,13 +1415,13 @@
       <div class="sheet-head"><h2 data-t="common.settings">Settings</h2><button data-close aria-label="Close settings" data-t-aria-label="settings.close"></button></div>
       <div class="sheet-body"></div>
     </div>
-    <div class="level level-2" role="group" aria-labelledby="level-2-title" tabindex="-1" hidden>
+    <div class="level level-2" role="group" aria-labelledby="level-2-title" hidden>
       <div class="sheet-head"><button class="back" data-level-back hidden></button><h2 id="level-2-title"></h2></div>
-      <div class="level-body"></div>
+      <div class="level-body" tabindex="-1"></div>
     </div>
-    <div class="level level-3" role="group" aria-labelledby="level-3-title" tabindex="-1" hidden>
+    <div class="level level-3" role="group" aria-labelledby="level-3-title" hidden>
       <div class="sheet-head"><button class="back" data-level-back hidden></button><h2 id="level-3-title"></h2></div>
-      <div class="level-body"></div>
+      <div class="level-body" tabindex="-1"></div>
     </div>
   </section>
 

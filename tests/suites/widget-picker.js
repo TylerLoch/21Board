@@ -609,7 +609,7 @@ module.exports = T => {
     const ed = await B(() => { const s = document.getElementById('settings'), g = s.querySelector('[data-act="group"][data-val="pinned"]'), d = document.getElementById('grp-pinned'); if (!g || !d) return null;
       const r = g.getBoundingClientRect(), b = s.querySelector('.sheet-body').getBoundingClientRect(), c = d.closest('[role="group"]');
       return { right: s.classList.contains('right'), open: g.getAttribute('aria-expanded'), inView: r.top >= b.top - 1 && r.bottom <= b.bottom + 1, panel: document.getElementById('panel').classList.contains('open'),
-        beside: !d.hidden && !!c && Math.abs(c.getBoundingClientRect().right - b.left) <= 1, keys: document.activeElement === c }; });
+        beside: !d.hidden && !!c && Math.abs(c.getBoundingClientRect().right - b.left) <= 1, keys: c.contains(document.activeElement) }; });
     ok(ed && ed.right && ed.open === 'true' && ed.inView && !ed.panel && ed.beside && ed.keys, `12. Edit: the picker closes, and Settings opens on the right with Pinned’s row in view and its column beside the list, the keyboard on it (${JSON.stringify(ed)})`);
     await closeAll();
 

@@ -1528,7 +1528,7 @@ module.exports = T => {
     await page.focus('[data-ctl="settings"]'); await page.keyboard.press('Enter');
     await page.waitForSelector('#settings.open [data-act="group"][data-val="saved"]');
     await page.focus('#settings [data-act="group"][data-val="saved"]'); await page.keyboard.press('Enter');   // (This page → Windows opens)
-    const inCol = await page.evaluate(() => { const c = document.getElementById('grp-saved').closest('[role="group"]'); return !!c && document.activeElement === c; });
+    const inCol = await page.evaluate(() => { const c = document.getElementById('grp-saved').closest('[role="group"]'); return !!c && c.contains(document.activeElement); });
     ok(inCol && await page.locator('#settings [data-val="saved"][aria-expanded="true"]').count() === 1, 'a group in Settings opens by keyboard, with the keyboard in its column');
     await page.waitForSelector('#settings.open [data-act="inst-delete"]');
     await page.focus('#settings [data-act="inst-delete"]'); await page.keyboard.press('Enter'); await open();
