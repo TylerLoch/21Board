@@ -68,13 +68,16 @@ b { font-weight: 800; color: var(--ui-ink); }
   .title .kicker { grid-column: 2; font-size: 20px; }
   .title h1 { grid-column: 2; }
 }
-.lede { font-size: clamp(19px, 2.3vw, 23px); max-width: 40ch; text-wrap: balance; }
+.lede { font-size: clamp(19px, 2.3vw, 23px); text-wrap: balance; }
 .facts { display: flex; flex-wrap: wrap; gap: 10px 26px; font-weight: 700; font-size: 17px; color: var(--chalk-dim); }
 .facts span::before { content: "✓"; margin-right: 8px; color: var(--chalk); }
-.sticker { justify-self: start; display: inline-flex; align-items: center; gap: 14px; max-width: min(100%, 360px); padding: 14px 22px 14px 16px; margin: 4px 0 6px 6px;
+.sticker { justify-self: start; display: inline-flex; align-items: center; gap: 14px; max-width: min(100%, 460px); padding: 14px 22px 14px 16px; margin: 4px 0 6px 6px;
   background: #fde047; color: #1f2937; border: 6px solid #ffffff; border-radius: 20px; font-weight: 800; font-size: 22px; line-height: 1.2; text-decoration: none;
   transform: rotate(-4deg); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.12), 0 16px 30px rgba(0, 0, 0, 0.35); }
 .sticker svg { width: 40px; height: 40px; flex: none; }
+.sticker .nw { white-space: nowrap; }
+/* Too narrow for two lines, the sticker takes three, and stays snug around them. */
+@media (max-width: 479px) { .sticker .nw:last-child { display: block; } }
 .sticker:hover { transform: rotate(-2deg) scale(1.04); }
 .sticker:focus-visible { outline: 3px solid var(--chalk); outline-offset: 6px; }
 @media (min-width: 1000px) {
@@ -191,10 +194,10 @@ footer.end b { color: var(--ink); font-weight: 700; }
 
 <header class="hero pad">
   <div class="wrap">
-    <div class="title"><img class="logo" src="shots/logo.png" width="512" height="512" alt="21Board logo"><div class="kicker">Issue 1 · <span style="white-space:nowrap">Early December 2026</span></div><h1>What’s New<br>in 21Board?</h1></div>
+    <div class="title"><img class="logo" src="shots/logo.png" width="512" height="512" alt="21Board logo"><div class="kicker">Issue 1 · <span style="white-space:nowrap">December 2026</span></div><h1>What’s New<br>in 21Board?</h1></div>
     <p class="lede">Three new widgets, plus PDFs and Google files in the Player.</p>
     <div class="facts"><span>Updates arrive by themselves</span><span>Your boards stay as they are</span></div>
-    <a class="sticker" href="#new"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="9" fill="#2563eb"/><path d="M11.5 20.5l6 6 11-13" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Meet To Do,<br>This or That,<br>and Chance!</span></a>
+    <a class="sticker" href="#new"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="9" fill="#2563eb"/><path d="M11.5 20.5l6 6 11-13" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Meet To Do,<br><span class="nw">This or That,</span> <span class="nw">and Chance!</span></span></a>
     <div class="screen"><div class="wins">
       <img src="shots/w-todo.jpg" width="1120" height="984" alt="A To Do list titled Morning jobs, with Unpack and Morning work checked off.">
       <img src="shots/w-youtube-player-sheet.jpg" width="1098" height="846" alt="A Player showing a Sheet, a reading log with eight students’ minutes for each school day.">
