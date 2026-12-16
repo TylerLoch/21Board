@@ -988,6 +988,39 @@ SCENES.settingsLook = async () => {
   await ctx.close();
 };
 
+// ---- build-dev.jpg and build-board.jpg: Build your own widget's last step. Settings › Advanced with Developer mode on,
+// cropped to its Developer rows, then Coinflip (work/coinflip.html, a stand-in for a widget a teacher made with Gemini)
+// uploaded with Upload file… and flipped once, landing on Heads.
+SCENES['build-dev'] = async () => {
+  const fs = require('fs'), os = require('os');
+  const penny = fs.readFileSync(path.join(S.ROOT, 'widgets', 'dice', 'penny.js'), 'utf8');
+  const pic = side => new RegExp(side + ":\\s*'([^']+)'").exec(penny)[1];
+  const file = path.join(os.tmpdir(), 'Coinflip.html');
+  fs.writeFileSync(file, fs.readFileSync(path.join(HERE, 'coinflip.html'), 'utf8').split('__HEADS__').join(pic('heads')).split('__TAILS__').join(pic('tails')));
+  const { ctx, p } = await newBoard();
+  await openSettings(p, ['advanced']);
+  await p.click('#settings [data-act="devmode"]'); await wait(p, 600);
+  const rows = p.locator('#settings .row', { has: p.locator('[data-act="devmode"], [data-act="dev-upload"]') });
+  await p.locator('#settings [data-act="dev-upload"]').scrollIntoViewIfNeeded(); await wait(p, 400);   // (the last rows of Advanced)
+  const boxes = []; for (let i = 0; i < await rows.count(); i++) boxes.push(await rows.nth(i).boundingBox());
+  const head = await p.locator('#settings h4', { hasText: /^Developer$/ }).boundingBox();
+  await shot(p, 'build-dev.jpg', padded(union(head, ...boxes), 16));
+  const chooser = await Promise.all([p.waitForEvent('filechooser'), p.click('#settings [data-act="dev-upload"]')]).then(([c]) => c);
+  await chooser.setFiles(file);
+  await p.waitForFunction(() => Array.from(window.__board21.state.wins.values()).some(w => w.widget.dev && w.connected), null, { timeout: 8000 });
+  await p.keyboard.press('Escape'); await wait(p, 500);
+  if (await p.locator('#settings.open').count()) { await p.click('#settings .level-1 [data-close]'); await wait(p, 500); }
+  const ik = await p.evaluate(() => Array.from(window.__board21.state.wins.values()).find(w => w.widget.dev).ikey);
+  await setRect(p, ik, { x: 700, y: 260, w: 1000, h: 640 }); await wait(p, 900);
+  const f = frame(p, ik);
+  await f.locator('html').evaluate(() => { crypto.getRandomValues = a => { a[0] = 0; return a; }; });   // (Heads)
+  await f.locator('#coin').click(); await wait(p, 2000);
+  log('  coinflip', JSON.stringify(await f.locator('#say').textContent()), JSON.stringify(await p.locator(`.win[data-ikey="${ik}"] .win-label`).textContent()));
+  await deselect(p);
+  await shot(p, 'build-board.jpg', await around(p, ik, 24));
+  await ctx.close();
+};
+
 // ---- 7. pages.jpg: three pages, the Pages menu open above ‹ Page ›
 SCENES.pages = async () => {
   const { ctx, p } = await newBoard();
