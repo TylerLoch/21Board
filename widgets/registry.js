@@ -288,25 +288,6 @@ self.BOARD21_WIDGETS = [
     permissions: []
   },
   {
-    // Old Picture: the Picture widget, whose work the Player took in 2026.12.01-12. Every saved Picture window opens as a
-    // Player (board.js, Merge.MOVED). It stays, in Developer mode only, so that a Picture window Board Sync brings from a
-    // device on an older release still opens until 21Board next starts and makes it a Player.
-    id: 'image',
-    name: 'Old Picture',
-    sortAs: 'Player 2',   // (its tile right after the Player's)
-    description: 'Try the Picture as it was.',
-    version: '1.0.0',
-    entry: 'widgets/image/index.html',
-    files: ['widgets/image/index.html', 'widgets/image/words.js'],
-    languages: ['en', 'es', 'ru', 'uk'],
-    color: '#86198f',
-    icon: '<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.8" cy="9.8" r="1.7"/><path d="M3.5 17.5l5.2-5.2 3.8 3.8 2.6-2.6 5.4 5.4"/></svg>',
-    window: { width: 480, height: 360, minWidth: 160, minHeight: 120 },
-    clash: 'later',   // its content is which picture, a choice (Board history keeps the other)
-    permissions: [],
-    devOnly: true   // (listed in Developer mode only, with the DEV tag)
-  },
-  {
     // Teach's canvas and steps, its keys, and History drawn as Desmos draws its lines. Desmos's math, through its
     // engine (calc-engine.js, tested by tests/calc-engine.js).
     id: 'calculator',

@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.16-1';
-  const BOARD_BUILD = '3b594d84';
+  const BOARD_VERSION = '2026.12.16-2';
+  const BOARD_BUILD = 'c2592c9c';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -633,6 +633,10 @@
     }
   }
   const getWidget = id => catalog.get(id) || null;
+  // The widget a window reads as: its own, or for a Picture window still waiting for the next start, the Player it
+  // becomes (Merge.MOVED). Board history names it so, and Board Sync keeps its later change, as its Player's (laterOf).
+  const readAs = id => !getWidget(id) && Merge.isMoved(id) && Merge.MOVED[id].keep ? Merge.MOVED[id].to : id;
+  const laterOf = id => (getWidget(readAs(id)) || {}).clash === 'later';
   // A tile's name, as markup. A short hyphenated word stays on one line, so a name wraps as "Zones / Check-In", not
   // "Zones Check- / In" (index.html, .widget-name .nobr). A longer one may still break anywhere, to fit its tile.
   // Only a built-in widget's: an uploaded copy's name ends in " (test)", which a word kept whole would push out of view.
@@ -9804,8 +9808,7 @@
       const clone = this.cloneOf(sync, me);
       if (clone) peers.push(clone.peer);
       const idle = d => { const p = (sync.peers || {})[d] || {}; return !!p.left || now - (p.changedAt || 0) >= this.waits.idle; };
-      const state = Merge.join(ledger, peers, { dev: me, now, idle, left: d => !!((sync.peers || {})[d] || {}).left, mode, first: !!sync.first, aheadMax: LINK_AHEAD_MS,
-        isLater: id => (getWidget(id) || {}).clash === 'later' });
+      const state = Merge.join(ledger, peers, { dev: me, now, idle, left: d => !!((sync.peers || {})[d] || {}).left, mode, first: !!sync.first, aheadMax: LINK_AHEAD_MS, isLater: laterOf });
       // (A page deleted here whose Undo is still offered, and that the folder's board has but the ledger doesn't, such as
       // this device's own page in a folder it switches back to: the mode waits until that Undo is over. A held page is
       // neither stamped nor merged, and this device's own file, which may hold its latest version, is merged only in
@@ -9815,7 +9818,7 @@
       const hmax = await BoardHistory.maxBoard().catch(() => 0);
       const T = Date.now(), histFailed = new Set();
       const planOf = () => Merge.plan(state, local, ledger, { dev: me, now: T, mode, holds: this.holds(r, local), place: (uid, rect, near) => placeCopy(uid, rect, near), zTop: uid => zTop(uid),
-        freeIds: this.freeIds(r, hmax), isSingle: id => !!(getWidget(id) || {}).single, isLater: id => (getWidget(id) || {}).clash === 'later', names: this.names(), pageShown: S.board.uid,
+        freeIds: this.freeIds(r, hmax), isSingle: id => !!(getWidget(id) || {}).single, isLater: laterOf, names: this.names(), pageShown: S.board.uid,
         photos, pics, histFailed, dropHere });
       let plan = planOf();
       // Board history keeps a version of each page first, where it must (BoardHistory.beforeMerge).
@@ -11300,7 +11303,14 @@
       try { this.metas = (await this.tx(['meta'], 'readonly', (o, set) => { const q = o.meta.getAll(this.range(S.boardId)); q.onsuccess = () => set(q.result); })) || []; }
       catch (e) { this.metas = []; this.unread = true; console.warn('21Board: could not read board history', e); return; }
       this.unread = false;
-      for (const m of this.metas) m.wins = this.winsMoved(m.wins);
+      for (const m of this.metas) {
+        const moves = {};
+        m.wins = this.winsMoved(m.wins, moves);
+        // (its picture of the board too: each moved window drawn as the window it becomes)
+        if (m.thumb && Array.isArray(m.thumb.wins) && Object.keys(moves).length) {
+          m.thumb = Object.assign({}, m.thumb, { wins: m.thumb.wins.filter(t => moves[t[0]] !== null).map(t => (moves[t[0]] ? [moves[t[0]]].concat(t.slice(1)) : t)) });
+        }
+      }
       this.metas.sort((a, b) => b.at - a.at);
     },
     // A version of another page is never put on this one (an Undo offered there, say): false after saying so.
@@ -11492,7 +11502,7 @@
         };
         return [['a', a], ['b', b]].map(([s, count]) => ui('history.line.tot', { word: word(s), count })).join(', ');
       },
-      image: d => typeof d.src === 'string' && d.src ? strOf(d.name) || ui('history.line.pastedPicture') : '',   // (Old Picture's, and the Player's picture)
+      image: d => typeof d.src === 'string' && d.src ? strOf(d.name) || ui('history.line.pastedPicture') : '',   // (a Picture window's content, and the Player's picture)
       // The place and the day its forecast arrived ("Wheeling forecast, Nov 23"), not the forecast's numbers. A window
       // with no settings saved is on Wheeling. A saved forecast for another place than the window's says nothing.
       weather: (d, c) => {
@@ -11545,12 +11555,13 @@
     },
     // Each window: [open, createdAt, content's hash, config's hash, content's length, excerpt, filled, wid, and for a
     // pinned window [pin's wid, pin's name]]. A widget that isn't installed gets no excerpt: its row reads Widget not
-    // installed.
+    // installed. A Picture window still waiting for the next start gets its picture's name, as its Player will.
     winsOf(exp) {
       const w = {}, names = new Map(((exp.pinned || {}).instances || []).filter(e => e && !e.unpinned).map(e => [e.wid, e.name]));
+      const lined = id => !!getWidget(id) || (Merge.isMoved(id) && Merge.MOVED[id].keep);
       for (const i of exp.instances) {
         const d = i.data == null ? '' : JSON.stringify(i.data), c = i.config == null ? '' : JSON.stringify(i.config);
-        const line = getWidget(i.widgetId) ? this.excerptOf(i.data, i.widgetId, i.config, exp.exportedAt) : '';
+        const line = lined(i.widgetId) ? this.excerptOf(i.data, i.widgetId, i.config, exp.exportedAt) : '';
         const row = [i.open ? 1 : 0, i.createdAt || 0, d ? hash53(d) : '', c ? hash53(c) : '', d.length, line, i.maximized ? 1 : 0];
         if (i.wid || i.pin) row.push(i.wid || '');   // (index 7: every window with a wid)
         if (i.pin) row.push([i.pin, names.get(i.pin) || '']);
@@ -11564,8 +11575,9 @@
     // A version can hold windows of a widget whose work another took (Merge.MOVED: 21Timer before 2026.12.01-3,
     // Picture before 2026.12.01-12). Each reads as the window it becomes (fromMoved): the number and wid fromMoved gives
     // it in that version; a Picture window its line (its picture's name) and its pin; a 21Timer none. So Board history
-    // matches it to the board's window, and Put back brings in that one. (Read so, never saved so.)
-    winsMoved(wins) {
+    // matches it to the board's window, and Put back brings in that one. (Read so, never saved so.) moves, if given, gets
+    // each moved window's key: its key as it reads, or null for one that is a window of the version already.
+    winsMoved(wins, moves) {
       const keys = Object.keys(wins || {}), idOf = k => k.split(':')[0], old = k => Merge.isMoved(idOf(k));
       if (!keys.some(old)) return wins;
       const out = {}, used = new Map(), wids = new Set();
@@ -11573,7 +11585,7 @@
       for (const k of keys) if (!old(k)) { out[k] = wins[k]; if (wins[k][7]) wids.add(wins[k][7]); }
       for (const k of keys.filter(old)) {
         const from = idOf(k), M = Merge.MOVED[from], w = wins[k], wid = w[7] || w[1] ? Merge.movedWid(from, { wid: w[7], createdAt: w[1] }) : '';
-        if (wid && wids.has(wid)) continue;
+        if (wid && wids.has(wid)) { if (moves) moves[k] = null; continue; }
         const u = usedOf(M.to);
         let n = 1;
         while (u.has(n)) n++;
@@ -11581,6 +11593,7 @@
         const row = [w[0], w[1], '', '', 0, M.keep ? w[5] : this.excerptOf(null, M.to, null), w[6]].concat(wid || (M.keep && w[8]) ? [wid] : []);
         if (M.keep && Array.isArray(w[8])) row.push([Merge.movedWid(from, { wid: w[8][0] }), w[8][1]]);
         out[M.to + ':' + n] = row;
+        if (moves) moves[k] = M.to + ':' + n;
       }
       return out;
     },
@@ -11591,8 +11604,9 @@
       for (const [k2, w2] of Object.entries(wins || {})) if (w2[7] === w[7]) return k2;
       return null;
     },
-    // A window's name in Board history: a pinned one by its pin's name then.
-    winName(k, w, quoted) { if (w && w[8] && w[8][1]) return quoted ? `“${w[8][1]}”` : w[8][1]; const [wd, n] = k.split(':'); return instName(wd, +n); },
+    // A window's name in Board history: a pinned one by its pin's name then, and a Picture window still waiting for the
+    // next start as a Player (readAs).
+    winName(k, w, quoted) { if (w && w[8] && w[8][1]) return quoted ? `“${w[8][1]}”` : w[8][1]; const [wd, n] = k.split(':'); return instName(readAs(wd), +n); },
     photoKeyOf(m) { return m ? `${m.addedAt}-${m.bytes}-${m.w}x${m.h}` : null; },
     // The board's content, without the theme and accent (going back never changes them).
     // (and the pins a version names, with their content: a version before an action that changes only pins is new)
@@ -15953,7 +15967,8 @@
   // already has just goes, except that a Picture window's picture or fit, changed later than that Player's, becomes
   // the Player's (Merge.movedOnto: the later change wins). A Player's picture and fit are as old as the change they came
   // from. Board Sync shares the changes as this device's own. A Picture or 21Timer window that Board Sync brings later,
-  // from a device on an older release, waits for the next start (a Picture window opens as Old Picture until then).
+  // from a device on an older release, waits for the next start. Until then it keeps its records and doesn't show, like
+  // any window whose widget isn't installed.
   // ---------------------------------------------------------------------
   const Numbers = {
     async tidy() {
@@ -16418,7 +16433,7 @@
     openWidget, closeWin, focusWin, resetWin, deleteInstance, setMaximized,
     buildExport, applyImport: (obj, mode) => applyImport(parseBoardFile(JSON.stringify(obj)), mode), reloadAll, rebuildAll,
     catalog: () => Array.from(catalog.values()), link: Link, history: BoardHistory, historySheet: HistorySheet, historyPlan, pages: Pages, updateBoard,
-    merge: Merge, mergeUI: MergeUI, applyMerged, placeCopy, zTop, raced: Raced, writer: Writer, accentNow, lock: Lock,
+    merge: Merge, mergeUI: MergeUI, applyMerged, placeCopy, zTop, laterOf, raced: Raced, writer: Writer, accentNow, lock: Lock,
     // The screen shade (section 12b): state() { at, resting, pulling, sliding }, last() (the last release, tap, key, click,
     // or lock).
     shade: { state: () => Shade.state(), last: () => Shade.res && Object.assign({}, Shade.res) },

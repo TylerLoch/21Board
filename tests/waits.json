@@ -14,7 +14,7 @@
     "tests/suites/name-picker.js": { "waits": 2, "eventually": 57 },
     "tests/suites/noise-meter.js": { "waits": 8, "eventually": 4 },
     "tests/suites/offline-and-updates.js": { "waits": 65, "eventually": 9 },
-    "tests/suites/picture.js": { "waits": 14, "eventually": 12 },
+    "tests/suites/picture.js": { "waits": 14, "eventually": 11 },
     "tests/suites/sdk.js": { "waits": 32, "eventually": 21 },
     "tests/suites/settings.js": { "waits": 46, "eventually": 13 },
     "tests/suites/this-or-that.js": { "waits": 17, "eventually": 2 },

@@ -799,7 +799,7 @@ of it goes to `Photos/`, an export, Board history, or another device, beyond the
 name and asks for the file.
 
 A Picture window (`image`) saved `{ src, w, h, name, bytes }`, or `{ src: null }` for no picture, with the config
-`{ fit }`. In Developer mode, Old Picture still opens one.
+`{ fit }`.
 
 **Older devices.** A device on a release before 2026.12.01-12 reads a Player showing a picture as no video. It shows
 the empty link box and keeps the picture as it came, unless the teacher shows a video there. Its own device file then
@@ -1017,7 +1017,7 @@ end, so `21timer@1794460416170` becomes `timer@1794460416170.21timer`, and `imag
 same `wid`, so two devices make one window. Where the page has that `wid` already, the old window just goes. If its
 picture or `fit` changed later than that Player's, the Player takes them first and keeps its `history`. Its records
 go, and Board Sync shares both changes. One that Board Sync brings later, from a device on an older release, waits for
-the next start. Until then a Picture window opens as Old Picture.
+the next start. Until then it's kept but not shown, like any window whose widget isn't installed.
 
 A Timer made this way has the default widget language and no content. A Player keeps the Picture window's language,
 copy label, and pin, its picture as `picture`, `{ videoId: null, videoUrl: "", picture, history: [] }`, and its `fit`
@@ -1079,7 +1079,7 @@ with the board's records and never exported. Three object stores:
 ```
 
 `excerpt` is a few words about the window's content, such as a Timer's `5 minutes`. A widget that isn't built in
-shows its text. One that isn't installed has none.
+shows its text. One that isn't installed has none. A Picture window waiting for the next start names its picture.
 
 **Labels.** `why` is the version's line as a code and its values, such as
 `{ code: "closePin", values: { name: "Spelling" } }` for "Before closing “Spelling”". Each value is a name as it read

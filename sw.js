@@ -12,23 +12,23 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.16-1';
+const VERSION = '2026.12.16-2';
 // Written by tools/release.js --urgent, never by hand: a device on a release older than this one installs this copy at
 // the first quiet moment (board.js, section 15). '' for none. A normal stamp keeps it.
 const URGENT_BELOW = '';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '3b594d84';
+const BUILD = 'c2592c9c';
 const FILES = {
-  './': '27bd9166955cfbc5',
-  'index.html': '27bd9166955cfbc5',
-  'board.js': 'd0a779c72596daae',
-  'board-words.js': '6ed91ee452c677c0',
+  './': '6a666823cbfe540c',
+  'index.html': '6a666823cbfe540c',
+  'board.js': 'cdee174c2f1e1e92',
+  'board-words.js': 'ff056bcae4d3a43e',
   'sdk/board21.js': '03dd147faa395f22',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '87e34e389ae05e27',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': 'b189ada640426d89',
+  'widgets/registry.js': '8876226836763645',
   'widgets/cards.js': '0e9b995c05b49194',
   'widgets/ccsd21.js': '76d68de35734d70a',
   'widgets/pictures.js': 'd3f3cfe41f7171fe',
@@ -42,7 +42,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '53b44b599c81ec96',
+  'sdk/app.js': '6a608c3d1690cab7',
   'sdk/app-words.js': '290b93e79d1a1d86',
   'sdk/emoji/picker.js': '43d07df42b9cf870',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -123,8 +123,6 @@ const FILES = {
   'widgets/youtube-player/index.html': '04077b9450f18b25',
   'widgets/youtube-player/video-links.js': 'eb5822fd863afea5',
   'widgets/youtube-player/words.js': '9f9acdb93a73e850',
-  'widgets/image/index.html': '68cb3be3189cde86',
-  'widgets/image/words.js': 'a3f5d53a0358bca5',
   'widgets/calculator/index.html': 'd3396d4da6be4e1f',
   'widgets/calculator/words.js': '3ea894f31e640d73',
   'widgets/calculator/calc-engine.js': 'af78e9ef35bb08ea',

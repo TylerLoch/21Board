@@ -201,7 +201,7 @@
   "Chance: WebGL and the canvas (one context, released in Coin mode and while hidden, and canvas when WebGL is off or lost)": 15,
   "Name Picker: two students with one name, typing is kept, adding a name": 15,
   "Offline: keys.json never touches an update": 15,
-  "Player: a saved Picture window opens as a Player (a board at start, on two pages, open, closed and filling the board, a pin and its window; a file, Replace and Add, and a pin in it; a template; Board history’s list, Go back and Put back; nothing named image after a start; Old Picture in Developer mode)": 15,
+  "Player: a saved Picture window opens as a Player (a board at start, on two pages, open, closed and filling the board, a pin and its window; a file, Replace and Add, and a pin in it; a template; Board history’s list, Go back and Put back; nothing named image after a start; no Old Picture, in Developer mode too; one Board Sync brings mid-session)": 15,
   "Screen shade: Settings (Appearance after Background, the switch, Color, Advanced after Widget Picker and its line, saved on this device, This device only with Board Sync, and values it doesn’t know)": 15,
   "Zones Check-In: taps (two at once, a hand resting on the board, a double touch, a drag)": 15,
   "Board history: Off, a full device, and when it can’t go back or be read": 14,
