@@ -1168,7 +1168,8 @@ module.exports = T => {
     await choose(p, 'shade-color', 'black'); await choose(p, 'shade');
     const set0 = await settings(p);
     await openSettings(p, ['advanced']);
-    await tap(p, '#settings [data-act="devmode"]'); await p.waitForTimeout(300);
+    await tap(p, '#settings [data-act="devmode"]');
+    await p.waitForFunction(() => !document.querySelector('#settings [data-act="shade"]'), null, { timeout: 2000 }).catch(() => {});
     const kept1 = { rows: await shadeRows(p), set: await settings(p) };
     await tap(p, '#settings [data-act="devmode"]');
     await p.waitForFunction(() => !!document.querySelector('#settings [data-act="shade"]'), null, { timeout: 2000 }).catch(() => {});

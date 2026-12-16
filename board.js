@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.16-1';
-  const BOARD_BUILD = '5c5ba2b5';
+  const BOARD_BUILD = '3b594d84';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -6267,7 +6267,7 @@
   // The last move is the last run of 2% of the screen or more one way. A hand that rests 0.4 s after it is still.
   const SHADE_MOVE = 0.02, SHADE_REST = 400;
   // Whether the shade exists: everything that shows, places, or takes it asks this first. Developer mode only until
-  // Tyler announces it in January. To bring it back, return `!LAB` here.
+  // Tyler announces it in January. To bring it back, return `!LAB` here, then follow README's "Screen shade".
   const shadeAllowed = () => !LAB && !!S.settings.devMode;
   const shadeOn = () => shadeAllowed() && S.settings.shade !== 'off';
   const shadeColor = () => (S.settings.shadeColor === 'black' ? 'black' : 'board');

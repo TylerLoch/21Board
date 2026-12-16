@@ -79,9 +79,9 @@ before the settings load, so a dark board starts dark. This device only. Never s
 history.
 
 `sessionStorage["21board-shade"]` is `"down"` while the screen shade covers the board in this browser tab, and gone once
-it's up. A reload keeps it, so the board stays covered. A lock removes it, and so does any other start. Without
-Developer mode, for now, a reload removes it too. This browser tab only. Never synced or exported, and not in Board
-history.
+it's up. A reload keeps it, so the board stays covered. A lock removes it, and so does any other start. For now,
+turning Developer mode off removes it, and so does a reload without Developer mode. This browser tab only. Never synced
+or exported, and not in Board history.
 
 The emoji picker keeps two things in `localStorage` too, shared by every widget, window, and 21Board app on this
 device. `21board-emoji-recent` holds the last 24 emoji picked, newest first, such as `["🌈","📚"]`. `21board-emoji-tone`

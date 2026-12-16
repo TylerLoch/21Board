@@ -216,8 +216,8 @@ order, each open group right after its row. Escape closes all of Settings.
   - **Backups and storage:** *Back up every page*, with *Back up now* and when you last backed up. Whether 21Board
     works offline. *Protected storage*, which says whether the browser will keep 21Board's data, with *Install app*
     when that would help. Storage used, kiosk mode, and *Erase everything* for every page.
-  - **Developer:** Developer mode adds the SDK Playground, the Noise Meter and the screen shade until they're ready,
-    and *Test a widget*, which runs an unregistered widget from a file you upload.
+  - **Developer:** Developer mode adds the SDK Playground, the Noise Meter until it's ready, the screen shade until
+    January, and *Test a widget*, which runs an unregistered widget from a file you upload.
 - **About ▸** shows the version on its row. *What’s new?* beside it opens the list of changes in a new tab.
   Inside: the 21 gear, who made 21Board, the version, where your work is stored, the licenses in full, credits, and
   the goat. The dev window shows only the version and where your work is stored.
@@ -881,11 +881,14 @@ The level is never saved, synced, in Board history, or in a `.21board` file.
 
 ## Screen shade
 
-**Developer mode only for now.** It comes to every board in January. Until then, no pull tabs show, Settings has no
-Screen shade rows, and nothing drops the shade. Turning Developer mode off sends it up. Its settings stay as they were.
+**Developer mode only for now.** It comes to every board in January. Without Developer mode, no pull tabs show,
+Settings has no Screen shade rows, and nothing drops the shade. Turning Developer mode off sends it up. Its settings
+stay as they were. Developer mode is set on each device.
 
-**To bring it back.** Make `shadeAllowed()` in `board.js` return `!LAB`. Then uncomment the Teacher Guide's *Cover the
-board* card and its two questions.
+**To bring it back.** Make `shadeAllowed()` in `board.js` return `!LAB`. Delete the two Developer mode suites at the
+end of `tests/suites/screen-shade.js`. They check that it's hidden. Uncomment the Teacher Guide's *Cover the board* card
+and its two questions. Take out what says it's Developer mode only, here and in DATA-FORMAT. The test set-up marked
+“until January” can go too.
 
 ## District apps
 
