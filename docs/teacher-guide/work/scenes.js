@@ -293,6 +293,33 @@ for (const [name, set] of Object.entries(CHANCE)) {
   };
 }
 
+// ---- w-dice-coin.gif: two pennies flipped, for What's New's Chance card. Three flips first, off film, so it ends on the
+// still's Heads 5, Tails 3 (w-dice-coin.jpg): then a finger taps Flip, for Heads Tails. (It loops, so one flip is enough.)
+SCENES['w-dice-coin-anim'] = async () => {
+  const { ctx, p } = await newBoard();
+  const ik = await addWin(p, 'dice'), r = W.dice.r;
+  await setRect(p, ik, Object.assign({ x: Math.round((2400 - r.w) / 2), y: Math.round((1290 - r.h) / 2) }, r));
+  await wait(p, 800);
+  await chancePick(p, ik, 'mode:coin'); await chancePick(p, ik, 'coins:2');
+  const f = frame(p, ik);
+  for (const pair of [[0, 0], [0, 1], [1, 0]]) { await draws(p, ik, pair); await f.locator('#roll').click(); await wait(p, 2200); }   // (a flip lands within 2 s)
+  await deselect(p);
+  await selectWin(p, ik); await wait(p, 600);
+  const F = await finger(p);
+  // (At 1.5 times, not 2: the pennies are photos, and every frame of a flip changes most of them.)
+  const cam = await film(p, await around(p, ik, 24), 'w-dice-coin.gif', { scale: 1.5 });
+  await wait(p, 900);
+  for (const pair of [[0, 1]]) {
+    await draws(p, ik, pair);
+    await F.tap(...await mid(f.locator('#roll')));
+    await wait(p, 2600);   // (it lands within 2 s, then rests)
+  }
+  await wait(p, 1200);
+  await cam.stop();
+  log('  coin', await f.locator('#said').textContent(), await f.locator('#counts').textContent());
+  await ctx.close();
+};
+
 // ---- 4a. w-youtube-player-pdf.jpg and w-youtube-player-sheet.jpg: the Player card. The water cycle PDF from the tests,
 // through Select file…, on Whole page with its page toolbar. Then a Sheet's link, pasted on the window, at Text size 150%.
 // The Sheet's page is a stand-in (work/sheet.html): nothing reaches Google.
@@ -478,32 +505,11 @@ SCENES['w-todo'] = async () => {
   await shot(p, 'w-todo.jpg', await around(p, ik, 24));
   await ctx.close();
 };
-// ---- w-todo.gif: a teacher puts the morning in order and checks two off, for What's New's To Do card. A finger's soft
-// shadow shows each touch, only while it touches. The board is driven with the mouse, parked out of the way between
-// touches so nothing shows hover. Frames are taken as fast as Chromium gives them and played at 25 fps (gif.js).
-SCENES['w-todo-anim'] = async () => {
-  const { makeGif } = require('./gif.js');
-  const fs = require('fs');
-  const { ctx, p } = await newBoard();
-  const ik = await addWin(p, 'todo');
-  const rect = { x: Math.round((2400 - TODO_R.w) / 2), y: Math.round((1290 - TODO_R.h) / 2), w: TODO_R.w, h: TODO_R.h };
-  await setRect(p, ik, rect);
-  await wait(p, 800);
-  // The list, out of order: Reading, Unpack, Clean up, Morning work, Line up.
-  const f = frame(p, ik);
-  await choose(p, ik, 'Title', { exact: true });
-  await f.locator('#title').click(); await p.keyboard.type('Morning jobs'); await wait(p, 300);
-  await f.locator('#add').click(); await wait(p, 300);
-  const names = ['Reading', 'Unpack', 'Clean up', 'Morning work', 'Line up'];
-  for (let i = 0; i < names.length; i++) { if (i) await p.keyboard.press('Enter'); await p.keyboard.type(names[i]); await wait(p, 900); }
-  await p.keyboard.press('Escape'); await wait(p, 600);
-  await setRect(p, ik, rect); await wait(p, 800);
-  await deselect(p);
-  const park = () => p.mouse.move(683, 5);
-  // The window selected, as a touch leaves it: its frame shows from the start, not from the first touch.
-  { const b = await rectOf(p, ik); await p.mouse.click(b.x + 40, b.y + 8); }
-  await park(); await wait(p, 600);
-  // The finger's shadow, over everything, taking no taps.
+// ---- Moving pictures for What's New: a finger's soft shadow shows each touch, only while it touches. The board is
+// driven with the mouse, parked out of the way between touches so nothing shows hover. Frames are taken as fast as
+// Chromium gives them and played at 25 fps (gif.js).
+const PARK = [683, 5];
+async function finger(p) {
   await p.evaluate(() => {
     const d = document.createElement('div');
     // (A popover, so it sits in the top layer, over the windows.)
@@ -522,61 +528,99 @@ SCENES['w-todo-anim'] = async () => {
   const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
   let fx = 0, fy = 0;
   const touchAt = (x, y) => p.evaluate(([x, y]) => window.__touch.at(x, y), [x, y]);
-  async function down(x, y) { fx = x; fy = y; await touchAt(x, y); await p.mouse.move(x, y); await p.evaluate(() => window.__touch.down()); await p.mouse.down(); }
-  async function up() { await p.mouse.up(); await p.evaluate(() => window.__touch.up()); await park(); }
-  async function glide(x, y, ms) {
-    const x0 = fx, y0 = fy, t0 = Date.now();
-    for (;;) {
-      const k = Math.min(1, (Date.now() - t0) / ms), e = ease(k), nx = x0 + (x - x0) * e, ny = y0 + (y - y0) * e;
-      await Promise.all([p.mouse.move(nx, ny), touchAt(nx, ny)]);
-      if (k >= 1) break;
-      await wait(p, 12);
-    }
-    fx = x; fy = y;
-  }
-  async function tap(x, y) { await down(x, y); await wait(p, 110); await up(); }
-  const mid = async loc => { const b = await loc.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
-  const row = n => f.locator('#list .row', { has: f.locator('.name', { hasText: new RegExp('^' + n + '$') }) });
-  async function drag(nameFrom, nameTo) {
-    const [mx, my] = await mid(row(nameFrom).locator('.more'));
-    const toBox = await row(nameTo).boundingBox(), fromBox = await row(nameFrom).boundingBox();
-    const ty = my + (toBox.y - fromBox.y);
-    await down(mx, my); await wait(p, 160);
-    await glide(mx, my - 6, 60);
-    await glide(mx + 2, ty, 750);
-    await wait(p, 220);
-    await up();
-  }
-  // Frames, as fast as they come, with when each was asked for.
-  const clip = await around(p, ik, 24);
+  const park = () => p.mouse.move(...PARK);
+  const F = {
+    park,
+    async down(x, y) { fx = x; fy = y; await touchAt(x, y); await p.mouse.move(x, y); await p.evaluate(() => window.__touch.down()); await p.mouse.down(); },
+    async up() { await p.mouse.up(); await p.evaluate(() => window.__touch.up()); await park(); },
+    async glide(x, y, ms) {
+      const x0 = fx, y0 = fy, t0 = Date.now();
+      for (;;) {
+        const k = Math.min(1, (Date.now() - t0) / ms), e = ease(k), nx = x0 + (x - x0) * e, ny = y0 + (y - y0) * e;
+        await Promise.all([p.mouse.move(nx, ny), touchAt(nx, ny)]);
+        if (k >= 1) break;
+        await wait(p, 12);
+      }
+      fx = x; fy = y;
+    },
+    async tap(x, y) { await F.down(x, y); await wait(p, 110); await F.up(); }
+  };
+  return F;
+}
+const mid = async loc => { const b = await loc.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+// The window selected, as a touch leaves it: its frame shows from the start, not from the first touch.
+async function selectWin(p, ik) { const b = await rectOf(p, ik); await p.mouse.click(b.x + 40, b.y + 8); await p.mouse.move(...PARK); }
+// Frames of the clip, as fast as they come, with when each was asked for. stop() writes the GIF to shots/.
+async function film(p, clip, name, { scale = 2, fps = 25 } = {}) {   // (scale: screen pixels for each board px on screen)
+  const { makeGif } = require('./gif.js');
+  const fs = require('fs');
   const cdp = await p.context().newCDPSession(p);
   const frames = [];
   let rec = true;
   const taking = (async () => {
     while (rec) {
       const t = Date.now();
-      const r = await cdp.send('Page.captureScreenshot', { format: 'png', clip: Object.assign({ scale: 2 }, clip), optimizeForSpeed: true });
+      const r = await cdp.send('Page.captureScreenshot', { format: 'png', clip: Object.assign({ scale }, clip), optimizeForSpeed: true });
       frames.push({ t, png: Buffer.from(r.data, 'base64') });
     }
   })();
+  return {
+    async stop() {
+      rec = false; await taking;
+      const span = frames[frames.length - 1].t - frames[0].t;
+      log(`  ${frames.length} frames in ${(span / 1000).toFixed(1)} s, ${(frames.length / span * 1000).toFixed(1)} a second`);
+      const gif = makeGif(frames, { fps, dip: 0.5, log });
+      fs.writeFileSync(path.join(S.SHOTS, name), gif);
+      log(`  wrote ${name} (${gif.length} bytes) clip ${JSON.stringify(clip)}`);
+    }
+  };
+}
+
+// ---- w-todo.gif: a teacher puts the morning in order and checks two off, for What's New's To Do card.
+SCENES['w-todo-anim'] = async () => {
+  const { ctx, p } = await newBoard();
+  const ik = await addWin(p, 'todo');
+  const rect = { x: Math.round((2400 - TODO_R.w) / 2), y: Math.round((1290 - TODO_R.h) / 2), w: TODO_R.w, h: TODO_R.h };
+  await setRect(p, ik, rect);
+  await wait(p, 800);
+  // The list, out of order: Reading, Unpack, Clean up, Morning work, Line up.
+  const f = frame(p, ik);
+  await choose(p, ik, 'Title', { exact: true });
+  await f.locator('#title').click(); await p.keyboard.type('Morning jobs'); await wait(p, 300);
+  await f.locator('#add').click(); await wait(p, 300);
+  const names = ['Reading', 'Unpack', 'Clean up', 'Morning work', 'Line up'];
+  for (let i = 0; i < names.length; i++) { if (i) await p.keyboard.press('Enter'); await p.keyboard.type(names[i]); await wait(p, 900); }
+  await p.keyboard.press('Escape'); await wait(p, 600);
+  await setRect(p, ik, rect); await wait(p, 800);
+  await deselect(p);
+  await selectWin(p, ik); await wait(p, 600);
+  const F = await finger(p);
+  const row = n => f.locator('#list .row', { has: f.locator('.name', { hasText: new RegExp('^' + n + '$') }) });
+  async function drag(nameFrom, nameTo) {
+    const [mx, my] = await mid(row(nameFrom).locator('.more'));
+    const toBox = await row(nameTo).boundingBox(), fromBox = await row(nameFrom).boundingBox();
+    const ty = my + (toBox.y - fromBox.y);
+    await F.down(mx, my); await wait(p, 160);
+    await F.glide(mx, my - 6, 60);
+    await F.glide(mx + 2, ty, 750);
+    await wait(p, 220);
+    await F.up();
+  }
+  const cam = await film(p, await around(p, ik, 24), 'w-todo.gif');
   await wait(p, 900);
   await drag('Unpack', 'Reading');                       // Unpack to the top
   await wait(p, 650);
   await drag('Morning work', 'Reading');                 // Morning work up under it
   await wait(p, 700);
-  await tap(...await mid(row('Unpack').locator('.check')));
+  await F.tap(...await mid(row('Unpack').locator('.check')));
   await wait(p, 750);
-  await tap(...await mid(row('Morning work').locator('.check')));
+  await F.tap(...await mid(row('Morning work').locator('.check')));
   await wait(p, 2400);
-  rec = false; await taking;
-  const span = frames[frames.length - 1].t - frames[0].t;
-  log(`  ${frames.length} frames in ${(span / 1000).toFixed(1)} s, ${(frames.length / span * 1000).toFixed(1)} a second`);
+  await cam.stop();
   log('  items', JSON.stringify(await f.locator('#list .row').evaluateAll(rs => rs.map(r => (r.classList.contains('done') ? '✓ ' : '') + r.querySelector('.name').textContent))));
-  const gif = makeGif(frames, { fps: 25, dip: 0.5, log });
-  fs.writeFileSync(path.join(S.SHOTS, 'w-todo.gif'), gif);
-  log(`  wrote w-todo.gif (${gif.length} bytes) clip ${JSON.stringify(clip)}`);
   await ctx.close();
 };
+
 SCENES['w-todo-search'] = async () => {
   const { ctx, p } = await newBoard();
   const ik = await addWin(p, 'todo');
