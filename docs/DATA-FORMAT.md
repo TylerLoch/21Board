@@ -79,8 +79,9 @@ before the settings load, so a dark board starts dark. This device only. Never s
 history.
 
 `sessionStorage["21board-shade"]` is `"down"` while the screen shade covers the board in this browser tab, and gone once
-it's up. A reload keeps it, so the board stays covered. A lock removes it, and so does any other start. This browser tab
-only. Never synced or exported, and not in Board history.
+it's up. A reload keeps it, so the board stays covered. A lock removes it, and so does any other start. For now,
+turning Developer mode off removes it, and so does a reload without Developer mode. This browser tab only. Never synced
+or exported, and not in Board history.
 
 The emoji picker keeps two things in `localStorage` too, shared by every widget, window, and 21Board app on this
 device. `21board-emoji-recent` holds the last 24 emoji picked, newest first, such as `["🌈","📚"]`. `21board-emoji-tone`
@@ -152,7 +153,7 @@ then chosen again. The other ways to import, and going back in Board history, ne
 history, or the Google Drive folder, and an import leaves them as they are.
 
 `shade`, `shadeColor`, and `shadeRelease` are new in 2026.12.13-1. Any other value reads as the default. An older
-release ignores them.
+release ignores them. Their rows show only in Developer mode for now, and turning it off leaves them as they are.
 
 `motion`, Reduce motion, is new in 2026.12.11-8. With Board Sync it's on every device, like `theme`. It's never in an
 export or Board history, and an import leaves it as it is. While the device asks for less motion, Reduce motion is on

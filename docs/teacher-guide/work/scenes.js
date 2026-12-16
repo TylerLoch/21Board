@@ -1126,10 +1126,20 @@ SCENES.appearance = async () => {
   await deselect(p);
   await openSettings(p, ['bg']);
   await p.click('#settings [data-act="accent"][data-val="purple"]'); await wait(p, 1200);
-  // Scroll Settings so Appearance starts at the top: Theme, every background color, the photo, and Accent color.
-  await p.evaluate(() => { const r = document.querySelector('#settings [data-act="theme"]').closest('.row'), b = r.closest('.sheet-body');
+  // Scroll Settings so Appearance starts at the top: Theme, every background color, the photo, and Accent color. When
+  // the list can't scroll that far, it stops as near as it can with no row or heading cut off at its top or bottom.
+  log('  list', JSON.stringify(await p.evaluate(() => {
+    const r = document.querySelector('#settings [data-act="theme"]').closest('.row'), b = r.closest('.sheet-body');
     const h = r.previousElementSibling && /Appearance/.test(r.previousElementSibling.textContent) ? r.previousElementSibling : r;
-    b.scrollTop += h.getBoundingClientRect().top - b.getBoundingClientRect().top - 8; });
+    const k = b.getBoundingClientRect().height / b.offsetHeight, H = b.clientHeight, max = b.scrollHeight - H;   // (k: the Size it's drawn at)
+    const y = e => (e.getBoundingClientRect().top - b.getBoundingClientRect().top) / k + b.scrollTop;   // (where it sits in the list)
+    const all = [...b.querySelectorAll('.row, h3')].filter(e => e.getClientRects().length), parts = all.map(e => [y(e), y(e) + e.getBoundingClientRect().height / k]);
+    const cut = at => parts.some(([t, u]) => t < at - 0.5 && u > at + 0.5), clean = s => s >= 0 && s <= max && !cut(s) && !cut(s + H);
+    const want = Math.min(max, y(h) - 8), at = parts.flat().flatMap(e => [e, e - H]).filter(s => s <= want && clean(s));
+    b.scrollTop = clean(want) || !at.length ? want : Math.max(...at);
+    const seen = all.filter(e => { const q = e.getBoundingClientRect(), bb = b.getBoundingClientRect(); return q.bottom > bb.top && q.top < bb.bottom; }).map(e => (e.querySelector('.lbl') || e).textContent.trim());
+    return [seen[0], seen[seen.length - 1]];
+  })));
   await wait(p, 500);
   await shot(p, 'appearance.jpg');
   await ctx.close();
@@ -1181,6 +1191,11 @@ SCENES.lock = async () => {
 // ---- shade.jpg: the hero's board on a school morning, the screen shade held about halfway down from the left pull tab
 SCENES.shade = async () => {
   const { ctx, p } = await newBoard();
+  // Developer mode on, as a teacher turns it on: until January, the screen shade shows only there (README, "Screen shade").
+  await openSettings(p, ['advanced']);
+  await p.click('#settings [data-act="devmode"]'); await wait(p, 300);
+  await p.keyboard.press('Escape'); await wait(p, 300);
+  await p.waitForSelector('.shade-tab.left:not([hidden])', { timeout: 3000 });
   const ik = {};
   for (const id of ['clock', 'calendar', 'notes', 'name-picker', 'traffic-light', 'timer']) ik[id] = await addWin(p, id);
   await setRect(p, ik.clock, { x: 60, y: 50, w: 470, h: 510 });
