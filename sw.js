@@ -18,12 +18,12 @@ const VERSION = '2026.12.17-1';
 const URGENT_BELOW = '';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'c5b4156b';
+const BUILD = 'f6352a2b';
 const FILES = {
-  './': 'c8bae2596eb73326',
-  'index.html': 'c8bae2596eb73326',
-  'board.js': 'c12879d16206f92c',
-  'board-words.js': '5d203886a35e497e',
+  './': '97eba7fd1eef4f00',
+  'index.html': '97eba7fd1eef4f00',
+  'board.js': '2f7cb4d4c1cdeee9',
+  'board-words.js': 'd7ab405a30343c4a',
   'sdk/board21.js': '03dd147faa395f22',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '87e34e389ae05e27',
@@ -42,7 +42,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': 'da6d48921fbfe7b8',
+  'sdk/app.js': '85c5f7c49568ae3a',
   'sdk/app-words.js': '290b93e79d1a1d86',
   'sdk/emoji/picker.js': '43d07df42b9cf870',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -90,7 +90,7 @@ const FILES = {
   'widgets/notes/fonts/Excalifont-OFL.txt': '862c615026e6b939',
   'widgets/todo/index.html': '01da07e008adf8e0',
   'widgets/todo/words.js': 'ea73d59a60be002c',
-  'widgets/name-picker/index.html': 'd91ab615b9dd66db',
+  'widgets/name-picker/index.html': '4d8e7e5e1977dab9',
   'widgets/name-picker/style-bigname.js': '5086b3551d76937d',
   'widgets/name-picker/style-wheel.js': 'e28738b80f08c47e',
   'widgets/name-picker/style-spotlight.js': '372834669a090973',
@@ -102,8 +102,8 @@ const FILES = {
   'widgets/name-picker/vs-comic.js': '282eeb9624080002',
   'widgets/name-picker/vs-flame.js': 'f7f0828ff757f68c',
   'widgets/name-picker/style-groups.js': '197797693e456b00',
-  'widgets/name-picker/style-bracket.js': 'f96431d2ec9d833c',
-  'widgets/name-picker/words.js': '41e091b0f38559d6',
+  'widgets/name-picker/style-bracket.js': '40cf689a8dbbfdf2',
+  'widgets/name-picker/words.js': 'b940c157544fc272',
   'widgets/first-then-board/index.html': '72318f27f7393e9c',
   'widgets/first-then-board/words.js': '1cdd234adae209b5',
   'widgets/zones-check-in/index.html': '9d02794a934f5082',

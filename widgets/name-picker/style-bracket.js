@@ -106,7 +106,7 @@ NamePicker.register('bracket', {
     let slid = null;      // a slide running (a tap's, a swap's, or a name going home): { anims, extra, to, on, waits, cls }
     let raf = 0, dead = false, quick = false;
     let canSwap = false;  // names can trade places: view.bracket.swappable, or a deal here has just ended with no taps
-    let press = null;     // a press on a name: { id, type, s, el, sx, sy, x, y, last, lifted, dead, can, up, k, w, h, gx, gy, over, name }
+    let press = null;     // a press on a name: { id, type, s, el, sx, sy, x, y, last, lifted, dead, can, tap, up, k, w, h, gx, gy, over, name }
     let keys = null;      // a name lifted with the arrow keys: { s, el, name, up, k, w, h, over }
     let mine = null;      // the drop that called host.swap(): the show() it makes slides from here. { a, b, from, up, keys }
     let quietUntil = 0;   // a press's click, if one comes, is already done: it's not a tap
@@ -518,17 +518,19 @@ NamePicker.register('bracket', {
       const t = e.target.closest && e.target.closest('.' + P_ + 'spot'), sp = t && box.contains(t) ? at.get(+t.dataset.spot) : null;
       if (!sp || !nameAt(sp.s) || (e.pointerType === 'mouse' && e.button !== 0)) return;   // (the stage, or an empty spot: the board's, to move the window)
       e.preventDefault();   // (a name's: so the window never moves from it, and a mouse selects nothing)
-      if (press) { if (press.id !== e.pointerId) return; stopDrag(); press = null; }   // (one at a time. The same pointer again: the last press is over)
+      if (press) {
+        if (press.lifted && press.id !== e.pointerId) return;   // (one drag at a time)
+        // (The same pointer again: the last press is over. Another one: it takes over from a palm or a finger resting on a
+        // name, which never taps.)
+        if (press.id === e.pointerId) stopDrag(); else press.el.classList.remove(P_ + 'press');
+        press = null;
+      }
       try { if (!document.hasFocus()) window.focus(); } catch (err) { /* no focus */ }   // (so Escape reaches a drag)
       const can = swappable() && starts(sp);
-      press = { id: e.pointerId, type: e.pointerType || 'mouse', s: sp.s, el: sp.el, sx: e.screenX, sy: e.screenY, x: e.clientX, y: e.clientY, lifted: false, dead: false, can, up: null, over: 0 };
+      // A tap is one finger alone, as a click is, and never a press that began during the deal.
+      const tap = e.isPrimary !== false && !run;
+      press = { id: e.pointerId, type: e.pointerType || 'mouse', s: sp.s, el: sp.el, sx: e.screenX, sy: e.screenY, x: e.clientX, y: e.clientY, lifted: false, dead: false, can, tap, up: null, over: 0 };
       if (can) sp.el.classList.add(P_ + 'press');
-    });
-    // During the deal the box takes no taps (inert): a press on a name lands on the root, and still never moves the window.
-    root.addEventListener('pointerdown', e => {
-      if (!run || !L || e.target !== root) return;
-      const b = box.getBoundingClientRect(), X = e.clientX - b.left, Y = e.clientY - b.top;
-      if (spots.some(sp => { const r = rectOf(sp); return sp.el.hasAttribute('data-first') && X >= r.x && X <= r.x + r.w && Y >= r.y && Y <= r.y + r.h; })) e.preventDefault();
     });
     const onMove = e => {
       const d = press;
@@ -550,7 +552,7 @@ NamePicker.register('bracket', {
       press = null;
       d.el.classList.remove(P_ + 'press');
       quietUntil = performance.now() + 600;
-      if (!d.lifted) { if (e.type === 'pointerup' && !dead) host.tap(d.s); return; }
+      if (!d.lifted) { if (e.type === 'pointerup' && !dead && d.tap) host.tap(d.s); return; }
       if (d.dead) return;
       drop(d, e.type === 'pointerup' ? target(d, e.clientX, e.clientY) : 0);
     };
@@ -723,7 +725,7 @@ NamePicker.register('bracket', {
       for (const a of r.anims) { a.onfinish = null; try { a.cancel(); } catch (e) { /* gone */ } }
       for (const e of r.extra) e.remove();
       for (const sp of spots) { sp.el.classList.remove(P_ + 'wait'); if (skipping) sp.el.classList.remove(P_ + 'land'); }
-      box.inert = false;
+      box.removeAttribute('aria-hidden');
       canSwap = !!B && !B.picks.length;
       if (!dead) update();
       if (!skipping) host.done();
@@ -773,7 +775,10 @@ NamePicker.register('bracket', {
       if (!B || !L || !box.animate) { host.done(); return; }
       const T = view.quick ? QUICK : NORMAL, plan = schedule(T);
       for (const s of plan.order) at.get(s).el.classList.add(P_ + 'wait');
-      box.inert = true;   // (no spot can be tabbed to or tapped until the names have landed)
+      // (No spot can be tabbed to, or heard, until the names have landed. A press on a name is still the style's, so it
+      // never moves the window, and its click skips the deal as the stage's does.)
+      box.setAttribute('aria-hidden', 'true');
+      for (const sp of spots) { sp.el.removeAttribute('tabindex'); sp.el.removeAttribute('role'); }
       run = { t0: performance.now(), T, ev: plan.ev, order: plan.order, ei: 0, anims: [], extra: [], landed: 0, popAt: -1e9, deck: null, top: null };
       openStack();
       gather(from, T);

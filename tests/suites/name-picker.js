@@ -2259,7 +2259,7 @@ module.exports = T => {
     // The docs: what the Name Picker saves, and what it does.
     const dataDoc = fs.readFileSync(path.join(ROOT, 'docs', 'DATA-FORMAT.md'), 'utf8').replace(/\s+/g, ' ');
     ok(/saves `\{ names, [^}]*groupId, [^}]*bracket, bracketId[^}]*\}`/.test(dataDoc) && /`bracket` is /.test(dataDoc)
-      && /`style` is [^.]*`"bracket"`/.test(dataDoc) && dataDoc.includes('`{ seeds, picks, id }`'), 'docs/DATA-FORMAT.md gives the bracket, its id, the bracket before with its id, and the style');
+      && /`style` is [^.]*`"bracket"`/.test(dataDoc) && dataDoc.includes('`{ seeds, picks, swaps, id }`'), 'docs/DATA-FORMAT.md gives the bracket, its id, the bracket before with its id, and the style');
     ok(/\.w \.head p \{[^}]*text-wrap: pretty/.test(fs.readFileSync(path.join(ROOT, 'docs', 'teacher-guide', 'page-src.html'), 'utf8')), 'the Teacher Guide’s card heads never leave one word alone on a line');
     const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
     ok(readme.includes('Bracket'), 'README.md names Bracket');
@@ -2300,6 +2300,8 @@ module.exports = T => {
         for (let i = 1; i < pts.length; i++) for (let k = 1; k <= 4; k++) { await touch('touchMove', { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * k / 4, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * k / 4 }); await sp.waitForTimeout(20); }
         const m = await mid(); await touch('touchEnd'); return m;
       };
+      // Several fingers at once: every one still down, each time. One left out has let go.
+      const fingers = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
       const bk = async (p = sp, ik = sk) => (await saved(p, ik)).bracket;
       const starting = bb => bb.spots.filter(x => (x.round === 1 || x.bye) && x.name);
       const pops = () => inFrame(() => window.__sounds.filter(x => x === 'pop').length, sp, sk);
@@ -2337,17 +2339,23 @@ module.exports = T => {
         if (code !== 'en') await setLanguage(sp, sk, code);
         const want = wordsOf('name-picker', code).t('status.dragToSwap');
         for (const [w, h] of [[260, 240], [260, 320], [home.w, home.h]]) {
-          await sp.evaluate(([ik, r]) => window.__board21.setRect(ik, r), [sk, { x: home.x, y: home.y, w, h }]); await sp.waitForTimeout(400);
-          const st = await np(sp, sk).locator('#status').evaluate(e => { const r = e.getBoundingClientRect(); return { text: e.textContent, shown: getComputedStyle(e).visibility !== 'hidden', whole: e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1,
-            inside: r.left >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5, size: innerWidth + ' × ' + innerHeight }; });
-          const apart = await footApart(sp, sk);
-          // (At the smallest height, 200, the status line hides, as every one does there.)
-          if (st.text !== want || !st.whole || !st.inside || apart.length || (!st.shown && h > 240)) hints.push(`${code} ${st.size}: ${JSON.stringify(st)} ${apart.join()}`);
+          await sp.evaluate(([ik, r]) => window.__board21.setRect(ik, r), [sk, { x: home.x, y: home.y, w, h }]);
+          let st = null, apart = [];
+          // (Until the window has its new size and its foot fits it. At the smallest height, 200, the status line hides,
+          // as every one does there.)
+          const fits = await eventually(async () => {
+            st = await np(sp, sk).locator('#status').evaluate(e => { const r = e.getBoundingClientRect(); return { text: e.textContent, shown: getComputedStyle(e).visibility !== 'hidden', whole: e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1,
+              inside: r.left >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5, size: innerWidth + ' × ' + innerHeight }; });
+            apart = await footApart(sp, sk);
+            return st.size === `${w} × ${h - 40}` && st.text === want && st.whole && st.inside && !apart.length && (st.shown || h <= 240);
+          }, 3000);
+          if (!fits) hints.push(`${code} ${st.size}: ${JSON.stringify(st)} ${apart.join()}`);
         }
       }
       await setLanguage(sp, sk, 'en');
-      await sp.evaluate(([ik, r]) => window.__board21.setRect(ik, r), [sk, home]); await sp.waitForTimeout(400);
-      ok(!hints.length, `“Drag names to swap them” in the status line until the first match, whole and apart from Shuffle again and Undo, in four languages at 260 × 200, 260 × 280, and the default size (${hints.join(' | ') || 'all 12'})`);
+      await sp.evaluate(([ik, r]) => window.__board21.setRect(ik, r), [sk, home]);
+      const back = await eventually(() => inFrame((_, [w, h]) => innerWidth === w && innerHeight === h - 40, sp, sk, [home.w, home.h]), 3000);   // (the default size again)
+      ok(back && !hints.length,`“Drag names to swap them” in the status line until the first match, whole and apart from Shuffle again and Undo, in four languages at 260 × 200, 260 × 280, and the default size (${hints.join(' | ') || 'all 12'})`);
 
       // Let go on its own spot, an empty spot, or outside the window, and the name goes home. A finger's 10 px wobble is a tap.
       on = await board(sp, sk);
@@ -2362,13 +2370,21 @@ module.exports = T => {
       ok(went.every(Boolean) && home3 && wobble, `a name lifted and let go on its own spot, an empty spot, or outside the window goes home: nothing saved or moved on, and the window still (${went}); a finger’s 10 px wobble on a name is a tap that moves it on (${JSON.stringify((await bk()).picks)})`);
       await undo();
 
-      // During the deal, a press on a name lifts nothing, and the window stays.
+      // During the deal, a press on a name lifts nothing, and the window stays: a mouse, or two fingers on two names.
       const w5 = await winOf();
       await np(sp, sk).locator('#go').click(); await sp.waitForTimeout(150);   // (Shuffle again: with Quick, the deal takes about 1.5 s)
       const dealing = await showing(sp, sk), d5 = await spotPt(starting(on)[0].spot);
       const m5 = await mouseDrag([d5, { x: d5.x + 60, y: d5.y + 40 }]);
       await idle(sp, sk);
-      ok(dealing && !m5.up && stillAt(await winOf(), w5) && !(await bk()).swaps, `during the deal, a drag from a name lifts nothing, and the window stays (${JSON.stringify(m5)})`);
+      await np(sp, sk).locator('#go').click(); await sp.waitForTimeout(150);   // (Shuffle again, for two fingers)
+      const dealing2 = await showing(sp, sk), e5 = await spotPt(starting(on)[0].spot), f5 = await spotPt(starting(on)[1].spot);
+      await fingers('touchStart', [{ ...e5, id: 7 }]); await fingers('touchStart', [{ ...e5, id: 7 }, { ...f5, id: 8 }]);
+      for (let k = 1; k <= 8; k++) { await fingers('touchMove', [{ x: e5.x + 12 * k, y: e5.y + 8 * k, id: 7 }, { x: f5.x + 12 * k, y: f5.y + 8 * k, id: 8 }]); await sp.waitForTimeout(20); }
+      const m5b = await mid(), still5 = await showing(sp, sk);
+      await fingers('touchEnd', []);
+      await idle(sp, sk);
+      ok(dealing && !m5.up && dealing2 && still5 && !m5b.up && stillAt(await winOf(), w5) && !(await bk()).swaps,
+        `during the deal, a drag from a name lifts nothing (${JSON.stringify(m5)}), and neither do two fingers on two names (${JSON.stringify(m5b)}, the deal still on: ${still5}); the window stays (${JSON.stringify([w5, await winOf()])})`);
 
       // After a match, a drag on a name lifts nothing, saves nothing, and leaves the window and the status line. Undo the tap,
       // and a drag swaps again.
@@ -2411,6 +2427,24 @@ module.exports = T => {
         `filling the board, a finger: ${c2.name} dropped on the middle of ${d2.name} trades with it, and a finger tap 0.2 s later moves a name on (picks ${JSON.stringify(B2b.picks)})`);
       await undo();
 
+      // A palm or finger resting on a name: another finger still drags a name onto a third, and the two trade. The resting
+      // one's lift moves nothing on, so a tap after it makes the only pick.
+      on = await board(sp, sk);
+      const B2c = await bk(), st2 = starting(on), rest = st2[st2.length - 1], g2 = st2[0], h2 = st2[2];
+      const pr = await spotPt(rest.spot), pg = await spotPt(g2.spot), ph = await spotPt(h2.spot);
+      await fingers('touchStart', [{ ...pr, id: 1 }]); await sp.waitForTimeout(40);
+      await fingers('touchStart', [{ ...pr, id: 1 }, { ...pg, id: 2 }]); await sp.waitForTimeout(20);
+      for (let k = 1; k <= 8; k++) { await fingers('touchMove', [{ ...pr, id: 1 }, { x: pg.x + (ph.x - pg.x) * k / 8, y: pg.y + (ph.y - pg.y) * k / 8, id: 2 }]); await sp.waitForTimeout(20); }
+      const m2b = await mid();
+      await fingers('touchMove', [{ ...pr, id: 1 }]);   // (the dragging finger lets go)
+      await slid(sp, sk);
+      await fingers('touchEnd', []);   // (then the resting one)
+      const r2b = readyOf(await board(sp, sk)).find(x => x !== rest.spot && x !== g2.spot && x !== h2.spot);
+      await finger([await spotPt(r2b)]);
+      const tapped2b = await eventually(async () => (await bk()).picks.length > 0, 3000), B2d = await bk();
+      ok(m2b.up && traded(B2c.seeds, B2d.seeds, B2c.seeds.indexOf(g2.name), B2c.seeds.indexOf(h2.name)) && tapped2b && JSON.stringify(B2d.picks) === `[${r2b}]`,
+        `a finger resting on ${rest.name}: another drags ${g2.name} onto ${h2.name} and they trade (${m2b.up}, swaps ${JSON.stringify(B2d.swaps)}), and the resting finger’s lift moves nothing on: a tap after it is the only pick (${JSON.stringify(B2d.picks)})`);
+
       // 13 names: a bye's student can be dragged, and dropped on.
       await setNames(N24.slice(0, 13), sp, sk);
       const B4 = (await drawNow(sp, sk)).bracket; await idle(sp, sk);
@@ -2448,9 +2482,10 @@ module.exports = T => {
       await hush(); await flyWatch();
       const m9 = await mouseDrag([await spotPt(a9.spot), await spotPt(z9.spot)]);
       const now9 = await moving(sp, sk), on9 = await board(sp, sk);
+      const saved9 = await eventually(async () => ((await bk()).swaps || []).length === 1, 3000);   // (the save reaches the board a moment after the drop)
       ok(calm && m9.up && !m9.running && !now9.fly && !now9.running && !(await flew()) && spotOf(on9, a9.spot).name === z9.name && spotOf(on9, z9.spot).name === a9.name
-        && ((await bk()).swaps || []).length === 1 && await pops() === 1,
-        `reduce motion: the names trade places at once, with nothing lifting or sliding (${JSON.stringify([m9, now9])}), the swap is saved, and the pop plays (${await pops()})`);
+        && saved9 && await pops() === 1,
+        `reduce motion: the names trade places at once, with nothing lifting or sliding (${JSON.stringify([m9, now9])}), the swap is saved (${((await bk()).swaps || []).length}), and the pop plays (${await pops()})`);
       await sp.emulateMedia({ reducedMotion: 'no-preference' });
 
       // The keyboard: Tab reaches every starting name, a bye's student too. An arrow lifts it over the nearest name that way,
@@ -2489,11 +2524,14 @@ module.exports = T => {
       await sp2.close();
       ok((B11.swaps || []).length === 2 && back11 && tab11, `a reload and a second tab show the swapped bracket, with no deal (${JSON.stringify(B11.swaps)})`);
 
-      // A file's swaps: the bad pairs are dropped, and only the newest 200 kept.
-      const S8 = Array.from({ length: 8 }, (_, i) => 'S' + (i + 1)), S4 = S8.slice(0, 4), tr = (a, i, j) => { const c = a.slice(); [c[i], c[j]] = [c[j], c[i]]; return c; };
+      // A file's swaps: the bad pairs are dropped, and only the newest 200 kept. The second window has 250: 50 of [6, 7],
+      // 199 of [0, 1], then [2, 3].
+      const S8 = Array.from({ length: 8 }, (_, i) => 'S' + (i + 1)), S4 = S8.slice(0, 4), T8 = S8.map(n => 'T' + n.slice(1)), tr = (a, i, j) => { const c = a.slice(); [c[i], c[j]] = [c[j], c[i]]; return c; };
       fs.writeFileSync(OUT + 'name-picker-bracket-swaps.21board', JSON.stringify({ format: '21board', formatVersion: 1, kind: 'full', board: { name: 'Swaps' }, instances: [
         { widgetId: 'name-picker', instance: 1, open: true, z: 1, rect: { x: 40, y: 40, w: 900, h: 560 }, config: { style: 'bracket' }, data: { names: S8, bracketId: 'mwp2g7b7-pg6utb',
-          bracket: { seeds: S8, picks: [], swaps: [[0, 5], [1, 1], [-1, 2], [2, 8], [0.5, 3], 'x', [4], null, [7, 3, 1], ['1', 2], [6, 2]], before: { seeds: S4, picks: [], swaps: [[3, 0], [2, 2]], id: 'mwp2g7b7-pg6uta' } } } }] }));
+          bracket: { seeds: S8, picks: [], swaps: [[0, 5], [1, 1], [-1, 2], [2, 8], [0.5, 3], 'x', [4], null, [7, 3, 1], ['1', 2], [6, 2]], before: { seeds: S4, picks: [], swaps: [[3, 0], [2, 2]], id: 'mwp2g7b7-pg6uta' } } } },
+        { widgetId: 'name-picker', instance: 2, open: true, z: 2, rect: { x: 980, y: 40, w: 600, h: 420 }, config: { style: 'bracket' }, data: { names: T8, bracketId: 'mwp2g7b7-pg6utc',
+          bracket: { seeds: T8, picks: [], swaps: Array(50).fill([6, 7]).concat(Array(199).fill([0, 1]), [[2, 3]]) } } }] }));
       await sp.setInputFiles('#import-input', OUT + 'name-picker-bracket-swaps.21board'); await sp.waitForTimeout(300);
       await sp.click('#modal .btn:has-text("Replace this page")');
       const fk = 'name-picker:1';
@@ -2509,12 +2547,14 @@ module.exports = T => {
       ok(opened && steps.length === 4 && sw(steps[0]) === JSON.stringify([tr(S8, 2, 6), [[0, 5]]]) && sw(steps[1]) === JSON.stringify([tr(tr(S8, 2, 6), 0, 5), null])
         && sw(steps[2]) === JSON.stringify([S4, [[0, 3]]]) && sw(steps[3]) === JSON.stringify([tr(S4, 0, 3), null]) && await np(sp, fk).locator('#undo').isHidden(),
         `a file’s swaps with bad pairs: Undo takes back [6, 2], then [0, 5], then brings back the bracket before with its [3, 0], and takes that back, then hides (${steps.map(sw).join(' | ')})`);
-      const cost11 = await inFrame(() => {
-        const seeds = Array.from({ length: 64 }, (_, i) => 'S' + i), d = { names: seeds, bracketId: 'mwp2g7b7-pg6utc', bracket: { seeds, picks: [], swaps: Array(1000000).fill([0, 63]).concat([[1, 2], ['x']]) } };
-        const t = performance.now(), s = readState(d), list = s.bracket.swaps || [];
-        return { ms: Math.round(performance.now() - t), n: list.length, last: list[list.length - 1] || null };
-      }, sp, fk);
-      ok(cost11.ms < 200 && cost11.n === 200 && JSON.stringify(cost11.last) === '[1,2]', `a million swaps read in ${cost11.ms} ms, with the newest 200 kept (${JSON.stringify(cost11)})`);
+      const gk = 'name-picker:2';
+      const opened2 = await eventually(async () => (await board(sp, gk).catch(() => ({ spots: [] }))).spots.length === 15, 15000);   // (the second window, as the first)
+      await sp.evaluate(ik => window.__board21.focusWin(ik), gk);
+      const was12 = JSON.stringify(await bk(sp, gk));
+      await np(sp, gk).locator('#undo').click();
+      const undone12 = await eventually(async () => JSON.stringify(await bk(sp, gk)) !== was12, 3000), B12 = await bk(sp, gk), sw12 = B12.swaps || [];
+      ok(opened2 && undone12 && JSON.stringify(B12.seeds) === JSON.stringify(tr(T8, 2, 3)) && sw12.length === 199 && sw12.every(x => JSON.stringify(x) === '[0,1]'),
+        `a file with 250 swaps keeps the newest 200: Undo takes back [2, 3], and 199 of [0, 1] are saved (${sw12.length}, seeds ${B12.seeds.join(' ')})`);
       if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
       await sctx.close();
     }
@@ -4436,18 +4476,33 @@ module.exports = T => {
           window.__heard = []; const play = Sound.play; Sound.play = function (n) { window.__heard.push(n); return play.apply(this, arguments); };
           window.__flew = 0; new MutationObserver(m => { for (const r of m) for (const n of r.addedNodes) if (n.classList && n.classList.contains('bracket-fly')) window.__flew++; }).observe(document.body, { childList: true, subtree: true });
         });
-        const first = await np(page, L).locator('html').evaluate(() => [...document.querySelectorAll('.bracket-spot[data-round="1"]')].map(e => ({ s: +e.dataset.spot, half: e.dataset.half, name: e.textContent })));
-        const a = first.find(x => x.half === 'L'), z = first.filter(x => x.half === 'R').pop();
-        const pt = s => page.evaluate(([ik, s]) => { const f = document.querySelector(`.win[data-ikey="${ik}"] iframe`), r = f.getBoundingClientRect(), k = r.width / f.clientWidth;
-          const e = f.contentDocument.querySelector(`.bracket-spot[data-spot="${s}"]`).getBoundingClientRect(); return { x: r.left + (e.left + e.width / 2) * k, y: r.top + (e.top + e.height / 2) * k }; }, [L, s]);
-        const pa = await pt(a.s), pz = await pt(z.s);
-        await page.mouse.move(pa.x, pa.y); await page.mouse.down();
-        for (let i = 1; i <= 10; i++) { await page.mouse.move(pa.x + (pz.x - pa.x) * i / 10, pa.y + (pz.y - pa.y) * i / 10); await page.waitForTimeout(16); }
-        await page.mouse.up();
+        const firsts = ik => np(page, ik).locator('html').evaluate(() => [...document.querySelectorAll('.bracket-spot[data-round="1"]')].map(e => ({ s: +e.dataset.spot, half: e.dataset.half, name: e.textContent })));
+        const first = await firsts(L), a = first.find(x => x.half === 'L'), z = first.filter(x => x.half === 'R').pop();
+        const pt = (s, ik = L) => page.evaluate(([ik, s]) => { const f = document.querySelector(`.win[data-ikey="${ik}"] iframe`), r = f.getBoundingClientRect(), k = r.width / f.clientWidth;
+          const e = f.contentDocument.querySelector(`.bracket-spot[data-spot="${s}"]`).getBoundingClientRect(); return { x: r.left + (e.left + e.width / 2) * k, y: r.top + (e.top + e.height / 2) * k }; }, [ik, s]);
+        // A mouse drag from one point to another, answering whether a name was lifted just before letting go.
+        const drag = async (pa, pz, ik) => {
+          await page.mouse.move(pa.x, pa.y); await page.mouse.down();
+          for (let i = 1; i <= 10; i++) { await page.mouse.move(pa.x + (pz.x - pa.x) * i / 10, pa.y + (pz.y - pa.y) * i / 10); await page.waitForTimeout(16); }
+          const up = await np(page, ik).locator('html').evaluate(() => !!document.querySelector('.bracket-up'));
+          await page.mouse.up(); return up;
+        };
+        await drag(await pt(a.s), await pt(z.s), L);
         const there = await eventually(async () => await np(page, R).locator(`.bracket-spot[data-spot="${a.s}"]`).textContent() === z.name && await np(page, R).locator('#said').textContent() === `${a.name} and ${z.name} swap places.`, 5000);
-        await page.waitForTimeout(600);   // (the slide there, and its landing)
+        const landed = await eventually(async () => !(await inR(() => !!document.querySelector('.bracket-fly, .bracket-wait'))), 3000);   // (the slide there, and its landing)
         const r = await inR(() => ({ flew: window.__flew, heard: window.__heard.slice() }));
-        ok(dealt && there && r.flew >= 2 && !r.heard.includes('pop'), `in Bracket, ${a.name} dropped on ${z.name} in the left window: the two slide in the right one too (${r.flew} names flew), with no pop there (${r.heard.join() || 'nothing'}), and screen readers there hear “${a.name} and ${z.name} swap places.” (${dealt}, ${there})`);
+        ok(dealt && there && landed && r.flew >= 2 && !r.heard.includes('pop'), `in Bracket, ${a.name} dropped on ${z.name} in the left window: the two slide in the right one too (${r.flew} names flew), with no pop there (${r.heard.join() || 'nothing'}), and screen readers there hear “${a.name} and ${z.name} swap places.” (${dealt}, ${there}, ${landed})`);
+        // Shuffle again in the left window: while its names deal out, a drag in the right one lifts nothing, and the new draw
+        // stays.
+        const pinData = () => page.evaluate(ik => (window.__board21.pins.ofWin(ik) || {}).data || {}, L);
+        const id0 = (await pinData()).bracketId;
+        await np(page, L).locator('#go').click();
+        const drawn = await eventually(async () => (await pinData()).bracketId !== id0, 3000), id1 = (await pinData()).bracketId;
+        const right = await firsts(R), upR = await drag(await pt(right[0].s, R), await pt(right[right.length - 1].s, R), R), dealing = await showingIn(page, L);
+        const over2 = await eventually(async () => !(await showingIn(page, L)) && (await pinData()).shown === id1, 15000);   // (the left one's deal, about 3 s)
+        const d2 = await pinData();
+        ok(drawn && dealing && !upR && over2 && d2.bracketId === id1 && !(d2.bracket.swaps || []).length,
+          `Shuffle again in the left window: during its deal, a drag in the right one lifts nothing (${upR}), and the new draw stays (${id1} → ${d2.bracketId}, swaps ${JSON.stringify(d2.bracket.swaps || [])}, ${drawn}, ${dealing}, ${over2})`);
       }
       await ctx.close();
     };

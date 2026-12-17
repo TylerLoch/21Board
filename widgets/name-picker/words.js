@@ -121,7 +121,7 @@ Board21.words({
     'status.dragToSwap': { note: 'Muted line beside the main button in the Bracket style, until the first match is played. The teacher can drag a name onto another, and the two trade places. Two short lines at most, so it fits beside the button in the default window.', to: 'teacher',
       en: 'Drag names to swap them',
       es: 'Arrastra para intercambiar',
-      ru: 'Перетащите для обмена местами',
+      ru: 'Перетащите, чтобы поменять местами',
       uk: 'Перетягніть, щоб поміняти місцями' },
     'status.absent': { note: 'A second line under the status, when students are marked absent today. {n} is how many. They are left out of every pick until tomorrow. It fits any student, so no gender. Russian and Ukrainian use a colon, as status.left does. Screen readers also hear it after Done in the tiles.',
       en: { one: '{n} absent', other: '{n} absent' },

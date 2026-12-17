@@ -79,7 +79,8 @@
  *                shown   for each spot, whether it is on the bracket (a bye's first-round pair isn't).
  *                picks   the taps so far, in order: each the spot whose name moved on.
  *                ready   the spots that can be tapped now (both names of a match there, no winner yet).
- *                swappable  names can trade places now: no show running, and no name has moved on (no picks).
+ *                swappable  names can trade places now: no show running here or in another window of the pin, and no
+ *                           name has moved on (no picks).
  *   bracketId  changes with every draw of a bracket, as pickId does (null before the first).
  *   versusLook Versus: the look the last pick plays in, an id in NamePicker.looks (see below). null: another style
  *              picked it, or a file named a look we don't have. Then choose one at random, once for that pick.
@@ -89,7 +90,8 @@
  *   host.pick()                 pick, as the main button does (for a control of the style's own, like SPIN).
  *   host.tap(spot)              Bracket: a tap (or Enter or Space) on a spot. If it is one of view.bracket.ready, its
  *                               name moves on: the host saves it, says it, and calls show(view, { moved: spot }).
- *                               Anything else, or a tap during the show, does nothing.
+ *                               Anything else, or a tap while a show runs here or in another window of the pin, does
+ *                               nothing.
  *   host.swap(a, b)             Bracket: a name dragged (or moved with the arrow keys) from starting spot a onto
  *                               starting spot b, while view.bracket.swappable. A starting spot is a first-round spot,
  *                               or a bye's student in round 2. The two seeds trade places: the host saves it, says it,
@@ -516,7 +518,7 @@ window.NamePicker = {
     const left = names.map(() => true), entry = n => { const i = names.findIndex((x, j) => left[j] && x === n); if (i >= 0) left[i] = false; return i; };
     const groups = state.groups.map(g => g.map(entry).filter(i => i >= 0)).filter(g => g.length);
     const B = played();
-    const bracket = B && { seeds: state.bracket.seeds.slice(), P: B.P, at: B.at, shown: B.shown, picks: B.picks, ready: B.ready, swappable: !showing && !B.picks.length };
+    const bracket = B && { seeds: state.bracket.seeds.slice(), P: B.P, at: B.at, shown: B.shown, picks: B.picks, ready: B.ready, swappable: !showing && !held && !B.picks.length };
     // (Versus: the last one in the round is picked with someone else, so a pick is 2 until everyone has been picked.)
     const next = versus() ? (pool().length && H.length > 1 ? 2 : 0) : Math.min(config.winners, pool().length);
     return { names: names.slice(), picked, winners, pickId: state.pickId, count: want(), next,
@@ -792,9 +794,10 @@ window.NamePicker = {
     save();
     startShow();
   }
-  // A tap on a spot in a ready match: its name moves on. Anything else, or a tap during the show, does nothing.
+  // A tap on a spot in a ready match: its name moves on. Anything else, or a tap while a show runs here or in another
+  // window of the pin (held), does nothing.
   function tap(spot) {
-    const B = !showing && bracketing() && pickVisible() && played();
+    const B = !showing && !held && bracketing() && pickVisible() && played();
     if (!B || !B.ready.includes(spot)) return;
     state.bracket.picks = B.picks.concat([spot]);
     save();
@@ -802,8 +805,9 @@ window.NamePicker = {
   }
   // A swap: before the first tap, the names in two starting spots trade places (a first-round spot, or a bye's student
   // in round 2), and their seeds with them. Two Emmas can swap too. The bracketId stays, so no copy plays the draw again.
+  // Never while a show runs here or in another window of the pin.
   function swap(a, b) {
-    const B = !showing && bracketing() && pickVisible() && played();
+    const B = !showing && !held && bracketing() && pickVisible() && played();
     if (!B || B.picks.length || a === b || !starting(B, a) || !starting(B, b)) return false;
     const i = B.at[a], j = B.at[b], seeds = state.bracket.seeds.slice();
     [seeds[i], seeds[j]] = [seeds[j], seeds[i]];
@@ -1301,6 +1305,7 @@ window.NamePicker = {
     if (info && info.reason === 'window' && madeNow(next) && Math.abs(Date.now() - pickedAt(madeId)) < FRESH && next.shown !== madeId) {
       if (!grouping() && !bracketing()) lookPlayed(next.versusLook);
       held = { next, id: madeId, timer: setTimeout(release, config.quick ? 5000 : 11000) };
+      if (bracketing()) renderStage();   // (a drag here ends, and no name here moves on or swaps until then)
       return;
     }
     skipShow();

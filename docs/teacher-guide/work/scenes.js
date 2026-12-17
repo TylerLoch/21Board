@@ -711,7 +711,7 @@ SCENES['w-name-picker-bracket'] = async () => {
 
 // ---- 4d2. w-name-picker-bracket-swap.jpg: the guide's eight names in a bracket before the first match. The mouse drags
 // Ava down onto Eli and holds there: Ava lifted, Eli lit under her, Ava's own spot dashed, and the hint in the status
-// line. For the card's Good to know, and What's New.
+// line. The window's left part only, for the card's Good to know, and What's New.
 SCENES['w-name-picker-bracket-swap'] = async () => {
   const { ctx, p } = await newBoard();
   const ik = await addWin(p, 'name-picker');
@@ -737,7 +737,16 @@ SCENES['w-name-picker-bracket-swap'] = async () => {
   await wait(p, 400);
   log('  lifted', JSON.stringify(await frame(p, ik).locator('html').evaluate(() => ({ up: (document.querySelector('.bracket-up') || {}).textContent, lit: (document.querySelector('.bracket-over') || {}).textContent }))));
   log('  foot', JSON.stringify(await frame(p, ik).locator('.foot').innerText()));
-  await shot(p, 'w-name-picker-bracket-swap.jpg', await around(p, ik, 24));
+  // (The window's left part, so the names and the line beside Shuffle again read in the card: from above Ben to below the
+  // foot, and across to just past the right half's last spot before the champion's.)
+  const win = await around(p, ik, 24);
+  const cut = await p.evaluate(ik => {
+    const f = document.querySelector(`.win[data-ikey="${ik}"] iframe`), r = f.getBoundingClientRect(), k = r.width / f.clientWidth;
+    const at = s => f.contentDocument.querySelector(`.bracket-spot[data-spot="${s}"]`).getBoundingClientRect();
+    return { top: r.top + at(8).top * k, right: r.left + (at(3).right + 4) * k };
+  }, ik);
+  const top = Math.round(cut.top - 24);
+  await shot(p, 'w-name-picker-bracket-swap.jpg', { x: win.x, y: top, width: Math.round(cut.right - win.x), height: win.y + win.height - top });
   await p.mouse.up();
   await ctx.close();
 };
