@@ -969,14 +969,19 @@ other picks. An unknown look gets one at random. `groups` is each group's names 
 `groupId` changes with every draw. It ends with the Groups number and how many groups that made, side by side, such as
 `-43` for Groups 4 with 3 names, or `-1110` for Groups 11 with 10 names. Names in `left`, `picked`, and `groups` that
 aren't in `names` are dropped when read, and a name in no group joins the smallest group, unless it's absent today. `bracket` is the bracket on
-the stage, or `null`: `{ seeds, picks, before }`.
+the stage, or `null`: `{ seeds, picks, swaps, before }`.
 `seeds` is its 2 to 64 names, seed 1 first, as they were drawn. Editing `names` doesn't change them. `picks` is each tap
 in order, as the number of the spot whose name moved on. Spot 1 is the champion's, and spots `2k` and `2k + 1` play for
 spot `k`. The first round is spots `P` to `2P - 1`, `P` being the number of seeds rounded up to a power of 2. They hold
 the seeds in standard order, such as `[1, 4, 2, 3]` for 4. Seed `s` meets seed `P + 1 - s`, and the top seeds meet last.
 Seeds above the number of names are byes. A student who meets a bye in spots `2k` and `2k + 1` starts in spot `k`, and
 those two stay empty. `before` is the bracket the last Shuffle again replaced, as `{ seeds, picks, id }`, or `null`. Its
-`id` is that bracket's `bracketId`, and Undo brings both back. `bracketId` changes with every draw, and is kept only
+`id` is that bracket's `bracketId`, and Undo brings both back. `swaps` (from 2026.12.17-1) is each swap made before the
+first match, oldest first, as the two places in `seeds` that traded names, counted from 0, such as `[[0, 5]]`. `seeds`
+already has the swapped order. Undo uses `swaps` to take them back, newest first, after the taps. It's left out when
+there are none, and `before` keeps its own the same way. When read, a pair that isn't two different places in `seeds` is
+dropped, and only the newest 200 are kept. An older 21Board shows the swapped bracket, and drops `swaps` the next time
+it saves the window. `bracketId` changes with every draw, and is kept only
 with a bracket. When read, seeds that aren't text or are blank are dropped, and the rest are trimmed. A bracket with
 more than 64 seeds, or fewer than 2 left, is dropped. Its taps stop at the first one that can't be made. `before` is
 read the same way, with no `before` of its own. `absent` is who's out today, from Absent…: `{ day, names }`. `day` is

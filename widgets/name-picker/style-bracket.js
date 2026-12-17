@@ -6,8 +6,9 @@
  * takes one row for each student in it. On a draw the names gather into a stack, then deal out one at a time into their
  * first spots, with a pop as each lands and a zap with the last: about 3 seconds for any class (with Quick about
  * 1½). A tap on a name in a ready match slides it on to its next spot. Every name is one size, as large as fits.
- * The host draws and saves the bracket and each tap (host.tap); this file only lays it out and puts on the shows. How a
- * style plugs in, and how the spots are numbered: the comment at the top of index.html.
+ * Before the first match, a name can be dragged onto another, and the two trade places (host.swap). The arrow keys do it
+ * too. The host draws and saves the bracket, each tap (host.tap), and each swap; this file only lays it out and puts on
+ * the shows. How a style plugs in, and how the spots are numbered: the comment at the top of index.html.
  */
 NamePicker.register('bracket', {
   css: `
@@ -15,13 +16,13 @@ NamePicker.register('bracket', {
 .bracket { position: absolute; inset: 0; overflow: hidden; line-height: 1; --bracket-line: #7c8a9e; --bracket-halo: color-mix(in srgb, var(--b21-accent) 18%, transparent); }
 [data-b21-theme="dark"] .bracket { --bracket-line: #6b7280; --bracket-halo: color-mix(in srgb, var(--b21-accent) 25%, transparent); }
 .bracket *, .bracket *::before, .bracket *::after { box-sizing: border-box; }
-/* A name: waiting on the stage before the first draw, in a spot of the bracket, in the stack, or on its way. */
-.bracket-tile, .bracket-spot, .bracket-stack i, .bracket-top, .bracket-fly {
+/* A name: waiting on the stage before the first draw, in a spot of the bracket, in the stack, on its way, or lifted. */
+.bracket-tile, .bracket-spot, .bracket-stack i, .bracket-top, .bracket-fly, .bracket-up {
   position: absolute; display: flex; align-items: center; justify-content: center; white-space: nowrap; font-weight: 700;
   background: var(--b21-bg); border: 1px solid var(--b21-border); color: var(--b21-text);
 }
 [data-b21-theme="dark"] .bracket-tile, [data-b21-theme="dark"] .bracket-spot, [data-b21-theme="dark"] .bracket-stack i,
-[data-b21-theme="dark"] .bracket-top, [data-b21-theme="dark"] .bracket-fly { background: var(--b21-surface-2); }
+[data-b21-theme="dark"] .bracket-top, [data-b21-theme="dark"] .bracket-fly, [data-b21-theme="dark"] .bracket-up { background: var(--b21-surface-2); }
 .bracket-spot { overflow: hidden; transition: opacity .2s; }
 .bracket-spot.bracket-empty { background: transparent; border: 1.5px dashed var(--bracket-line); }
 .bracket-spot.bracket-ready { border: 2px solid var(--b21-accent); box-shadow: 0 0 0 var(--bracket-halo-w, 3px) var(--bracket-halo); cursor: pointer; }
@@ -49,19 +50,42 @@ NamePicker.register('bracket', {
 .bracket-fade { animation: bracket-fade .3s ease-out; }
 @keyframes bracket-land { 0% { transform: scale(.8); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
 @keyframes bracket-fade { from { opacity: 0; } to { opacity: 1; } }
+/* Swaps. A name takes every move of a finger (a full window's page would cancel a finger's drag after two moves), so a
+   drag from a name never moves the window. Before the first match, a starting name can be grabbed. */
+.bracket-spot:not(.bracket-empty) { touch-action: none; }
+.bracket.bracket-can .bracket-spot[data-first]:not(.bracket-empty) { cursor: grab; }
+:root.bracket-grabbing, :root.bracket-grabbing * { cursor: grabbing !important; }
+/* Pressed: a little smaller and tinted, until it lifts or lets go. */
+.bracket .bracket-spot.bracket-press { transform: scale(.96); background-color: color-mix(in srgb, var(--b21-accent) 14%, var(--b21-bg)); transition: transform .08s ease-out, opacity .2s; }
+[data-b21-theme="dark"] .bracket .bracket-spot.bracket-press { background-color: color-mix(in srgb, var(--b21-accent) 22%, var(--b21-surface-2)); }
+/* While a name is lifted: no halos, so the lifted name and the one under the finger stand out. */
+.bracket.bracket-dragging .bracket-spot.bracket-ready:not(.bracket-home):not(.bracket-over) { border: 1px solid var(--b21-border); box-shadow: none; }
+.bracket.bracket-dragging .bracket-spot { transition: opacity .2s, background-color .1s, color .1s, transform .1s; }
+/* The lifted name's own spot: a dashed outline, as an empty spot has. */
+.bracket .bracket-spot.bracket-home { background: transparent; border: 1.5px dashed var(--bracket-line); box-shadow: none; color: transparent; transform: none; }
+.bracket .bracket-spot.bracket-home:focus-visible { outline: none; }
+/* The starting name under the finger: filled with the accent, a little larger. */
+.bracket.bracket-dragging .bracket-spot.bracket-over { background: var(--b21-accent); color: var(--b21-on-accent); border: 2px solid var(--b21-accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--b21-accent) 28%, transparent); transform: scale(1.05); }
+/* The lifted name. With the keyboard, it glides from name to name. */
+.bracket-up { z-index: 4; overflow: hidden; border: 2px solid var(--b21-accent); pointer-events: none; box-shadow: 0 16px 34px rgba(0, 0, 0, .26), 0 4px 10px rgba(0, 0, 0, .16); }
+[data-b21-theme="dark"] .bracket-up { box-shadow: 0 16px 34px rgba(0, 0, 0, .6), 0 4px 10px rgba(0, 0, 0, .4); }
+.bracket-up.bracket-keys { transition: left .12s ease-out, top .12s ease-out; }
 :root[data-b21-motion="less"] .bracket-land { animation: none; }
-:root[data-b21-motion="less"] .bracket-spot { transition: none; }
+:root[data-b21-motion="less"] .bracket-spot, :root[data-b21-motion="less"] .bracket.bracket-dragging .bracket-spot,
+:root[data-b21-motion="less"] .bracket .bracket-spot.bracket-press, :root[data-b21-motion="less"] .bracket-up.bracket-keys { transition: none; }
 `,
   mount(root, host) {
     const P_ = 'bracket-';
     // How long the draw takes (ms): the names gather into the stack, then each flies to its first spot. The last one lands
-    // at about `all`, whatever the number of names. A tap's slide: `move`.
-    const NORMAL = { all: 2900, gather: 300, fly: 450, move: 300 }, QUICK = { all: 1400, gather: 150, fly: 260, move: 150 };
+    // at about `all`, whatever the number of names. A tap's slide, a swap's, and a name going home: `move`. A name lifting
+    // off its spot: `lift`.
+    const NORMAL = { all: 2900, gather: 300, fly: 450, move: 300, lift: 140 }, QUICK = { all: 1400, gather: 150, fly: 260, move: 150, lift: 90 };
     // The middle column, for the champion and the trophy, is this many columns wide. A spot takes `spotW` of its column
     // (the rest is for the lines), and the champion's spot `champW` columns.
     const MID = 1.6, spotW = 0.86, champW = 1.35;
     const TROPHY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v2h3v3a4 4 0 0 1-4.2 4A5 5 0 0 1 13 14.9V18h3v3H8v-3h3v-3.1A5 5 0 0 1 8.2 12 4 4 0 0 1 4 8V5h3zm0 4H6v1a2 2 0 0 0 1.3 1.9A5 5 0 0 1 7 8zm10 0v1a5 5 0 0 1-.3 1.9A2 2 0 0 0 18 8V7z"/></svg>';
     const SVG = 'http://www.w3.org/2000/svg';
+    const EASE = 'cubic-bezier(.3, .7, .4, 1)';
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     const px = v => (Math.round(v * 10) / 10) + 'px';
     const depth = s => 31 - Math.clz32(s);
@@ -79,8 +103,13 @@ NamePicker.register('bracket', {
     let geo = null;       // the bracket's shape: { D (rounds before the champion), most (rows in the taller half) }
     let L = null;         // the layout: { W, H, fs, cfs, sw, sh, cw, ch, x(s), y(s) } or, before the first draw, { tiles, fs, radius }
     let run = null;       // the draw running: { t0, T, ev, ei, anims, extra, deck, top, order, landed, popAt }
-    let slid = null;      // a tap's slide running: { anims, extra, done }
-    let raf = 0, dead = false;
+    let slid = null;      // a slide running (a tap's, a swap's, or a name going home): { anims, extra, to, on, waits, cls }
+    let raf = 0, dead = false, quick = false;
+    let canSwap = false;  // names can trade places: view.bracket.swappable, or a deal here has just ended with no taps
+    let press = null;     // a press on a name: { id, type, s, el, sx, sy, x, y, last, lifted, dead, can, up, k, w, h, gx, gy, over, name }
+    let keys = null;      // a name lifted with the arrow keys: { s, el, name, up, k, w, h, over }
+    let mine = null;      // the drop that called host.swap(): the show() it makes slides from here. { a, b, from, up, keys }
+    let quietUntil = 0;   // a press's click, if one comes, is already done: it's not a tap
 
     // ---- Measuring names in the board's letters, on a canvas that is never shown.
     const measure = document.createElement('canvas').getContext('2d');
@@ -136,6 +165,8 @@ NamePicker.register('bracket', {
         e.dataset.spot = sp.s; e.dataset.round = sh.D - depth(sp.s) + 1; e.dataset.half = ['L', 'R', 'C'][sp.half];
         if (sp.s === 1) e.classList.add(P_ + 'champ');
         if (sp.s < B.P && sp.s >= B.P / 2 && !B.shown[2 * sp.s]) e.setAttribute('data-bye', '');
+        // (A starting spot: on the first round, or a bye's student in round 2. Before the first match, these swap.)
+        if (sp.s >= B.P || e.hasAttribute('data-bye')) e.setAttribute('data-first', '');
         const o = Object.assign({ el: e }, sp);
         spots.push(o); at.set(sp.s, o);
         if (sp.s > 1) { const l = document.createElementNS(SVG, 'path'); l.dataset.from = sp.s; l.dataset.to = sp.s >> 1; svg.appendChild(l); lines.push({ from: sp.s, to: sp.s >> 1, el: l }); }
@@ -144,18 +175,22 @@ NamePicker.register('bracket', {
       geo = { D: sh.D, most: sh.most };
     }
     // Who is in each spot, and how it looks: ready to tap (a button for the keyboard and screen readers), out, or empty.
-    // The winners' lines in the accent color, drawn over the others; the trophy gold once there is a champion.
+    // Before the first match, every starting name is a button too, a bye's student as well, and says the arrow keys
+    // swap it. The winners' lines in the accent color, drawn over the others; the trophy gold once there is a champion.
     function update() {
       if (!B) return;
-      const ready = new Set(B.ready), won = new Set(B.picks), out = new Set(B.picks.map(s => s ^ 1));
+      const ready = new Set(B.ready), won = new Set(B.picks), out = new Set(B.picks.map(s => s ^ 1)), can = swappable();
+      box.classList.toggle(P_ + 'can', can);
       for (const sp of spots) {
-        const e = sp.el, name = nameAt(sp.s);
+        const e = sp.el, name = nameAt(sp.s), first = can && !!name && e.hasAttribute('data-first');
         if (e.textContent !== name) e.textContent = name;
         e.classList.toggle(P_ + 'empty', !name);
         e.classList.toggle(P_ + 'ready', ready.has(sp.s));
         e.classList.toggle(P_ + 'out', out.has(sp.s));
         if (ready.has(sp.s)) { e.tabIndex = 0; e.setAttribute('role', 'button'); e.setAttribute('aria-label', Board21.t('bracket.moveOn', { name })); }
+        else if (first) { e.tabIndex = 0; e.setAttribute('role', 'button'); e.setAttribute('aria-label', name); }   // (a bye's student)
         else { e.removeAttribute('tabindex'); e.removeAttribute('role'); e.removeAttribute('aria-label'); }
+        if (first) e.setAttribute('aria-description', Board21.t('bracket.swapKeys')); else e.removeAttribute('aria-description');
       }
       for (const l of lines) l.el.classList.toggle(P_ + 'won', won.has(l.from));
       svg.append(...lines.filter(l => !won.has(l.from)).map(l => l.el), ...lines.filter(l => won.has(l.from)).map(l => l.el));
@@ -254,30 +289,56 @@ NamePicker.register('bracket', {
     }
     const keyOf = v => v.bracket ? 'b|' + v.bracket.seeds.join('\n') : 't|' + v.names.join('\n');
     function take(view) {
-      names = view.names.slice(); B = view.bracket || null;
+      names = view.names.slice(); B = view.bracket || null; quick = !!view.quick;
+      canSwap = !!(B && B.swappable);
       box.style.setProperty('--bracket-pop', view.quick ? '.15s' : '.3s');   // (the pop as a name lands: shorter with Quick)
     }
+    const times = () => quick ? QUICK : NORMAL;
+    const calm = () => !!(window.Board21 && Board21.lessMotion);   // (reduce motion, now: it can change during a drag)
 
-    // ---- The keyboard. A spot that had the focus and can't be tapped any more passes it on to the next ready spot in
-    // reading order (round again from the top), or lets it go when none is left (the host then puts it on the main button).
+    // ---- The keyboard. A spot that had the focus and can't be tapped (or swapped) any more passes it on to the next ready
+    // spot in reading order (round again from the top), or lets it go when none is left (the host then puts it on the
+    // main button).
     function focused() { const a = document.activeElement; return a && box.contains(a) && a.dataset.spot ? +a.dataset.spot : 0; }
     function keepFocus(was) {
       if (!was || !B) return;
       const cur = at.get(was);
-      if (cur && document.activeElement === cur.el && B.ready.includes(was)) return;
+      if (cur && document.activeElement === cur.el && cur.el.tabIndex >= 0) return;
       const order = spots.map(sp => sp.s), i = order.indexOf(was), ready = order.filter(s => B.ready.includes(s));
       const next = ready.find(s => order.indexOf(s) > i) || ready[0];
       if (next) at.get(next).el.focus({ preventScroll: true });
       else if (box.contains(document.activeElement)) document.activeElement.blur();
     }
-    box.addEventListener('click', e => { const t = e.target.closest && e.target.closest('.' + P_ + 'spot'); if (t && box.contains(t)) host.tap(+t.dataset.spot); });
+    // A click with no press of ours (a screen reader's, say) taps. A press's own click is done already, on its release,
+    // and another finger's click while a name is pressed does nothing.
+    box.addEventListener('click', e => {
+      if (press) return;
+      if (performance.now() < quietUntil) { quietUntil = 0; return; }
+      const t = e.target.closest && e.target.closest('.' + P_ + 'spot');
+      if (t && box.contains(t)) host.tap(+t.dataset.spot);
+    });
+    // Enter or Space taps a ready name. Before the first match, an arrow key lifts the name and moves it over the others,
+    // Enter or Space swaps the two, and Escape or Tab puts it back. Enter on a bye's student, which can't move on, lifts it.
+    const ARROWS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
     box.addEventListener('keydown', e => {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
       const t = e.target.closest && e.target.closest('.' + P_ + 'spot');
       if (!t || !box.contains(t)) return;
+      const dir = ARROWS[e.key], s = +t.dataset.spot, sp = at.get(s), stop = () => { e.preventDefault(); e.stopPropagation(); };
+      if (keys) {
+        if (dir) { stop(); moveKeys(dir); }
+        else if (e.key === 'Enter' || e.key === ' ') { stop(); if (!e.repeat) dropKeys(true); }
+        else if (e.key === 'Escape') { stop(); dropKeys(false, true); }
+        else if (e.key === 'Tab') dropKeys(false);
+        return;
+      }
+      if (dir) { if (swappable() && starts(sp)) { stop(); liftKeys(sp); moveKeys(dir); } return; }
+      if (e.key !== 'Enter' && e.key !== ' ') return;
       e.preventDefault();
-      if (!e.repeat) host.tap(+t.dataset.spot);
+      if (e.repeat) return;
+      if (swappable() && starts(sp) && !B.ready.includes(s)) liftKeys(sp);
+      else host.tap(s);
     });
+    box.addEventListener('focusout', e => { if (keys && e.target === keys.el) dropKeys(false); });
 
     // ---- A tap's slide: the name goes from its spot on to the next (or, for Undo, back), and the spot it lands in shows it
     // with a pop. The last tap lands in the champion's spot, with the champion's zap.
@@ -285,12 +346,15 @@ NamePicker.register('bracket', {
       if (!el.animate) return null;
       try { const a = el.animate(frames, opts); list.push(a); return a; } catch (e) { return null; }
     }
+    function pop(e) {
+      e.classList.remove(P_ + 'land'); void e.offsetWidth; e.classList.add(P_ + 'land');
+      e.addEventListener('animationend', () => e.classList.remove(P_ + 'land'), { once: true });
+    }
     function landed(to, on) {
       const e = at.get(to).el;
       e.classList.remove(P_ + 'wait', P_ + 'hide');
       if (!on) return;
-      e.classList.remove(P_ + 'land'); void e.offsetWidth; e.classList.add(P_ + 'land');
-      e.addEventListener('animationend', () => e.classList.remove(P_ + 'land'), { once: true });
+      pop(e);
       if (to === 1) trophy.classList.add(P_ + 'gold');
       host.sound('pop');
       if (to === 1) host.sound('champion');
@@ -308,19 +372,272 @@ NamePicker.register('bracket', {
       const dx = b.x + b.w / 2 - (a.x + a.w / 2), dy = b.y + b.h / 2 - (a.y + a.h / 2);
       const run = slid = { anims: [], extra: [f], to: to.s, on };
       const done = () => { if (slid !== run) return; endSlide(); landed(to.s, on); };
-      const m = anim(run.anims, f, [{ transform: 'none' }, { transform: `translate(${px(dx)}, ${px(dy)})` }], { duration: T.move, easing: 'cubic-bezier(.3, .7, .4, 1)', fill: 'forwards' });
+      const m = anim(run.anims, f, [{ transform: 'none' }, { transform: `translate(${px(dx)}, ${px(dy)})` }], { duration: T.move, easing: EASE, fill: 'forwards' });
       if (m) m.onfinish = done; else done();
     }
-    // The slide ends at once: the name in the spot it was going to, nothing left on the stage, nothing running.
+    // A swap's slide: the two names cross into each other's spots, the one dropped from where it was let go. Both spots
+    // wait dashed, then pop as the names land, with one pop sound (none for a swap from another window).
+    function slideSwap(how, own, view) {
+      const A = at.get(how.swapped[0]), Z = at.get(how.swapped[1]);
+      if (!A || !Z || A === Z) { if (own) own.up.remove(); return; }
+      const land = () => {
+        for (const sp of [A, Z]) { sp.el.classList.remove(P_ + 'wait'); if (!view.reduced) pop(sp.el); }
+        if (!how.remote) host.sound('pop');
+      };
+      if (!L || view.reduced || !box.animate) { if (own) own.up.remove(); land(); return; }   // (at once, with its pop)
+      const T = view.quick ? QUICK : NORMAL, a = rectOf(A), z = rectOf(Z);
+      A.el.classList.add(P_ + 'wait'); Z.el.classList.add(P_ + 'wait');
+      const run = slid = { anims: [], extra: [], waits: [A.el, Z.el], cls: [P_ + 'wait'] };
+      const cross = (name, from, to, top) => {
+        const f = host.el('div', P_ + 'fly', box, name);
+        f.setAttribute('aria-hidden', 'true');
+        place(f, to); f.style.fontSize = px(L.fs); f.style.borderRadius = A.el.style.borderRadius;
+        if (top) f.style.zIndex = 4;
+        run.extra.push(f);
+        const dx = from.x + from.w / 2 - (to.x + to.w / 2), dy = from.y + from.h / 2 - (to.y + to.h / 2);
+        return anim(run.anims, f, [{ transform: `translate(${px(dx)}, ${px(dy)}) scale(${from.w / to.w})` }, { transform: 'none' }], { duration: T.move, easing: EASE, fill: 'forwards' });
+      };
+      const m = cross(nameAt(Z.s), own ? own.from : a, z, true);
+      cross(nameAt(A.s), z, a, false);
+      if (own) own.up.remove();
+      const done = () => { if (slid !== run) return; endSlide(); land(); };
+      if (m) m.onfinish = done; else done();
+    }
+    // A slide ends at once: every name in the spot it was going to, nothing left on the stage, nothing running.
     function endSlide() {
       const r = slid;
       if (!r) return;
       slid = null;
       for (const a of r.anims) { a.onfinish = null; try { a.cancel(); } catch (e) { /* gone */ } }
       for (const e of r.extra) e.remove();
+      if (r.waits) for (const e of r.waits) e.classList.remove(...r.cls);
+      if (r.to === undefined) return;
       const t = at.get(r.to);
       if (t) t.el.classList.remove(P_ + 'wait', P_ + 'hide');
       if (r.on && r.to === 1 && B && B.at[1] >= 0 && trophy) trophy.classList.add(P_ + 'gold');
+    }
+
+    // ---- Swaps. Before the first match (no picks, and no deal running), a starting name lifts off its spot once a press
+    // on it moves past the board's slop, and follows the finger, the mouse, or the pen where it was grabbed. Its spot
+    // shows a dashed outline, and the starting name under the pointer lights up. Let go there, and host.swap() trades the
+    // two. Anywhere else, the name slides home. A press that moves less is a tap: it moves the name on as it lets go (a
+    // finger's click right after a fast swipe never comes). Every press on a name is ours, so the board never moves the
+    // window from a name. After a match, a drag on a name does nothing.
+    const SLOP = { mouse: 6, pen: 10, touch: 16 };   // screen px: the board's (board.js TAP_SLOP), so a tap here is a tap there
+    const swappable = () => canSwap && !run && !!B && !B.picks.length;
+    const starts = sp => !!sp && sp.el.hasAttribute('data-first') && !!nameAt(sp.s);
+    const put = (e, p) => { e.style.left = px(p.x); e.style.top = px(p.y); };
+    const rectNow = e => ({ x: parseFloat(e.style.left) || 0, y: parseFloat(e.style.top) || 0, w: parseFloat(e.style.width) || 1, h: parseFloat(e.style.height) || 1 });
+    const grabbing = on => { box.classList.toggle(P_ + 'dragging', on); document.documentElement.classList.toggle(P_ + 'grabbing', on && !!press); };
+    // The lifted name, made from its spot: 1.25 times its size, with letters of 20 px at least, never wider than 45% of the
+    // stage (or taller than 30%), and never smaller than its spot.
+    function makeUp(d, sp) {
+      const r = rectOf(sp), fs = parseFloat(sp.el.style.fontSize) || L.fs, rad = parseFloat(sp.el.style.borderRadius) || 6;
+      const k = Math.max(1, Math.min(Math.max(1.25, 20 / fs), box.clientWidth * 0.45 / r.w, box.clientHeight * 0.3 / r.h));
+      const e = d.up || host.el('div', P_ + 'up', box, nameAt(sp.s));
+      e.setAttribute('aria-hidden', 'true');
+      Object.assign(d, { up: e, k, w: r.w * k, h: r.h * k });
+      Object.assign(e.style, { width: px(d.w), height: px(d.h), fontSize: px(fs * k), borderRadius: px(rad * k) });
+      return e;
+    }
+    // The starting name under a point (client px), or near its edge, other than `home`.
+    function under(x, y, home) {
+      const b = box.getBoundingClientRect(), X = x - b.left, Y = y - b.top;
+      let best = null, bd = Infinity;
+      for (const sp of spots) {
+        if (!starts(sp)) continue;
+        const r = rectOf(sp), ex = Math.min(10, r.w * 0.08), ey = Math.min(14, r.h * 0.3);
+        if (X < r.x - ex || X > r.x + r.w + ex || Y < r.y - ey || Y > r.y + r.h + ey) continue;
+        const dd = Math.abs(X - (r.x + r.w / 2)) / r.w + Math.abs(Y - (r.y + r.h / 2)) / r.h;
+        if (dd < bd) { bd = dd; best = sp; }
+      }
+      return best && best.s !== home ? best : null;
+    }
+    function light(s) {
+      for (const sp of spots) sp.el.classList.toggle(P_ + 'over', sp.s === s);
+    }
+    function target(d, x, y) { const sp = under(x, y, d.s); d.over = sp ? sp.s : 0; light(d.over); return d.over; }
+    // Where the lifted name sits for a pointer at client x, y: where it was grabbed, kept inside the stage.
+    function placeFor(d, x, y) {
+      const b = box.getBoundingClientRect(), cx = x - b.left - d.gx * d.k, cy = y - b.top - d.gy * d.k;
+      return { x: clamp(cx - d.w / 2, 0, Math.max(0, b.width - d.w)), y: clamp(cy - d.h / 2, 0, Math.max(0, b.height - d.h)) };
+    }
+    function lift(d, x, y) {
+      const sp = at.get(d.s);
+      if (!sp || !L || !starts(sp)) { d.dead = true; return; }
+      endSlide();
+      const r = rectOf(sp), b = box.getBoundingClientRect();
+      d.gx = d.x - b.left - (r.x + r.w / 2); d.gy = d.y - b.top - (r.y + r.h / 2); d.name = nameAt(sp.s);
+      const e = makeUp(d, sp), p = placeFor(d, x, y);
+      sp.el.classList.add(P_ + 'home');
+      grabbing(true);
+      put(e, p);
+      if (!calm()) anim([], e, [{ transform: `translate(${px(r.x + r.w / 2 - p.x - d.w / 2)}, ${px(r.y + r.h / 2 - p.y - d.h / 2)}) scale(${1 / d.k})` }, { transform: 'none' }], { duration: times().lift, easing: 'ease-out' });
+      target(d, x, y);
+    }
+    function follow(d, x, y) { if (!d.up) return; put(d.up, placeFor(d, x, y)); target(d, x, y); }
+    // Let go: on another starting name, the two swap (the show() that host.swap() makes slides them); anywhere else, the
+    // name goes home.
+    function drop(d, over) {
+      light(0); grabbing(false);
+      if (over && d.up && swappable()) {
+        mine = { a: d.s, b: over, from: rectNow(d.up), up: d.up, keys: !!d.keys };
+        const done = host.swap(d.s, over), own = mine;
+        mine = null;
+        if (done && !own) { d.el.classList.remove(P_ + 'home'); return; }   // (its show() slid it: both spots wait for their names)
+      }
+      goHome(d);
+    }
+    // The lifted name slides back to its spot.
+    function goHome(d) {
+      const e = d.up, sp = at.get(d.s);
+      d.up = null;
+      if (!e || !sp || !e.isConnected || !L || calm() || !e.animate) { if (e) e.remove(); if (sp) sp.el.classList.remove(P_ + 'home'); return; }
+      endSlide();
+      const r = rectOf(sp), a = rectNow(e);
+      e.classList.remove(P_ + 'keys');
+      const run = slid = { anims: [], extra: [e], waits: [sp.el], cls: [P_ + 'home'] };
+      const m = anim(run.anims, e, [{ transform: 'none' }, { transform: `translate(${px(r.x + r.w / 2 - a.x - a.w / 2)}, ${px(r.y + r.h / 2 - a.y - a.h / 2)}) scale(${r.w / a.w})` }],
+        { duration: times().move, easing: EASE, fill: 'forwards' });
+      if (m) m.onfinish = () => { if (slid === run) endSlide(); }; else endSlide();
+    }
+    // A drag under way ends at once, its name back home with nothing running. A lifted press keeps the box's capture until
+    // it lets go, and then does nothing.
+    function stopDrag() {
+      const d = press;
+      if (!d) return;
+      if (d.up) { d.up.remove(); d.up = null; }
+      d.el.classList.remove(P_ + 'home', P_ + 'press');
+      light(0); grabbing(false);
+      if (d.lifted) d.dead = true; else press = null;
+    }
+
+    box.addEventListener('pointerdown', e => {
+      if (dead) return;
+      if (keys) dropKeys(false);
+      const t = e.target.closest && e.target.closest('.' + P_ + 'spot'), sp = t && box.contains(t) ? at.get(+t.dataset.spot) : null;
+      if (!sp || !nameAt(sp.s) || (e.pointerType === 'mouse' && e.button !== 0)) return;   // (the stage, or an empty spot: the board's, to move the window)
+      e.preventDefault();   // (a name's: so the window never moves from it, and a mouse selects nothing)
+      if (press) { if (press.id !== e.pointerId) return; stopDrag(); press = null; }   // (one at a time. The same pointer again: the last press is over)
+      try { if (!document.hasFocus()) window.focus(); } catch (err) { /* no focus */ }   // (so Escape reaches a drag)
+      const can = swappable() && starts(sp);
+      press = { id: e.pointerId, type: e.pointerType || 'mouse', s: sp.s, el: sp.el, sx: e.screenX, sy: e.screenY, x: e.clientX, y: e.clientY, lifted: false, dead: false, can, up: null, over: 0 };
+      if (can) sp.el.classList.add(P_ + 'press');
+    });
+    // During the deal the box takes no taps (inert): a press on a name lands on the root, and still never moves the window.
+    root.addEventListener('pointerdown', e => {
+      if (!run || !L || e.target !== root) return;
+      const b = box.getBoundingClientRect(), X = e.clientX - b.left, Y = e.clientY - b.top;
+      if (spots.some(sp => { const r = rectOf(sp); return sp.el.hasAttribute('data-first') && X >= r.x && X <= r.x + r.w && Y >= r.y && Y <= r.y + r.h; })) e.preventDefault();
+    });
+    const onMove = e => {
+      const d = press;
+      if (!d || e.pointerId !== d.id || d.dead) return;
+      d.last = { x: e.clientX, y: e.clientY };
+      if (!d.lifted) {
+        if (Math.hypot(e.screenX - d.sx, e.screenY - d.sy) < (SLOP[d.type] || SLOP.mouse)) return;
+        d.lifted = true;   // (from here on it's a drag, never a tap)
+        d.el.classList.remove(P_ + 'press');
+        try { box.setPointerCapture(d.id); } catch (err) { /* gone */ }
+        if (d.can && swappable()) lift(d, e.clientX, e.clientY); else d.dead = true;
+        return;
+      }
+      follow(d, e.clientX, e.clientY);
+    };
+    const onUp = e => {
+      const d = press;
+      if (!d || e.pointerId !== d.id) return;
+      press = null;
+      d.el.classList.remove(P_ + 'press');
+      quietUntil = performance.now() + 600;
+      if (!d.lifted) { if (e.type === 'pointerup' && !dead) host.tap(d.s); return; }
+      if (d.dead) return;
+      drop(d, e.type === 'pointerup' ? target(d, e.clientX, e.clientY) : 0);
+    };
+    // Escape sends a lifted name home.
+    const onKey = e => {
+      const d = press;
+      if (e.key !== 'Escape' || !d || !d.lifted || d.dead) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      d.dead = true;
+      drop(d, 0);
+      host.say(Board21.t('say.stays', { name: d.name }));
+    };
+    // A hidden page ends a drag at once.
+    const onHide = () => { if (document.hidden) { stopDrag(); stopKeys(); } };
+    addEventListener('pointermove', onMove);
+    addEventListener('pointerup', onUp);
+    addEventListener('pointercancel', onUp);
+    addEventListener('keydown', onKey, true);
+    document.addEventListener('visibilitychange', onHide);
+    // (The box's own capture only: a finger's capture on the name it pressed ends when the box takes it.)
+    box.addEventListener('lostpointercapture', e => { if (e.target === box && press && press.lifted && e.pointerId === press.id) onUp({ type: 'pointercancel', pointerId: e.pointerId }); });
+
+    // ---- The keyboard's swap: an arrow key lifts the focused name over the nearest starting name that way, just above it
+    // (below it on the top row) so both show. Enter or Space swaps the two, and the keyboard follows the name.
+    function liftKeys(sp) {
+      if (!starts(sp) || !L) return;
+      endSlide();
+      keys = { s: sp.s, el: sp.el, name: nameAt(sp.s), over: sp.s, up: null, keys: true };
+      const e = makeUp(keys, sp), r = rectOf(sp), p = keysAt(keys, sp);
+      sp.el.classList.add(P_ + 'home');
+      grabbing(true);
+      put(e, p);
+      if (!calm()) anim([], e, [{ transform: `translate(${px(r.x + r.w / 2 - p.x - keys.w / 2)}, ${px(r.y + r.h / 2 - p.y - keys.h / 2)}) scale(${1 / keys.k})` }, { transform: 'none' }], { duration: times().lift, easing: 'ease-out' });
+      e.classList.add(P_ + 'keys');
+    }
+    function keysAt(k, sp) {
+      const r = rectOf(sp), lap = Math.min(r.h * 0.12, 5);
+      let y = r.y - k.h + lap;
+      if (y < 0) y = r.y + r.h - lap;
+      return { x: clamp(r.x + r.w / 2 - k.w / 2, 0, Math.max(0, box.clientWidth - k.w)), y: clamp(y, 0, Math.max(0, box.clientHeight - k.h)) };
+    }
+    function moveKeys(dir) {
+      const k = keys;
+      if (!k) return;
+      const n = nextSpot(k.over, dir);
+      if (!n) { if (k.over === k.s) host.say(Board21.t('say.stays', { name: k.name })); return; }
+      k.over = n.s;
+      light(n.s === k.s ? 0 : n.s);
+      put(k.up, keysAt(k, n));
+      host.say(n.s === k.s ? Board21.t('say.stays', { name: k.name }) : Board21.t('say.swapPreview', { a: k.name, b: nameAt(n.s) }));
+    }
+    // The nearest starting name that way: up and down in the same half, left and right anywhere.
+    function nextSpot(from, [dx, dy]) {
+      const cur = at.get(from);
+      if (!cur) return null;
+      const rc = rectOf(cur), cx = rc.x + rc.w / 2, cy = rc.y + rc.h / 2;
+      let best = null, bs = Infinity;
+      for (const sp of spots) {
+        if (sp.s === from || !starts(sp) || (dy && sp.half !== cur.half)) continue;
+        const r = rectOf(sp), ox = r.x + r.w / 2 - cx, oy = r.y + r.h / 2 - cy;
+        const along = dx ? ox * dx : oy * dy, across = dx ? Math.abs(oy) : Math.abs(ox);
+        if (along <= 1) continue;
+        const score = dx ? along + 2 * across : along + 0.25 * across;
+        if (score < bs) { bs = score; best = sp; }
+      }
+      return best;
+    }
+    // Enter: the two swap. Otherwise, or with Escape, the name goes home.
+    function dropKeys(doSwap, sayIt) {
+      const k = keys;
+      if (!k) return;
+      keys = null;
+      light(0); grabbing(false);
+      if (doSwap && k.over !== k.s) {
+        drop(k, k.over);
+        return;
+      }
+      goHome(k);
+      if (doSwap || sayIt) host.say(Board21.t('say.stays', { name: k.name }));
+    }
+    function stopKeys() {
+      const k = keys;
+      if (!k) return;
+      keys = null;
+      if (k.up) k.up.remove();
+      k.el.classList.remove(P_ + 'home');
+      light(0); grabbing(false);
     }
 
     // ---- The draw. Events at set times, played by animation frames; the flights are the browser's own animations.
@@ -385,7 +702,7 @@ NamePicker.register('bracket', {
         if (run.landed === n) { host.sound('zap'); end(false); }
       };
       const a = anim(run.anims, f, [{ transform: 'none', opacity: 1 }, { transform: `translate(${px(dx)}, ${px(dy)})`, opacity: 1, offset: 0.85 }, { transform: `translate(${px(dx)}, ${px(dy)})`, opacity: 0 }],
-        { duration: T.fly, easing: 'cubic-bezier(.3, .7, .4, 1)', fill: 'forwards' });
+        { duration: T.fly, easing: EASE, fill: 'forwards' });
       if (a) a.onfinish = land; else land();
     }
     function frame(now) {
@@ -396,6 +713,7 @@ NamePicker.register('bracket', {
       if (run && run.ei < run.ev.length) raf = requestAnimationFrame(frame);
     }
     // The draw ends: by itself (the last name has landed), or at once (skip): every name in its spot, nothing running.
+    // A new draw has no taps, so its names can swap now.
     function end(skipping) {
       const r = run;
       if (!r) return;
@@ -406,26 +724,40 @@ NamePicker.register('bracket', {
       for (const e of r.extra) e.remove();
       for (const sp of spots) { sp.el.classList.remove(P_ + 'wait'); if (skipping) sp.el.classList.remove(P_ + 'land'); }
       box.inert = false;
+      canSwap = !!B && !B.picks.length;
+      if (!dead) update();
       if (!skipping) host.done();
     }
 
     // ---- What the host calls
     function show(view, how) {
       if (dead) return;
+      how = how || {};
       const was = focused();
+      // (A drag or a keyboard lift ends here, but for this drop's own swap.)
+      const own = how.swapped && mine && mine.a === how.swapped[0] && mine.b === how.swapped[1] ? mine : null;
+      mine = null;
+      if (!own) { stopDrag(); stopKeys(); }
       end(true); endSlide();
-      const k = keyOf(view), fade = !!(how && how.fade);
+      const k = keyOf(view), fade = !!how.fade;
+      // A swap keeps the spots (and the focus, and a pointer's capture): only their names change.
+      const keep = !!(how.swapped && !fade && B && view.bracket && spots.length && B.seeds.length === view.bracket.seeds.length);
       take(view);
-      if (k !== key || fade || (B ? !spots.length : !tiles.length)) { key = k; build(); }
+      if (keep) key = k;
+      else if (k !== key || fade || (B ? !spots.length : !tiles.length)) { key = k; build(); }
       relayout();
       update();
       if (fade) { box.classList.remove(P_ + 'fade'); void box.offsetWidth; box.classList.add(P_ + 'fade'); }
-      if (B && how && how.moved) slide(how.moved, true, view);
-      else if (B && how && how.back) slide(how.back, false, view);
+      if (B && how.moved) slide(how.moved, true, view);
+      else if (B && how.back) slide(how.back, false, view);
+      else if (keep) slideSwap(how, own, view);
+      if (own && !keep) own.up.remove();
       keepFocus(was);
+      if (own && own.keys && keep) { const t = at.get(how.swapped[1]); if (t) t.el.focus({ preventScroll: true }); }   // (the keyboard follows the name)
     }
     function play(view) {
       if (dead) return;
+      stopDrag(); stopKeys(); mine = null;
       end(true); endSlide();
       // Where every name on the stage is now: they gather into the stack from there.
       const from = [];
@@ -457,8 +789,16 @@ NamePicker.register('bracket', {
         endSlide();
         relayout();
         if (run && run.deck) place(run.deck, stackRect());   // (a draw running: the names still to come deal from here)
+        // (A name lifted: its size and place again, over the spots where they are now.)
+        if (press && press.up && press.last) { const sp = at.get(press.s); if (sp) { makeUp(press, sp); follow(press, press.last.x, press.last.y); } }
+        if (keys && keys.up) { const sp = at.get(keys.s), o = at.get(keys.over); if (sp && o) { makeUp(keys, sp); put(keys.up, keysAt(keys, o)); } }
       },
-      destroy() { dead = true; end(true); endSlide(); box.remove(); }
+      destroy() {
+        dead = true; stopDrag(); stopKeys(); end(true); endSlide();
+        removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onUp);
+        removeEventListener('keydown', onKey, true); document.removeEventListener('visibilitychange', onHide);
+        box.remove();
+      }
     };
   }
 });
