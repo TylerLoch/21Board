@@ -101,6 +101,12 @@ b { font-weight: 800; color: var(--ui-ink); }
   .sticker { animation: slam 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) 0.4s backwards; transition: transform 0.15s ease-out; }
   @keyframes slam { from { transform: rotate(-14deg) scale(1.9); opacity: 0; } 55% { opacity: 1; } to { transform: rotate(-4deg) scale(1); } }
 }
+/* An earlier issue, under the newest one: its own chalkboard band, with its headline as a heading, then its parts */
+/* (A chalkboard with no windows on it ends with room under its last line.) */
+.hero .wrap > :last-child:not(.screen) { margin-bottom: 40px; }
+.hero.back { margin-top: 80px; padding-top: 40px; }
+.hero .issue-h { font-family: var(--chalkfont); font-weight: 400; font-size: clamp(34px, 5vw, 58px); line-height: 1.05; letter-spacing: 0.01em; }
+@media (min-width: 1000px) { .hero .wrap > .issue-h { grid-column: 1; } }
 /* The board on screen: the new windows, as they sit on a light board */
 .screen { margin-top: 18px; background: #0f1412; border-radius: 18px 18px 0 0; padding: 12px 12px 0; box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.25); }
 .wins { background: #f3f4f6; border-radius: 8px 8px 0 0; padding: clamp(8px, 2vw, 22px); display: grid; grid-template-columns: 114fr 130fr 70fr; gap: clamp(6px, 1.4vw, 16px); align-items: center; }
@@ -214,9 +220,31 @@ footer.end b { color: var(--ink); font-weight: 700; }
 
 <header class="hero pad">
   <div class="wrap">
-    <div class="title"><img class="logo" src="../teacher-guide/shots/logo.png" width="512" height="512" alt="21Board logo"><div class="kicker">Issue 1 · <span style="white-space:nowrap">December 2026</span></div><h1>What’s New<br>in 21Board?</h1></div>
-    <p class="lede">Three new widgets, plus PDFs and Google files in the Player.</p>
+    <div class="title"><img class="logo" src="../teacher-guide/shots/logo.png" width="512" height="512" alt="21Board logo"><div class="kicker">Issue 2 · <span style="white-space:nowrap">December 2026</span></div><h1>What’s New<br>in 21Board?</h1></div>
+    <p class="lede">Swap names in a bracket, before the first match.</p>
     <div class="facts"><span>Updates arrive by themselves</span><span>Your boards stay as they are</span></div>
+  </div>
+</header>
+<div class="pad"><div class="wrap"><div class="tray"></div></div></div>
+
+<main>
+<div class="pad"><div class="wrap">
+
+<section class="block" id="better-2">
+  <header><h2>Better than before</h2><p>The Picker learned a new trick.</p></header>
+
+  <div class="duo">
+    <div class="card" id="bracket-swap"><div class="head"><span class="ticon" style="--c:#a855f7" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 21v-1a7 7 0 0 1 11-5.7"/><path d="M17 14l1.2 2.6 2.8.4-2 2 .5 2.8-2.5-1.3-2.5 1.3.5-2.8-2-2 2.8-.4z"/></svg></span><h3>Swap names in a bracket</h3></div><p>In <b>Bracket</b>, drag a name onto another to swap them, before the first match. <b>Undo</b> takes it back.</p><div class="pic"><img src="../teacher-guide/shots/w-name-picker-bracket-swap.jpg" width="780" height="756" loading="lazy" alt="Picker in Bracket before the first match, up close. Ava is lifted over Eli, who lights up in blue. Ava’s spot is dashed, and the line beside Shuffle again says Drag names to swap them."></div></div>
+  </div>
+</section>
+
+</div></div>
+
+<section aria-labelledby="issue-1">
+<div class="hero pad back">
+  <div class="wrap">
+    <div class="kicker">Issue 1 · <span style="white-space:nowrap">December 11, 2026</span></div>
+    <h2 class="issue-h" id="issue-1">Three new widgets, plus PDFs and Google files in the Player</h2>
     <a class="sticker" href="#new"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="9" fill="#2563eb"/><path d="M11.5 20.5l6 6 11-13" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Meet <span class="wn">To Do</span>,<br><span class="nw"><span class="wn">This or That</span>,</span> <span class="nw">and <span class="wn">Chance</span>!</span></span></a>
     <div class="screen"><div class="wins">
       <img src="../teacher-guide/shots/w-todo.jpg" width="1120" height="984" alt="A To Do list titled Morning jobs, with Unpack and Morning work checked off.">
@@ -224,13 +252,12 @@ footer.end b { color: var(--ink); font-weight: 700; }
       <img src="../teacher-guide/shots/w-youtube-player-pdf.jpg" width="818" height="1176" alt="A Player showing page 1 of 3 of a PDF about the water cycle.">
     </div></div>
   </div>
-</header>
+</div>
 <div class="pad"><div class="wrap"><div class="tray"></div></div></div>
 
-<main class="pad">
-<div class="wrap">
+<div class="pad"><div class="wrap">
 
-<nav class="toc" aria-label="On this page">
+<nav class="toc" aria-label="Issue 1">
   <a href="#todo"><span class="ticon" style="--c:#4338ca" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="7" rx="1.8"/><path d="M4.9 7.6l1.5 1.5 2.6-3"/><path d="M13.5 7.5h7.5"/><rect x="3" y="13.5" width="7" height="7" rx="1.8"/><path d="M13.5 17h7.5"/></svg></span><strong>To Do</strong><span class="new">New</span><span>Lists to check off</span></a>
   <a href="#this-or-that"><span class="ticon" style="--c:#c2410c" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 4v16"/><path d="M5.6 15.5l1.9-6.5 1.9 6.5"/><path d="M6.3 13.3h2.4"/><path d="M14.8 9h1.9a1.6 1.6 0 0 1 0 3.2h-1.9zM14.8 12.2h2.2a1.65 1.65 0 0 1 0 3.3h-2.2z"/></svg></span><strong>This or That</strong><span class="new">New</span><span>A quick class vote</span></a>
   <a href="#chance"><span class="ticon" style="--c:#a16207" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></span><strong>Chance</strong><span class="new">New</span><span>Dice, a coin, and a D20</span></a>
@@ -322,14 +349,17 @@ footer.end b { color: var(--ink); font-weight: 700; }
   </div>
 </section>
 
+</div></div>
+</section>
+
+<div class="pad"><div class="wrap">
 <footer class="end">
-  <p><b>21Board</b> · Issue 1 · December 11, 2026</p>
+  <p><b>21Board</b> · Issue 2 · December 17, 2026</p>
   <p>Every widget, step by step, is in the <a href="https://static.ccsd21.org/21board/teacherguide/">Teacher Guide</a>.</p>
   <p>Made with Love and Stubbornness by the CCSD21 Technology Services team at Gill Center, Wheeling, Illinois.</p>
   <p>Screenshots are from the real app. Names, notes, and pictures in them are examples.</p>
 </footer>
-
-</div>
+</div></div>
 </main>
 </body>
 </html>

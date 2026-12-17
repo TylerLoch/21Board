@@ -709,6 +709,48 @@ SCENES['w-name-picker-bracket'] = async () => {
   await ctx.close();
 };
 
+// ---- 4d2. w-name-picker-bracket-swap.jpg: the guide's eight names in a bracket before the first match. The mouse drags
+// Ava down onto Eli and holds there: Ava lifted, Eli lit under her, Ava's own spot dashed, and the hint in the status
+// line. The window's left part only, for the card's Good to know, and What's New.
+SCENES['w-name-picker-bracket-swap'] = async () => {
+  const { ctx, p } = await newBoard();
+  const ik = await addWin(p, 'name-picker');
+  await setRect(p, ik, { x: 750, y: 295, w: 900, h: 700 });   // (the wheel's size and place: W['name-picker'])
+  await wait(p, 800);
+  await addNames(p, ik);
+  await choose(p, ik, 'Bracket', { exact: true });
+  // The same bracket every time: the fair draw takes this random number.
+  await frame(p, ik).locator('html').evaluate(() => { crypto.getRandomValues = a => { a[0] = 1; return a; }; });
+  await pickName(p, ik, 5000);
+  await deselect(p);
+  // Where a name is on the screen: across and down its spot, as a share of it.
+  const spotAt = (name, fx, fy) => p.evaluate(([ik, name, fx, fy]) => {
+    const f = document.querySelector(`.win[data-ikey="${ik}"] iframe`), r = f.getBoundingClientRect(), k = r.width / f.clientWidth;
+    const e = [...f.contentDocument.querySelectorAll('.bracket-spot[data-first]')].find(x => x.textContent === name).getBoundingClientRect();
+    return { x: r.left + (e.left + e.width * fx) * k, y: r.top + (e.top + e.height * fy) * k };
+  }, [ik, name, fx, fy]);
+  // (Ava is grabbed near her top, and the mouse stops on Eli's lower edge: Ava sits where she was grabbed, over the edge,
+  // and Eli shows whole above her.)
+  const from = await spotAt('Ava', 0.5, 0.2), to = await spotAt('Eli', 0.5, 1.05);
+  await p.mouse.move(from.x, from.y); await p.mouse.down();
+  for (let i = 1; i <= 12; i++) { await p.mouse.move(from.x + (to.x - from.x) * i / 12, from.y + (to.y - from.y) * i / 12); await wait(p, 30); }
+  await wait(p, 400);
+  log('  lifted', JSON.stringify(await frame(p, ik).locator('html').evaluate(() => ({ up: (document.querySelector('.bracket-up') || {}).textContent, lit: (document.querySelector('.bracket-over') || {}).textContent }))));
+  log('  foot', JSON.stringify(await frame(p, ik).locator('.foot').innerText()));
+  // (The window's left part, so the names and the line beside Shuffle again read in the card: from above Ben to below the
+  // foot, and across to just past the right half's last spot before the champion's.)
+  const win = await around(p, ik, 24);
+  const cut = await p.evaluate(ik => {
+    const f = document.querySelector(`.win[data-ikey="${ik}"] iframe`), r = f.getBoundingClientRect(), k = r.width / f.clientWidth;
+    const at = s => f.contentDocument.querySelector(`.bracket-spot[data-spot="${s}"]`).getBoundingClientRect();
+    return { top: r.top + at(8).top * k, right: r.left + (at(3).right + 4) * k };
+  }, ik);
+  const top = Math.round(cut.top - 24);
+  await shot(p, 'w-name-picker-bracket-swap.jpg', { x: win.x, y: top, width: Math.round(cut.right - win.x), height: win.y + win.height - top });
+  await p.mouse.up();
+  await ctx.close();
+};
+
 // ---- 4e. w-name-picker-absent.jpg: Absent… with the same 24 names, Ben, Dana, and Omar tapped absent, under the bracket in
 // the card.
 SCENES['w-name-picker-absent'] = async () => {

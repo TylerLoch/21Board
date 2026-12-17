@@ -40,6 +40,9 @@
  *                    lands, and 'champion' too when it lands in spot 1. how.back is the spot Undo here has just taken a name
  *                    back to, from spot >> 1: slide it back. A spot that had the keyboard focus passes it on to the next
  *                    ready spot, or lets it go when none is left (the host then puts it on the main button).
+ *                    how.swapped is [a, b], two starting spots whose names have just traded places (a swap here, its
+ *                    Undo, or one another window of the pin made): keep the spots, and slide the two names across with
+ *                    one pop as they land. how.remote: the swap came from another window, so no sound.
  *                    Only called while the stage is on screen with something on it: at least one name, or a bracket.
  *   play(view)       The show for a pick that has just been drawn. Start from what is on the stage (the last
  *                    show() or play()) and land on view.winners (Groups: deal out view.groups; Bracket: deal the
@@ -76,6 +79,8 @@
  *                shown   for each spot, whether it is on the bracket (a bye's first-round pair isn't).
  *                picks   the taps so far, in order: each the spot whose name moved on.
  *                ready   the spots that can be tapped now (both names of a match there, no winner yet).
+ *                swappable  names can trade places now: no show running here or in another window of the pin, and no
+ *                           name has moved on (no picks).
  *   bracketId  changes with every draw of a bracket, as pickId does (null before the first).
  *   versusLook Versus: the look the last pick plays in, an id in NamePicker.looks (see below). null: another style
  *              picked it, or a file named a look we don't have. Then choose one at random, once for that pick.
@@ -85,7 +90,15 @@
  *   host.pick()                 pick, as the main button does (for a control of the style's own, like SPIN).
  *   host.tap(spot)              Bracket: a tap (or Enter or Space) on a spot. If it is one of view.bracket.ready, its
  *                               name moves on: the host saves it, says it, and calls show(view, { moved: spot }).
- *                               Anything else, or a tap during the show, does nothing.
+ *                               Anything else, or a tap while a show runs here or in another window of the pin, does
+ *                               nothing.
+ *   host.swap(a, b)             Bracket: a name dragged (or moved with the arrow keys) from starting spot a onto
+ *                               starting spot b, while view.bracket.swappable. A starting spot is a first-round spot,
+ *                               or a bye's student in round 2. The two seeds trade places: the host saves it, says it,
+ *                               and calls show(view, { swapped: [a, b] }). Anything else does nothing. Answers true
+ *                               when they traded.
+ *   host.say(text)              what screen readers hear now, for a change the style makes on its own (a name lifted
+ *                               with the arrow keys, or put back).
  *   host.sound(name, opts)      'tick' (a soft tick: the hopping light), 'click' (the wheel's clicker), 'clack'
  *                               (lotto balls knocking), 'pop' (a ball rolling out, a name landing), 'drum' (a soft
  *                               drum: Versus rolls it before the slam), 'slam' (a deep thud: Versus's emblem landing),
@@ -134,7 +147,8 @@
  * The host handles taps on the stage during a show (skip, after the guard). Math.random is fine for decoration;
  * the winners come only from the host. A canvas on the stage can't be used to drag the window (the board's rule).
  * A spot you can tap is a plain element with a click listener: the board still moves the window when a drag starts
- * there, and then the click never comes.
+ * there, and then the click never comes. Bracket's names are the exception: they take their own presses, so a drag from
+ * a name never moves the window.
  */
 window.NamePicker = {
   styles: {},
@@ -289,12 +303,16 @@ window.NamePicker = {
   //   groupId a new one with every draw of groups, made as pickId is, and ending with the menu's Groups number and how
   //           many groups that made, the two numbers side by side: "…-43" is Groups 4 with 3 names, and "…-1110" Groups
   //           11 with 10. (So every copy, and a reload, knows whether the main button reads Shuffle again.)
-  //   bracket Bracket: { seeds, picks, before }, or null before the first draw. Apart from the pick round and the groups.
+  //   bracket Bracket: { seeds, picks, swaps, before }, or null before the first draw. Apart from the pick round and the
+  //           groups.
   //           seeds: its names, seed 1 first (2 to 64), as they were at the draw: editing the list doesn't change it.
-  //           picks: the taps in order, each the spot whose name moved on (see NamePicker.bracket). The bracket on the
-  //           stage is always seeds played through picks. before: the bracket the last Shuffle again replaced, as
-  //           { seeds, picks, id } (id: its bracketId), or null: Undo brings it back, with its id, once this one has no
-  //           taps left. One level only.
+  //           A swap changes their order. picks: the taps in order, each the spot whose name moved on (see
+  //           NamePicker.bracket). The bracket on the stage is always seeds played through picks. swaps: each swap
+  //           since the draw, oldest first, made before the first tap: [i, j] (i < j), two places in seeds that traded
+  //           names. Left out when there are none. Undo takes them back, newest first, after the taps. before: the
+  //           bracket the last Shuffle again replaced, as { seeds, picks, swaps, id } (id: its bracketId; swaps left out
+  //           when none), or null: Undo brings it back, with its id, once this one has no taps or swaps left. One level
+  //           only.
   //   bracketId a new one with every draw of a bracket, made as pickId is: a copy that sees a new one plays the draw.
   //   shown   a pinned Picker: the id (pickId, groupId, or bracketId) of the last draw whose show the window that
   //           made it finished. Its other windows show the result then, never a second show. Null otherwise.
@@ -362,15 +380,28 @@ window.NamePicker = {
   // A look we have, or null (a file may name one we don't).
   const lookOf = v => typeof v === 'string' && Object.prototype.hasOwnProperty.call(NamePicker.looks, v) ? v : null;
   // A bracket is 2 to 64 seeds, each a line of text (more than 64 is no bracket at all). Its taps count while each is
-  // one that can be made, and the rest are dropped. The bracket before it is checked the same way, with none of its own,
-  // and keeps its bracketId (id), for Undo.
+  // one that can be made, and the rest are dropped. Its swaps are pairs of two different places in seeds, the newest 200
+  // of them. The bracket before it is checked the same way, with none of its own, and keeps its bracketId (id), for Undo.
   function readBracket(b, top) {
     if (!b || typeof b !== 'object' || !Array.isArray(b.seeds) || b.seeds.length > MOST_SEEDS) return null;
     const seeds = texts(b.seeds);
     if (seeds.length < 2) return null;
-    const picks = NamePicker.bracket.play(seeds, Array.isArray(b.picks) ? b.picks : []).picks;
-    return top ? { seeds, picks, before: readBracket(b.before, false) } : { seeds, picks, id: id(b.id) };
+    const picks = NamePicker.bracket.play(seeds, Array.isArray(b.picks) ? b.picks : []).picks, swaps = readSwaps(b.swaps, seeds.length);
+    return top ? bracketOf(seeds, picks, swaps, { before: readBracket(b.before, false) }) : bracketOf(seeds, picks, swaps, { id: id(b.id) });
   }
+  const MOST_SWAPS = 200;
+  // The newest pairs, read from the end, each [i, j] with i < j.
+  function readSwaps(list, n) {
+    const out = [], ok = v => Number.isInteger(v) && v >= 0 && v < n;
+    if (!Array.isArray(list)) return out;
+    for (let k = list.length - 1; k >= 0 && out.length < MOST_SWAPS; k--) {
+      const p = list[k];
+      if (Array.isArray(p) && p.length === 2 && ok(p[0]) && ok(p[1]) && p[0] !== p[1]) out.push([Math.min(p[0], p[1]), Math.max(p[0], p[1])]);
+    }
+    return out.reverse();
+  }
+  // A bracket as it's saved: swaps only when there are some, so one with none saves as before swaps.
+  const bracketOf = (seeds, picks, swaps, rest) => Object.assign({ seeds, picks }, swaps && swaps.length ? { swaps } : {}, rest);
   // Groups hold only names in the list, each student in one group at most, 11 groups at most, none empty. (A huge list
   // in a file is cut short first.) Every student here is in a group: one the groups leave out joins the smallest, the
   // first of them, so every copy of the board reads the same groups. Of those, the students absent today (`away`, as
@@ -422,8 +453,8 @@ window.NamePicker = {
   const want = () => versus() ? 2 : config.winners;
   // The bracket on the stage, played through its taps (null: none yet).
   const played = () => state.bracket && NamePicker.bracket.play(state.bracket.seeds, state.bracket.picks);
-  // Undo has something to take back: a tap, or the bracket the last Shuffle again replaced.
-  const canUndo = () => bracketing() && !!state.bracket && (state.bracket.picks.length > 0 || !!state.bracket.before);
+  // Undo has something to take back: a tap, a swap, or the bracket the last Shuffle again replaced.
+  const canUndo = () => bracketing() && !!state.bracket && (state.bracket.picks.length > 0 || !!state.bracket.swaps || !!state.bracket.before);
   // The groups on screen: the menu's Groups number they were made with, and how many groups that made, from the end of
   // groupId: 2 to 11, then 1 to 11 ("-43", "-1110"). Groups that don't say (from a file) count as made with the menu's
   // number.
@@ -487,7 +518,7 @@ window.NamePicker = {
     const left = names.map(() => true), entry = n => { const i = names.findIndex((x, j) => left[j] && x === n); if (i >= 0) left[i] = false; return i; };
     const groups = state.groups.map(g => g.map(entry).filter(i => i >= 0)).filter(g => g.length);
     const B = played();
-    const bracket = B && { seeds: state.bracket.seeds.slice(), P: B.P, at: B.at, shown: B.shown, picks: B.picks, ready: B.ready };
+    const bracket = B && { seeds: state.bracket.seeds.slice(), P: B.P, at: B.at, shown: B.shown, picks: B.picks, ready: B.ready, swappable: !showing && !held && !B.picks.length };
     // (Versus: the last one in the round is picked with someone else, so a pick is 2 until everyone has been picked.)
     const next = versus() ? (pool().length && H.length > 1 ? 2 : 0) : Math.min(config.winners, pool().length);
     return { names: names.slice(), picked, winners, pickId: state.pickId, count: want(), next,
@@ -539,6 +570,8 @@ window.NamePicker = {
       done: () => { if (m.live) finishShow(); },
       pick: () => { if (m.live) pick(); },
       tap: spot => { if (m.live) tap(spot); },
+      swap: (a, b) => m.live && swap(a, b),
+      say: text => { if (m.live) say(text); },
       sound: (name, opts) => { if (m.live) Sound.play(name, opts); },
       el, fitText, token, zoom
     };
@@ -580,11 +613,13 @@ window.NamePicker = {
       if (!showing) { setStatus(!N ? '' : G.length ? groupsLine(G) : n ? Board21.t('status.names', { n }) : ''); $('round').hidden = true; }
     } else if (bracketing()) {
       // The button draws a bracket ("Make a bracket", then "Shuffle again"), or opens the list when there are too few
-      // names or too many. The status says what is on the stage: "24 names", "23 matches left", "Ava wins".
+      // names or too many. The status says what is on the stage: "24 names", "23 matches left", "Ava wins". Until the
+      // first match, it says names can be swapped instead of the count.
       const B = played(), left = B ? state.bracket.seeds.length - 1 - B.picks.length : 0;
       $('go').textContent = Board21.t(showing ? 'go.showNow' : !N ? 'go.addNames' : N < 2 ? 'editNames' : n < 2 ? 'absent' : n > MOST_SEEDS ? 'editNames' : B ? 'go.shuffleAgain' : 'go.makeBracket');
       // (Too few names, or too many: as with no bracket, so the button's Make a list or Edit list has its reason.)
-      if (!showing) setStatus(N < 2 ? '' : n > MOST_SEEDS || !B ? (n ? Board21.t('status.names', { n }) : '') : left ? Board21.t('status.matchesLeft', { n: left }) : Board21.t('status.wins', { name: state.bracket.seeds[B.at[1]] }));
+      if (!showing) setStatus(N < 2 ? '' : n > MOST_SEEDS || !B ? (n ? Board21.t('status.names', { n }) : '') : !B.picks.length ? Board21.t('status.dragToSwap')
+        : left ? Board21.t('status.matchesLeft', { n: left }) : Board21.t('status.wins', { name: state.bracket.seeds[B.at[1]] }));
       $('round').hidden = true;
     } else {
       // The button says how many it will pick ("Pick 3"), and when fewer are left than that ("Pick the last 2"). Versus
@@ -745,30 +780,49 @@ window.NamePicker = {
   }
   // A bracket, as fair as the picks: every name here shuffled onto seeds 1 to N (see NamePicker.bracket), so every
   // student is as likely to get a bye, or any spot. Too few names or too many: the list opens (the button says Make a list
-  // or Edit list). Too few here: the tiles open (Absent…). The bracket on the stage is kept as `before`, with its
-  // bracketId, for Undo. Saved before the show, as a pick is.
+  // or Edit list). Too few here: the tiles open (Absent…). The bracket on the stage is kept as `before`, with its swaps
+  // and bracketId, for Undo. Saved before the show, as a pick is.
   function makeBracket() {
     const names = here();
     if (state.names.length >= 2 && names.length < 2) { setView('absent', true); return; }
     if (names.length < 2 || names.length > MOST_SEEDS) { setView('edit', true); return; }
     const was = state.bracket;
-    state.bracket = { seeds: draw(names.length, names.length).map(i => names[i]), picks: [], before: was ? { seeds: was.seeds, picks: was.picks, id: state.bracketId } : null };
+    state.bracket = { seeds: draw(names.length, names.length).map(i => names[i]), picks: [], before: was ? bracketOf(was.seeds, was.picks, was.swaps, { id: state.bracketId }) : null };
     state.bracketId = newPickId();
     drewAt = performance.now();
     if (pinned()) mine = state.bracketId;
     save();
     startShow();
   }
-  // A tap on a spot in a ready match: its name moves on. Anything else, or a tap during the show, does nothing.
+  // A tap on a spot in a ready match: its name moves on. Anything else, or a tap while a show runs here or in another
+  // window of the pin (held), does nothing.
   function tap(spot) {
-    const B = !showing && bracketing() && pickVisible() && played();
+    const B = !showing && !held && bracketing() && pickVisible() && played();
     if (!B || !B.ready.includes(spot)) return;
     state.bracket.picks = B.picks.concat([spot]);
     save();
     moved({ moved: spot });
   }
-  // Undo: the last tap, the name going back; with none left, the bracket the last Shuffle again replaced, with its taps
-  // and its bracketId (so a copy that never saw the Shuffle again sees no new draw).
+  // A swap: before the first tap, the names in two starting spots trade places (a first-round spot, or a bye's student
+  // in round 2), and their seeds with them. Two Emmas can swap too. The bracketId stays, so no copy plays the draw again.
+  // Never while a show runs here or in another window of the pin.
+  function swap(a, b) {
+    const B = !showing && !held && bracketing() && pickVisible() && played();
+    if (!B || B.picks.length || a === b || !starting(B, a) || !starting(B, b)) return false;
+    const i = B.at[a], j = B.at[b], seeds = state.bracket.seeds.slice();
+    [seeds[i], seeds[j]] = [seeds[j], seeds[i]];
+    state.bracket = bracketOf(seeds, [], (state.bracket.swaps || []).concat([[Math.min(i, j), Math.max(i, j)]]).slice(-MOST_SWAPS), { before: state.bracket.before });
+    save();
+    moved({ swapped: [a, b] });
+    return true;
+  }
+  // A spot a name starts in: on the first round, or a bye's student in round 2.
+  const starting = (B, s) => Number.isInteger(s) && s >= B.P / 2 && s < 2 * B.P && B.at[s] >= 0 && (s >= B.P ? B.shown[s] : !B.shown[2 * s]);
+  // Where seed i starts, for Undo of a swap.
+  const spotOfSeed = (B, i) => { for (let s = B.P / 2; s < 2 * B.P; s++) if (B.at[s] === i && starting(B, s)) return s; return 0; };
+  // Undo: the last tap, the name going back; with none left, the last swap, the two names going back; with none left, the
+  // bracket the last Shuffle again replaced, with its taps, swaps, and bracketId (so a copy that never saw the Shuffle
+  // again sees no new draw).
   function undo() {
     if (showing || !canUndo()) return;
     const b = state.bracket;
@@ -777,8 +831,14 @@ window.NamePicker = {
       b.picks = b.picks.slice(0, -1);
       save();
       moved({ back: spot });
+    } else if (b.swaps) {
+      const B = played(), [i, j] = b.swaps[b.swaps.length - 1], seeds = b.seeds.slice();
+      [seeds[i], seeds[j]] = [seeds[j], seeds[i]];
+      state.bracket = bracketOf(seeds, [], b.swaps.slice(0, -1), { before: b.before });
+      save();
+      moved({ swapped: [spotOfSeed(B, j), spotOfSeed(B, i)] });
     } else {
-      state.bracket = { seeds: b.before.seeds, picks: b.before.picks, before: null };
+      state.bracket = bracketOf(b.before.seeds, b.before.picks, b.before.swaps, { before: null });
       if (b.before.id) state.bracketId = b.before.id;
       save();
       moved({ fade: true });
@@ -786,13 +846,16 @@ window.NamePicker = {
   }
   // What screen readers hear for a tap: "Ava moves on.", or for the last one "Ava wins.".
   const tapSaid = spot => { const who = state.bracket.seeds[played().at[spot >> 1]]; return Board21.t(spot >> 1 === 1 ? 'say.wins' : 'say.movesOn', { name: who }); };
-  // The stage and the foot after a tap or an Undo. The keyboard stays in the picker: a spot that had it passes it on (the
-  // style's part), and when it can't, or Undo goes away, the main button takes it.
+  // And for a swap of spots a and b: "Ava and Leo swap places.", Ava being the name now in spot b.
+  const swapSaid = ([a, b]) => { const B = played(); return Board21.t('say.swapped', { a: state.bracket.seeds[B.at[b]], b: state.bracket.seeds[B.at[a]] }); };
+  // The stage and the foot after a tap, a swap, or an Undo. The keyboard stays in the picker: a spot that had it passes it
+  // on (the style's part), and when it can't, or Undo goes away, the main button takes it.
   function moved(how) {
     const had = document.activeElement, inStage = $('stage').contains(had);
     renderChrome();
     renderStage(how);
     if (how.moved) say(tapSaid(how.moved));
+    else if (how.swapped) say(swapSaid(how.swapped));
     keepKeys(had, inStage);
   }
   function keepKeys(had, inStage) {
@@ -1210,6 +1273,18 @@ window.NamePicker = {
     renderTiles();
   }
   const sansShown = x => JSON.stringify(Object.assign({}, x, { shown: null }));
+  // A swap made in another copy, or its Undo: before the first tap on both sides, one swap more or fewer, and the two
+  // seeds of that swap traded. Answers its two starting spots [a, b], or null.
+  function swapOf(b0, b1) {
+    if (!b0 || !b1 || b0.picks.length || b1.picks.length || b0.seeds.length !== b1.seeds.length) return null;
+    const s0 = b0.swaps || [], s1 = b1.swaps || [], p = s1.length === s0.length + 1 ? s1[s1.length - 1] : s1.length === s0.length - 1 ? s0[s0.length - 1] : null;
+    if (!p) return null;
+    const [i, j] = p, seeds = b0.seeds.slice();
+    [seeds[i], seeds[j]] = [seeds[j], seeds[i]];
+    if (seeds.join('\n') !== b1.seeds.join('\n')) return null;
+    const B = NamePicker.bracket.play(b1.seeds, []);
+    return [spotOfSeed(B, i), spotOfSeed(B, j)];
+  }
   Board21.on('data', (d, info) => {
     mine = null;   // (a data event never saves: only the window where it was tapped says its show is over)
     const next = readState(d);
@@ -1230,6 +1305,7 @@ window.NamePicker = {
     if (info && info.reason === 'window' && madeNow(next) && Math.abs(Date.now() - pickedAt(madeId)) < FRESH && next.shown !== madeId) {
       if (!grouping() && !bracketing()) lookPlayed(next.versusLook);
       held = { next, id: madeId, timer: setTimeout(release, config.quick ? 5000 : 11000) };
+      if (bracketing()) renderStage();   // (a drag here ends, and no name here moves on or swaps until then)
       return;
     }
     skipShow();
@@ -1248,12 +1324,15 @@ window.NamePicker = {
     const undone = !!(was.bracket && was.bracket.before && was.bracket.before.id === state.bracketId);
     const newBracket = !!state.bracketId && state.bracketId !== was.bracketId && !!state.bracket && !undone;
     const isNew = grouping() ? newGroups : bracketing() ? newBracket : newPick, made = grouping() ? state.groupId : bracketing() ? state.bracketId : state.pickId;
+    const b0 = was.bracket, b1 = state.bracket, swapped = bracketing() && !isNew && was.bracketId === state.bracketId ? swapOf(b0, b1) : null;
     // A pick (or groups, or a bracket) made just now gets its show here too (if this copy is on screen); an older one is
-    // shown as it is. A tap in a bracket just shows, and screen readers here hear it too.
+    // shown as it is. A tap in a bracket just shows, and screen readers here hear it too. So does a swap, and one from
+    // another window of this pin slides here too, with no sound.
     if (isNew && Math.abs(Date.now() - pickedAt(made)) < FRESH) startShow();
+    else if (swapped) render(info && info.reason === 'window' ? { swapped, remote: true } : undefined);
     else { render(isNew ? { fade: true } : undefined); if (isNew) announce(); }
-    const b0 = was.bracket, b1 = state.bracket;
     if (bracketing() && !isNew && b0 && b1 && b1.picks.length === b0.picks.length + 1 && b1.seeds.join('\n') === b0.seeds.join('\n')) say(tapSaid(b1.picks[b1.picks.length - 1]));
+    if (swapped) say(swapSaid(swapped));
     // The keyboard, if it is in this window, stays in the picker when the spot or Undo it was on goes.
     if (document.hasFocus()) keepKeys(had, inStage);
   });
