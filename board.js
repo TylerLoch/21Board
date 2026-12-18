@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.17-1';
-  const BOARD_BUILD = 'f6352a2b';
+  const BOARD_VERSION = '2026.12.17-2';
+  const BOARD_BUILD = '62339c9c';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -6261,8 +6261,6 @@
   //   place. A locked board shows no pull tabs.
   // - Each browser tab keeps its own, in sessionStorage, through a reload only (init, restore). The three settings belong
   //   to this device (DEFAULT_SETTINGS, "Classroom features"). Not in the widget dev window.
-  // - In Developer mode only, for now (shadeAllowed). Without it there are no pull tabs, no rows in Settings, and no
-  //   shade. Its three settings keep what they hold.
   const SHADE_KEY = '21board-shade';
   const SHADE_MS = 320;   // the slide, as index.html's transition
   // Letting go: the speed that counts as moving (screens a second, the last move's quickest tenth of a second), and what
@@ -6270,9 +6268,9 @@
   const SHADE_TUNE = { gentle: { min: 0.04, still: 'near' }, firm: { min: 0.30, still: 'near' }, back: { min: 0.04, still: 'back' } };
   // The last move is the last run of 2% of the screen or more one way. A hand that rests 0.4 s after it is still.
   const SHADE_MOVE = 0.02, SHADE_REST = 400;
-  // Whether the shade exists: everything that shows, places, or takes it asks this first. Developer mode only until
-  // Tyler announces it in January. To bring it back, return `!LAB` here, then follow README's "Screen shade".
-  const shadeAllowed = () => !LAB && !!S.settings.devMode;
+  // Whether the shade exists: everything that shows, places, or takes it asks this first. Every board but the widget
+  // dev window's.
+  const shadeAllowed = () => !LAB;
   const shadeOn = () => shadeAllowed() && S.settings.shade !== 'off';
   const shadeColor = () => (S.settings.shadeColor === 'black' ? 'black' : 'board');
   const shadeRelease = () => (Object.prototype.hasOwnProperty.call(SHADE_TUNE, S.settings.shadeRelease) ? S.settings.shadeRelease : 'gentle');
@@ -6392,12 +6390,11 @@
       this.draw();
       this.sync();
     },
-    // A reload with this tab's down saved: down again, before the board first shows, if the shade is allowed. If not, the
-    // key goes. Once, with the first settings read (applyShade, in the first applySettings).
+    // A reload with this tab's down saved: down again, before the board first shows. Once, with the first settings read
+    // (applyShade, in the first applySettings).
     restore() {
       if (!this.restoring || (!Store.loaded && !Known.has(Keys.settings))) return;
       this.restoring = false;
-      if (!shadeAllowed()) { this.keep(false); return; }
       this.at = this.to = 1; this.covering = true;
       this.label(); this.draw(); this.sync();
     },
@@ -6470,8 +6467,8 @@
       const color = bg.color || (resolvedTheme() === 'dark' ? '#121212' : '#f3f4f6'), dark = bgInk(bg.color).dark;
       this.hem.style.backgroundColor = black ? '#262626' : mixHex(color, dark ? '#ffffff' : '#000000', dark ? 0.1 : 0.12);
     },
-    // Which pull tabs show (in Developer mode, where ▦ shows, unlocked, and with Screen shade on or the shade moving or
-    // down), with their spots. Then the board's inert parts, and the keyboard, if its pull tab went.
+    // Which pull tabs show (where ▦ shows, unlocked, and with Screen shade on or the shade moving or down), with their
+    // spots. Then the board's inert parts, and the keyboard, if its pull tab went.
     place() {
       if (!this.ready) return;
       const locked = Lock.on(), act = this.active();
@@ -6659,16 +6656,6 @@
       if (!Store.loaded) { this.at = this.to = 0; this.covering = false; this.keep(false); this.label(); this.draw(); this.settle(); return; }
       this.go(0, { kind: 'lock' });
     },
-    // Developer mode off (shadeAllowed): it's up at once, with no slide, from wherever it is. A pull ends there, and its
-    // hand's later moves and lift do nothing. The key goes.
-    off() {
-      if (!this.ready || !(this.active() || this.covering || this.pull)) return;
-      if (this.pull) this.stopPull(this.pull);
-      clearTimeout(this.slideT); this.sliding = false;
-      document.body.classList.remove('shade-slide');
-      this.at = 0;
-      this.go(0, { kind: 'off' });
-    },
 
     // ---- A click, a key. A press's own click is swallowed (eat), so a tap never counts twice. A click with no press
     // before it (Enter, Space, a screen reader, Switch Access) drops it or raises it. A script's click does nothing.
@@ -6697,13 +6684,12 @@
   };
 
   // Lock and the screen shade take turns (section 12b): after applyLock, in applyClassroom. A lock sends it up and hides
-  // the pull tabs in the same frame Lock.place shows the padlocks. Developer mode turned off sends it up too, at once.
+  // the pull tabs in the same frame Lock.place shows the padlocks.
   function applyShade() {
     Shade.init();
     if (!Shade.ready) return;
     Shade.restore();
-    if (!shadeAllowed()) Shade.off();
-    else if (Lock.on()) Shade.locked();
+    if (Lock.on()) Shade.locked();
     Shade.look();
     Shade.place();
   }
@@ -6717,8 +6703,7 @@
     for (const el of $$('.picker-btn, .corner-clock, #welcome')) if (el.inert !== down) el.inert = down;
   }
 
-  // Settings › Appearance, after Background: Screen shade, and its Color while it's on. This device only. In Developer
-  // mode only, for now.
+  // Settings › Appearance, after Background: Screen shade, and its Color while it's on. This device only.
   function shadeSettings(sw, seg) {
     if (!shadeAllowed()) return '';
     const on = shadeOn();

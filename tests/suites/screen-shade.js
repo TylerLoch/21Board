@@ -41,14 +41,6 @@ module.exports = T => {
     return done;
   };
   const letGo = (p, v) => choose(p, 'shade-release', v, ['advanced']);
-  // Developer mode, where the shade shows until January, turned on or off as a teacher does, in Settings › Advanced.
-  const devMode = async (p, on = true) => {
-    if (await p.evaluate(() => !!window.__board21.state.settings.devMode) !== on) await choose(p, 'devmode', null, ['advanced']);
-  };
-  // The shade's rows that Settings shows (Settings open), by their actions.
-  const shadeRows = p => p.evaluate(() => ['shade', 'shade-color', 'shade-release'].filter(a => document.querySelector(`#settings [data-act="${a}"]`)).join());
-  // The shade showing at the middle of the screen.
-  const covered = p => p.evaluate(() => { const e = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return !!e && !!e.closest('#shade'); });
 
   // ---- Hands. Each touch has its own time: one hand's times run on from the last one's, so they never go back.
   let clock = 0;
@@ -80,14 +72,6 @@ module.exports = T => {
     clock = t + 0.06;
   };
   const tapTab = async (p, cdp, side, dy = 0) => { const f = await face(p, side); await touchTap(cdp, f.cx, f.cy, dy); };
-  // A finger from x, y straight down to y2 in 0.4 s, then lifted: a pull wherever it starts.
-  const pullFrom = async (cdp, x, y, y2) => {
-    const t0 = stamp(), send = (type, ms, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts, timestamp: t0 + ms / 1000 });
-    await send('touchStart', 0, [{ x, y, id: 1 }]);
-    for (let ms = 16; ms <= 400; ms += 16) await send('touchMove', ms, [{ x, y: y + (y2 - y) * ms / 400, id: 1 }]);
-    await send('touchEnd', 400, []);
-    clock = t0 + 0.4;
-  };
   // Up or down from the keyboard, on the first pull tab that shows, resting there.
   const setShade = async (p, to) => {
     const s = await state(p);
@@ -96,15 +80,13 @@ module.exports = T => {
     await p.keyboard.press(to === 'down' ? 'End' : 'Home');
     return rests(p, to);
   };
-  // A board at 1600 × 900, the default Widescreen at Size 80%, that takes touches, with Developer mode on (dev: false,
-  // off, as every teacher has it).
+  // A board at 1600 × 900, the default Widescreen at Size 80%, that takes touches.
   const board = async (browser, o = {}) => {
     const ctx = await browser.newContext(Object.assign({ viewport: { width: 1600, height: 900 }, hasTouch: true }, o.ctx || {}));
     for (const s of o.init || []) await ctx.addInitScript(s);
     const p = await ctx.newPage(), errors = [];
     p.on('pageerror', e => errors.push(e.message));
     await p.goto(BASE + (o.q || '')); await boardUp(p);
-    if (o.dev !== false) await devMode(p);
     return { ctx, p, cdp: await ctx.newCDPSession(p), errors };
   };
   const noErrors = errors => ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
@@ -437,7 +419,7 @@ module.exports = T => {
     for (const [vw, vh, sc] of [[390, 844, .8], [1366, 768, 2]]) {
       const c2 = await browser.newContext({ viewport: { width: vw, height: vh } }), w = await c2.newPage();
       w.on('pageerror', e => errors.push('welcome: ' + e.message));
-      await w.goto(BASE); await boardUp(w, { welcome: true }); await devMode(w);
+      await w.goto(BASE); await boardUp(w, { welcome: true });
       if (sc !== 0.8) await w.evaluate(sc => window.__board21.setBoardScale(sc), sc);
       await w.waitForTimeout(600);
       wl.push({ at: `${vw} × ${vh}, ${sc * 100}%`, r: await w.evaluate(() => {
@@ -498,7 +480,7 @@ module.exports = T => {
     const c3 = await browser.newContext({ viewport: { width: 1366, height: 768 }, hasTouch: true, serviceWorkers: 'block' });
     const o = await c3.newPage(), oe = []; o.on('pageerror', e => oe.push(e.message));
     await o.route(BASE, r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: bare }));
-    await o.goto(BASE); await boardUp(o); await devMode(o);
+    await o.goto(BASE); await boardUp(o);
     const oc = await c3.newCDPSession(o);
     await setShade(o, 'down');
     await o.reload(); await boardUp(o);
@@ -627,7 +609,7 @@ module.exports = T => {
     await c2.addInitScript(RING_SPY);
     const yt = await stubVideos(c2);
     const s = await c2.newPage(); s.on('pageerror', e => errors.push('sound: ' + e.message));
-    await s.goto(BASE); await boardUp(s); await devMode(s);
+    await s.goto(BASE); await boardUp(s);
     const sc = await c2.newCDPSession(s);
     const tk = await addWin(s, 'timer'), ck = await addWin(s, 'clock'), vk = await addWin(s, 'youtube-player');
     await s.evaluate(([a, b, c]) => { const B = window.__board21, v = B.boundsRect(); B.setRect(a, { x: v.x + 200, y: v.y + 200, w: 420, h: 340 }); B.setRect(b, { x: v.x + 700, y: v.y + 200, w: 340, h: 340 }); B.setRect(c, { x: v.x + 1100, y: v.y + 200, w: 560, h: 400 }); }, [tk, ck, vk]);
@@ -930,7 +912,7 @@ module.exports = T => {
     await p.keyboard.press('Escape');
     ok(odd.tabs === 'right' && odd.sw === 'true' && odd.col === 'Black, Board background (chosen)' && odd.rel === 'Gentle (chosen), Firm, Back', `values it doesn’t know read as on, Board background, and Gentle (${JSON.stringify(odd)})`);
     // With Board Sync set up, both Screen shade rows say "This device only."
-    const D = await syncDev(browser, 'the laptop', errors); await devMode(D.p);
+    const D = await syncDev(browser, 'the laptop', errors);
     await linkFolder(D.p);
     await openSettings(D.p, ['advanced']);
     const lines = await D.p.evaluate(() => ['shade', 'shade-release'].map(a => { const b = document.querySelector(`#settings [data-act="${a}"]`), r = b && b.closest('.row'); return r ? [...r.querySelectorAll('.hint')].map(h => h.textContent.trim()) : null; }));
@@ -987,7 +969,7 @@ module.exports = T => {
     await c2.addInitScript(SEEN);
     const u = await c2.newPage(); u.on('pageerror', e => errors.push('update: ' + e.message));
     await u.goto(BASE + '__site/shade/');
-    await u.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 }); await boardUp(u); await devMode(u);
+    await u.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 }); await boardUp(u);
     await addWin(u, 'notes');
     await setShade(u, 'down');
     ship('2026.12.13-91', 's2', '2026.12.13-91');
@@ -999,7 +981,6 @@ module.exports = T => {
 
     // ---- Board Sync never carries the three settings, nor the shade.
     const L = await syncDev(browser, 'the laptop', errors), SB = await syncDev(browser, 'the smartboard', errors);
-    await devMode(L.p);
     const lk = await addNote(L.p, 'Spelling');
     await linkFolder(L.p); await deliver(L.p, SB.p); await linkFolder(SB.p); await exchange(L, SB);
     await choose(L.p, 'shade-color', 'black'); await choose(L.p, 'shade-release', 'firm', ['advanced']); await choose(L.p, 'shade');
@@ -1040,143 +1021,6 @@ module.exports = T => {
     const afterBack = await settings(p);
     ok(!!vid && !/"shade(Color|Release)?"/.test(body) && afterBack === 'on,black,gentle', `a Board history version saved with the shade down holds none of them; going back to it leaves the three settings as they are (${afterBack})`);
     void nk;
-    noErrors(errors);
-    await ctx.close();
-  }],
-
-  ['Screen shade with Developer mode off, as every teacher has it (no pull tabs, a pull from a top corner, Tab, Down and End, no Settings rows, a reload with it saved down, the padlocks, and a full window’s title bar, at 1366 × 768 and 768 × 1024)', async (browser) => {
-    for (const [vw, vh] of [[1366, 768], [768, 1024]]) {
-      const at = `${vw} × ${vh}`;
-      const { ctx, p, cdp, errors } = await board(browser, { dev: false, ctx: { viewport: { width: vw, height: vh } } });
-      // ---- No pull tab in either corner. A pull from each top corner, at the edge and in ▦'s column, drops nothing.
-      const tabs = await shown(p), pulls = [];
-      for (const side of ['left', 'right']) for (const y of [1, 12]) {
-        const w = await rect(p, `.picker-btn.${side}`);
-        await pullFrom(cdp, w.cx, y, vh * 0.6);
-        pulls.push(`${side} at ${y} px: ${await rests(p)}${await kept(p) ? ', kept down' : ''}`);
-        await setShade(p, 'up');   // (on a board where it dropped: up again, so each check stands alone)
-      }
-      ok(tabs === '' && pulls.every(x => /: up$/.test(x)), `${at}: no pull tab in either corner (“${tabs}”), and a pull from either top corner drops nothing (${pulls.join('; ')})`);
-      // Tab from ▦ never reaches a pull tab, and Down and End, there and after Tab, drop nothing.
-      await p.focus('.picker-btn.right');
-      const seen = [];
-      for (let i = 0; i < 8; i++) { await p.keyboard.press('Tab'); seen.push(await p.evaluate(() => { const a = document.activeElement; return !a || a === document.body ? 'out' : a.matches('.shade-tab') ? 'pull tab' : a.id || a.className || a.tagName; })); }
-      await p.focus('.picker-btn.right'); await p.keyboard.press('Tab');
-      for (const k of ['ArrowDown', 'End']) await p.keyboard.press(k);
-      const keyed = await rests(p);
-      await setShade(p, 'up');
-      ok(!seen.includes('pull tab') && keyed === 'up', `${at}: Tab never reaches a pull tab (${seen.join(', ')}), and Down and End drop nothing (${keyed})`);
-
-      // ---- Settings: no Screen shade row in Appearance or Advanced, no Color, and Advanced's grey line leaves it out.
-      await openSettings(p, ['advanced']);
-      const rows = await p.evaluate(() => {
-        const h = [...document.querySelectorAll('#settings .sheet-body > h3')].find(x => x.textContent === 'Appearance'), look = [];
-        for (let e = h.nextElementSibling; e && e.tagName !== 'H3' && !e.classList.contains('gap'); e = e.nextElementSibling) if (e.matches('.row')) look.push(e.querySelector('.lbl').textContent);
-        const adv = [...document.getElementById('grp-advanced').children].filter(e => e.matches('.row') && e.querySelector('.lbl')).map(e => e.querySelector('.lbl').textContent);
-        return { look, adv, sub: document.querySelector('#settings [data-act="group"][data-val="advanced"] .hint').textContent };
-      });
-      const acts = await shadeRows(p);
-      await p.keyboard.press('Escape');
-      ok(!rows.look.includes('Screen shade') && !rows.look.includes('Color') && !rows.adv.includes('Screen shade') && !acts && !/screen shade/i.test(rows.sub),
-        `${at}: Appearance (${rows.look.join(', ')}) and Advanced (${rows.adv.slice(0, 3).join(', ')}…) have no Screen shade row and no Color (“${acts}”); Advanced’s grey line: “${rows.sub}”`);
-
-      // ---- A reload with the tab's down still saved shows the board, and the key goes.
-      const r = await ctx.newPage(); r.on('pageerror', e => errors.push('reload: ' + e.message));
-      await r.goto(BASE); await boardUp(r);
-      await r.addInitScript(k => { if (window.top === window) try { sessionStorage.setItem(k, 'down'); } catch (e) { /* none */ } }, KEY);
-      await r.reload(); await boardUp(r);
-      const re = { st: await rests(r), cover: await covered(r), key: await kept(r) };
-      await r.close();
-      ok(re.st === 'up' && !re.cover && re.key === null, `${at}: a reload with it saved down shows the board, and the key goes (${JSON.stringify(re)})`);
-
-      // ---- Locked: both padlocks in the top corners. Unlocked again: no pull tab.
-      await lockBoard(p, 'widgets');
-      const pads = await p.evaluate(() => Array.from(document.querySelectorAll('.lock-pad:not([hidden])'), b => { const r = b.getBoundingClientRect(); return { side: b.classList.contains('left') ? 'left' : 'right', top: Math.round(r.top), x: Math.round(b.classList.contains('left') ? r.left : innerWidth - r.right) }; }));
-      await unlockBoard(p);
-      const after = await shown(p);
-      ok(pads.map(x => x.side).join() === 'left,right' && pads.every(x => x.top < 40 && x.x < 40) && after === '', `${at}: locked, both padlocks in the top corners (${JSON.stringify(pads)}); unlocked, no pull tab (“${after}”)`);
-
-      // ---- A full window's title bar takes a double tap 30 px from its left end.
-      await setShade(p, 'up');
-      const nk = await addWin(p, 'notes');
-      await p.evaluate(ik => window.__board21.setMaximized(ik, true), nk);
-      await p.waitForFunction(ik => document.querySelector(`.win[data-ikey="${ik}"]`).classList.contains('maximized'), nk, { timeout: 3000 }).catch(() => {});
-      await p.waitForTimeout(400);   // (its zoom in)
-      const bar = await p.evaluate(ik => { const t = document.querySelector(`.win[data-ikey="${ik}"] .win-title`).getBoundingClientRect(); return { x: t.left, y: (t.top + t.bottom) / 2 }; }, nk);
-      await p.mouse.dblclick(bar.x + 30, bar.y);
-      const restored = await p.waitForFunction(ik => !window.__board21.state.insts.get(ik).maximized, nk, { timeout: 2000 }).then(() => true, () => false);
-      ok(restored, `${at}: a full window’s title bar takes a double tap 30 px from its left end (${restored}, at ${Math.round(bar.x + 30)}, ${Math.round(bar.y)})`);
-      noErrors(errors);
-      await ctx.close();
-    }
-  }],
-
-  ['Screen shade and Developer mode (turned on: the pull tabs and rows at once, and it works; turned off while it’s down and mid-pull, from another browser tab: the board shows; its settings kept)', async (browser) => {
-    const { ctx, p, cdp, errors } = await board(browser, { dev: false, ctx: { viewport: { width: 1366, height: 768 } } });
-    await p.evaluate(() => { window.__same = 'same page'; });
-    // ---- On, in Settings › Advanced: the rows at once, both pull tabs once Settings closes, and no reload. It stays up,
-    // and one pull drops it and a tap raises it.
-    const tabs0 = await shown(p);
-    await openSettings(p, ['advanced']);
-    const rows0 = await shadeRows(p);
-    await tap(p, '#settings [data-act="devmode"]');
-    await p.waitForFunction(() => !!document.querySelector('#settings [data-act="shade-release"]'), null, { timeout: 2000 }).catch(() => {});
-    const rows1 = await shadeRows(p);
-    await p.keyboard.press('Escape');
-    await p.waitForFunction(() => Array.from(document.querySelectorAll('.shade-tab')).filter(b => b.checkVisibility({ visibilityProperty: true })).length === 2, null, { timeout: 2000 }).catch(() => {});
-    const on = { tabs: await shown(p), st: await rests(p), same: await p.evaluate(() => window.__same) };
-    await hand(p, cdp, 'left', [[0, .026], [300, .6]]);
-    const dropped = await rests(p, 'down');
-    await tapTab(p, cdp, 'left');
-    const raised = await rests(p, 'up');
-    ok(tabs0 === '' && !rows0 && rows1 === 'shade,shade-color,shade-release' && on.tabs === 'left,right' && on.st === 'up' && on.same === 'same page' && dropped === 'down' && raised === 'up',
-      `Developer mode on: off, no pull tab (“${tabs0}”) and no rows (“${rows0}”); on, the rows at once (${rows1}) and both pull tabs (${on.tabs}), up, with no reload (${on.same}); a pull drops it (${dropped}) and a tap raises it (${raised})`);
-
-    // ---- Off from another browser tab while it's down: the board shows, the key goes, and so do the pull tabs and rows.
-    const p2 = await ctx.newPage(); p2.on('pageerror', e => errors.push('tab 2: ' + e.message));
-    await p2.goto(BASE); await boardUp(p2);
-    await setShade(p, 'down');
-    const key0 = await kept(p);
-    await devMode(p2, false);
-    await p.waitForFunction(() => !window.__board21.state.settings.devMode, null, { timeout: 3000 }).catch(() => {});
-    const off = { st: await rests(p, 'up'), cover: await covered(p), inert: await p.evaluate(() => document.getElementById('desk').inert), key: await kept(p), tabs: await shown(p) };
-    await setShade(p, 'up');   // (on a board where it stayed down: up, so Settings opens)
-    await openSettings(p, ['advanced']);
-    off.rows = await shadeRows(p);
-    await p.keyboard.press('Escape');
-    ok(key0 === 'down' && off.st === 'up' && !off.cover && !off.inert && off.key === null && off.tabs === '' && !off.rows,
-      `down, then Developer mode off in another browser tab: the board shows, the key goes, and so do the pull tabs and rows (${key0}, then ${JSON.stringify(off)})`);
-
-    // ---- Off from another browser tab during a pull held at 60%: the pull ends, and the hand's later moves and lift do
-    // nothing.
-    await devMode(p2, true);
-    await p.waitForFunction(() => Array.from(document.querySelectorAll('.shade-tab')).filter(b => !b.hidden).length === 2, null, { timeout: 3000 }).catch(() => {});
-    const h = await hand(p, cdp, 'left', [[0, .026], [400, .6]], { end: 'hold' });
-    const mid = (await state(p)) || {};
-    await devMode(p2, false);
-    await p.waitForFunction(() => !window.__board21.state.settings.devMode, null, { timeout: 3000 }).catch(() => {});
-    const cut = { st: await rests(p, 'up'), pulling: ((await state(p)) || {}).pulling };
-    await moveOn(h, 120); await lift(h); await p.waitForTimeout(400);
-    const end = { st: ((await state(p)) || {}).resting, at: ((await state(p)) || {}).at, cover: await covered(p), key: await kept(p) };
-    ok(mid.pulling === 'left' && mid.at > 0.5 && cut.st === 'up' && !cut.pulling && end.st === 'up' && end.at === 0 && !end.cover && end.key === null,
-      `a pull held at 60%, then Developer mode off in another browser tab: the pull ends and the board shows; the hand’s later moves and lift do nothing (${JSON.stringify([mid, cut, end])})`);
-    await p2.close();
-
-    // ---- Screen shade off and Black, then Developer mode off: the rows go and the settings stay. On again: the switch
-    // reads off, and they're the same.
-    await devMode(p, true);
-    await choose(p, 'shade-color', 'black'); await choose(p, 'shade');
-    const set0 = await settings(p);
-    await openSettings(p, ['advanced']);
-    await tap(p, '#settings [data-act="devmode"]');
-    await p.waitForFunction(() => !document.querySelector('#settings [data-act="shade"]'), null, { timeout: 2000 }).catch(() => {});
-    const kept1 = { rows: await shadeRows(p), set: await settings(p) };
-    await tap(p, '#settings [data-act="devmode"]');
-    await p.waitForFunction(() => !!document.querySelector('#settings [data-act="shade"]'), null, { timeout: 2000 }).catch(() => {});
-    const kept2 = { rows: await shadeRows(p), sw: await p.evaluate(() => { const b = document.querySelector('#settings [data-act="shade"]'); return b ? b.getAttribute('aria-checked') : null; }), set: await settings(p) };
-    await p.keyboard.press('Escape');
-    ok(set0 === 'off,black,gentle' && !kept1.rows && kept1.set === set0 && kept2.rows === 'shade' && kept2.sw === 'false' && kept2.set === set0,
-      `Screen shade off and Black (${set0}); Developer mode off: the rows go and the settings stay (${JSON.stringify(kept1)}); on again, the switch reads off (${JSON.stringify(kept2)})`);
     noErrors(errors);
     await ctx.close();
   }]

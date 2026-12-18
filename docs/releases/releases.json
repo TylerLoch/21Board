@@ -230,5 +230,6 @@
 {"v": "2026.12.16-1", "s": "Developer mode gets one feature early, ahead of its January debut", "k": "behind"},
 {"v": "2026.12.16-2", "s": "Old Picture leaves Developer mode, and a saved Picture window still opens as a Player", "k": "behind"},
 {"v": "2026.12.16-3", "s": "Help opens the Teacher Guide at its new address", "k": "behind"},
-{"v": "2026.12.17-1", "s": "in a Picker bracket, drag a name onto another to swap them, before the first match", "k": "new"}
+{"v": "2026.12.17-1", "s": "in a Picker bracket, drag a name onto another to swap them, before the first match", "k": "new"},
+{"v": "2026.12.17-2", "s": "the screen shade comes to every board, so you can pull a tab down from a top corner to cover the board", "k": "new"}
 ]
