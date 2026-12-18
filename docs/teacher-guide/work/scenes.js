@@ -1103,6 +1103,34 @@ SCENES.pinned = async () => {
   await ctx.close();
 };
 
+// ---- 7c. pinned-many.jpg: for What's New. A middle school teacher's forty-two pins fill the Widget Picker, open from the
+// right. Pinned scrolls on its own, with its pill on the band's line saying how many more are below.
+SCENES['pinned-many'] = async () => {
+  const { ctx, p } = await newBoard();
+  const list = [];
+  for (let n = 1; n <= 7; n++) list.push({ widgetId: 'name-picker', name: `Period ${n}` });
+  list.push({ widgetId: 'task-timer', name: 'Morning routine' }, { widgetId: 'timer', name: 'Transition' }, { widgetId: 'timer', name: 'Clean up' },
+    { widgetId: 'name-picker', name: 'Class jobs' }, { widgetId: 'name-picker', name: 'Brain breaks' }, { widgetId: 'todo', name: 'Morning jobs' },
+    { widgetId: 'this-or-that', name: 'Lunch vote' }, { widgetId: 'notes', name: 'Agenda' }, { widgetId: 'first-then-board', name: 'Math stations' },
+    { widgetId: 'stopwatch', name: 'Fluency' }, { widgetId: 'traffic-light', name: 'Voice level' }, { widgetId: 'dice', name: 'Game dice' },
+    { widgetId: 'zones-check-in', name: 'Check-in' }, { widgetId: 'name-picker', name: 'Spelling words' }, { widgetId: 'name-picker', name: 'Line leader' },
+    { widgetId: 'name-picker', name: 'Reading groups' }, { widgetId: 'timer', name: 'Science lab' }, { widgetId: 'timer', name: 'Quiz' },
+    { widgetId: 'this-or-that', name: 'Exit ticket' }, { widgetId: 'todo', name: 'Homework' }, { widgetId: 'notes', name: 'Bell work' },
+    { widgetId: 'timer', name: 'Recess' }, { widgetId: 'task-timer', name: 'Pack up' });
+  for (let n = 1; n <= 4; n++) list.push({ widgetId: 'timer', name: `Station ${n}` });
+  list.push({ widgetId: 'timer', name: 'Partner talk' }, { widgetId: 'name-picker', name: 'Read aloud' }, { widgetId: 'notes', name: 'Word of the day' },
+    { widgetId: 'name-picker', name: 'Helpers' }, { widgetId: 'name-picker', name: 'Snack' }, { widgetId: 'traffic-light', name: 'Hallway' },
+    { widgetId: 'stopwatch', name: 'Fact race' }, { widgetId: 'todo', name: 'Field trip' });
+  await p.evaluate(l => window.__board21.pins.make(l), list);
+  await wait(p, 800);
+  await pickerOpen(p, 'right');
+  await wait(p, 800);
+  log('  pins', (await p.$$('#panel [data-pin]')).length, 'pill', JSON.stringify(await p.locator('#panel [data-pin-below="pins"]').evaluate(e => e.hidden ? null : e.innerText.trim())));
+  const b = union(await p.locator('#panel').boundingBox(), await p.locator('.picker-btn.right').boundingBox());
+  await shot(p, 'pinned-many.jpg', padded(b, 24));
+  await ctx.close();
+};
+
 // ---- 8. history.jpg: Board history inside Settings, beside the list, with a version open. The story: the board was
 // set up at 7:45, saved by hand, then a curious student closed every window at 8:05. At 8:20 the teacher opens Board
 // history.
