@@ -1391,7 +1391,6 @@ module.exports = T => {
     // shade's pull tabs' targets while unlocked, down from its top), in its CSS px, 0 for a side with none. The frame hears what the board says. A window that fills the board
     // hears cornerReach, as before.
     await part('The board’s corners', async () => {
-      await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);   // (Developer mode on: the screen shade's pull tabs show only there, until January)
       // What the board should say, from the boxes on screen: null when none of them is over the window's content.
       const want = k => page.evaluate(k => {
         const s = window.__board21.zoom.s, f = document.querySelector(`.win[data-ikey="${k}"] iframe`).getBoundingClientRect(), mid = (f.left + f.right) / 2;

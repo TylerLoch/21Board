@@ -186,7 +186,7 @@ module.exports = T => {
     const zoom = await page.evaluate(() => Array.from(document.querySelectorAll('#menu [data-act="maximize"], #menu [data-act="restore"]')).map(b => b.textContent.trim()).join());
     ok(zoom === 'Zoom back out', `its menu then has Zoom back out (${zoom})`);
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
-    await page.mouse.dblclick(200, 20); await page.waitForTimeout(400);   // (clear of the top corners, where the screen shade's pull tabs can show)
+    await page.mouse.dblclick(200, 20); await page.waitForTimeout(400);   // (the title bar's ends are the screen shade's pull tabs)
     ok((await wins(page))['timer:1'].w === tb.w, 'double-tap again restores');
 
     // ---- reset

@@ -1297,7 +1297,6 @@ module.exports = T => {
     ok(await page.evaluate(() => window.__board21.state.settings.clock) === 'auto' && !c.shown && !c.on && !await page.evaluate(() => !!document.querySelector('.corner-clock:not([hidden])')),
       'Auto by default: in a tab (not full screen) there’s no clock, and toasts have the whole bottom');
     await openSettings(page, ['advanced']);
-    await page.click('#settings [data-act="devmode"]'); await page.waitForTimeout(300);   // (Developer mode on: the screen shade's row shows only there, until January)
     let row = await clockRow(page);
     ok(row && row.group === 'grp-advanced' && row.above === 'Widget Picker, Screen shade' && row.label === 'Clock in the corner' && row.choices === 'On, Off, Auto (chosen)',
       `Settings → Advanced → “Clock in the corner”, after Widget Picker and Screen shade: ${row && `${row.group}, after ${row.above}: ${row.choices}`}`);
