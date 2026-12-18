@@ -1261,10 +1261,6 @@ SCENES.lock = async () => {
 // ---- shade.jpg: the hero's board on a school morning, the screen shade held about halfway down from the left pull tab
 SCENES.shade = async () => {
   const { ctx, p } = await newBoard();
-  // Developer mode on, as a teacher turns it on: until January, the screen shade shows only there (README, "Screen shade").
-  await openSettings(p, ['advanced']);
-  await p.click('#settings [data-act="devmode"]'); await wait(p, 300);
-  await p.keyboard.press('Escape'); await wait(p, 300);
   await p.waitForSelector('.shade-tab.left:not([hidden])', { timeout: 3000 });
   const ik = {};
   for (const id of ['clock', 'calendar', 'notes', 'name-picker', 'traffic-light', 'timer']) ik[id] = await addWin(p, id);
@@ -1289,6 +1285,51 @@ SCENES.shade = async () => {
   log('  shade', JSON.stringify(await p.evaluate(() => window.__board21.shade.state())));
   await shot(p, 'shade.jpg');
   await p.mouse.up();
+  await ctx.close();
+};
+
+// ---- shade.gif: for What's New's Screen shade card. The same board as shade.jpg. A finger pulls the left pull tab down
+// past the middle and lets go, and the shade keeps going down. The class sees a plain board. Then a finger pushes it up
+// from its bottom corner, lets go, and the board is back. (Filmed at 1 screen pixel for each board px: the shade's move
+// changes most of the picture.)
+SCENES['shade-anim'] = async () => {
+  const { ctx, p } = await newBoard();
+  await p.waitForSelector('.shade-tab.left:not([hidden])', { timeout: 3000 });
+  const ik = {};
+  for (const id of ['clock', 'calendar', 'notes', 'name-picker', 'traffic-light', 'timer']) ik[id] = await addWin(p, id);
+  await setRect(p, ik.clock, { x: 60, y: 50, w: 470, h: 510 });
+  await setRect(p, ik.calendar, { x: 60, y: 600, w: 470, h: 600 });
+  await setRect(p, ik.notes, { x: 570, y: 50, w: 820, h: 1150 });
+  await setRect(p, ik['name-picker'], { x: 1430, y: 690, w: 910, h: 510 });
+  await setRect(p, ik.timer, { x: 1430, y: 50, w: 620, h: 470 });
+  await setRect(p, ik['traffic-light'], { x: 2090, y: 50, w: 250, h: 599 });
+  await wait(p, 800);
+  await typeNote(p, ik.notes, AGENDA_LONG);
+  await addNames(p, ik['name-picker']);
+  await light(p, ik['traffic-light'], 'green');
+  await startTimer(p, ik.timer);
+  await wait(p, 800);   // (the Timer's Start selects its window a moment later: then the tap away)
+  await deselect(p);
+  await p.mouse.move(...PARK); await wait(p, 400);
+  const F = await finger(p);
+  const face = async () => { const b = await p.locator('.shade-tab.left .face').boundingBox(); if (!b) throw new Error('no pull tab'); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const cam = await film(p, { x: 0, y: 0, width: 1366, height: 768 }, 'shade.gif', { scale: 1 });
+  await wait(p, 1000);
+  // Down: press the pull tab, pull past the middle, let go. It keeps going down.
+  let [x, y] = await face();
+  await F.down(x, y); await wait(p, 140);
+  await F.glide(x, 768 * 0.62, 700);
+  await F.up();
+  await wait(p, 2200);
+  log('  down', JSON.stringify(await p.evaluate(() => window.__board21.shade.state())));
+  // Up: press the pull tab at the bottom corner, push it up past the middle, let go. The board is back.
+  [x, y] = await face();
+  await F.down(x, y); await wait(p, 140);
+  await F.glide(x, 768 * 0.36, 650);
+  await F.up();
+  await wait(p, 1800);
+  await cam.stop();
+  log('  up', JSON.stringify(await p.evaluate(() => window.__board21.shade.state())));
   await ctx.close();
 };
 
