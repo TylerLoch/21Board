@@ -80,6 +80,10 @@ module.exports = T => {
     let s = await look(page), w = await win(page);
     ok(s.start && !s.site && s.addr === 'Website address' && !s.star && w.w === 1040 && w.h === 740, `a new window shows the start page at 1040 × 700 (${JSON.stringify([s.start, s.addr, w.w, w.h - 40])})`);
     ok(asked.length === 0, `nothing is asked for before a website is opened (${asked.join(' ')})`);
+    await page.click('.picker-btn.left');
+    const tile = await page.locator('#panel.open [data-widget="mini-browser"]').evaluateAll(ts => ts.map(t => [t.title, t.querySelectorAll('.devtag').length]));
+    ok(JSON.stringify(tile) === JSON.stringify([['Mini Browser\nOpen a website and keep your bookmarks.', 0]]), `its tile is in every teacher’s Widget Picker, with no DEV tag (${JSON.stringify(tile)})`);
+    await page.click('.picker-btn.left');
     await type(page, 'planets.example/one');
     ok(await shows(page, '/one'), 'a typed address opens, with https added');
     s = await look(page);

@@ -290,8 +290,8 @@ self.BOARD21_WIDGETS = [
   {
     // Shows a website a teacher picks, in a frame of its own, over https only and never 21Board's own pages (engine.js,
     // address). Only the bookmarks, the website opened, and its zoom or crop are saved. sites.js lists the ones that
-    // refuse to open in a window. It reads links with the Player's video-links.js, listed there. Its least size is a
-    // crop's. With a whole website, the widget raises it to 320 × 260 (Board21.window.setMinSize).
+    // refuse to open in a window. It reads links with the Player's video-links.js. Its least size is a crop's. With a
+    // whole website, the widget raises it to 320 × 260 (Board21.window.setMinSize).
     id: 'mini-browser',
     name: 'Mini Browser',
     description: 'Open a website and keep your bookmarks.',
@@ -303,9 +303,7 @@ self.BOARD21_WIDGETS = [
     icon: '<svg viewBox="0 0 24 24"><rect x="2.25" y="3.75" width="19.5" height="16.5" rx="3.5"/><rect x="5.25" y="6.75" width="13.5" height="6" rx="3"/></svg>',
     window: { width: 1040, height: 700, minWidth: 200, minHeight: 120 },
     clash: 'later',   // a website opened on two devices is no clash worth a copy: the later change wins, Board history keeps the other
-    permissions: [],
-    devOnly: true   // (not ready for teachers yet: listed in Developer mode only, with the DEV tag. A window already on a
-                    // board stays and works.)
+    permissions: []
   },
   {
     // Teach's canvas and steps, its keys, and History drawn as Desmos draws its lines. Desmos's math, through its

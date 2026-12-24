@@ -39,7 +39,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.24-2';
-  const BOARD_BUILD = 'b95d9f21';
+  const BOARD_BUILD = '61929ab7';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -4504,10 +4504,10 @@
       const pins = this.pinned, modern = !!this.pills().widgets;
       // The panel is drawn at Zoom.ui. Five columns where the screen has room for them, else four or three, with
       // ‹ Page › on a row of its own above the controls (narrow). With five, ‹ Page › ends the controls' row where that
-      // row clears the other corner's ▦ button (fitRow). Six where five rows wouldn't all fit and six do (fitCols).
+      // row clears the other corner's ▦ button (fitRow). Six or seven where five don't all fit and they do (fitCols).
       const room = window.innerWidth / Zoom.ui, cols = room >= 600 ? 5 : room < 440 ? 3 : 4;
       this.el.style.setProperty('--cols', String(cols));
-      this.el.classList.remove('six');
+      this.el.classList.remove('six', 'seven');
       this.el.classList.toggle('narrow', cols < 5);
       this.fitRow();
       const g = $('.panel-widgets', this.el), tiles = widgets.map(a => {
@@ -4613,25 +4613,24 @@
       if (l) l.scrollBy({ top: Math.max(104, l.clientHeight - 104), behavior: lessMotion() ? 'auto' : 'smooth' });
     },
 
-    // Five columns where something scrolls (a large size on a short screen): six, a little closer together (index.html,
-    // .panel.six), where nothing scrolls then: not the tiles, the pins, or the widgets. Else five, and they scroll.
-    // Measured as drawn, so only while the panel is open.
+    // Five columns where something scrolls (a large size on a short screen): six, a little closer together, or seven,
+    // closer still (index.html, .panel.six and .panel.seven), whichever comes first where nothing scrolls: not the
+    // tiles, the pins, or the widgets. Else five, and they scroll. Measured as drawn, so only while the panel is open.
     fitCols() {
       const P = this.el;
       if (!P || !P.classList.contains('open') || P.style.getPropertyValue('--cols') !== '5') return;
       const g = $('.panel-widgets', P);
       const fits = () => this.lists().every(l => l.scrollHeight <= l.clientHeight + 1) && g.scrollWidth <= g.clientWidth + 1 && P.scrollWidth <= P.clientWidth + 1;
-      const six = on => { P.style.setProperty('--cols', on ? '6' : '5'); P.classList.toggle('six', on); this.fitRow(); };
-      // (With pins: six with more than 15 of them, so they take fewer rows, and six wherever five don't fit, even where
-      // six still scroll: fewer rows to scroll past.)
+      const cols = n => { P.style.setProperty('--cols', String(n)); P.classList.toggle('six', n === 6); P.classList.toggle('seven', n === 7); this.fitRow(); };
+      // (With pins: six with more than 15 of them, so they take fewer rows, and six wherever none of them fit: fewer rows
+      // to scroll past.)
       const pins = $$('.pin-rows .pin-tile', P).length;
-      if (pins > 15) { six(true); return; }
-      if (fits()) return;
-      six(true);
-      if (!fits() && !pins) six(false);
+      if (pins <= 15 && fits()) return;
+      for (const n of [6, 7]) { cols(n); if (fits()) return; }
+      cols(pins ? 6 : 5);
     },
 
-    // Five or six columns: ‹ Page › at the end of the controls' row where the panel then clears the other corner's ▦
+    // Five columns or more: ‹ Page › at the end of the controls' row where the panel then clears the other corner's ▦
     // (and fits the screen), else on a row of its own (narrow). Measured as drawn, so only while the panel is open, in
     // the panel's own px: offsetLeft and offsetWidth leave out its zoom and its opening animation.
     fitRow() {

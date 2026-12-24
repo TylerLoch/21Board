@@ -1402,7 +1402,7 @@ module.exports = T => {
       'first-then-board': 'Pick a First card and a Then card, and mark each one done.', dice: 'Roll dice, flip a coin, or roll a D20.', 'traffic-light': 'Show voice levels or work time in red, yellow, and green.',
       'youtube-player': 'Show a video, a Google file, a picture, or a PDF.', '21sketch': 'Draw with the district’s whiteboard app.',
       '21doccam': 'Show work with the district’s document camera app.', 'zones-check-in': 'Check in on how your class feels.',
-      'this-or-that': 'Ask the class to pick one of two.', weather: 'See the weather and what to wear.' };
+      'this-or-that': 'Ask the class to pick one of two.', weather: 'See the weather and what to wear.', 'mini-browser': 'Open a website and keep your bookmarks.' };
     const offTips = Object.keys(want).filter(id => tips[id] !== want[id]);
     ok(!offTips.length, `each widget’s tooltip says what it does in one sentence that starts with a verb${offTips.length ? ': ' + offTips.map(id => `${id} “${tips[id]}”`).join(', ') : ''}`);
     const guideTiles = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs', 'teacher-guide', 'tiles.json'), 'utf8')), offGuide = guideTiles.filter(t => t.description !== tips[t.id]);

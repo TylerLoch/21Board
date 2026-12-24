@@ -181,7 +181,7 @@ SCENES.heroDark = async () => {
   await ctx.close();
 };
 
-// ---- 3. picker.jpg: the Widget Picker, all 18 tiles
+// ---- 3. picker.jpg: the Widget Picker, all 19 tiles
 SCENES.picker = async () => {
   const { ctx, p } = await newBoard();
   await pickerOpen(p, 'left');
@@ -394,6 +394,52 @@ SCENES['w-youtube-player-menu'] = async () => {
   await shot(p, 'w-youtube-player-menu.jpg', padded(b, 24));
   await ctx.close();
 };
+
+// ---- w-mini-browser*.jpg: a website open from its bookmark, the bookmarks, and Crop partway through. The websites are made
+// up, at .example addresses answered here: work/sites/planets.html, and an icon for each. Nothing reaches a real one.
+const siteIcon = (bg, d) => `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 48 48"><rect width="48" height="48" fill="${bg}"/>${d}</svg>`;
+const SITE_ICONS = {
+  planets: siteIcon('#1f2a56', '<circle cx="24" cy="24" r="10" fill="#edd38c"/><ellipse cx="24" cy="24" rx="19" ry="5" fill="none" stroke="#fff" stroke-width="3" transform="rotate(-18 24 24)"/>'),
+  fractions: siteIcon('#d9480f', '<path d="M24 24V9a15 15 0 1 1-13 22.5z" fill="#ffc078"/>'),
+  maps: siteIcon('#2f7d5b', '<path d="M24 39s-11-10.5-11-19a11 11 0 0 1 22 0c0 8.500-11 19-11 19z" fill="#fff"/><circle cx="24" cy="20" r="4.500" fill="#2f7d5b"/>'),
+  music: siteIcon('#7c3aed', '<path d="M19 33V14l16-3v19" fill="none" stroke="#fff" stroke-width="3.500"/><circle cx="15" cy="33" r="5" fill="#fff"/><circle cx="31" cy="30" r="5" fill="#fff"/>'),
+  sky: siteIcon('#0ea5e9', '<circle cx="19" cy="19" r="7" fill="#ffd43b"/><path d="M15 35h18a6.500 6.500 0 0 0 0-13 9 9 0 0 0-17 3 5 5 0 0 0-1 10z" fill="#fff"/>')
+};
+const SITE_MARKS = [['Planet Pages', 'planets'], ['Fraction Kitchen', 'fractions'], ['Map Room', 'maps'], ['Music Lab', 'music'], ['Sky Watch', 'sky'], ['Story Shelf', 'stories'], ['Class Pet Camera', 'petcam', '🐹']]
+  .map(([name, h, emoji], i) => Object.assign({ id: 'b' + i, url: `https://${h}.example/`, name }, emoji ? { emoji } : {}));
+const MINI = {
+  'w-mini-browser': async (p, ik) => { await frame(p, ik).locator('#ribbon').click(); await frame(p, ik).locator('.tile', { hasText: 'Planet Pages' }).click(); await wait(p, 900); await deselect(p); },
+  'w-mini-browser-bookmarks': async (p, ik) => { await frame(p, ik).locator('#ribbon').click(); await wait(p, 700); await deselect(p); },
+  // (Around the picture of the planets: the top, the bottom, and both sides dragged in. A tap on the board would end it.)
+  'w-mini-browser-crop': async (p, ik) => {
+    await frame(p, ik).locator('#ribbon').click(); await frame(p, ik).locator('.tile', { hasText: 'Planet Pages' }).click(); await wait(p, 900);
+    await frame(p, ik).locator('#crop').click(); await wait(p, 400);
+    for (const [h, dx, dy] of [['n', 0, 112], ['s', 0, -138], ['w', 142, 0], ['e', -168, 0]]) {
+      const b = await p.locator(`.win[data-ikey="${ik}"] .grip.${h}`).boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / (h === 'n' ? 3 : 2);
+      await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + dx, y + dy, { steps: 12 }); await p.mouse.up(); await wait(p, 300);
+    }
+    await p.mouse.move(3, 400); await wait(p, 300);
+  }
+};
+for (const [name, set] of Object.entries(MINI)) {
+  SCENES[name] = async () => {
+    const { ctx, p, blocked } = await newBoard();
+    await ctx.route(/^https:\/\/[^/]*\.example\//, r => {
+      const u = new URL(r.request().url()), icon = SITE_ICONS[u.hostname.split('.')[0]];
+      if (/\.(png|ico)$/.test(u.pathname)) return r.fulfill(icon ? { status: 200, contentType: 'image/svg+xml', body: icon } : { status: 404, body: '' });
+      return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: require('fs').readFileSync(path.join(HERE, 'sites', 'planets.html')) });
+    });
+    await p.evaluate(d => window.__board21.state.data.set('mini-browser:1', d), { bookmarks: SITE_MARKS, url: '', view: null });
+    const ik = await addWin(p, 'mini-browser');
+    await setRect(p, ik, { x: 680, y: 300, w: 1040, h: 740 });   // (the size it opens at)
+    await wait(p, 600);
+    await set(p, ik);
+    await wait(p, 300);
+    await shot(p, `${name}.jpg`, await around(p, ik, 24));
+    if (blocked.length) log('  blocked', JSON.stringify(blocked.slice(0, 10)));
+    await ctx.close();
+  };
+}
 
 // ---- 4a. w-timer-keypad.jpg: the Timer card. The dial pad tapped and 7 3 0 typed, in the window w-timer.jpg shows.
 // (The window stays chosen: the keypad closes when another window is.)
