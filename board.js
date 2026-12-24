@@ -32,8 +32,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.23-2';
-  const BOARD_BUILD = '89cfa87b';
+  const BOARD_VERSION = '2026.12.24-1';
+  const BOARD_BUILD = '3da6e2b8';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -2648,6 +2648,7 @@
           };
           if (Timers.follows(this)) context.timers = Timers.forInit(this);   // (the Traffic Light and the Clock only)
           if (Timers.rings(this)) { context.ring = Timers.ringInfo(); this.ringSig = JSON.stringify(context.ring); }   // (Board Sync's ring device: the Timer and the Task Timer)
+          if (Timers.isToDo(this)) context.schedule = Timers.scheduleForInit(this);   // (the Task Timer a To Do can follow)
           this.post('init', { context });
           this.loadingEl.classList.add('done');
           Pictures.deliver(this);   // (a picture pasted or dropped on the board, for this new window: section 15c)
@@ -2707,6 +2708,7 @@
           break;
         case 'toast': toast(String(m.text || '').slice(0, 200)); break;
         case 'emoji': EmojiSheet.open(this, m); break;
+        case 'followTasks': if (Timers.isToDo(this)) followTasks(this); break;   // (the built-in To Do only)
         case 'devLog': if (LAB) LabBridge.post('log', { level: String(m.level || 'error'), text: String(m.text || '').slice(0, 4000) }); break;
       }
     }
@@ -2840,6 +2842,7 @@
   // time's up comes to the front (front), a new Timer takes the sound settings of the last one changed (seedConf), one
   // closed at time's up opens ready (fresh), Board Sync's one ring device goes to each Timer and Task Timer window (ring),
   // and a Timer or Task Timer on a page that isn't shown still ends here (away).
+  // A To Do gets the schedule of the one Task Timer it can follow, wherever that is (schedule).
   // ---------------------------------------------------------------------
   const TIMER_FOLLOWERS = new Set(['traffic-light', 'clock']);
   // A Timer's sounds, for one on another page, and a Task Timer's: a copy of widgets/timer/index.html's SOUNDS (keep the
@@ -2892,16 +2895,24 @@
     // (widgets/task-timer/index.html: warnMin, readState, inWarn): keep the two in step.
     taskWarnMin: c => (c && [0, 1, 2, 5, 10].includes(c.warn) ? c.warn : 2),
     ofTask(id, d, c, now) {
-      const tasks = d && typeof d === 'object' && Array.isArray(d.tasks) ? d.tasks.slice(0, 50) : [];
-      if (!tasks.length) return null;
-      const i = Number.isInteger(d.activeIndex) && d.activeIndex >= 0 && d.activeIndex < tasks.length ? d.activeIndex : 0, t = tasks[i];
-      const full = (t && Number.isInteger(t.minutes) && t.minutes >= 1 && t.minutes <= 720 ? t.minutes : 5) * 60000;
-      const W = this.taskWarnMin(c) * 60000, warnMs = full > 2 * W ? W : 0, midnight = new Date(now).setHours(0, 0, 0, 0);
-      if (d.running === true && typeof d.endsAt === 'number' && isFinite(d.endsAt) && d.endsAt - now <= full + 3601000) return d.endsAt < midnight ? null : { id, endsAt: d.endsAt, remaining: null, warnMs, endedAt: null };
+      const a = this.taskAt(d, now);
+      if (!a) return null;
+      const W = this.taskWarnMin(c) * 60000, warnMs = a.full > 2 * W ? W : 0, midnight = new Date(now).setHours(0, 0, 0, 0);
+      if (a.running) return d.endsAt < midnight ? null : { id, endsAt: d.endsAt, remaining: null, warnMs, endedAt: null };
       const ended = typeof d.endedAt === 'number' && isFinite(d.endedAt) && d.endedAt >= midnight && d.endedAt <= now + 1000 ? d.endedAt : null;
+      if (a.up) return ended === null ? null : { id, endsAt: null, remaining: 0, warnMs, endedAt: ended };
+      return a.left > 0 && a.left !== a.full ? { id, endsAt: null, remaining: a.left, warnMs, endedAt: null } : null;
+    },
+    // Where a Task Timer's content is, for ofTask and schedule: its activities, the current one (i), its full time and time
+    // left in ms, whether it's running, and up, at time's up or All done. null with no activity.
+    taskAt(d, now) {
+      const tasks = d && typeof d === 'object' && Array.isArray(d.tasks) ? d.tasks.slice(0, 50) : [], n = tasks.length;
+      if (!n) return null;
+      const i = Number.isInteger(d.activeIndex) && d.activeIndex >= 0 && d.activeIndex < n ? d.activeIndex : 0, t = tasks[i];
+      const full = (t && Number.isInteger(t.minutes) && t.minutes >= 1 && t.minutes <= 720 ? t.minutes : 5) * 60000;
+      const running = d.running === true && typeof d.endsAt === 'number' && isFinite(d.endsAt) && d.endsAt - now <= full + 3601000;
       const left = Number.isInteger(d.secondsLeft) && d.secondsLeft >= 0 ? d.secondsLeft * 1000 : full;
-      if (d.alarm === true || (i === tasks.length - 1 && left === 0)) return ended === null ? null : { id, endsAt: null, remaining: 0, warnMs, endedAt: ended };
-      return left > 0 && left !== full ? { id, endsAt: null, remaining: left, warnMs, endedAt: null } : null;
+      return { tasks, i, full, left, running, up: !running && (d.alarm === true || (i === n - 1 && left === 0)) };
     },
     list() {
       const now = Date.now(), out = [];
@@ -2913,14 +2924,65 @@
       return out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     },
     forInit(w) { const l = this.list(); w.timersSig = JSON.stringify(l); return l; },
+
+    // ---- The schedule a To Do follows (Follow Task Timer): { items: [{ name, emoji, card? }], done }, one Task Timer's
+    // activities, and how many have ended, always the first ones. null while none has an activity. It goes to every To
+    // Do window, as the SDK event 'schedule' and in its init context, and again whenever it changes. The To Do checks its
+    // own boxes from it.
+    isToDo: w => !!w && w.widget.id === 'todo' && !w.widget.sealed,
+    // Does this To Do follow? Not one with items of the teacher's own. (widgets/todo/index.html: tracking. Keep the two in
+    // step.)
+    follower(ikey) {
+      const c = winConf(ikey), d = winData(ikey);
+      return !!c && c.follow === true && (!d || !Array.isArray(d.items) || !d.items.length || Number.isInteger(d.ended));
+    },
+    // Which Task Timer: of every one with an activity, on any page or pinned, open or closed, the first by rank: running,
+    // then open on the page shown, then any other. In each, one partway, at time's up, or at All done today, then one on
+    // the page shown, then an open one, then the lowest number. Two pages can have the same number, so then the page's
+    // place and the window's wid. Every tab on a page picks the same one. Each is read where it is now, as on another page
+    // (taskNow).
+    schedule() {
+      const now = Date.now(), gone = Pages.gone(), order = Pages.ids();
+      let top = null;
+      const add = (inst, pin, b, data, conf) => {
+        const c = pin ? pin.conf : conf, d = this.taskNow(pin ? pin.data : data, c, now), a = this.taskAt(d, now);
+        if (!a) return;
+        const e = this.ofTask('', d, c, now), ended = a.running ? d.endsAt <= now : a.up, here = b === S.boardId;
+        const rank = [a.running && !ended ? 0 : here && inst.open ? 1 : 2, e || (!a.running && !a.up && a.i > 0) ? 0 : 1, here ? 0 : 1, inst.open ? 0 : 1, pin ? PIN_N + pin.inst.n : inst.n, order.indexOf(b), pin ? pin.inst.wid : inst.wid || ''];
+        const k = top ? rank.findIndex((v, j) => v !== top.rank[j]) : 0;
+        if (k >= 0 && (!top || rank[k] < top.rank[k])) top = { rank, tasks: a.tasks, done: a.i + (ended ? 1 : 0), next: a.running && !ended ? d.endsAt : 0 };
+      };
+      for (const [ik, i] of S.insts) if (i.widgetId === 'task-timer') add(i, Pins.ofWin(ik), S.boardId, S.data.get(ik), S.conf.get(ik));
+      for (const [key, r] of Pages.held) {
+        const k = Keys.parse(key), v = r.value, of = kind => (Pages.held.get(Keys[kind](k.board, k.ikey)) || {}).value;
+        if (k.kind === 'inst' && k.widgetId === 'task-timer' && v && !gone.has(k.board)) add(Object.assign({}, v, { n: k.n }), v.pin ? Pins.byWid(v.pin) : null, k.board, of('data'), of('conf'));
+      }
+      for (const p of Pins.all()) if (p.inst.widgetId === 'task-timer') add(p.inst, p, 0);   // (a pin with no window)
+      this.turn = top ? top.next : 0;
+      return top ? { items: top.tasks.map(t => this.taskItem(t)), done: top.done } : null;
+    },
+    turn: 0,   // when the activity running in that schedule ends: the board looks again then (plan)
+    // An activity's emoji, its name without it, and its picture card's key, as its window reads them
+    // (widgets/task-timer/index.html: readTask and typedTaskName).
+    taskItem(t) {
+      const s = t && typeof t.name === 'string' ? t.name.trim().slice(0, 100) : '';
+      const emoji = t && typeof t.emoji === 'string' && t.emoji.length <= 16 && t.emoji.trim() ? t.emoji.trim() : (/\p{Extended_Pictographic}/u.exec(s) || ['⭐'])[0];
+      return Object.assign({ name: s.startsWith(emoji) ? s.slice(emoji.length).trim() : s, emoji }, t && typeof t.card === 'string' && t.card ? { card: t.card.slice(0, 40) } : {});
+    },
+    scheduleForInit(w) { const s = this.schedule(); w.scheduleSig = JSON.stringify(s); this.soon(); return s; },   // (soon: it wakes at that schedule's next end)
     // Whatever may have changed the list: once the change has landed, each follower whose list changed gets it.
     soon() { if (!this.t) this.t = setTimeout(() => { this.t = 0; this.send(); }, 0); },
     send() {
-      let list = null, sig = '';
+      let list = null, sig = '', tasks = null, tsig = '';
       const ring = this.ringInfo(), rsig = JSON.stringify(ring);
+      this.turn = 0;
       for (const w of S.wins.values()) {
         if (!w.connected) continue;
         if (this.rings(w) && w.ringSig !== rsig) { w.ringSig = rsig; w.post('ring', { ring }); }
+        if (this.isToDo(w)) {
+          if (!tsig) { tasks = this.schedule(); tsig = JSON.stringify(tasks); }
+          if (w.scheduleSig !== tsig) { w.scheduleSig = tsig; w.post('schedule', { schedule: tasks }); }
+        }
         if (!this.follows(w)) continue;
         if (!list) { list = this.list(); sig = JSON.stringify(list); }
         if (w.timersSig !== sig) { w.timersSig = sig; w.post('timers', { timers: list }); }
@@ -3030,11 +3092,11 @@
     },
     told: new Set(), awayT: 0,
     // Each end that has passed, once (told), and not more than a minute late: of several, the last rings. Then wakes at
-    // the next end, and the ones that follow see it.
+    // the next end, and the ones that follow see it. (turn: a To Do's schedule too, in a closed Task Timer or a pin.)
     plan() {
       clearTimeout(this.awayT);
       const now = Date.now();
-      let next = Infinity;
+      let next = this.turn > now ? this.turn : Infinity;
       for (const a of this.away()) {
         let due = null;
         for (const e of a.task ? this.taskEnds(a.d, a.c, now) : [{ at: a.d.endsAt, last: false }]) {
@@ -3218,10 +3280,25 @@
     }
   }
 
+  // To Do's Follow Task Timer, picked in a window with a list in it: that window doesn't change. One on the page that
+  // follows already comes to the front with a pulse, or opens again if it was closed. Otherwise a new one opens near it and
+  // follows, in its language, with its Numbers and Emoji symbols. A closed one with the teacher's own list stays closed.
+  // Never on a locked board.
+  function followTasks(w) {
+    if (Lock.on() || !w.inst) return;
+    const on = Array.from(S.wins.values()).filter(x => x !== w && Timers.isToDo(x) && Timers.follower(x.ikey)).sort((a, b) => (b.inst.z || 0) - (a.inst.z || 0))[0];
+    if (on) { focusWin(on.ikey); on.attention(); return; }
+    const shut = Array.from(S.insts).filter(([k, i]) => i.widgetId === 'todo' && !i.open && !i.copyOf && !(i.pin && Pins.byWid(i.pin)) && Timers.follower(k)).sort((a, b) => a[1].n - b[1].n)[0];
+    if (shut) { openSpecific(shut[0]); return; }
+    const c = winConf(w.ikey) || {};
+    openWidget('todo', { fresh: true, at: w.middle(), language: winLang(w), config: { title: false, numbers: c.numbers === true, emoji: c.emoji !== false, follow: true } });
+  }
+
   // Open a widget: reopen its lowest-numbered closed instance (restoring its data),
   // or create the next instance number if every existing one is already open.
   // opts.fresh: always a new window (a picture pasted on the board: a closed Player keeps its own, section 15c);
-  // opts.at: near this point (layout px) instead of the middle of the board.
+  // opts.at: near this point (layout px) instead of the middle of the board;
+  // opts.language and opts.config: a new window's, instead of the usual ones (followTasks).
   function openWidget(widgetId, opts = {}) {
     const widget = getWidget(widgetId);
     if (!widget || !Store.loaded) return null;   // (not before the stored board has been read: its windows aren't known yet)
@@ -3259,10 +3336,10 @@
       // wid: which window this is on every device (Board Sync)
       inst = { widgetId, n, open: true, rect, z: maxZ() + 1, maximized: false, createdAt, wid: Merge.newWid(widgetId, createdAt, new Set(Array.from(S.insts.values(), i => i.wid))) };
       // Settings › Classroom › Default widget language, where the widget has it. (A window opened again keeps its own.)
-      const d = S.settings.widgetLanguage;
+      const d = opts.language || S.settings.widgetLanguage;
       if (d && d !== 'en' && widget.languages.includes(d)) inst.language = d;
       // (a new Timer or Player: some settings of the one changed last here)
-      const seed = seedConf(widgetId);
+      const seed = opts.config || seedConf(widgetId);
       if (seed) { S.conf.set(ikey, seed); Writer.put(Keys.conf(S.boardId, ikey), 'conf', seed); }
     }
     S.deselected = false;

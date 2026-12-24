@@ -135,6 +135,7 @@ The **context**:
   lessMotion: false,         // Reduce motion is on, or the device asks for less motion (see Reduce motion)
   emojiSheet: true,          // the board draws Board21.pickEmoji()'s picker beside the window (see Emoji)
   timers: [ ... ],           // the built-in Traffic Light and Clock only (see Events); [] standalone
+  schedule: { items, done } | null,      // the built-in To Do only (see Events)
   ring: { device, smartboard } | null,   // the built-in Timer and Task Timer only (see Events)
   standalone: false
 }
@@ -306,6 +307,7 @@ closes the menu after every tap.
 | `motion` | `(lessMotion)` | `Board21.lessMotion` changed: Reduce motion was turned on or off, or the device's own setting changed. |
 | `file` | `(file, { reason })` | A picture or a link to a video or slides pasted or dropped on the board, for the window the board opened for it. An empty Player that's selected, or whose title bar a picture is dropped on, gets the picture too. A link comes as a `text/uri-list` file. `reason` is `'paste'` or `'drop'`. Only the built-in Player gets it. |
 | `timers` | `(timers)` | The Timers on the page shown that are running, paused, or done, each Task Timer there by its current activity, the Timers running on other pages, and the Task Timers there that are running or done, each `{ id, endsAt, remaining, warnMs, endedAt }`. With Keep going, a Task Timer on another page gives the activity running now. After its last end, it's done, with `endedAt` that end. `endsAt` is the end while running, else `null`. `remaining` is the time left while paused, `0` when done, else `null`. `warnMs` is the warning, or `0`. `endedAt` is when a done one's time ran out, else `null`. A 21Board before 2026.12.01-26 doesn't send it. Times are in ms. A time's up from before today isn't listed. Fires when the list changes. `context.timers` has it from the start. Only the built-in Traffic Light and Clock get it. |
+| `schedule` | `(schedule)` | The Task Timer a To Do can follow: `{ items: [{ name, emoji, card? }], done }`, or `null` while none has an activity. `items` are its activities in order. `card` is a picture card's key. `done` is how many have ended, always the first ones. The board picks one Task Timer from every page and pin, open or closed: one that's running, then one open on the page shown, then any other. In each, one partway, at time's up, or at All done today comes first, then one on the page shown, then an open one, then the lowest number. Fires when it changes, never on a tick. `context.schedule` has it from the start. Only the built-in To Do gets it. |
 | `ring` | `(ring)` | Board Sync's ring device: `{ device, smartboard }`, this device's key and the smartboard's in the folder, or `null` without Board Sync. One device rings a Timer or a Task Timer: the smartboard, else the one where Start was tapped. Fires when it changes. `context.ring` has it from the start. Only the built-in Timer and Task Timer get it. |
 
 ### Other
@@ -313,6 +315,7 @@ closes the menu after every tap.
 | Call | Description |
 | --- | --- |
 | `Board21.toast(text)` | Show a short message at the bottom of the board. |
+| `Board21.followTasks()` | Bring forward the To Do on the page that follows the Task Timer, or open it again if it was closed. With none, open a new one beside your window. Only the built-in To Do can, and never on a locked board. From any other widget, it does nothing. |
 
 Tapping anywhere in your widget brings its window to the front.
 
@@ -573,8 +576,8 @@ manifest: `<script>Board21.words({ … });</script>`. An uploaded file can't loa
 ### Picture cards
 
 The picture cards are activities as a picture and a word, such as 🧹 Clean up, in one file every widget can share:
-`widgets/cards.js`. The Task Timer and First/Then load it, so the same activity looks the same in both. Load it after
-your own words, with a relative path:
+`widgets/cards.js`. The Task Timer and First/Then load it, so the same activity looks the same in both. To Do loads it
+for the names. Load it after your own words, with a relative path:
 
 ```html
 <script src="../../sdk/board21.js"></script>
@@ -857,7 +860,8 @@ folder by hand. `node tools/apps.js --check` finds a stale one, and `node tools/
   another row, under the heading's words, as 21Timer's Rings for. Settings is one column. A row there that ends in "…"
   turns the window back over first. Any other row acts in place, and Settings stays. With no first rows and no Mini
   window, the name ⌄ opens Settings.
-- `paste` and `drop` do nothing. The app never sends `lock`, `pin`, `motion`, `timers`, `ring`, or `file`.
+- `paste` and `drop` do nothing. The app never sends `lock`, `pin`, `motion`, `timers`, `schedule`, `ring`, or
+  `file`.
   `Board21.lessMotion` follows the device.
 
 ---

@@ -7,6 +7,7 @@
   {"id": "todo", "name": "To Do", "version": "1.0.0", "languages": ["en", "es", "ru", "uk"], "window": {"width": 640, "height": 480, "minWidth": 320, "minHeight": 260}}
 </script>
 <script src="words.js"></script>
+<script src="../cards.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>To Do</title>
 <style>
@@ -56,7 +57,7 @@
   /* A row. The checkbox's button is the whole row's height, so the row's height is its tap target. Box and emoji sit
      on the name's first line, so a name that wraps keeps them at its top. */
   .row { position: relative; display: flex; align-items: stretch; padding-right: var(--padx); background: var(--b21-bg); }
-  body:not(.locked) .row { padding-right: var(--slot); }
+  body:not(.fixed) .row { padding-right: var(--slot); }
   .row + .row { box-shadow: 0 -1px 0 var(--b21-border); }
   .check { flex: none; display: flex; align-items: flex-start; padding: var(--pady) var(--gap1) var(--pady) var(--checkl); }
   .box {
@@ -87,10 +88,11 @@
   .emoji { flex: none; box-sizing: content-box; width: var(--emow); display: flex; align-items: flex-start; justify-content: center; padding: var(--pady) var(--gap2) var(--pady) 0; }
   .glyph { height: var(--lineh); display: grid; place-items: center; font-size: var(--f); line-height: 1; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", var(--b21-font); transition: opacity .2s, filter .2s; }
   .emoji.none .glyph::before { content: ""; box-sizing: border-box; width: calc(var(--f) * .92); height: calc(var(--f) * .92); border-radius: 50%; border: max(1.5px, calc(var(--f) * .055)) dashed var(--b21-muted); opacity: 0; transition: opacity .2s; }
-  body.focused:not(.locked) .emoji.none .glyph::before { opacity: .55; }
+  body.focused:not(.fixed) .emoji.none .glyph::before { opacity: .55; }
   body.noemoji .emoji { display: none; }
-  /* Locked with Widgets still work, only the checkbox takes a tap, so only it shows the pointer. */
-  body.locked .emoji, body.locked .name, body.locked #title { cursor: default; }
+  /* Locked with Widgets still work, or following a Task Timer (fixed), only the checkbox takes a tap, so only it shows the
+     pointer. The title still takes typing while following. */
+  body.fixed .emoji, body.fixed .name, body.locked #title { cursor: default; }
   .emoji:focus-visible { outline: 3px solid var(--b21-accent); outline-offset: -2px; border-radius: 12px; }
 
   /* The name: bold, typed by the teacher, wraps rather than being cut. */
@@ -116,7 +118,7 @@
   .more svg { width: calc(var(--f) * .8); height: calc(var(--f) * .8); fill: currentColor; opacity: .35; transition: opacity .15s; }
   @media (hover: hover) { .more:hover svg { opacity: 1; } }
   .more.pressed svg, .more[aria-expanded="true"] svg, .row.lifted .more svg { opacity: 1; }
-  body.locked .more { display: none !important; }
+  body.fixed .more { display: none !important; }
   /* A dragged item: lifted over the others, with a soft shadow. The others slide aside to show where it lands. */
   #list.sorting .row:not(.lifted) { transition: transform 150ms ease; }
   .row.lifted { z-index: 3; box-shadow: 0 calc(var(--f) * .12) calc(var(--f) * .5) rgba(0, 0, 0, .28); }
@@ -132,7 +134,7 @@
   /* An empty list: Add item's words sit beside its +, with no line above. Once there are items, they line up with the names. */
   body.empty #add { box-shadow: none; }
   body.empty:not(.noemoji) #add .words { padding-left: 0; }
-  body.locked #add { display: none; }
+  body.fixed #add { display: none; }
   #add:focus-visible { outline: 3px solid var(--b21-accent); outline-offset: -3px; }
 
   /* The ⋯ menu and Clear checked…'s question: teacher controls, at least 48 px, growing with the list. */
@@ -180,10 +182,11 @@
   <div id="fx" aria-hidden="true"></div>
   <span id="probe" aria-hidden="true"></span>
 <script>
-  // Content: { title, items: [{ id, name, emoji, done }] }, the items in order. Board Sync carries it as it does every
-  //   widget's. No content yet: an empty list.
-  // Config: { title: false, numbers: false, emoji: true }, the menu's Title, Numbers, and Emoji symbols. Emoji symbols off
-  //   hides the column and keeps each item's emoji. Any other key, such as the mockup's checked, box, and cheer, is ignored.
+  // Content: { title, items: [{ id, name, emoji, done }], ended? }, the items in order. Board Sync carries it as it does
+  //   every widget's. No content yet: an empty list. ended: only while it follows a Task Timer (Follow Task Timer, below).
+  // Config: { title: false, numbers: false, emoji: true, follow? }, the menu's Title, Numbers, and Emoji symbols, and
+  //   follow: true while Follow Task Timer is on. Emoji symbols off hides the column and keeps each item's emoji. Any
+  //   other key, such as the mockup's checked, box, and cheer, is ignored.
   // A checked item keeps its place. Locked with Widgets still work, only the checkbox (and its number) takes a tap (Lock
   //   everything makes the whole window inert): names, the title, emoji, adding, deleting, moving, pasting, ⋯, Uncheck
   //   all, and Clear checked… wait for unlock.
@@ -194,6 +197,7 @@
   const DEFAULTS = { title: false, numbers: false, emoji: true };
   const ICON_MORE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg>';
   // A list saved in 2026.12.01-45 can hold its three samples. Each one's emoji still follows its name until one is picked.
+  const CARDS = new Map((typeof BOARD21_CARDS !== 'undefined' ? BOARD21_CARDS : []).map(c => [c.key, c]));   // the picture cards, by key (takeSchedule)
   const SAMPLE_EMOJI = { 's-unpack': '🎒', 's-morning': '✏️', 's-cleanUp': '🧹' };
   const newId = () => 'i' + Math.random().toString(36).slice(2, 9);
   const reduced = () => Board21.lessMotion;   // (Reduce motion, or the device asks for less)
@@ -201,6 +205,7 @@
   let items = [], title = '';
   let config = Object.assign({}, DEFAULTS);
   let locked = false, focused = false, activeId = null;
+  let sched = null, ended = null;   // Follow Task Timer: see tracking
   const rows = new Map();   // id → its <li>
   const follows = new Set(), noSuggest = new Set();   // items whose emoji follows their name as typed (suggestEmoji), and those never to
 
@@ -215,18 +220,24 @@
       seen.add(id);
       return { id, name: str(x.name, MAX_NAME), emoji: emojiOk(x.emoji), done: x.done === true };
     });
-    return { title: str(d.title, MAX_NAME), items: out };
+    return { title: str(d.title, MAX_NAME), items: out, ended: Number.isInteger(d.ended) && d.ended >= 0 && d.ended <= MAX_ITEMS ? d.ended : null };
   }
   function readConfig(c) {
     c = c && typeof c === 'object' ? c : {};
-    return { title: c.title === true, numbers: c.numbers === true, emoji: c.emoji !== false };
+    return { title: c.title === true, numbers: c.numbers === true, emoji: c.emoji !== false, follow: c.follow === true };
   }
   function setContent(d) {
     const r = readData(d);
-    items = r ? r.items : []; title = r ? r.title : '';
+    items = r ? r.items : []; title = r ? r.title : ''; ended = r ? r.ended : null;
     for (const it of items) if (SAMPLE_EMOJI[it.id] && it.emoji === SAMPLE_EMOJI[it.id]) follows.add(it.id);
   }
-  function commit() { Board21.save({ title, items: items.map(x => ({ id: x.id, name: x.name, emoji: x.emoji, done: x.done })) }); updateMenu(); }
+  function commit() {
+    // (An item added while following a Task Timer that isn't there yet: the list is the teacher's, and following ends.)
+    if (!tracking()) { ended = null; if (config.follow) { config.follow = false; saveConfig(); } }
+    Board21.save(Object.assign({ title, items: items.map(x => ({ id: x.id, name: x.name, emoji: x.emoji, done: x.done })) }, ended === null ? {} : { ended }));
+    updateMenu();
+  }
+  function saveConfig() { Board21.saveConfig(Object.assign({ title: config.title, numbers: config.numbers, emoji: config.emoji }, config.follow ? { follow: true } : {})); }
   const byId = id => items.find(x => x.id === id);
 
   // ---- The ✓'s ink: white or dark, whichever stands out more on the accent (3:1 or more on every board accent).
@@ -246,6 +257,72 @@
     const a = getComputedStyle(document.documentElement).getPropertyValue('--b21-accent');
     body.style.setProperty('--tick', inkOn(a));
     body.dataset.tickRatio = contrast(inkOn(a), toHex(a)).toFixed(2);
+  }
+
+  // ---- Follow Task Timer: the list is a Task Timer's schedule, and each activity is checked as it ends. sched is what
+  // the board sends, { items: [{ name, emoji, card? }], done }, the activities and how many have ended, always the first
+  // ones, or null while no Task Timer has any. ended is how many had when the list was last set from it, saved with the
+  // list, so a reload or another tab never undoes a box tapped by hand. A list saved without it is the teacher's own, and
+  // no schedule ever replaces it, whatever the config says.
+  const tracking = () => config.follow === true && (!items.length || ended !== null);
+  // The rows only take a tap on the box: the board is locked, or the list is the Task Timer's.
+  const fixed = () => locked || (tracking() && items.length > 0);
+  const readSchedule = s => (s && Array.isArray(s.items) && s.items.length ? { items: s.items.slice(0, MAX_ITEMS), done: Number.isInteger(s.done) ? s.done : 0 } : null);
+  // The schedule as items: a picture card's name in the window's language, and in known, each name it can have in the
+  // list, which may have been saved in another language.
+  function scheduled() {
+    const bare = s => str(s, MAX_NAME).replace(/\u00AD/g, '');   // (no soft hyphens)
+    return sched.items.map(x => {
+      const c = CARDS.get(x.card), name = bare(c ? Board21.t(c.word) : x.name);
+      return { name, emoji: emojiOk(x.emoji), known: c ? [name, c.en, c.es, c.ru, c.uk].map(bare) : [name] };
+    });
+  }
+  // Sets the list from the schedule. Each activity takes its item by name, or by its place when it was only renamed, so a
+  // box goes with its activity through an edit. Only the activities that just ended are checked. When the schedule goes
+  // back, such as Start over or Undo, or is another one, every box is set again. ids come from the place, so two tabs or
+  // devices save the same list. was: the schedule before, for the 🎉 as the last activity ends (none as the window opens).
+  function takeSchedule(was) {
+    if (!sched || !tracking()) return;
+    const next = scheduled(), done = Math.min(sched.done, next.length), had = ended === null ? 0 : ended;
+    const from = next.map(() => -1), used = new Set();
+    const pair = same => next.forEach((x, i) => {
+      const j = from[i] < 0 ? items.findIndex((it, k) => !used.has(k) && same(x, it, i, k)) : -1;
+      if (j >= 0) { from[i] = j; used.add(j); }
+    });
+    pair((x, it) => x.emoji === it.emoji && x.known.includes(it.name));
+    pair((x, it) => x.known.includes(it.name));
+    if (used.size && used.size * 2 >= Math.max(next.length, items.length)) pair((x, it, i, k) => i === k);
+    const wasOver = i => from[i] >= 0 && from[i] < had;
+    const back = !used.size || next.some((x, i) => i >= done && wasOver(i));
+    const checked = i => (back ? i < done : (i < done && !wasOver(i)) || (from[i] >= 0 && items[from[i]].done));
+    const list = next.map((x, i) => ({ id: 't' + i, name: x.name, emoji: x.emoji, done: checked(i) }));
+    const fresh = list.filter((x, i) => x.done && !(from[i] >= 0 && items[from[i]].done)).map(x => x.id);
+    const looks = l => JSON.stringify(l.map(x => [x.id, x.name, x.emoji])), grew = looks(list) !== looks(items);
+    const changed = grew || ended !== done || list.some((x, i) => x.done !== items[i].done);
+    items = list; ended = done;
+    if (changed) commit();
+    render(grew ? 'grow' : null);
+    if (!was || reduced()) return;
+    fresh.forEach(id => pop(rows.get(id)));
+    const last = JSON.stringify(sched.items[list.length - 1]);
+    if (done === list.length && was.items.slice(was.done).some(x => JSON.stringify(x) === last)) cheer(rows.get(list[done - 1].id));
+  }
+  // Another tab or device saved the list before it saw an activity end. Its own schedule catches up at once, so this
+  // waits, then checks what has ended since. It never goes back here, so two copies never undo each other.
+  let behindT = 0;
+  function catchUp() {
+    if (!sched || !tracking()) return;
+    const next = scheduled();
+    if (!items.length || (ended < sched.done && next.length === items.length && next.every((x, i) => x.known.includes(items[i].name)))) takeSchedule(null);
+  }
+  // The menu row. A window with a list in it doesn't change: the board opens another To Do to follow, or brings forward the
+  // one that does. Turned off, the items and their checks stay.
+  function toggleFollow() {
+    if (tracking()) { config.follow = false; saveConfig(); render('grow'); return; }
+    if (title.trim() || items.some(x => x.name.trim() || x.emoji)) { Board21.followTasks(); return; }
+    items = []; ended = null; config.follow = true; saveConfig();
+    takeSchedule(null);
+    render('grow');
   }
 
   // ---- Rows.
@@ -268,7 +345,7 @@
     li.append(check, emo, name, more);
     return li;
   }
-  function focusName(n, at) { editable(n, !locked); n.focus({ preventScroll: true }); if (at !== undefined) setCaret(n, at); }
+  function focusName(n, at) { editable(n, !fixed()); n.focus({ preventScroll: true }); if (at !== undefined) setCaret(n, at); }
   function editable(el, on) {
     if (!on) { el.contentEditable = 'false'; return; }
     try { el.contentEditable = 'plaintext-only'; } catch (e) { /* (older browsers) */ }
@@ -281,19 +358,19 @@
   }
   function paintRow(li, it) {
     li.classList.toggle('done', it.done);
-    li.classList.toggle('active', it.id === activeId && !locked);
+    li.classList.toggle('active', it.id === activeId && !fixed());
     const check = li.querySelector('.check'), emo = li.querySelector('.emoji'), name = li.querySelector('.name'), more = li.querySelector('.more');
     const label = it.name.trim() || Board21.t('item.fallback');
     check.setAttribute('aria-checked', String(it.done));
     check.setAttribute('aria-label', labelOf(it));
     li.querySelector('.num').textContent = String(items.indexOf(it) + 1);
     emo.classList.toggle('none', !it.emoji);
-    emo.setAttribute('aria-disabled', String(locked));
+    emo.setAttribute('aria-disabled', String(fixed()));
     li.querySelector('.glyph').textContent = it.emoji;
     if (document.activeElement !== name && name.textContent !== it.name) name.textContent = it.name;
     // A checked name turns editable as it's tapped (the pointerdown on the list). Until then the browser lets its
     // spaces collapse, so the line through it stops at the last letter of each line.
-    editable(name, !locked && (!it.done || document.activeElement === name));
+    editable(name, !fixed() && (!it.done || document.activeElement === name));
     more.setAttribute('aria-label', Board21.t('more', { name: label }));
   }
   // Draws the list. how: what fit() does next (fitSoon): 'pick' a new size, 'grow' the window for a change to the list,
@@ -302,6 +379,7 @@
     body.classList.toggle('noemoji', !config.emoji);
     body.classList.toggle('numbers', !!config.numbers && items.length > 0);
     body.classList.toggle('locked', locked);
+    body.classList.toggle('fixed', fixed());
     body.classList.toggle('focused', focused);
     body.classList.toggle('empty', !items.length);
     head.hidden = !config.title;
@@ -367,12 +445,13 @@
     it.done = !it.done;
     commit();
     paintRow(li, it);
-    if (it.done && !reduced()) { li.classList.remove('anim'); void li.offsetWidth; li.classList.add('anim'); clearTimeout(li._anim); li._anim = setTimeout(() => li.classList.remove('anim'), 420); }
+    if (it.done && !reduced()) pop(li);
     else { li.classList.remove('anim'); fx.replaceChildren(); clearTimeout(fx._t); }
     if (it.done && !reduced() && items.every(x => x.done)) cheer(li);
   }
-  // The all-done moment, when the last unchecked item is checked: about a second, nothing to dismiss. None with reduced
-  // motion.
+  function pop(li) { li.classList.remove('anim'); void li.offsetWidth; li.classList.add('anim'); clearTimeout(li._anim); li._anim = setTimeout(() => li.classList.remove('anim'), 420); }
+  // The all-done moment, when the last unchecked item is checked, or a Task Timer's last activity ends: about a second,
+  // nothing to dismiss. None with reduced motion.
   function cheer(li) {
     const b = li.querySelector('.box').getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
     fx.replaceChildren();
@@ -494,8 +573,8 @@
     }, 0);
     if (!paused(e.target)) fitSoon('keep');   // (typing held the text's size; now it can grow back to the list's)
   });
-  // A tap on the checkbox, or its number, checks or unchecks, locked or not. Locked, nothing else on a row takes a tap.
-  // Unlocked, the name is for typing, and the emoji and ⋯ are buttons.
+  // A tap on the checkbox, or its number, checks or unchecks, locked or not. Locked, or following a Task Timer, nothing
+  // else on a row takes a tap. Otherwise the name is for typing, and the emoji and ⋯ are buttons.
   list.addEventListener('click', e => {
     const row = e.target.closest && e.target.closest('.row');
     if (!row) return;
@@ -503,18 +582,18 @@
     const b = e.target.closest('button');
     if (!b) return;
     if (b.classList.contains('check')) tap(id);
-    else if (locked) return;
+    else if (fixed()) return;
     else if (b.classList.contains('emoji')) pickFor(id);
     else if (b.classList.contains('more') && performance.now() > skipClick) openRowMenu(id, b);
   });
   // A tap on a checked name makes it editable just before the browser places the caret.
   list.addEventListener('pointerdown', e => {
-    const n = !locked && e.target.closest && e.target.closest('.row.done .name');
+    const n = !fixed() && e.target.closest && e.target.closest('.row.done .name');
     if (n && !n.isContentEditable) editable(n, true);
   }, true);
   // ⋯ and its menu keep the keyboard on the name.
   [list, rowmenu].forEach(el => el.addEventListener('mousedown', e => { if (e.target.closest('.more, #rowmenu button')) e.preventDefault(); }));
-  addBtn.addEventListener('click', () => { if (!locked) addAfter(null); });
+  addBtn.addEventListener('click', () => { if (!fixed()) addAfter(null); });
 
   // The row being typed in, until a tap elsewhere.
   function setActive(id) {
@@ -522,7 +601,7 @@
     const old = activeId && rows.get(activeId);
     activeId = id;
     if (old) old.classList.remove('active');
-    if (id && rows.get(id) && !locked) rows.get(id).classList.add('active');
+    if (id && rows.get(id) && !fixed()) rows.get(id).classList.add('active');
     if (!id) closeRowMenu();
   }
   document.addEventListener('pointerdown', e => {
@@ -547,7 +626,7 @@
     commit(); typed(titleEl, e.inputType);
   });
   titleEl.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { e.preventDefault(); paused(titleEl); const first = items[0]; if (first) focusName(rows.get(first.id).querySelector('.name'), null); else titleEl.blur(); }
+    if (e.key === 'Enter') { e.preventDefault(); paused(titleEl); const first = !fixed() && items[0]; if (first) focusName(rows.get(first.id).querySelector('.name'), null); else titleEl.blur(); }
     else if (e.key === 'Escape') titleEl.blur();
   });
   titleEl.addEventListener('focusout', () => { if (!paused(titleEl)) fitSoon('keep'); });
@@ -557,11 +636,11 @@
   let asking = 0;
   async function pickFor(id) {
     const it = byId(id);
-    if (!it || locked || !config.emoji) return;
+    if (!it || fixed() || !config.emoji) return;
     const ask = ++asking, name = it.name.trim();
     const e = await Board21.pickEmoji({ value: it.emoji, title: Board21.t('emoji'), search: /[\p{L}\p{N}]/u.test(name) ? name : '' });
     const now = byId(id);
-    if (ask !== asking || !e || !now) return;
+    if (ask !== asking || !e || !now || fixed()) return;
     now.emoji = e; follows.delete(id); noSuggest.add(id);
     commit(); paintRow(rows.get(id), now);
   }
@@ -570,7 +649,7 @@
   let menuFor = null, menuBtn = null;
   function openRowMenu(id, from) {
     const it = byId(id);
-    if (!it || locked) return;
+    if (!it || fixed()) return;
     if (menuFor === id && !rowmenu.hidden) { closeRowMenu(); return; }
     closeRowMenu();
     menuFor = id; menuBtn = from; from.setAttribute('aria-expanded', 'true');
@@ -610,7 +689,7 @@
   // Release drops it there and saves once. Escape, or a cancelled pointer, puts it back and saves nothing.
   let press = null, skipClick = 0, settleT = 0;
   list.addEventListener('pointerdown', e => {
-    const more = !locked && !press && e.button === 0 && e.target.closest && e.target.closest('.more');
+    const more = !fixed() && !press && e.button === 0 && e.target.closest && e.target.closest('.more');
     if (!more) return;
     e.preventDefault();   // (a name typed in keeps the keyboard)
     // With the keyboard on the board, it comes into the window, so Escape reaches a drag. (Not into a name typed in before.)
@@ -704,7 +783,7 @@
   // other line is a new item after it. In the title: the first line goes in the title, and the others are items at the
   // top. Anywhere else: every line is an item at the end, even one, as is text pasted on the board while the window is
   // selected (the board passes it on). One link alone, with or without its https://, a picture, or a file stays the
-  // board's (the SDK sends it on). Locked: nothing.
+  // board's (the SDK sends it on). Locked, or following a Task Timer: nothing. (Its title takes the browser's own paste.)
   const LINES = /\r\n|[\n\r\u2028\u2029]/;
   const LINK = /^(?:https?:\/\/\S+|www\.\S+|(?:[a-z\d-]+\.)+[a-z]{2,}\/\S*)$/i;   // (such as youtu.be/… or www.youtube.com/…: the board's to open)
   // A bullet, a number such as 1. 2) (3), or a checkbox such as ☐ or [x], at a line's start, with its space.
@@ -739,7 +818,7 @@
   }
   document.addEventListener('paste', e => {
     const dt = e.clipboardData;
-    if (locked || e.defaultPrevented || !dt) return;
+    if (fixed() || e.defaultPrevented || !dt) return;
     if ((dt.files && dt.files.length) || Array.from(dt.items || []).some(x => x.kind === 'file')) return;
     const raw = String(dt.getData('text/plain') || ''), lines = raw.split(LINES);
     const a = e.target, name = a && a.classList && a.classList.contains('name') && list.contains(a) ? a : null;
@@ -788,33 +867,36 @@
   }
 
   // ---- Clear checked…: asks first.
-  function askClear() { if (!items.some(x => x.done) || locked) return; confirmEl.hidden = false; $('yes').focus({ preventScroll: true }); }
+  function askClear() { if (!items.some(x => x.done) || fixed()) return; confirmEl.hidden = false; $('yes').focus({ preventScroll: true }); }
   function closeConfirm() { confirmEl.hidden = true; }
   $('no').onclick = closeConfirm;
   $('yes').onclick = () => { closeConfirm(); items = items.filter(x => !x.done); commit(); render('keep'); };
 
   // ---- The window menu: To Do ⌄. The board adds its own rows after these. Title, Numbers, and Emoji symbols are
-  // settings, and work while locked, as the Task Timer's do. Uncheck all and Clear checked… are greyed with nothing
-  // checked, and while locked.
+  // settings, and work while locked, as the Task Timer's do. Follow Task Timer shows while a Task Timer has an activity,
+  // and while this window follows, so it can be turned off. It's greyed while locked. Uncheck all and Clear checked… are
+  // greyed with nothing checked, while locked, and while following.
   function updateMenu() {
-    const any = items.some(x => x.done);
+    const on = tracking(), off = locked || on || !items.some(x => x.done);
     Board21.menu.set([
       { id: 'title', label: Board21.ui('menu.title'), checked: !!config.title, keepOpen: false },
       { id: 'numbers', label: Board21.ui('menu.numbers'), checked: !!config.numbers, keepOpen: false },
       { id: 'emoji', label: Board21.ui('menu.emoji'), checked: !!config.emoji, keepOpen: false },
+      ...(sched || on ? [{ id: 'follow', label: Board21.ui('menu.follow'), checked: on, disabled: locked, keepOpen: false }] : []),
       { separator: true },
-      { id: 'uncheck', label: Board21.ui('menu.uncheck'), disabled: !any || locked },
-      { id: 'clear', label: Board21.ui('menu.clear'), disabled: !any || locked }
+      { id: 'uncheck', label: Board21.ui('menu.uncheck'), disabled: off },
+      { id: 'clear', label: Board21.ui('menu.clear'), disabled: off }
     ]);
   }
   Board21.on('menu', id => {
     if (id === 'title' || id === 'numbers' || id === 'emoji') {
       config[id] = !config[id];
-      Board21.saveConfig({ title: config.title, numbers: config.numbers, emoji: config.emoji });
+      saveConfig();
       render(config[id] ? 'grow' : 'keep');   // (turned on, it needs more room: the window grows)
       return;
     }
-    if (id === 'uncheck' && !locked) { items.forEach(x => { x.done = false; }); commit(); items.forEach(x => paintRow(rows.get(x.id), x)); }
+    if (id === 'follow' && !locked) { toggleFollow(); return; }
+    if (id === 'uncheck' && !fixed()) { items.forEach(x => { x.done = false; }); commit(); items.forEach(x => paintRow(rows.get(x.id), x)); }
     if (id === 'clear') askClear();
   });
 
@@ -824,7 +906,7 @@
   //   - fits every item, wrapping long names, plus Add item, in the window's height (the title row too),
   //   - keeps a short name of two or three words, links aside, on one line, where that size is still above the floor (a
   //     name of one word is kept whole in every fit, below),
-  //   - is no bigger than with three items (deleting items never makes the rest grow past it),
+  //   - is no bigger than with three items and Add item (deleting items never makes the rest grow past it),
   //   - and is no bigger than 5.5% of the board's width (a comfortable largest size for a few items in a big window).
   // A change to the list (an item added, a paste, Title, Numbers, or Emoji symbols turned on, new content from another tab
   // or device, or Unlock, which brings back Add item) keeps that size and grows the window down by the room it needs, its
@@ -1012,7 +1094,7 @@
     const emoji = f => (config.emoji ? Math.max(K.emocol * f, hit - K.gap2 * f) + K.gap2 * f : 0);
     // A name's row: the checkbox, the emoji, and ⋯'s room. Add item's words: beside the +, and past the emoji's column and
     // the numbers' once there are items. (Counted in an empty list too, so the first item keeps them on one line.)
-    const beside = f => checkW(f) + emoji(f) + (locked ? K.padx * f : Math.max(K.slot * f, hit));
+    const beside = f => checkW(f) + emoji(f) + (fixed() ? K.padx * f : Math.max(K.slot * f, hit));
     const addSide = f => checkW(f, !!config.numbers) + K.padx * f + emoji(f);
     const across = (w, side = beside) => { let lo = 0, hi = W / Math.max(w, .01); for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (m * w * 1.015 + side(m) <= W) lo = m; else hi = m; } return lo; };
     return { W, addSide, across };
@@ -1034,7 +1116,7 @@
       const w = wordW(title, 800) * (parseFloat(body.style.getPropertyValue('--tk')) || K.title);
       if (w) word(r.across(w, g => K.padx * 2 * g));
     }
-    if (!locked) f = Math.min(f, r.across(textW(addBtn.querySelector('.words').textContent, 650) * .86, r.addSide));
+    if (!fixed()) f = Math.min(f, r.across(textW(addBtn.querySelector('.words').textContent, 650) * .86, r.addSide));
     return isFinite(f) ? Math.max(MIN_F, Math.floor(f * 4) / 4) : Infinity;
   }
   // The list's size: the largest that shows everything, within the caps above.
@@ -1048,7 +1130,7 @@
     body.style.setProperty('--tk', tk);
     let lineF = Infinity;
     for (const it of items) if (short(it.name)) { const b = r.across(textW(plain(it.name), 700)); if (b >= floor) lineF = Math.min(lineF, b); }
-    const units = (Math.max(n, 3) + 1) * K.row + K.scroll + (config.title ? tk * K.line + K.pady * 2 + .05 : 0);
+    const units = Math.max(n + (tracking() && n ? 0 : 1), 4) * K.row + K.scroll + (config.title ? tk * K.line + K.pady * 2 + .05 : 0);
     const capF = H / units;
     let hi = Math.max(MIN_F, Math.min(capF, lineF, MAX * boardW())), best = MIN_F;
     // Measured with every word whole, as no word breaks wherever wholeF can help: a long word's extra lines don't make the
@@ -1098,11 +1180,13 @@
   Board21.on('data', d => {
     abortDrag(); const keep = document.activeElement, ids = items.map(x => x.id).join(' ');
     setContent(d); clearTimeout(remoteT);
+    clearTimeout(behindT); behindT = setTimeout(catchUp, 1500);
     if (items.map(x => x.id).join(' ') === ids) { changed = true; listAt = performance.now(); render(null); remoteT = setTimeout(() => fitSoon('grow'), PAUSE + 20); }
     else render('grow');
     if (keep && keep.isConnected && document.activeElement !== keep) keep.focus({ preventScroll: true });
   });
-  Board21.on('config', c => { config = readConfig(c); render('grow'); });
+  Board21.on('config', c => { const on = tracking(); config = readConfig(c); if (!on) takeSchedule(null); render('grow'); });
+  Board21.on('schedule', s => { const was = sched; sched = readSchedule(s); takeSchedule(was); updateMenu(); });
   addEventListener('resize', () => fitSoon('check'));
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitSoon(changed ? 'keep' : 'pick'));
 
@@ -1112,8 +1196,11 @@
     locked = !!ctx.locked;
     focused = !!(ctx.window && ctx.window.focused);
     corners(ctx.window);
+    sched = readSchedule(ctx.schedule);
     applyAccent();
     render('pick');
+    // (The list's size is picked first, so a schedule with more in it grows the window, as items added here do.)
+    if (sched && tracking()) { runFit(); takeSchedule(null); }
   });
 </script>
 </body>

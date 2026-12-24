@@ -1,5 +1,6 @@
 // The picture cards: the activities 21Board's widgets show as a picture and a word. The Task Timer and First/Then
-// Board load this one file, so the same activity has the same key, picture, and words in both. Any widget may load it.
+// Board load this one file, so the same activity has the same key, picture, and words in both. To Do loads it for the
+// names, while it follows a Task Timer. Any widget may load it.
 // Each card has:
 //   key    what a widget saves for it. Never change it.
 //   word   its words' key, as the words Sheet lists it

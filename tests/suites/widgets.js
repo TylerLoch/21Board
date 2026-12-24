@@ -4,7 +4,8 @@ module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, driveDevice, linkFolder, addWin, heard, eventually,
     release, stamped, STAMPED, boardUp, endWelcome, contrast, wordsOf, pictureCards, setLanguage, fillNote, leftovers, BASE, setCornerClock, lockBoard, unlockBoard,
-    drawPic, picFile, copyPic, copyText, sendFiles, picWins, syncDev, deliver, exchange, readPhotos, ownJSON, ikOf, saveData, skip, copiesOf, CH_AUDIO, CH_WATCH, frameNamed, keepMenu
+    drawPic, picFile, copyPic, copyText, sendFiles, picWins, syncDev, deliver, exchange, readPhotos, ownJSON, ikOf, saveData, skip, copiesOf, CH_AUDIO, CH_WATCH, frameNamed, keepMenu,
+    ttIn, ttUp, ttPlan, ttRun
   } = T;
   // A window's menu as one line: a line as —, a heading in [ ], a row of swatches in { }, ✓ where ticked, (off) where greyed.
   // (A no-break space reads as a space.)
@@ -204,6 +205,32 @@ module.exports = T => {
     const shown = !!n && n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden' && !!n.textContent.trim(), q = shown ? n.getBoundingClientRect() : null;
     return { n: shown ? n.textContent.trim() : '', left: q ? q.left : null, right: q ? q.right : null, boxL: b.left, inCheck: !!n && c.contains(n), label: c.getAttribute('aria-label'), name: r.querySelector('.name').textContent };
   }));
+  // ---- To Do following a Task Timer. Three activities: a typed one, a picture card, and one with no name.
+  const TF_TASKS = [['📚', 'Buddy read', 20, '#4f8ef7'], ['🧹', 'Clean up', 5, '#14b8a6', 'clean-up'], ['⭐', '', 10, '#a78bfa']];
+  const TF_FOUR = [['📚', 'Reading', 20, '#4f8ef7'], ['✏️', 'Writing', 15, '#14b8a6'], ['🔢', 'Math', 10, '#a78bfa'], ['🧹', 'Tidy', 5, '#34d399']];
+  const TF_OTHER = [['🎨', 'Paint', 20, '#4f8ef7'], ['🎵', 'Sing', 15, '#14b8a6']];
+  // A Task Timer's content, saved by its own window.
+  const tfSet = async (p, tt, data) => {
+    await ttIn(p, tt, d => Board21.save(d), data);
+    await p.evaluate(([k, d]) => window.__board21.state.wins.get(k).post('data', { data: d, reason: 'remote' }), [tt, data]);
+  };
+  // A new Task Timer at the board's top left, with this content (none: empty). The To Do goes to its right.
+  const tfTimer = async (p, k, data) => {
+    const tt = await addWin(p, 'task-timer'); await ttUp(p, tt);
+    await p.evaluate(([tt, k]) => { const B = window.__board21; B.setRect(tt, { x: 40, y: 40, w: 760, h: 620 }); if (k) { B.setRect(k, { x: 1000, y: 40, w: 640, h: 520 }); B.focusWin(k); } }, [tt, k]);
+    if (data) await tfSet(p, tt, data);
+    return tt;
+  };
+  const tfHas = (p, k) => p.evaluate(k => window.__board21.state.wins.get(k).menuItems.some(i => i.id === 'follow'), k);
+  // Follow Task Timer, tapped in To Do ⌄ once the row is there.
+  const tfFollow = async (p, k) => { if (!await eventually(() => tfHas(p, k))) throw new Error('To Do ⌄ has no Follow Task Timer row'); await tdChoose(p, k, 'follow'); };
+  // The list as it shows, one line: ✓ or · for each box, its emoji, and its name. tfIs waits for it.
+  const tfList = async (p, k) => (await tdLook(p, k)).rows.map(r => `${r.done ? '✓' : '·'}${r.emoji} ${r.name}`.trim()).join(' | ');
+  const tfIs = (p, k, want, ms) => eventually(async () => await tfList(p, k) === want, ms);
+  const tfSay = (checks, tasks = TF_FOUR) => tasks.map(([emoji, name], i) => `${checks[i]}${emoji} ${name}`.trim()).join(' | ');
+  const tfBox = async (p, k, i) => { await ftTap(p, k, tdBox(i)); await p.waitForTimeout(450); };   // (a second tap within 350 ms is the same tap)
+  // The To Dos on the page: each its key, open or not, its config, its language, and whether it's in front.
+  const tfAll = p => p.evaluate(() => { const S = window.__board21.state; return [...S.insts].filter(([, i]) => i.widgetId === 'todo').map(([k, i]) => ({ k, open: i.open, conf: S.conf.get(k) || null, language: i.language || 'en', front: S.focused === k })); });
   // ---- Chance (widgets/dice): Dice, a coin, and a D20 in one window. Its helpers.
   const chF = (p, k) => p.frameLocator(`.win[data-ikey="${k}"] iframe`);
   // Runs fn(arg) in the window's page, found by its frame's name (with or without a language).
@@ -4991,6 +5018,247 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     });
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await ctx.close();
+  }],
+  ['To Do: Follow Task Timer (its row in To Do ⌄, the list and its boxes, edits to the schedule, and off)', async (browser) => {
+    const errors = [];
+    const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
+    const { ctx, p, k } = await tdBoard(browser, errors);
+    const ROW = (wordsOf('todo', 'en').table.board['menu.follow'] || {}).en;
+    let tt = null;
+
+    // ---- 1. The row: only while a Task Timer has an activity, open or closed.
+    await part('the menu row', async () => {
+      const none = await tfHas(p, k);
+      tt = await tfTimer(p, k);
+      const empty = await tfHas(p, k);
+      await tfSet(p, tt, ttPlan(TF_TASKS));
+      const some = await eventually(() => tfHas(p, k)), menu = await ftMenuOf(p, k);
+      ok(!none && !empty && some && menu.includes(` | ✓ Emoji symbols | ${ROW} | — | Uncheck all (off) | `), `${ROW} shows once a Task Timer has an activity, after Emoji symbols and above the line (no Task Timer ${none}, an empty one ${empty}; ${menu})`);
+      await p.evaluate(k => window.__board21.closeWin(k), tt); await p.waitForTimeout(500);
+      const closed = await tfHas(p, k);
+      await p.evaluate(() => window.__board21.openWidget('task-timer')); await ttUp(p, tt);
+      await tfSet(p, tt, ttPlan([])); const gone = await eventually(async () => !await tfHas(p, k));
+      await tfSet(p, tt, ttPlan(TF_TASKS)); await eventually(() => tfHas(p, k)) || ok(false, 'the row comes back');
+      await lockBoard(p, 'widgets'); const locked = await ftMenuOf(p, k); await unlockBoard(p);
+      ok(closed && gone && locked.includes(`${ROW} (off)`), `it stays with the Task Timer closed, goes once its activities do, and is greyed on a locked board (closed ${closed}, emptied ${gone}; ${locked})`);
+    });
+
+    // ---- 2. An empty To Do follows: the schedule's emoji, names, and order, and nothing to edit.
+    await part('an empty list follows', async () => {
+      await tfFollow(p, k);
+      const want = tfSay('···', TF_TASKS), got = await tfIs(p, k, want), L = await tdLook(p, k), c = await tdConf(p, k), menu = await ftMenuOf(p, k);
+      ok(got && !L.add && !L.more && L.rows.every(r => !r.editable) && c.follow === true, `the list is the schedule, with no Add item, no ⋯, and no typing (${await tfList(p, k)}; Add item ${L.add}, ${L.more} ⋯; ${JSON.stringify(c)})`);
+      await tfBox(p, k, 0);
+      const checked = await ftMenuOf(p, k);
+      await tfBox(p, k, 0);
+      ok(menu.includes(`✓ ${ROW}`) && /Uncheck all \(off\) \| Clear checked… \(off\)/.test(checked), `the row is checked, and Uncheck all and Clear checked… stay greyed with a box checked (${checked})`);
+      await setLanguage(p, k, 'es');
+      const es = [['📚', 'Buddy read'], ['🧹', wordsOf('todo', 'es').t('card.cleanUp')], ['⭐', '']];
+      ok(await tfIs(p, k, tfSay('···', es)), `in a Spanish window, a picture card’s name is in Spanish, and a typed one stays as typed (${await tfList(p, k)})`);
+      await setLanguage(p, k, 'en');
+    });
+
+    // ---- 3. The boxes: each activity is checked once it ends. A tap still works.
+    const step = async (checks, what) => ok(await tfIs(p, k, tfSay(checks)), `${what}: ${checks} (${await tfList(p, k)})`);
+    const next = async () => { await ftTap(p, tt, '#btn-next'); };
+    await part('the boxes', async () => {
+      await tfSet(p, tt, ttRun(1200000, 0, TF_FOUR));
+      await step('····', 'a schedule that has just started');
+      await next(); await step('✓···', 'Next checks the first');
+      await tfBox(p, k, 2); await step('✓·✓·', 'a tap checks a box early');
+      await next(); await step('✓✓✓·', 'Next checks the second, and the box checked early stays checked');
+      await tfBox(p, k, 0); await step('·✓✓·', 'a tap unchecks a box');
+      await next(); await step('·✓✓·', 'Next checks only what just ended');
+      await tdChoose(p, tt, 'start_over'); await step('····', 'Start over clears every box');
+      await tdChoose(p, tt, 'undo'); await step('✓✓✓·', 'Undo brings the checks back');
+      await tdChoose(p, tt, 'autoNext');   // (Keep going off: time's up waits)
+      await tfSet(p, tt, ttRun(1500, 0, TF_FOUR)); await step('····', 'the first activity again');
+      await step('✓···', 'time’s up checks the current one');
+      const party = (await tdLook(p, k)).party;
+      await tfSet(p, tt, ttRun(1500, 3, TF_FOUR)); await step('✓✓✓·', 'the last activity runs');
+      await step('✓✓✓✓', 'All done checks them all');
+      const after = (await tdLook(p, k)).party, f0 = (await tdSettle(p, k)).f;
+      await p.reload(); await boardUp(p);
+      const again = await tfIs(p, k, tfSay('✓✓✓✓')), f1 = (await tdSettle(p, k)).f;
+      ok(again && Math.abs(f1 - f0) <= 1, `after a reload the list is the same, at the same size (${await tfList(p, k)}; ${f0} and ${f1} px)`);
+      ok(party === 0 && after === 1 && (await tdLook(p, k)).party === 0, `the 🎉 shows as the last activity ends, and never as the window opens (${party}, then ${after}; after a reload ${(await tdLook(p, k)).party})`);
+    });
+
+    // ---- Edits to the schedule: a box checked early keeps its activity.
+    await part('edits', async () => {
+      await tfSet(p, tt, ttRun(1200000, 1, TF_FOUR)); await step('✓···', 'the second activity runs');
+      await tfBox(p, k, 3);
+      const E = [['📚', 'Reading', 20, '#4f8ef7'], ['✏️', 'Spelling', 15, '#14b8a6'], ['🧹', 'Tidy', 5, '#34d399'], ['🔢', 'Math', 10, '#a78bfa'], ['🎨', 'Paint', 5, '#38bdf8']];
+      await tfSet(p, tt, ttRun(1200000, 1, E));
+      ok(await tfIs(p, k, tfSay('✓·✓··', E)), `renamed, moved, and added activities show, and the box checked early goes with its activity (${await tfList(p, k)})`);
+      await tfSet(p, tt, ttRun(1200000, 0, E.slice(1)));
+      ok(await tfIs(p, k, tfSay('·✓··', E.slice(1))), `a deleted activity goes, and the others keep their boxes (${await tfList(p, k)})`);
+    });
+
+    // ---- Title still works. Enter there ends the typing, as the names take none.
+    await part('the title', async () => {
+      const was = await tfList(p, k);
+      await tdChoose(p, k, 'title'); await ftTap(p, k, '#title'); await p.keyboard.type('Today'); await p.keyboard.press('Enter'); await p.keyboard.type('zz'); await p.waitForTimeout(300);
+      const s = await tdSaved(p, k), at = await p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate(() => document.activeElement.id || document.activeElement.tagName);
+      ok(s.title === 'Today' && at === 'BODY' && await tfList(p, k) === was && (await tdConf(p, k)).follow === true, `with Title on, Enter in the title ends the typing, and the list still follows (“${s.title}”; the keyboard is in ${at}; ${await tfList(p, k)})`);
+    });
+
+    // ---- 7. Off: the list stays, and it's an ordinary To Do again.
+    await part('off', async () => {
+      const was = await tfList(p, k);
+      await tfFollow(p, k); await p.waitForTimeout(300);
+      const L = await tdLook(p, k), c = await tdConf(p, k), now = await tfList(p, k);
+      await ftTap(p, k, '#list .row:nth-child(1) .name'); await p.keyboard.press('End'); await p.keyboard.type(' words'); await p.keyboard.press('Escape');
+      await tfSet(p, tt, ttRun(1200000, 1, TF_FOUR)); await p.waitForTimeout(500);
+      ok(now === was && L.add && L.more === 4 && !c.follow && (await tfList(p, k)).startsWith('·✏️ Spelling words | ✓🧹 Tidy'), `turned off, the items and their checks stay and can be edited, and the schedule changes nothing (${await tfList(p, k)}; Add item ${L.add}; ${JSON.stringify(c)})`);
+    });
+    ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    await ctx.close();
+  }],
+  ['To Do: Follow Task Timer with a list already there (a new To Do follows, and nothing typed is ever replaced)', async (browser) => {
+    const errors = [];
+    const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
+    const { ctx, p, k } = await tdBoard(browser, errors);
+    let tt = null, f = null;
+
+    // ---- 4. This window stays exactly as it is. A new one follows, near it, in its language, with its Numbers.
+    await part('a new To Do', async () => {
+      const old = await addWin(p, 'todo');
+      await ftPut(p, old, TD_LIST({ title: 'Old jobs' })); await p.waitForTimeout(300);
+      await p.evaluate(k => window.__board21.closeWin(k), old); await p.waitForTimeout(300);
+      tt = await tfTimer(p, k, ttPlan(TF_FOUR));
+      await ftPut(p, k, TD_LIST({ title: 'Jobs', done: [0] })); await tdChoose(p, k, 'numbers'); await setLanguage(p, k, 'ru');
+      const all = q => p.evaluate(k => { const S = window.__board21.state; return JSON.stringify([S.data.get(k), S.conf.get(k), S.insts.get(k).rect]); }, q);
+      const was = [await all(k), await all(old)];
+      await tfFollow(p, k);
+      const opened = await eventually(async () => !!(f = ((await tfAll(p)).find(x => x.k !== k && x.k !== old) || {}).k));
+      const list = opened && await tfIs(p, f, tfSay('····')), T = await tfAll(p), n = T.find(x => x.k === f) || {};
+      ok(list && T.length === 3 && n.language === 'ru' && n.conf.numbers === true && n.conf.follow === true && n.front, `a new To Do follows, in front, in this window’s language with its Numbers (${JSON.stringify(T)})`);
+      ok(await all(k) === was[0] && await all(old) === was[1] && !T.find(x => x.k === old).open, `the list that was there, and a closed one, don’t change at all (${await all(k)})`);
+    });
+    await part('a second pick', async () => {
+      await p.evaluate(k => window.__board21.focusWin(k), k);
+      await tfFollow(p, k);
+      const pulse = await p.locator(`.win[data-ikey="${f}"].attention`).count(), T = await tfAll(p);
+      ok(T.length === 3 && T.find(x => x.k === f).front && pulse === 1, `a second pick brings that one to the front with a pulse, and opens no other (${T.length} To Dos, ${pulse} pulsing)`);
+      await p.evaluate(k => window.__board21.closeWin(k), f); await p.waitForTimeout(300);
+      await tfFollow(p, k);
+      const back = await eventually(async () => (await tfAll(p)).some(x => x.k === f && x.open && x.front)), T2 = await tfAll(p);
+      ok(back && T2.length === 3 && await tfIs(p, f, tfSay('····')), `closed and picked again, the same one opens, and no other (${JSON.stringify(T2.map(x => [x.k, x.open]))})`);
+    });
+    // The message that opens one: only from To Do, and never on a locked board.
+    await part('the message', async () => {
+      await p.evaluate(k => window.__board21.deleteInstance(k), f); await p.waitForTimeout(300);
+      const n = (await tfAll(p)).length, note = await addWin(p, 'notes');
+      for (const q of [note, tt]) await ttIn(p, q, () => parent.postMessage({ b21: 1, type: 'followTasks' }, '*'));
+      await lockBoard(p, 'widgets');
+      await ttIn(p, k, () => parent.postMessage({ b21: 1, type: 'followTasks' }, '*')); await p.waitForTimeout(500);
+      await unlockBoard(p);
+      const kept = (await tfAll(p)).length;
+      await ttIn(p, k, () => parent.postMessage({ b21: 1, type: 'followTasks' }, '*'));
+      ok(kept === n && await eventually(async () => (await tfAll(p)).length === n + 1), `another widget, or a locked board, opens none, and To Do on an unlocked one does (${n}, ${kept}, then ${(await tfAll(p)).length})`);
+    });
+
+    // ---- 9. A board made from a template: an empty To Do that follows nothing yet. An item added there turns it off.
+    await part('a template', async () => {
+      for (const typed of [false, true]) {
+        const tpl = await p.evaluate(() => window.__board21.buildExport('template')), one = tpl.instances.filter(i => i.widgetId === 'task-timer' || (i.config && i.config.follow));
+        await p.evaluate(j => window.__board21.applyImport(j, 'replace'), Object.assign(tpl, { instances: one })); await p.waitForTimeout(800);
+        const T = await tfAll(p), q = T[0].k, t2 = await p.evaluate(() => [...window.__board21.state.insts.keys()].find(x => x.startsWith('task-timer:')));
+        await ttUp(p, t2);
+        const L = await tdLook(p, q);
+        if (typed) { await ftTap(p, q, '#add'); await p.keyboard.type('Bring glue'); await p.keyboard.press('Escape'); await p.waitForTimeout(300); }
+        await tfSet(p, t2, ttPlan(TF_OTHER));
+        if (typed && !await eventually(() => tfHas(p, q))) ok(false, 'the schedule reaches it');
+        const got = await tfIs(p, q, tfSay('··', TF_OTHER), typed ? 600 : 3000), c = await tdConf(p, q);
+        if (typed) ok(L.add && !L.rows.length && !got && /^·\S* Bring glue$/.test(await tfList(p, q)) && !c.follow, `an item typed there turns following off, and the schedule never replaces it (${await tfList(p, q)}; ${JSON.stringify(c)})`);
+        else ok(one.length === 2 && one.every(i => i.data === null) && T.length === 1 && L.add && !L.rows.length && got && c.follow === true, `from a template, To Do is empty with Add item, then follows once the Task Timer has activities (Add item ${L.add}; ${await tfList(p, q)})`);
+      }
+    });
+    ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    await ctx.close();
+  }],
+  ['To Do: Follow Task Timer with two Task Timers, on another page, and in two tabs', async (browser) => {
+    const errors = [];
+    const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
+    const { ctx, p, k } = await tdBoard(browser, errors);
+    let one = null, two = null;
+
+    // ---- 5. The one that's running wins, and starting the other switches the list.
+    await part('two Task Timers', async () => {
+      two = await tfTimer(p, k, ttPlan(TF_FOUR));
+      one = await tfTimer(p, k, ttPlan(TF_OTHER));
+      await tfFollow(p, k);
+      const idle = await tfIs(p, k, tfSay('····'));
+      await tfSet(p, one, ttRun(1200000, 1, TF_OTHER));
+      const ran = await tfIs(p, k, tfSay('✓·', TF_OTHER));
+      await tfSet(p, one, ttPlan(TF_OTHER, { activeIndex: 1, secondsLeft: 60 })); await tfSet(p, two, ttRun(1200000, 0, TF_FOUR));
+      ok(idle && ran && await tfIs(p, k, tfSay('····')), `the first Task Timer’s list, then the running one’s, then the other’s once it starts (${idle}, ${ran}; ${await tfList(p, k)})`);
+      await p.evaluate(k => window.__board21.deleteInstance(k), one);
+    });
+
+    // ---- 8. Two tabs: one move, the same list in both, and no saves after it settles.
+    await part('two tabs', async () => {
+      const B = await ctx.newPage(); B.on('pageerror', e => errors.push(e.message));
+      await B.goto(BASE); await boardUp(B);
+      for (const q of [p, B]) await q.evaluate(k => { const W = window.__board21.writer, put = W.put; window.__puts = 0; W.put = function (key, ...a) { if (key.startsWith('data:') && key.endsWith(':' + k)) window.__puts++; return put.call(this, key, ...a); }; }, k);
+      const puts = async () => await p.evaluate(() => window.__puts) + await B.evaluate(() => window.__puts);
+      await tfIs(B, k, tfSay('····')) || ok(false, 'the other tab shows the list');
+      await tfBox(B, k, 3);
+      const early = await tfIs(p, k, tfSay('···✓'));
+      await ftTap(p, two, '#btn-next');
+      const both = await tfIs(p, k, tfSay('✓··✓')) && await tfIs(B, k, tfSay('✓··✓'));
+      await p.waitForTimeout(600); const n = await puts();
+      await p.waitForTimeout(3000);   // (longer than a list that's behind waits to catch up)
+      const more = await puts() - n, same = await tdSaved(p, k), other = await tdSaved(B, k);
+      ok(early && both && n <= 3 && more === 0 && JSON.stringify(same) === JSON.stringify(other), `a tap in one tab and Next in the other: both show it, and neither saves again (${n} saves, then ${more}; ${await tfList(B, k)})`);
+      await B.close();
+    });
+
+    // ---- 6. A Task Timer on another page, with Keep going: the list moves on as it does there.
+    await part('another page', async () => {
+      await p.evaluate(() => window.__board21.pages.create({ end: true, name: 'Two' })); await p.waitForTimeout(800);
+      const q = await addWin(p, 'todo'); await tfFollow(p, q);
+      const there = await tfIs(p, q, tfSay('✓···'));
+      const b1 = await p.evaluate(() => window.__board21.pages.ids()[0]);
+      await p.evaluate(([b, k, d]) => window.__board21.writer.put(`data:${b}:${k}`, 'data', d), [b1, two, ttRun(6000, 1, TF_FOUR)]);
+      ok(there && await tfIs(p, q, tfSay('✓✓··'), 12000), `it follows a Task Timer on another page, and moves on with it (${there}; ${await tfList(p, q)})`);
+      // One open on this page comes before one at All done, or partway, on another. Closed, it doesn't.
+      await p.evaluate(([b, k, d]) => window.__board21.writer.put(`data:${b}:${k}`, 'data', d), [b1, two, ttPlan(TF_FOUR, { activeIndex: 3, secondsLeft: 0, endedAt: Date.now() })]);
+      const over = await tfIs(p, q, tfSay('✓✓✓✓')), here = await tfTimer(p, q, ttPlan(TF_OTHER)), own = await tfIs(p, q, tfSay('··', TF_OTHER));
+      await p.evaluate(k => window.__board21.closeWin(k), here);
+      ok(over && own && await tfIs(p, q, tfSay('✓✓✓✓')), `a ready Task Timer open on this page comes before one at All done on another, and a closed one doesn’t (${over}, ${own}; ${await tfList(p, q)})`);
+    });
+    ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    await ctx.close();
+  }],
+  ['To Do: Follow Task Timer with Board Sync settles on one list, and saves nothing more', async (browser) => {
+    const errs = [];
+    const D1 = await syncDev(browser, 'the laptop', errs), D2 = await syncDev(browser, 'the smartboard', errs);
+    try {
+      const k = await addWin(D1.p, 'todo');
+      const tt = await tfTimer(D1.p, k, ttRun(1200000, 0, TF_FOUR));
+      await tfFollow(D1.p, k); await tfIs(D1.p, k, tfSay('····')) || ok(false, 'the laptop’s list follows');
+      await D1.p.waitForTimeout(500);
+      await linkFolder(D1.p); await deliver(D1.p, D2.p); await linkFolder(D2.p); await exchange(D1, D2);
+      const on = async ik => ikOf(D2.p, await D1.p.evaluate(ik => window.__board21.state.insts.get(ik).wid, ik));
+      const k2 = await on(k), tt2 = await on(tt);
+      ok(!!k2 && !!tt2 && await ttUp(D2.p, tt2) && await tfIs(D2.p, k2, tfSay('····')), `the smartboard shows the list (${k2 ? await tfList(D2.p, k2) : 'no window'})`);
+      await ftTap(D2.p, tt2, '#btn-next'); await tfIs(D2.p, k2, tfSay('✓···')) || ok(false, 'Next on the smartboard checks the first there');
+      await exchange(D1, D2);
+      const back = await tfIs(D1.p, k, tfSay('✓···'));
+      // A box checked on one, and Next on the other, before they meet.
+      await tfBox(D1.p, k, 3); await ftTap(D2.p, tt2, '#btn-next'); await tfIs(D2.p, k2, tfSay('✓✓··')) || ok(false, 'Next on the smartboard checks the second there');
+      await exchange(D1, D2); await exchange(D1, D2);
+      const saved = async () => JSON.stringify([await tdSaved(D1.p, k), await tdSaved(D2.p, k2)]);
+      const met = await eventually(async () => { const a = await tfList(D1.p, k); return a === await tfList(D2.p, k2) && a.startsWith('✓📚 Reading | ✓✏️ Writing | ·🔢 Math'); });
+      await D1.p.waitForTimeout(2500);   // (longer than a list that's behind waits to catch up)
+      await exchange(D1, D2);
+      const s1 = await saved(); await exchange(D1, D2); const s2 = await saved(), [a, b] = JSON.parse(s2);
+      const lists = [(await tfAll(D1.p)).length, (await tfAll(D2.p)).length];
+      ok(back && met && s1 === s2 && JSON.stringify(a) === JSON.stringify(b) && lists.join() === '1,1', `a change on each device: both settle on one list, in one window each (${back}, ${await tfList(D1.p, k)}; ${await tfList(D2.p, k2)}; ${lists.join(' and ')} To Dos)`);
+    } finally { await D1.c.close(); await D2.c.close(); }
+    ok(errs.length === 0, 'no page errors on the two devices' + (errs.length ? ': ' + errs.join(' | ') : ''));
   }],
   ];
 };
