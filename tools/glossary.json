@@ -2301,7 +2301,7 @@
   "ru": "Перезагрузить",
   "uk": "Перезавантажити",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "It loads the website again, as Chrome says it."
+  "note": "It loads the website again, as Chrome says it. A district app's menu row is shorter in uk: \"Оновити 21DocCam\"."
  },
  {
   "en": "tab (a browser's)",
@@ -2309,7 +2309,7 @@
   "ru": "вкладка",
   "uk": "вкладка",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "\"Open in new tab\": \"Abrir en otra pestaña\", \"Открыть в новой вкладке\", \"Відкрити в новій вкладці\". Never the screen shade's pull tab."
+  "note": "\"Open in new tab\": \"Abrir en otra pestaña\", \"Открыть в новой вкладке\", \"Відкрити в новій вкладці\". A district app's menu row is shorter: \"Открыть во вкладке\", \"Відкрити у вкладці\". Never the screen shade's pull tab."
  },
  {
   "en": "screen shade",

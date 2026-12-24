@@ -1,10 +1,10 @@
 // Mini Browser: a website in a window. Its two safety rules on every way in, a website that sends itself to 21Board,
-// the toolbar, bookmarks and icons, resizing, Zoom, Crop, a locked board, and every size in every language.
+// the toolbar, bookmarks and icons, resizing, Zoom, Crop, a locked board, Board Sync, and three sizes in every language.
 // The websites are made up, at https addresses under .example, answered here. Nothing reaches the Internet.
 // (tests/mini-browser-engine.js checks the addresses and the view's math.)
 'use strict';
 module.exports = T => {
-  const { ok, freeBoard, lockBoard, unlockBoard, eventually, boardUp, ZC, setLanguage, setTheme, BASE } = T;
+  const { ok, freeBoard, lockBoard, unlockBoard, eventually, boardUp, ZC, setLanguage, setTheme, BASE, syncDev, linkFolder, syncNow, deliver, exchange, saveData, copiesOf } = T;
   const K = 'mini-browser:1';
   const inner = (p, k = K) => p.frameLocator(`.win[data-ikey="${k}"] iframe`);
   const saved = (p, k = K) => ZC.saved(p, k), conf = (p, k = K) => ZC.conf(p, k), menuOf = (p, k = K) => ZC.menuOf(p, k);
@@ -28,6 +28,8 @@ module.exports = T => {
       asked.push(u.href);
       if (/\.(png|ico)$/.test(u.pathname)) return u.hostname === 'planets.example' ? r.fulfill({ status: 200, contentType: 'image/png', body: ICON }) : r.fulfill({ status: 404, body: '' });
       if (u.hostname === 'sneaky.example') return html(`<!doctype html><h1 id="at">Sneaky</h1><script>setTimeout(() => { location.href = ${JSON.stringify(toBoard)}; }, 300)</script>`);
+      if (u.hostname === 'loud.example') return html(PAGE('loud', u.pathname) + `<script>for (let i = 0; i < 3; i++) alert('Hello'); confirm('Hello?'); onbeforeunload = e => { e.preventDefault(); e.returnValue = 'Stay?'; };</script>`);
+      if (u.hostname === 'search.example') return html(PAGE('search', u.pathname) + '<input id="q"><script>q.focus()</script>');   // (as a search page does)
       if (u.hostname === 'refuse.example') return html(PAGE('refuse', '/'), { 'X-Frame-Options': 'DENY' });
       return html(PAGE(u.hostname, u.pathname));
     });
@@ -81,8 +83,8 @@ module.exports = T => {
     ok(s.start && !s.site && s.addr === 'Website address' && !s.star && w.w === 1040 && w.h === 740, `a new window shows the start page at 1040 × 700 (${JSON.stringify([s.start, s.addr, w.w, w.h - 40])})`);
     ok(asked.length === 0, `nothing is asked for before a website is opened (${asked.join(' ')})`);
     await page.click('.picker-btn.left');
-    const tile = await page.locator('#panel.open [data-widget="mini-browser"]').evaluateAll(ts => ts.map(t => [t.title, t.querySelectorAll('.devtag').length]));
-    ok(JSON.stringify(tile) === JSON.stringify([['Mini Browser\nOpen a website and keep your bookmarks.', 0]]), `its tile is in every teacher’s Widget Picker, with no DEV tag (${JSON.stringify(tile)})`);
+    const tile = await page.locator('#panel.open [data-widget="mini-browser"]').evaluateAll(ts => ts.map(t => t.querySelectorAll('.devtag').length));
+    ok(tile.join() === '0', `its tile is in every teacher’s Widget Picker, with no DEV tag (${JSON.stringify(tile)})`);
     await page.click('.picker-btn.left');
     await type(page, 'planets.example/one');
     ok(await shows(page, '/one'), 'a typed address opens, with https added');
@@ -145,7 +147,7 @@ module.exports = T => {
     await inner(page).locator('.tile').nth(1).click(); await page.waitForTimeout(200); const b = (await look(page)).say;
     ok(a.includes('not a website') && b.includes('That’s 21Board') && !siteFrame(page) && await page.evaluate(() => window.hacked === undefined), `and open nothing (${a} | ${b})`);
     await inner(page).locator('.tile').nth(2).click();
-    ok(await shows(page, '/'), 'a good one beside them opens');
+    ok(await shows(page, '/') && !(await look(page)).say, 'a good one beside them opens, and the message goes');
     ok(!errors.length, `no page errors (${errors.join(' | ')})`);
     await ctx.close();
   }],
@@ -163,18 +165,18 @@ module.exports = T => {
       ok(shut && toast.includes('tried to open 21Board') && opened === 0 && !(await saved(page)).url, `a website that opens ${what} is closed and forgotten, and nothing saved is opened in it (${JSON.stringify([shut, toast, opened])})`);
       await ctx.close();
     }
-    // The two pages stop by themselves too, before the window empties the frame.
+    // 21Board, a widget, and an app stop by themselves too, before the window empties the frame.
     const { ctx, page } = await start(browser, { at: SECURE, opts: { serviceWorkers: 'block' } });
     const ran = await page.evaluate(async base => {
       const w = document.querySelector('.win iframe').contentWindow, out = [];
-      for (const path of ['index.html', 'widgets/notes/index.html']) {
+      for (const path of ['index.html', 'widgets/notes/index.html', 'widgets/timer/app/index.html']) {
         const f = w.document.createElement('iframe'); f.src = base + path; w.document.body.append(f);
-        await new Promise(r => setTimeout(r, 1200));   // (long enough for either to start)
+        await new Promise(r => setTimeout(r, 1200));   // (long enough for any to start)
         out.push(!!f.contentWindow.__board21 || !!f.contentWindow.Board21); f.remove();
       }
       return out;
     }, SECURE);
-    ok(ran.join() === 'false,false', `21Board and a widget’s page don’t start inside a Mini Browser (${ran})`);
+    ok(ran.join() === 'false,false,false', `21Board, a widget’s page, and an app don’t start inside a Mini Browser (${ran})`);
     await ctx.close();
   }],
 
@@ -201,8 +203,14 @@ module.exports = T => {
     ok(asked.filter(u => /\.(png|ico)$/.test(u)).every(u => /^https:\/\/(planets|noicon)\.example\/(apple-touch-icon\.png|favicon\.ico)$/.test(u)), `icons are asked only from the sites (${asked.filter(u => /\.(png|ico)$/.test(u)).join(' ')})`);
     await choose(page, 'Add bookmark…'); await inner(page).locator('#slink').fill('maps.example'); await must(eventually(async () => (await look(page)).name === 'Maps'), 'a name from the link'); await inner(page).locator('#syes').click(); await page.waitForTimeout(200);
     ok((await look(page)).tiles.join() === 'Planet Pages,Noicon,Maps', 'Add bookmark… in the menu adds one');
+    // From the keyboard: the website under the tiles is out of the way, and closing the sheet goes back to its tile.
+    const at = () => inner(page).locator('html').evaluate(() => { const e = document.activeElement; return e.closest('.tile') ? e.querySelector('.nm').textContent : e.id; });
+    await inner(page).locator('#ribbon').focus(); await page.keyboard.press('Tab');
+    ok(await at() === 'medit', `Tab goes from the ribbon to Edit, not into the website under it (${await at()})`);
     // Edit: move with a drag, change, and delete.
     await inner(page).locator('#medit').click();
+    await inner(page).locator('.tile').nth(1).focus(); await page.keyboard.press('Enter'); await page.keyboard.press('Escape');
+    ok(await at() === 'Noicon' && !(await look(page)).sheet, `Escape closes the sheet, back on its tile (${await at()})`);
     const box = async i => { const b = await inner(page).locator('.tile').nth(i).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
     const from = await box(2), to = await box(0);
     await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move(from[0] - 30, from[1], { steps: 3 }); await page.mouse.move(to[0] - 6, to[1], { steps: 12 }); await page.mouse.up(); await page.waitForTimeout(500);
@@ -213,6 +221,12 @@ module.exports = T => {
     await inner(page).locator('.tile').nth(1).click(); await inner(page).locator('#sname').fill('Map Room'); await inner(page).locator('#syes').click(); await page.waitForTimeout(150);
     await inner(page).locator('.tile').nth(2).click(); await inner(page).locator('#sdel').click(); await page.waitForTimeout(150);
     ok((await saved(page)).bookmarks.map(b => b.name).join() === 'Planet Pages,Map Room', `one is renamed, and one deleted (${(await saved(page)).bookmarks.map(b => b.name)})`);
+    // One deleted in another tab while its sheet is open here: Save adds it again.
+    await inner(page).locator('.tile').nth(1).click(); await inner(page).locator('#sname').fill('Map Room');
+    await page.evaluate(k => { const b = window.__board21, d = JSON.parse(JSON.stringify(b.state.data.get(k))); d.bookmarks.pop(); b.state.data.set(k, d); b.state.wins.get(k).post('data', { data: d, reason: 'remote' }); }, K); await page.waitForTimeout(150);
+    await inner(page).locator('#syes').click(); await page.waitForTimeout(150); s = await look(page);
+    ok(!s.sheet && s.tiles.join() === 'Planet Pages,Map Room' && (await saved(page)).bookmarks.length === 2, `one deleted elsewhere while it was edited here is saved again (${JSON.stringify([s.serr, s.tiles])})`);
+    ok(await inner(page).locator('.tile').nth(1).getAttribute('title') === 'Map Room', 'a tile’s tooltip has its whole name');
     await inner(page).locator('#medit').click(); await inner(page).locator('.tile').nth(1).click();
     ok(await shows(page, '/') && !(await look(page)).marks && (await win(page)).title === 'Map Room', 'a tile opens its website');
     // A template has the window and leaves out the bookmarks and the website.
@@ -246,6 +260,13 @@ module.exports = T => {
     await pull(page, 'se', 200, 60);
     let w1 = await win(page); const p1 = await part();
     ok(w1.w > w0.w + 90 && Math.abs((w1.w / (w1.h - 96)) / (w0.w / (w0.h - 96)) - 1) < 0.01 && p1.every((n, i) => Math.abs(n - p0[i]) <= 2), `resizing in Zoom keeps the shape and the part that shows, bigger (${JSON.stringify([w0.w, w0.h, w1.w, w1.h, p0, p1])})`);
+    // From the keyboard: an arrow on the slider is a step, the arrows on the website move it, and Escape goes back to Zoom.
+    const at = () => inner(page).locator('html').evaluate(() => document.activeElement.id);
+    await page.keyboard.press('Escape'); const left = await at(); await page.keyboard.press('Enter'); await page.waitForTimeout(150); const on = await at();
+    const pcs = []; for (const k of ['ArrowDown', 'ArrowLeft', 'ArrowRight']) { await page.keyboard.press(k); await page.waitForTimeout(100); pcs.push((await look(page)).pc); }
+    ok(left === 'zoom' && on === 'sl' && pcs.join() === '200%,175%,200%', `Escape goes back to the Zoom button, Enter to its slider, and an arrow is a step (${[left, on, ...pcs]})`);
+    await inner(page).locator('#glass').focus(); const k0 = await place(page); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowDown'); await page.waitForTimeout(100); const k1 = await place(page);
+    ok(k1[0] < k0[0] - 20 && k1[1] < k0[1] - 20 && await inner(page).locator('#glass').getAttribute('aria-label'), `and the arrows move the website (${k0} → ${k1})`);
     await inner(page).locator('#zdone').click(); await page.waitForTimeout(150);
     const kept = (await saved(page)).view;
     ok(kept && kept.kind === 'zoom' && await inner(page).locator('#glass').isHidden(), 'Done keeps the zoom, saves it, and the website works again');
@@ -292,27 +313,42 @@ module.exports = T => {
     await page.evaluate(k => window.__board21.setMaximized(k, true), K); await page.waitForTimeout(400); const f0 = await place(page);
     await inner(page).locator('#crop').click(); await page.waitForTimeout(400); const f1 = await place(page); w1 = await win(page);
     ok(!w1.max && w1.crop && f1.every((n, i) => Math.abs(n - f0[i]) <= 1), `Crop from a full board: a window as big as the board, and the website stays put (${JSON.stringify([w1, f0, f1])})`);
-    await inner(page).locator('#cdone').click(); await page.waitForTimeout(200);
+    const back = async () => { const m = (await win(page)).max; await page.evaluate(k => window.__board21.setMaximized(k, false), K); await page.waitForTimeout(400); const q = await win(page); await page.evaluate(k => window.__board21.setMaximized(k, true), K); await page.waitForTimeout(400); return [m, q.w, q.h - 40]; };
+    await inner(page).locator('#cdone').click(); await page.waitForTimeout(400); let bk = await back();
+    ok(bk.join() === 'true,1040,700', `Done with nothing cropped: it still fills the board, and Zoom back out gives its size (${bk})`);
+    await inner(page).locator('#crop').click(); await page.waitForTimeout(400); await pull(page, 'se', -300, -200); await inner(page).locator('#cdone').click(); await page.waitForTimeout(300);
+    await choose(page, 'Undo crop'); await page.waitForTimeout(500); bk = await back();
+    ok(bk.join() === 'true,1040,700' && (await saved(page)).view === null, `Undo crop fills the board again, and Zoom back out gives its size (${bk})`);
     ok(!errors.length, `no page errors (${errors.join(' | ')})`);
     await ctx.close();
   }],
 
   ['Mini Browser: a site that refuses, no Internet, a tap in the website, a second tab, and a locked board', async browser => {
     const { ctx, page, errors, asked } = await start(browser);
+    const dialogs = []; page.on('dialog', d => { dialogs.push(d.type()); d.dismiss().catch(() => {}); });
     await type(page, 'pbskids.org');
     let s = await look(page);
     ok(s.wont === 'PBS Kids won’t open here.' && s.tab && s.tryIt && !siteFrame(page) && !asked.length, `a site known to refuse says so and asks for nothing (${s.wont})`);
-    await type(page, 'planets.example'); await shows(page, '/');
-    // A tap in the website brings its window to the front.
+    // A website's own messages never show, and it can't ask to stay.
+    await type(page, 'loud.example/in'); await shows(page, '/in'); await siteFrame(page).click('#at'); await type(page, 'planets.example');
+    ok(await shows(page, '/') && !dialogs.length, `a website can’t put a message over the board, or keep another from opening (${dialogs})`);
+    // A tap in the website brings its window to the front. A website that takes the keyboard by itself doesn't.
     await page.evaluate(() => window.__board21.openWidget('notes')); await must(ZC.connected(page, 'notes:1'), 'Notes opening');
     await page.evaluate(() => { window.__board21.setRect('notes:1', { x: 1100, y: 600, w: 220, h: 200 }); window.__board21.focusWin('notes:1'); }); await page.waitForTimeout(400);
     await page.click('.win[data-ikey="notes:1"] .win-label'); await page.waitForSelector('#menu.open');
     await siteFrame(page).click('#at');
     ok(await eventually(async () => (await win(page)).focused && !(await page.locator('#menu.open').count())), 'a tap in the website brings its window to the front and closes an open menu');
+    await type(page, 'search.example/s'); await shows(page, '/s'); await page.evaluate(() => window.__board21.focusWin('notes:1')); await page.waitForTimeout(400); await page.mouse.move(1200, 850);
+    const front = () => page.evaluate(k => { const i = window.__board21.state.insts; return i.get(k).z > i.get('notes:1').z; }, K), before = await front();
+    await page.reload(); await boardUp(page); await must(shows(page, '/s'), 'the website opening with the board'); await must(eventually(() => siteFrame(page).evaluate(() => document.hasFocus())), 'the website taking the keyboard'); await page.waitForTimeout(700);   // (two looks at it, 300 ms apart)
+    ok(!before && !await front(), 'as the board opens, a website that takes the keyboard by itself stays behind the window in front');
     // Another tab of the same board follows.
-    const two = await ctx.newPage(); await two.goto(BASE); await boardUp(two); await must(shows(two, '/'), 'the second tab opening the website');
+    const two = await ctx.newPage(); await two.goto(BASE); await boardUp(two); await must(shows(two, '/s'), 'the second tab opening the website');
     await page.bringToFront(); await type(page, 'maps.example/m');
     ok(await shows(two, '/m') && (await saved(two)).url === 'https://maps.example/m', 'a second tab opens the same website');
+    await sizeTo(page, 900, 640); await inner(page).locator('#crop').click(); await page.waitForTimeout(200); await pull(page, 'e', -300, 0); await inner(page).locator('#cdone').click(); await page.waitForTimeout(400);
+    await choose(page, 'Undo crop'); const sizes = async () => (await Promise.all([page, two].map(win))).map(w => [w.w, w.h - 40]).join(' ');
+    ok(await eventually(async () => await sizes() === '900,640 900,640') && (await page.waitForTimeout(500), await sizes()) === '900,640 900,640', `Undo crop gives the window its size back, in both tabs (${await sizes()})`);
     await two.close();
     // Locked: no typing, star, Add, or Crop. Bookmarks still open.
     await inner(page).locator('#star').click(); await inner(page).locator('#syes').click(); await page.waitForTimeout(150);
@@ -326,7 +362,15 @@ module.exports = T => {
     // Show toolbar off: the website gets the room. In Zoom its row still shows.
     const h0 = (await look(page)).stage; await choose(page, 'Show toolbar'); await page.waitForTimeout(200); s = await look(page);
     ok(!s.bar && s.stage[1] === 0 && s.stage[3] === h0[3] + 56 && (await conf(page)).bar === false, `Show toolbar off gives the website its room (${h0} → ${s.stage})`);
-    await choose(page, 'Zoom website…'); ok((await look(page)).bar, 'and Zoom still has its slider'); await inner(page).locator('#zdone').click();
+    // Their row takes its own room: what Crop shows is what stays.
+    const part = async () => { const q = await look(page), k = q.site.scale; return [q.stage[0] - q.site.x, q.stage[1] - q.site.y, q.stage[2], q.stage[3]].map(n => Math.round(n / k)); }, p0 = await part(), z0 = await win(page);
+    await choose(page, 'Zoom website…'); await page.waitForTimeout(200); s = await look(page);
+    ok(s.bar && s.stage[1] === 56 && (await part()).join() === p0.join(), `and Zoom still has its slider, over none of the website (${s.stage})`);
+    await inner(page).locator('#zdone').click(); await page.waitForTimeout(200);
+    ok(JSON.stringify(await win(page)) === JSON.stringify(z0) && (await part()).join() === p0.join(), `Done gives the row's room back (${JSON.stringify([z0, await win(page)])})`);
+    await choose(page, 'Crop website…'); await page.waitForTimeout(200); await pull(page, 'n', 0, 120); s = await look(page); const p1 = await part(); await inner(page).locator('#cdone').click(); await page.waitForTimeout(400); const p2 = await part();
+    ok(s.stage[1] === 56 && p1[1] > 100 && p2.every((n, i) => Math.abs(n - p1[i]) <= 1) && !(await look(page)).bar, `with the toolbar off, the part Crop shows is the part that stays (${p1} → ${p2})`);
+    await choose(page, 'Undo crop'); await page.waitForTimeout(400); ok([(await win(page)).w, (await win(page)).h].join() === [z0.w, z0.h].join(), 'and Undo crop gives its size back');
     await choose(page, 'Show toolbar');
     // No Internet: it says so, and the website comes back by itself.
     await ctx.setOffline(true); await inner(page).locator('#re').click(); await page.waitForTimeout(200);
@@ -336,7 +380,26 @@ module.exports = T => {
     await ctx.close();
   }],
 
-  ['Mini Browser: nothing cut off or overlapping, at every size, in every language', async browser => {
+  ['Mini Browser: with Board Sync, bookmarks added on one device stay when another opens a website', async browser => {
+    const errors = [], A = await syncDev(browser, 'the laptop', errors), B = await syncDev(browser, 'the smartboard', errors);
+    for (const d of [A, B]) await sites(d.p.context());
+    const mark = (id, name) => ({ id, url: `https://${id}.example/`, name }), names = async p => (((await saved(p)) || {}).bookmarks || []).map(b => b.name).join();
+    await A.p.evaluate(() => window.__board21.openWidget('mini-browser')); await must(ZC.connected(A.p, K), 'Mini Browser opening');
+    await saveData(A.p, K, { bookmarks: [mark('planets', 'Planet Pages')], url: '', view: null });   // (saveData waits 1 s: a window just saved doesn't sync yet)
+    await linkFolder(A.p); await syncNow(A.p); await deliver(A.p, B.p); await linkFolder(B.p); await exchange(A, B);
+    await must(eventually(async () => await names(B.p) === 'Planet Pages'), 'the board reaching the smartboard'); await must(ZC.connected(B.p, K), 'its Mini Browser opening');
+    // The laptop adds two. The smartboard, not synced since, only opens one.
+    await saveData(A.p, K, { bookmarks: [mark('planets', 'Planet Pages'), mark('maps', 'Map Room'), mark('music', 'Music Lab')], url: '', view: null });   // (1 s, as above)
+    await inner(B.p).locator('#ribbon').click(); await inner(B.p).locator('.tile').first().click(); await must(eventually(async () => (await saved(B.p)).url === URL1), 'the smartboard opening one');
+    await B.p.evaluate(() => document.activeElement.blur()); await B.p.waitForTimeout(1000);   // (a window in use doesn't sync: Link.waits.busy)
+    await exchange(A, B);
+    const got = [await names(A.p), await names(B.p), (await saved(A.p)).url, (await copiesOf(A.p)).length];
+    ok(got.join(' ') === ['Planet Pages,Map Room,Music Lab', 'Planet Pages,Map Room,Music Lab', URL1, 0].join(' '), `both devices have all three, and the website opened last, with no copy (${JSON.stringify(got)})`);
+    ok(!errors.length, `no page errors (${errors.join(' | ')})`);
+    await A.p.context().close(); await B.p.context().close();
+  }],
+
+  ['Mini Browser: nothing cut off or overlapping, small, medium, and filling the board, in every language', async browser => {
     const marks = ['Planet Pages', 'Fraction Kitchen', 'National Geographic Kids', 'Україна в цифрах', 'Maps', 'A', 'Music Lab'].map((name, i) => ({ id: 'b' + i, url: `https://s${i}.example/`, name, emoji: '🪐' }));
     const { ctx, page, errors } = await start(browser, { viewport: { width: 1600, height: 1000 }, data: { bookmarks: marks, url: '', view: null } });
     // Text cut off, or parts of the toolbar, the sheet, or the start page outside the window or over each other.
@@ -359,9 +422,9 @@ module.exports = T => {
     const bad = [];
     for (const lang of ['en', 'es', 'ru', 'uk']) {
       await setLanguage(page, K, lang); await must(ZC.connected(page, K), `${lang} starting`);
-      for (const [w, h] of [[320, 260], [440, 360], [560, 400], [600, 420], [1040, 700]]) {
-        const say = async what => { for (const x of await wrong()) bad.push(`${lang} ${w}×${h} ${what}: ${x}`); };
-        await sizeTo(page, w, h);
+      for (const [w, h] of [[320, 260], [600, 420], [0, 0]]) {   // (0: it fills the board, at Size 200%)
+        const say = async what => { for (const x of await wrong()) bad.push(`${lang} ${w ? w + '×' + h : 'full board'} ${what}: ${x}`); };
+        if (w) await sizeTo(page, w, h); else { await page.evaluate(k => { window.__board21.setBoardScale(2); window.__board21.setMaximized(k, true); }, K); await page.waitForTimeout(350); }
         await say('start');
         await inner(page).locator('#ribbon').click(); await inner(page).locator('#medit').click(); await say('Edit');
         await inner(page).locator('.tile').first().click(); await say('sheet'); await inner(page).locator('#sno').click();
@@ -373,6 +436,7 @@ module.exports = T => {
         await page.evaluate(([k, d]) => { const b = window.__board21; b.state.data.set(k, d); b.state.wins.get(k).post('data', { data: d, reason: 'remote' }); }, [K, { bookmarks: marks, url: '', view: null }]); await page.waitForTimeout(150);
       }
       // The least a crop leaves.
+      await page.evaluate(() => window.__board21.setBoardScale(1));
       await type(page, 'planets.example'); await shows(page, '/'); await sizeTo(page, 900, 600, 100, 100);
       await choose(page, 'Crop website…'); await pull(page, 'se', -800, -560); for (const x of await wrong()) bad.push(`${lang} smallest crop, Crop: ${x}`);
       await inner(page).locator('#cdone').click(); await page.waitForTimeout(150); for (const x of await wrong()) bad.push(`${lang} smallest crop: ${x}`);

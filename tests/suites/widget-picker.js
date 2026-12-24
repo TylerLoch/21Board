@@ -620,7 +620,7 @@ module.exports = T => {
     await closeAll();
     await B(wid => { const W = window.__board21, x = W.pins.byWid(wid); return Promise.all(['pin', 'pdata', 'pconf'].map(k => W.writer.del(`${k}:${x.ik}`))).then(() => W.rebuildAll()); }, cw); await page.waitForTimeout(500);
 
-    // 14. No limit: with 18 pins, Pin… on another window is a normal row, and it makes pin 19. Six columns.
+    // 14. No limit: with 18 pins, Pin… on another window is a normal row, and it makes pin 19. Seven columns.
     await B(() => window.__board21.pins.make(Array.from({ length: 16 }, (_, i) => ({ widgetId: ['timer', 'notes', 'dice', 'task-timer'][i % 4], name: 'Pin ' + (i + 2) })))); await page.waitForTimeout(500);
     await openPicker(); await page.click('#panel [data-widget="notes"]'); await page.waitForTimeout(900);
     const notes = (await keys()).filter(k => k.startsWith('notes:') && +k.split(':')[1] < PIN_N).pop();

@@ -45,6 +45,8 @@
  *     saved Picture window that becomes a Player, with its picture, fit, and language, where the later change wins
  *     between a Picture window a device on an older release changed and the Player it became;
  *   - a Player's picture, one field down in its content (picture.src), named in Photos like any other;
+ *   - a Mini Browser's bookmarks: the later change wins the website, and the bookmarks of both stay, with no copy; also
+ *     in random runs of three devices, and with a window pinned on another device;
  *   - that the oracle bites: the same run with plain "later wins" content, and with the first draft's rules for
  *     removing old device files and tombstones, must fail.
  * The randomized run also pins, types in pins, renames, unpins, deletes copy pins, brings them back, writes a pinned
@@ -121,7 +123,7 @@ const ok = (cond, msg) => { if (cond) passes++; else fails++; if (!cond || proce
 // ---------------------------------------------------------------------
 const DAY = 864e5, MIN = 60e3, IDLE = 2 * MIN, UNDO = 20000, KEEP = 60 * DAY;
 const W = { NOTES: 'notes', TIMER: 'timer', TASK: 'task-timer', SKETCH: '21sketch' };
-const isLater = w => w === 'timer' || w === 'dice' || w === 'traffic-light' || w === 'image' || w === 'youtube-player';
+const isLater = w => w === 'timer' || w === 'dice' || w === 'traffic-light' || w === 'image' || w === 'youtube-player' || w === 'mini-browser';
 const isSingle = w => w === '21sketch';
 let NOW = Date.UTC(2026, 10, 2, 13);
 let rnd = () => Math.random();
@@ -3865,6 +3867,72 @@ function runWith(v, seed, nDev, steps) {
 }
 
 // ---------------------------------------------------------------------
+// Mini Browser: a website opened is the later change's, and bookmarks are typed, so those of both devices stay
+// ---------------------------------------------------------------------
+function bookmarks() {
+  console.log('Mini Browser’s bookmarks, changed on two devices');
+  const M = 'mini-browser', mark = (id, url = `https://${id}.example/`) => ({ id, url, name: id.toUpperCase() });
+  const browser = (d, b, marks) => { const ik = d.addWindow(b, M); d.put(`data:${b}:${ik}`, 'data', { bookmarks: marks, url: '', view: null }); return d.winVal(b, ik).wid; };
+  const set = (d, uid, wid, f) => { const v = clone(dataOf(d, uid, wid)) || { bookmarks: [], url: '', view: null }; f(v); d.put(`data:${bOf(d, uid)}:${ikOf(d, uid, wid)}`, 'data', v); NOW += 1000; };
+  const add = (d, uid, wid, ...marks) => set(d, uid, wid, v => { v.bookmarks.push(...marks); }), open = (d, uid, wid, url) => set(d, uid, wid, v => { v.url = url; });
+  const ids = (d, uid, wid) => ((dataOf(d, uid, wid) || {}).bookmarks || []).map(m => m.id).join();
+  const quiet = (devs, sync) => { const n = devs.reduce((a, d) => a + d.writes, 0); sync(3); return devs.reduce((a, d) => a + d.writes, 0) === n && devs.every(d => !d.pending()); };
+  block(() => {
+    const { A, B, b, devs, sync } = pair(), uid = A.boardOf(b).uid, wid = browser(A, b, [mark('planets')]); NOW += 1000; sync();
+    add(A, uid, wid, mark('maps'), mark('music')); open(B, uid, wid, 'https://planets.example/'); sync(4);
+    ok(devs.every(d => ids(d, uid, wid) === 'planets,maps,music' && dataOf(d, uid, wid).url === 'https://planets.example/' && winsOf(d, uid).filter(w => w.widgetId === M).length === 1) && quiet(devs, sync),
+      `added on one, a website opened on the other: the website, and every bookmark, on both, with no copy (${devs.map(d => ids(d, uid, wid))})`);
+    // The other way around: the later change has more, so nothing is joined in.
+    open(A, uid, wid, 'https://maps.example/'); add(B, uid, wid, mark('art')); sync(4);
+    ok(devs.every(d => ids(d, uid, wid) === 'planets,maps,music,art') && quiet(devs, sync), 'and where the later change has them all, it stays as it is');
+    // The same website isn't there twice, and another website keeps an id of its own, the same on both.
+    add(A, uid, wid, mark('zoo')); add(B, uid, wid, mark('zoo2', 'https://www.zoo.example'), mark('zoo', 'https://farm.example/')); sync(4);
+    ok(ids(A, uid, wid) === 'planets,maps,music,art,zoo2,zoo' && ids(B, uid, wid) === ids(A, uid, wid), `the same website added on both is there once (${ids(A, uid, wid)})`);
+    add(A, uid, wid, mark('same', 'https://one.example/')); add(B, uid, wid, mark('same', 'https://two.example/')); sync(4);
+    const urls = devs.map(d => dataOf(d, uid, wid).bookmarks.slice(-2).map(m => m.url).sort().join()), last = ids(A, uid, wid).split(',');
+    ok(urls.every(u => u === 'https://one.example/,https://two.example/') && new Set(last).size === last.length && ids(B, uid, wid) === last.join(), `two websites with one id each keep theirs (${last})`);
+    // Reset… on one, a website opened on the other: the content wins, as with any window.
+    open(B, uid, wid, 'https://art.example/'); A.resetWin(bOf(A, uid), ikOf(A, uid, wid)); NOW += 1000; sync(4);
+    ok(devs.every(d => ids(d, uid, wid) === last.join()), 'a website opened on one, Reset… on the other: the bookmarks stay');
+  });
+  block(() => {
+    const { A, B, b, devs, sync } = pair(), uid = A.boardOf(b).uid, many = n => Array.from({ length: 50 }, (_, i) => mark(`${n}${i}`)), wid = browser(A, b, []); NOW += 1000; sync();
+    add(A, uid, wid, ...many('a')); add(B, uid, wid, ...many('b')); sync(4);
+    ok(devs.every(d => ids(d, uid, wid) === many('b').concat(many('a').slice(0, 10)).map(m => m.id).join()) && quiet(devs, sync), 'never more than 60, the most a window holds');
+  });
+  block(() => {
+    // Pinned on one device. Unseen there, the other adds bookmarks in the window, or only opens a website.
+    for (const adds of [true, false]) {
+      const { A, B, b, devs, sync } = pair(), uid = A.boardOf(b).uid, wid = browser(A, b, [mark('planets')]); NOW += 1000; sync();
+      A.pinWin(b, ikOf(A, uid, wid), 'Websites'); NOW += 1000;
+      if (adds) add(B, uid, wid, mark('maps')); else open(B, uid, wid, 'https://planets.example/');
+      sync(4);
+      const copies = devs.map(d => winsOf(d, uid).filter(w => w.widgetId === M && w.copyOf).map(w => ids(d, uid, w.wid)).join(' '));
+      ok(copies.every(c => c === (adds ? 'planets,maps' : '')) && quiet(devs, sync), `a window pinned elsewhere, with ${adds ? 'bookmarks added here: a copy beside it has them' : 'only a website opened here: no copy'} (${JSON.stringify(copies)})`);
+    }
+  });
+  block(() => {
+    // Three devices at random, with files that come late: in the end all show the same, and nothing added is gone.
+    const bad = [];
+    for (let seed = 1; seed <= 40; seed++) {
+      const { A, b, devs, sync } = pair(3), uid = A.boardOf(b).uid, wid = browser(A, b, [mark('start')]), added = ['start']; NOW += 1000; sync();
+      const r = seeded(seed);
+      for (let i = 0; i < 30; i++) {
+        const d = pick(devs, r), x = r();
+        if (x < 0.3 && added.length < 30) { const id = `s${seed}n${i}`; add(d, uid, wid, mark(id)); added.push(id); }
+        else if (x < 0.5) open(d, uid, wid, `https://${pick(added, r)}.example/`);
+        else if (x < 0.75) { const o = pick(devs, r); if (o !== d) d.deliver(o); } else d.round();
+        NOW += Math.floor(r() * MIN);
+      }
+      sync(5);
+      const got = devs.map(d => JSON.stringify(dataOf(d, uid, wid))), have = ids(A, uid, wid).split(',');
+      if (new Set(got).size !== 1 || added.some(id => !have.includes(id)) || have.length !== added.length || winsOf(A, uid).filter(w => w.widgetId === M).length !== 1 || !quiet(devs, sync)) bad.push(`${seed}: ${have} of ${added}`);
+    }
+    ok(!bad.length, `three devices at random: every bookmark stays, once, on each (${bad.slice(0, 3).join(' | ')})`);
+  });
+}
+
+// ---------------------------------------------------------------------
 // Which device rings a Timer with Board Sync (Merge.ringer, Merge.ringsHere): the device named Smartboard while it's in
 // the folder, else the one where Start was tapped
 // ---------------------------------------------------------------------
@@ -3901,6 +3969,7 @@ else (async () => {
   languages();
   pins();
   timers();
+  bookmarks();
   ringing();
   await randomized(scale);
   await bites(scale);

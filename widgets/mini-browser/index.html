@@ -43,6 +43,7 @@
   #typed::placeholder { color: var(--b21-muted); opacity: 1; }
   #addr:focus-within:has(#typed:not([hidden])) { box-shadow: 0 0 0 2.5px var(--b21-accent); background: var(--b21-bg); }
   #star { width: 44px; height: 44px; border-radius: 22px; }
+  #shown:focus-visible, #star:focus-visible, #glass:focus-visible { outline-offset: -3px; }   /* (inside: the box around them would cut it off) */
   #star.on { background: none; }
   #re.busy svg { animation: turn 1s linear infinite; }
   @keyframes turn { to { transform: rotate(360deg); } }
@@ -151,12 +152,12 @@
   </div>
   <div id="body">
     <div id="stage" hidden><div id="hold"></div></div>
-    <div id="glass" data-b21-nodrag hidden></div>
+    <div id="glass" role="group" data-b21-nodrag hidden></div>
     <div id="start" class="page"><div>
       <svg viewBox="0 0 120 120" aria-hidden="true"><path fill="none" stroke="var(--m-l)" stroke-width="6" d="M49 83.6V97.6M75 83.6V97.6"/><rect fill="var(--m-l)" x="39" y="94.1" width="13" height="7" rx="3.5"/><rect fill="var(--m-l)" x="72" y="94.1" width="13" height="7" rx="3.5"/><path fill="none" stroke="var(--m-l)" stroke-width="6" d="M24 62Q10 60 13 40"/><circle fill="var(--m-l)" cx="13" cy="38" r="5.5"/><path fill="none" stroke="var(--m-l)" stroke-width="4.6" d="M2.8 41.5a10.5 10.5 0 0 1 .8 -7.5M7.2 27.6a10.5 10.5 0 0 1 6.8 -2.3"/><path fill="none" stroke="var(--m-l)" stroke-width="6" d="M100 64Q112 68 111 80"/><circle fill="var(--m-l)" cx="111" cy="81" r="5.5"/><g transform="translate(14 2.4) scale(.8)"><rect fill="var(--m-a)" stroke="var(--m-l)" stroke-width="6.88" x="10" y="17" width="100" height="87" rx="23"/><rect fill="var(--m-w)" stroke="var(--m-l)" stroke-width="6.88" x="25" y="28.5" width="70" height="21" rx="10.5"/><ellipse fill="var(--m-k)" cx="32" cy="85.5" rx="7" ry="4.4"/><ellipse fill="var(--m-k)" cx="88" cy="85.5" rx="7" ry="4.4"/><ellipse fill="var(--m-e)" cx="44" cy="70" rx="7.2" ry="8.8"/><circle fill="#fff" cx="46.6" cy="66.5" r="2.66"/><circle fill="#fff" cx="41.4" cy="73.5" r="1.22"/><ellipse fill="var(--m-e)" cx="76" cy="70" rx="7.2" ry="8.8"/><circle fill="#fff" cx="78.6" cy="66.5" r="2.66"/><circle fill="#fff" cx="73.4" cy="73.5" r="1.22"/><path fill="none" stroke="var(--m-e)" stroke-width="5.25" d="M54 84q6 5 12 0"/></g></svg>
       <p data-t="start.words">Mini Browser can’t work perfectly with every website, but it’s going to try its best!</p>
     </div></div>
-    <div id="wont" class="page say" hidden><div>
+    <div id="wont" class="page say" role="status" hidden><div>
       <h2 id="wtitle" translate="no"></h2><p id="wbody"></p>
       <div class="btns"><button type="button" class="pill go" id="wtab" data-t="wont.tab">Open in new tab</button><button type="button" class="pill" id="wtry" data-t="wont.try">Try anyway</button></div>
     </div></div>
@@ -183,7 +184,8 @@
   'use strict';
   // Content: { bookmarks: [{ id, url, name, emoji? }], url, view }. url is the website open, as it was opened here: where
   //   its links went after that is never saved. view is null, or the zoom or crop: { kind: 'zoom' | 'crop', pw, ph, x, y,
-  //   w, h } (engine.js, saveView), and for a crop, was: the window's size before it, { w, h } or { full: true }.
+  //   w, h } (engine.js, saveView), and for a crop, was: the window's size before it, { w, h }, with full: true for one that
+  //   filled the board (w and h: its size zoomed back out).
   // Config: { bar: false } while Show toolbar is off.
   // Two rules hold for every address (engine.js, address): https only, and never 21Board's own pages. Typing, a
   //   bookmark, saved and synced content, and an imported file all go through open(), and nothing else sets the frame.
@@ -200,7 +202,9 @@
   const BAR = 56, WIDTH = 1024;   // the toolbar's height. The narrowest a website is laid out: a smaller window shows it smaller.
   const MIN = [320, 260], MIN_CROP = [200, 64];   // the window's least size, and after a crop the website's, without the toolbar
   const OWN = [location.hostname, 'boardapp.ccsd21.org'];
-  const SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-modals allow-downloads allow-presentation allow-storage-access-by-user-activation';   // (no pop-ups: a link to a new tab never leaves 21Board)
+  // No pop-ups: a link to a new tab never leaves 21Board. No modals: a website's messages would cover the whole board, and
+  // one that repeats them would lock it every time it opens. So alert() and print() do nothing, and confirm() answers no.
+  const SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-downloads allow-presentation allow-storage-access-by-user-activation';
   const CHROME = /\bChrome\//.test(navigator.userAgent);
   const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 19.500l1-4.200L16.200 4.600a1.700 1.700 0 0 1 2.400 0l.800.800a1.700 1.700 0 0 1 0 2.400L8.700 18.500z"/></svg>';
   const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>';
@@ -209,7 +213,7 @@
   let config = { bar: true }, locked = false, kiosk = false, ready = false;
   let screen = 'start', refused = '';   // 'start', 'site', 'wont' (refused: its name), or 'offline'
   let view = null, box = null;          // the view as it shows now, and where in the window
-  let mode = '', before = null, drag = null;   // 'zoom' or 'crop'. before: what Undo goes back to. drag: a crop's edge being dragged
+  let mode = '', before = null, drag = null, cut = false;   // 'zoom' or 'crop'. before: what Undo goes back to. drag: a crop's edge being dragged. cut: one was, since Crop began
   let marks = false, editing = false, sheet = null, backTo = false;
 
   // ---------------------------------------------------------------- Saved
@@ -217,8 +221,8 @@
   function readView(v) {
     const k = readKind(v), o = k && E.readView(v, { w: v.w, h: v.h });
     if (!o) return { kind: null, want: null, was: null };
-    const p = n => Number.isFinite(n) && n >= 100 && n <= 20000, w = v.was;
-    return { kind: k, want: o, was: k === 'crop' && w ? (w.full === true ? { full: true } : p(w.w) && p(w.h) ? { w: Math.round(w.w), h: Math.round(w.h) } : null) : null };
+    const p = n => Number.isFinite(n) && n >= 100 && n <= 20000, w = v.was, size = w && p(w.w) && p(w.h) ? { w: Math.round(w.w), h: Math.round(w.h) } : null;
+    return { kind: k, want: o, was: k === 'crop' && w ? (w.full === true ? Object.assign({ full: true }, size) : size) : null };
   }
   const readConfig = c => ({ bar: !(c && typeof c === 'object' && c.bar === false) });
   function save() {
@@ -302,7 +306,7 @@
     const c = check(text);
     if (c.why) return c.why;
     const same = c.url === url;
-    url = c.url;
+    url = c.url; hush();
     if (!same && !o.keep) endView();
     refused = o.anyway ? '' : Sites.refuses(c.src);
     if (refused) { dropFrame(); screen = 'wont'; }
@@ -318,16 +322,40 @@
   function endView() {
     const w = kind === 'crop' ? was : null;
     want = null; kind = null; was = null;
-    if (mode) { if (mode === 'crop') Board21.window.setCropping(null); mode = ''; }
+    endMode();
     if (ready) { constrain(); if (w) sizeBack(w); }
   }
-  const sizeBack = w => { if (w.full) Board21.window.maximize(); else Board21.window.setSize(w.w, w.h); };
+  // Zoom or Crop ends with nothing kept from it.
+  function endMode() { if (!mode) return; if (mode === 'crop') Board21.window.setCropping(null); mode = ''; before = null; drag = null; row(false); }
+  const sizeBack = w => { if (w.w) Board21.window.setSize(w.w, w.h); if (w.full) Board21.window.maximize(); };
   const refresh = () => { if (url) open(url, { keep: true }); };
   const newTab = () => { if (url && !kiosk && !locked) window.open(url, '_blank', 'noopener,noreferrer'); };
 
   // ---------------------------------------------------------------- The view: fit, zoom, and crop (engine.js)
-  const barTall = () => (config.bar ? BAR : 0);
-  const room = () => ({ w: Math.max(1, innerWidth), h: Math.max(1, innerHeight - barTall()) });
+  const barTall = () => (config.bar || mode ? BAR : 0);
+  const room = () => ({ w: Math.max(1, innerWidth), h: Math.max(1, innerHeight + owed - barTall()) });
+  // With the toolbar off, the row Zoom and Crop show needs room of its own. So the window is that much taller while it
+  // shows, and the website keeps its size, with none of it under the row. owed: the height asked for, until the window has
+  // it. low: the size before, to go back to. A window that fills the board, or reaches its bottom edge, can't grow: then
+  // less of the website shows.
+  let owed = 0, owedT = 0, low = null;
+  function row(on) {
+    const l = low, tall = innerHeight + owed, w = innerWidth;
+    clearTimeout(owedT); owed = 0; low = null;
+    if (on ? config.bar || Board21.context.window.maximized : !l && (config.bar || !cut)) return;
+    if (on) low = { w, h: tall };
+    const size = on ? [w, tall + BAR] : l && !l.moved && !cut ? [l.w, l.h] : [w, tall - BAR + barTall()];
+    if (sentShape) { sentShape = ''; Board21.window.setAspectRatio(null); }   // (constrain gives it the shape it has then)
+    Board21.window.setSize(size[0], size[1], { inPlace: true });
+    owed = size[1] - innerHeight; owedT = setTimeout(resized, 250);
+  }
+  function resized() {
+    const late = owed;
+    clearTimeout(owedT); owed = 0;
+    if (late && mode === 'zoom' && kind === 'zoom') want = E.cropTo(view, room());   // (less of it, at the same zoom)
+    layout();
+    if (late && mode) { if (mode === 'crop') sendRoom(); constrain(); }
+  }
   const fitted = z => E.fit(z, { how: 'both', width: WIDTH });
   const unit = () => (kind === 'crop' ? 1 : fitted({ w: view.w, h: view.h }).s);   // 100%: the website as it opens in this window, and in a crop, its own size
   const rel = () => view.s / unit();
@@ -375,57 +403,67 @@
     const over = marks || !!sheet || screen !== 'site', crop = !over && (mode === 'crop' || kind === 'crop'), b = barTall();
     const min = crop ? [MIN_CROP[0], MIN_CROP[1] + b] : MIN;
     const v = over || mode === 'crop' ? null : kind ? want : mode === 'zoom' ? view : null, shape = v ? v.w / v.h : null;
+    if (owed > 0) return;   // (its size is on its way: resized calls again)
     const m = min.join(), s = shape ? shape.toFixed(4) + '+' + b : '';
-    if (m !== sentMin) { sentMin = m; Board21.window.setMinSize(min[0], min[1]); }
+    const least = () => { if (m !== sentMin) { sentMin = m; Board21.window.setMinSize(min[0], min[1]); } };
+    // (a shape that goes, goes first: a new least size fits the window to its shape again, in every tab)
+    if (shape) least();
     if (s !== sentShape) { sentShape = s; Board21.window.setAspectRatio(shape, b ? { extra: b } : undefined); }
+    least();
   }
 
   function enter(m) {
     if (screen !== 'site' || (m === 'crop' && locked)) return;
     if (mode) leave();
     marks = false; editing = false; stopTyping();
-    mode = m;
+    const w = Board21.context.window, r = w.restored, size = { w: innerWidth, h: innerHeight + owed }, keys = document.hasFocus() && $('main').contains(document.activeElement);
+    mode = m; cut = false;
+    row(true);
     if (m === 'crop') {
-      const w = Board21.context && Board21.context.window;
       before = { want, kind, was };
-      if (kind !== 'crop') was = w && w.maximized ? { full: true } : { w: innerWidth, h: innerHeight };
+      if (kind !== 'crop') was = w.maximized ? Object.assign({ full: true }, r ? { w: r.width, h: r.height } : null) : size;
       fillBox();
-      want = view = E.startCrop(view);
+      before.start = want = view = E.startCrop(view);
       sendRoom();
     }
     constrain(); layout(); render();
+    if (keys) (m === 'crop' ? $('cdone') : $('sl')).focus({ preventScroll: true });   // (its button is gone)
   }
   // A crop in a window of another shape leaves room at the sides. The view takes all of it, so each edge has the website under it.
   function fillBox() { const z = room(); if (box.w < z.w - 1 || box.h < z.h - 1) { view = E.place(view, z, false).view; box = { x: 0, y: 0, w: z.w, h: z.h }; } }
   const sendRoom = undo => { const r = E.cropRoom(view); Board21.window.setCropping({ left: r.l, top: r.t, right: r.r, bottom: r.b }, undo ? { undo: true } : undefined); };
   function leave() {
-    const m = mode;
+    const m = mode, a = document.activeElement, keys = document.hasFocus() && (a === glass || $('bar').contains(a));
     if (drag) endDrag();
     mode = '';
-    if (m === 'crop') { if (kind !== 'crop') { want = before.want; was = before.was; } Board21.window.setCropping(null); before = null; }
+    if (m === 'crop') { if (!cut) { want = before.want; kind = before.kind; was = before.was; } Board21.window.setCropping(null); before = null; }
+    if (m === 'zoom' && kind === 'zoom' && low && !low.moved) want = E.cropTo(view, { w: low.w, h: low.h - barTall() });   // (the row's room, which one that couldn't grow gave up)
+    if (m) row(false);
     constrain(); layout(); render(); if (m) save();
+    if (m && keys) $(m).focus({ preventScroll: true });   // (back to the button that began it)
   }
   // Undo: while cropping, the window and the website go back to how they were. After that, or from the menu, the whole
   // website shows again in a window of the size it had.
   function uncrop() {
     if (kind !== 'crop') return;
     if (mode === 'crop' && before.kind !== 'crop') {
-      want = before.want; kind = before.kind;
-      view = want ? E.place(want, { w: want.w, h: want.h }, false).view : fitted(was.full ? room() : { w: was.w, h: was.h - barTall() });
-      want = view = E.startCrop(view);
+      want = view = before.start; kind = before.kind; cut = false;
+      if (low) low.moved = false;
       sendRoom(true);
       save(); bar(); menu();
       return;
     }
     const w = was;
     want = null; kind = null; was = null;
-    if (mode) { const m = mode; mode = ''; before = null; if (m === 'crop') Board21.window.setCropping(null); }
+    endMode();
     constrain(); if (w) sizeBack(w); layout(); render(); save();
   }
   // Crop: an edge moves, and the website stays still on the screen. So it's held by the edges that don't move, and the
   // browser keeps it there as the window changes. The view is worked out once, at the end.
   function startDrag(edges) {
+    if (low) low.moved = true;
     if (mode !== 'crop' || !view || typeof edges !== 'string') return;
+    if (owed) resized();
     fillBox();
     drag = { edges, z: room(), v: view };
     const s = $('stage').style, h = $('hold').style, W = edges.includes('w'), N = edges.includes('n');
@@ -437,7 +475,7 @@
   function endDrag() {
     const d = drag, z = room(), dw = z.w - d.z.w, dh = z.h - d.z.h, has = k => d.edges.includes(k);
     drag = null;
-    if (dw || dh) { want = E.crop(d.v, { l: has('w') ? -dw : 0, r: has('w') ? 0 : dw, t: has('n') ? -dh : 0, b: has('n') ? 0 : dh }); kind = 'crop'; }
+    if (dw || dh) { want = E.crop(d.v, { l: has('w') ? -dw : 0, r: has('w') ? 0 : dw, t: has('n') ? -dh : 0, b: has('n') ? 0 : dh }); kind = 'crop'; cut = true; }
     layout();
     if (mode === 'crop') sendRoom();
     save(); bar(); menu();
@@ -467,6 +505,11 @@
   }, { passive: false });
   $('sl').addEventListener('input', () => { sliding = true; zoomTo(E.sliderToScale($('sl').value / 1000)); });
   $('sl').addEventListener('change', () => { sliding = false; percent(); settle(); });
+
+  // From the keyboard: an arrow on the slider is one of its steps, as + and − are, and on the website it moves it.
+  const ARROWS = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+  $('sl').addEventListener('keydown', e => { const a = ARROWS[e.key]; if (a) { e.preventDefault(); zoomStep(a[1] - a[0]); } });
+  glass.addEventListener('keydown', e => { const a = ARROWS[e.key]; if (a && mode === 'zoom') { e.preventDefault(); zoomed(E.pan(view, a[0] * 60, a[1] * 60)); settle(); } });
 
   // ---------------------------------------------------------------- Site icons. Only ever from the site itself.
   const icons = new Map();   // a site → { src, w, h }, or null for none
@@ -526,7 +569,7 @@
     star.classList.toggle('on', !!m); star.title = t(m ? 'bar.star.edit' : 'bar.star.add'); star.setAttribute('aria-label', star.title);
     const f = url && !moved && $('typed').hidden ? url : '';
     if (f !== favFor) { favFor = f; $('fav').hidden = true; if (f && screen !== 'offline') iconOf(f, o => { if (favFor === f && o) { $('fav').src = o.src; $('fav').hidden = false; } }); }
-    if (frame) frame.title = t('site.frame', { name: m ? m.name : a ? a[0] : '' });
+    if (frame) { frame.title = t('site.frame', { name: m ? m.name : a ? a[0] : '' }); glass.setAttribute('aria-label', frame.title); }
   }
   function title() {
     const m = markOf(screen === 'site' ? siteNow() : url);
@@ -542,9 +585,12 @@
     rows.push({ separator: true }, { id: 'bar', label: ui('menu.bar'), checked: config.bar, disabled: locked });
     Board21.menu.set(rows);
   }
+  const cover = () => { $('stage').inert = marks || !!mode || !!sheet; };   // (the keyboard never goes into a website under something else)
   function render() {
+    cover();
     $('stage').hidden = screen !== 'site'; $('start').hidden = screen !== 'start'; $('wont').hidden = screen !== 'wont' && screen !== 'offline';
     glass.hidden = !mode; glass.classList.toggle('still', mode === 'crop');
+    if (mode === 'zoom') glass.tabIndex = 0; else glass.removeAttribute('tabindex');
     $('wont').classList.toggle('no', screen === 'wont');
     if (screen === 'wont') { $('wtitle').textContent = t('wont.title', { name: refused }); $('wbody').textContent = t('wont.body'); $('wtab').hidden = kiosk || locked; $('wtry').hidden = false; }
     if (screen === 'offline') { $('wtitle').textContent = t('offline.title'); $('wbody').textContent = t('offline.body'); $('wtab').hidden = $('wtry').hidden = true; }
@@ -591,7 +637,7 @@
     const tiles = list.map(b => {
       const x = document.createElement('button'), n = document.createElement('span');
       x.type = 'button'; x.className = 'tile' + (b === open1 ? ' open' : ''); x.dataset.id = b.id;
-      n.className = 'nm'; n.textContent = b.name; n.setAttribute('translate', 'no');
+      n.className = 'nm'; n.textContent = x.title = b.name; n.setAttribute('translate', 'no');
       x.append(picture(b), n);
       if (b === open1) x.setAttribute('aria-current', 'page');
       if (editing) { x.setAttribute('aria-label', t('marks.change', { name: b.name })); const p = document.createElement('span'); p.className = 'pen'; p.innerHTML = PEN; x.append(p); }
@@ -619,7 +665,7 @@
     if (!b) return;
     if (editing) return openSheet(b, '', true);
     const why = open(b.url);
-    if (why) say(why);
+    if (why) say(why); else if (document.hasFocus()) $('ribbon').focus({ preventScroll: true });   // (its tile is gone)
   });
   // Edit: a drag moves a tile among the others. A finger holds it first where the tiles scroll, so a swipe still scrolls.
   const tilesOf = () => Array.from($('grid').querySelectorAll('.tile:not(.add)'));
@@ -673,18 +719,19 @@
     $('stitle').textContent = t(b ? 'bar.star.edit' : 'sheet.add');
     $('slink').value = b ? b.url : link || ''; $('sname').value = b ? b.name : '';
     $('sdel').hidden = !b; $('spaste').hidden = !(navigator.clipboard && navigator.clipboard.readText);
-    $('serr').hidden = true; $('shade').hidden = false;
+    $('serr').hidden = true; $('shade').hidden = false; cover();
     linkTyped();
     constrain();
     (b ? $('sname') : link ? $('syes') : $('slink')).focus({ preventScroll: true });
   }
   function closeSheet() {
     if (!sheet) return;
-    const f = sheet.from;
+    let f = sheet.from;
     sheet = null; $('shade').hidden = true;
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     render();
-    if (f && f.isConnected && f !== document.body) f.focus({ preventScroll: true });
+    if (f && !f.isConnected) f = f.id === 'madd' ? $('madd') : tilesOf().find(x => x.dataset.id === f.dataset.id);   // (the tiles were drawn again)
+    if (f && f !== document.body) f.focus({ preventScroll: true });
   }
   // The link was typed or pasted: its name, its picture, and a word when it won't open here.
   function linkTyped() {
@@ -715,7 +762,8 @@
     const err = text => { $('serr').textContent = text; $('serr').hidden = false; $('slink').focus(); };
     const c = check($('slink').value), b = { url: $('slink').value, name: $('sname').value, emoji: sheet.emoji };
     if (c.why === 'say.pdf') return err(t('say.pdf'));
-    const r = sheet.id ? E.editBookmark(list, sheet.id, b, OWN) : E.addBookmark(list, b, OWN);
+    let r = sheet.id ? E.editBookmark(list, sheet.id, b, OWN) : E.addBookmark(list, b, OWN);
+    if (r.why === 'gone') r = E.addBookmark(list, b, OWN);   // (deleted meanwhile in another tab or on another device: what's typed here is kept)
     if (!r.ok) return err(r.why === 'same' ? t('say.same', { name: r.list[r.at].name }) : t(WHY[r.why] || 'say.bad'));
     list = r.list; save();
     const added = !sheet.id;
@@ -749,12 +797,14 @@
 
   // ---------------------------------------------------------------- The board
   // A tap in the website doesn't reach this page. The keyboard focus moving into it does, so then this window comes to
-  // the front, as with any tap in a window.
-  let inSite = false;
+  // the front, as with any tap in a window. Only with the pointer or finger on it: a website can take the keyboard by
+  // itself, as one with a search box does when it opens.
+  let inSite = false, tapped = false;
   function look() {
-    const now = !!frame && document.hasFocus() && document.activeElement === frame;
-    if (now && !inSite) { used = true; stopTyping(); Board21.window.focus({ tap: true }); }
-    inSite = now;
+    const now = !!frame && document.hasFocus() && document.activeElement === frame, tap = now && frame.matches(':hover');
+    if (now && !inSite) { used = true; stopTyping(); }
+    if (tap && !tapped) Board21.window.focus({ tap: true });
+    inSite = now; tapped = tap;
   }
   window.addEventListener('blur', () => setTimeout(look, 0));
   setInterval(() => {
@@ -764,7 +814,7 @@
     if (inSite) used = true;
     if ($('back').disabled !== !canBack() || $('fwd').disabled !== !canFwd()) bar();
   }, 300);
-  window.addEventListener('resize', layout);
+  window.addEventListener('resize', resized);
   Board21.on('resizestart', o => startDrag(o && o.edges));
   Board21.on('resizeend', () => { if (drag) endDrag(); });
   Board21.on('blur', () => { if (mode === 'crop') leave(); });   // (Crop ends when another window is tapped)
@@ -782,7 +832,8 @@
     d = d && typeof d === 'object' ? d : {};
     const v = readView(d.view), next = typeof d.url === 'string' ? d.url : '', had = JSON.stringify([kind, want && E.saveView(want)]);
     list = E.readBookmarks(d.bookmarks);
-    if (mode) { if (mode === 'crop') Board21.window.setCropping(null); mode = ''; before = null; drag = null; }
+    if (v.kind !== kind) low = null;   // (zoomed or cropped elsewhere, so the window's size is from there too)
+    endMode();
     kind = v.kind; want = v.want; was = v.was;
     if (!next || E.address(next, OWN).why) { url = ''; kind = want = was = null; dropFrame(); screen = 'start'; }
     else if (first || E.address(next, OWN).url !== url) { url = ''; if (open(next, { keep: true, quiet: true })) { screen = 'start'; kind = want = was = null; } }

@@ -3859,8 +3859,9 @@ math .ce-rep { text-decoration: overline; text-decoration-thickness: .07em; }
       /**
        * Crop: while it's on, the window's edges and corners are black on a light board and white on a dark one, nothing
        * snaps, and each edge stops at the room given, in CSS px: how far out it can go from where it is.
-       * { left, top, right, bottom }. Give it again after each drag. null ends it. opts.undo: the window goes back to its
-       * size and place from when Crop began. 'resizestart' says which edges move.
+       * { left, top, right, bottom }. Give it again after each drag. null ends it, and with nothing cropped the window
+       * goes back as it was. opts.undo: the window goes back to its size and place from when Crop began. 'resizestart'
+       * says which edges move.
        */
       setCropping: function (room, opts) { return windowOp('setCropping', [room || null, opts &amp;&amp; opts.undo === true ? { undo: true } : null]); },
       maximize: function () { return windowOp('maximize'); },

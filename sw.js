@@ -18,17 +18,17 @@ const VERSION = '2026.12.24-2';
 const URGENT_BELOW = '';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '61929ab7';
+const BUILD = 'f1a3890e';
 const FILES = {
-  './': '89172e858f7e61b9',
-  'index.html': '89172e858f7e61b9',
-  'board.js': 'ab7aa460e7e9a367',
-  'board-words.js': 'eb6cf7d6bf28285c',
-  'sdk/board21.js': '2f40913dd949b481',
+  './': 'ac2cb48d2f6967ff',
+  'index.html': 'ac2cb48d2f6967ff',
+  'board.js': 'fd9e3c2c3c4128b2',
+  'board-words.js': '3005830c20bc2ba6',
+  'sdk/board21.js': '6def8bce2f945b1b',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '6387df382fe6ae0c',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': '7d7cbd15c668dbbe',
+  'widgets/registry.js': '856956f128727e66',
   'widgets/cards.js': '3ee0619c8d2f6ff2',
   'widgets/ccsd21.js': '76d68de35734d70a',
   'widgets/pictures.js': 'd3f3cfe41f7171fe',
@@ -42,7 +42,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '871115292c27c43f',
+  'sdk/app.js': 'fbacb9b1380c667f',
   'sdk/app-words.js': 'a686b76ad83ef2dd',
   'sdk/emoji/picker.js': '43d07df42b9cf870',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -123,7 +123,7 @@ const FILES = {
   'widgets/youtube-player/index.html': '04077b9450f18b25',
   'widgets/youtube-player/video-links.js': 'eb5822fd863afea5',
   'widgets/youtube-player/words.js': '9410e1fdbfa8da0e',
-  'widgets/mini-browser/index.html': '5a07a683059e141a',
+  'widgets/mini-browser/index.html': '6d14f2fc8fdf3d5f',
   'widgets/mini-browser/words.js': '6b36cdf730c4e4b7',
   'widgets/mini-browser/engine.js': '0cb26d9f48275cbb',
   'widgets/mini-browser/sites.js': '02e877a582b53f4f',

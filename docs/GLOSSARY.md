@@ -486,8 +486,8 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | bookmark | marcador | закладка | закладка | — | A saved website, as Chrome says it. es never "favorito". "Add bookmark": "Agregar marcador", "Добавить закладку", "Додати закладку". |
 | crop (a website) | Recortar | Обрезать | Обрізати | — | Use the verb. Never uk "обрізання" or ru "обрезание". Both mean circumcision. ru "обрезка" is fine: "Отменить обрезку". uk "Undo crop" says what happens: "Показати весь сайт". |
 | zoom (a website's) | Zoom | Масштаб | Масштаб | — | Zoom in: "Acercar", "Увеличить", "Збільшити". Zoom out: "Alejar", "Уменьшить", "Зменшити". Reset zoom: "Restablecer zoom", "Сбросить масштаб", "Скинути масштаб". |
-| refresh (a website) | Recargar | Перезагрузить | Перезавантажити | — | It loads the website again, as Chrome says it. |
-| tab (a browser's) | pestaña | вкладка | вкладка | — | "Open in new tab": "Abrir en otra pestaña", "Открыть в новой вкладке", "Відкрити в новій вкладці". Never the screen shade's pull tab. |
+| refresh (a website) | Recargar | Перезагрузить | Перезавантажити | — | It loads the website again, as Chrome says it. A district app's menu row is shorter in uk: "Оновити 21DocCam". |
+| tab (a browser's) | pestaña | вкладка | вкладка | — | "Open in new tab": "Abrir en otra pestaña", "Открыть в новой вкладке", "Відкрити в новій вкладці". A district app's menu row is shorter: "Открыть во вкладке", "Відкрити у вкладці". Never the screen shade's pull tab. |
 
 ### The board
 

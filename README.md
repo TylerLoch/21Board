@@ -282,6 +282,7 @@ tests/run.js            Runs the browser tests. See Tests.
 tests/quick.js          Runs the checks that need no browser, in about 10 seconds. See Tests.
 tests/words.js          The Node test of the words tables and the SDK's words engine
 tests/calendar-engine.js  The Node test of the Calendar's dates, .ics reader, and links
+tests/mini-browser-engine.js  The Node test of Mini Browser's addresses, bookmarks, and the math of Zoom and Crop
 tests/suites/<area>.js  The browser tests, one file per area, such as calculator.js or board-sync.js
 tests/lib.js            What the suites share: ok(), page helpers, fixtures, and stand-in sites
 tests/titles.js         How typed words match a suite's title, for tests/run.js and tools/flakes.js
@@ -527,7 +528,8 @@ being typed in, is due again.
 - **The same content changed on both,** such as two edits to one note: both are kept. The later one stays in the
   window, and the other appears beside it as a labeled copy, "Copy · 9:41 AM". For the Timer, Stopwatch, Clock, Chance,
   Traffic Light, Player, Calculator, and Weather, the later one wins. For the Player that includes
-  its History, so a video added on the other device meanwhile drops out, and Board history keeps it. Anything else
+  its History, so a video added on the other device meanwhile drops out, and Board history keeps it. For Mini Browser,
+  the website opened later wins, and the bookmarks from both stay. One deleted meanwhile may come back. Anything else
   changed on both, such as a window moved on both, takes the later change, and Board history keeps a version from
   before it.
 - **Deleting** a page or window on any device deletes it everywhere, with Undo and Board history. An edit on a
@@ -842,8 +844,8 @@ A window that shows a website.
 
 **Two rules.** It opens only `https`, and never 21Board's own pages. One function decides (`address` in
 `widgets/mini-browser/engine.js`), for a typed address, a bookmark, a saved or synced window, and an imported file. A
-bookmark it refuses stays in the list and opens nothing. A website can still send its own frame to 21Board. Then 21Board
-and its widgets don't start there, and the window closes the website and says so.
+bookmark it refuses stays in the list and opens nothing. A website can still send its own frame to 21Board. Then
+21Board, its widgets, and its apps don't start there, and the window closes the website and says so.
 
 **Resizing.** A website is as wide as the window, and never laid out narrower than 1024. In a smaller window it's drawn
 smaller.
@@ -851,11 +853,17 @@ smaller.
 **Zoom and Crop.** Zoom has a slider, − and +, and a drag, a pinch, or the wheel moves the website. In Crop, the window's
 edges turn black on a light board and white on a dark one, and the website holds still as they move. Afterwards the
 window keeps its shape, and the website grows with it. *Undo crop* brings back the whole website and the window's size.
+With *Show toolbar* off, the window grows to make room for Zoom's and Crop's own row. *Done* gives the room back.
+
+**Pinned.** Every window of the pin shows the same crop. *Undo crop* gives only the window you tap its old size.
 
 **What it can't do.** A page can't read another site. So the address bar shows the address opened here, and turns gray
 once a link leads away. A link to a new tab does nothing. In Zoom, a drag can't scroll further down the website. Some
 websites refuse to open in any window. `widgets/mini-browser/sites.js` lists the ones we know, and the window offers a new
 tab. Others show the browser's gray page.
+
+A website's pop-up messages never show, and a question it asks gets a no. It can't print. One with a search box can take
+the keyboard as it opens. Tap the window you're typing in to take it back.
 
 **Saved:** the bookmarks, the website opened here, and its zoom or crop. Never where a link led. Templates leave them out.
 
@@ -1141,8 +1149,8 @@ CLI, `gh`. Add `--save-timings` to save how long each suite took in that run to
 give each part about the same work.
 
 `node tests/quick.js` runs the checks that need no browser, all at once, in about 10 seconds. They cover the release
-stamp, the built files, the words, the third-party files, the tests' waits, and the Calculator's and Calendar's
-engines. Most of them run in a suite too.
+stamp, the built files, the words, the third-party files, the tests' waits, and the Calculator's, Calendar's, and
+Mini Browser's engines. Most of them run in a suite too.
 
 `node tests/waits.js` fails a new wait of 1 s or more that doesn't say why, and an `eventually()` whose answer is
 dropped. It counts `waitForTimeout`, `sleep()`, and waits in the page. A helper's wait counts at each call. A wait it
@@ -1157,6 +1165,9 @@ failure with its run.
 
 `node tests/calendar-engine.js` tests the Calendar's dates, its .ics reader, its links, and the CCSD21 data in Node. It
 runs as a suite too.
+
+`node tests/mini-browser-engine.js` tests which addresses Mini Browser opens, its bookmarks, and the math of Zoom and
+Crop in Node.
 
 `node tests/words.js` checks every words table and the SDK's words engine in Node, in about a second. It runs as a
 suite too. `node tools/words.js` runs just the table check. The *Languages* suites also switch windows' languages on
