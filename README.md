@@ -9,8 +9,8 @@ Widgets are built on their own and dropped in.
 - Plain HTML, CSS, JavaScript, and SVG. **No libraries, build step, or server code.**
 - Installable PWA that **works offline**
 - **Private.** Your work is stored only on your device, and in your school Google Drive if you turn on Board Sync.
-  21Board has no servers and no accounts. See [Privacy](docs/PRIVACY.md).
-- **Online only when needed.** For updates, district apps, videos, the weather, and calendar links.
+  21Board has no servers to store data and doesn't store accounts. See [Privacy](docs/PRIVACY.md).
+- **Online only when needed.** For updates, district apps, videos, the weather, polls, and calendar links.
 - Production: <https://boardapp.ccsd21.org>
 - Guides: the [Teacher Guide](https://tylerloch.github.io/21Board/docs/teacher-guide/),
   [What's New](https://tylerloch.github.io/21Board/docs/whats-new/), and the

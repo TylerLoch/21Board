@@ -898,10 +898,10 @@ self.BOARD21_WORDS = {
       ru: 'Режим киоска',
       uk: 'Режим кіоску' },
     'settings.kiosk.hint': { note: 'Grey line under Kiosk mode.',
-      en: 'No one is signed in, so there’s no Board Sync. Import and Export use this device or a USB drive.',
-      es: 'Nadie inició sesión, así que no hay Sincronización del tablero. Importar y Exportar usan este dispositivo o una memoria USB.',
-      ru: 'Никто не вошёл в аккаунт, поэтому Синхронизации доски нет. Импорт и экспорт работают с этим устройством или флешкой.',
-      uk: 'Ніхто не ввійшов до облікового запису, тому Синхронізації дошки немає. Імпорт і експорт працюють із цим пристроєм або флешкою.' },
+      en: 'No one is signed in, so there’s no Board Sync. Import and Export require a USB drive.',
+      es: 'Nadie inició sesión, así que no hay Sincronización del tablero. Importar y Exportar requieren una memoria USB.',
+      ru: 'Никто не вошёл в аккаунт, поэтому Синхронизации доски нет. Для импорта и экспорта нужна флешка.',
+      uk: 'Ніхто не ввійшов до облікового запису, тому Синхронізації дошки немає. Для імпорту й експорту потрібна флешка.' },
     'settings.kiosk.stays': { note: 'Added after the line under Kiosk mode when this device can save.',
       en: 'Boards stay on this device.',
       es: 'Los tableros se quedan en este dispositivo.',
@@ -5621,4 +5621,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.', 'history.line.tot.']
 };
-self.BOARD21_WORDS_BUILD = '62339c9c';
+self.BOARD21_WORDS_BUILD = '8c161864';

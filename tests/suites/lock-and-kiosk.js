@@ -22,6 +22,7 @@ module.exports = T => {
     ok(set.backup && (await page.locator('#st-backup').textContent()).includes('never'), 'Settings has Backups with “Back up now”, as everywhere else (a kiosk can export)');
     const protect = await page.evaluate(() => [document.getElementById('st-persist').textContent, document.getElementById('st-persist-hint').textContent]);
     ok(/Protected/.test(protect[0]) || (/school’s IT/.test(protect[1]) && /Back up to a USB drive now and then\./.test(protect[1]) && !/[Ii]nstall/.test(protect[1])), `Data protection says what applies to a kiosk: IT manages it, and backups are still worth making (${protect[1]})`);
+    ok(await page.evaluate(() => document.getElementById('settings').textContent.includes('Import and Export require a USB drive.')), 'Kiosk mode’s line says Import and Export require a USB drive');
     await page.keyboard.press('Escape');
     // Export uses only the Save dialog (a download would land unseen in the kiosk's Downloads).
     await page.click('.picker-btn.left'); await page.click('[data-ctl="export"]'); await page.waitForTimeout(300);
