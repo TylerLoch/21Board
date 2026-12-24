@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>Join</title>
+<!--
+  21Board's join page. A student types the code on the board, or opens the board's link or QR code, and answers what the
+  board has open. docs/JOIN.md has the details. Every word is in words.js, in four languages.
+-->
+<style>
+  :root { --ink: #1d1d1f; --soft: #6e6e73; --line: #d2d2d7; --bg: #f5f5f7; --card: #fff; --accent: #0a66c2; --good: #1a7f37; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 20px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 560px; min-height: 100%; margin: 0 auto; padding: 24px 16px; display: flex; flex-direction: column; gap: 16px; }
+  [hidden] { display: none !important; }
+  #status { color: var(--soft); min-height: 1.4em; text-align: center; }
+  #note { color: var(--soft); font-size: 16px; text-align: center; }
+  label { display: block; text-align: center; }
+  input { font: inherit; width: 100%; margin-top: 12px; padding: 14px; border: 2px solid var(--line); border-radius: 12px; text-align: center; background: var(--card); color: var(--ink); }
+  #code { font-size: 40px; font-weight: 700; letter-spacing: .25em; text-transform: uppercase; }
+  button { font: inherit; font-weight: 600; cursor: pointer; }
+  .go { width: 100%; padding: 14px; border: 0; border-radius: 12px; background: var(--accent); color: #fff; }
+  .go:disabled { opacity: .4; cursor: default; }
+  .act { background: var(--card); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .act h2 { font-size: 24px; margin: 0 0 4px; overflow-wrap: anywhere; }
+  .pick { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 16px; border: 2px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); text-align: left; }
+  .pick[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+  .pick:disabled { cursor: default; opacity: .7; }
+  .pick .e { font-size: 32px; }
+  .pick .t { flex: 1; overflow-wrap: anywhere; }
+  .pick .n { color: var(--soft); font-variant-numeric: tabular-nums; }
+  .pick .ok { color: var(--good); font-size: 24px; }
+  .small { color: var(--soft); font-size: 16px; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #f5f5f7; --soft: #a1a1a6; --line: #48484a; --bg: #000; --card: #1c1c1e; --accent: #4a9eff; --good: #4cc468; } }
+</style>
+</head>
+<body>
+<main>
+  <p id="status" role="status" aria-live="polite"></p>
+  <form id="enter" hidden>
+    <label><span data-w="code.label"></span><input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" inputmode="text"></label>
+    <p></p>
+    <button class="go" id="join" data-w="code.join" disabled></button>
+  </form>
+  <form id="me" hidden>
+    <label><span data-w="name.label"></span><input id="name" autocomplete="off" maxlength="40"></label>
+    <p></p>
+    <button class="go" data-w="name.save"></button>
+  </form>
+  <div id="acts"></div>
+  <button class="go" id="again" hidden></button>
+  <p id="note" hidden></p>
+</main>
+<script src="words.js"></script>
+<script src="room.js"></script>
+<script src="join.js"></script>
+</body>
+</html>
