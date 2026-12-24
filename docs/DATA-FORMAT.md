@@ -683,7 +683,7 @@ each, and fewer than two is no choice. `chosen` counts only when it's `true` and
 with six items needs 2 or 3 known ids and a `true` or `false`, or it's dropped. An older release shows the first choice,
 or the pick, on Then, and drops `choices`, `chosen`, and the six-item steps when it saves.
 
-First/Then's cards are the picture cards, `widgets/cards.js`, which the Task Timer loads too. Each card there has a
+First/Then's cards are the picture cards, `widgets/cards.js`, which the Task Timer and To Do load too. Each card there has a
 `key`, its picture, its group, its usual minutes for the Task Timer, and its words in four languages (WIDGET-SDK.md,
 "Picture cards"). Content saves the key, never the words. A First/Then card's `id` is its key. A card saved by an
 earlier release keeps its key and shows today's picture and name, so a saved Quiet corner, Reading book, or Art &
@@ -745,6 +745,14 @@ An older release ignores `numbers`. `emoji` is Emoji symbols, on unless it's sav
 as `checked`, `box`, or `cheer` from the mockup. When two devices change the same list at once, Board Sync keeps the
 later change (`clash: 'later'`), and Board history keeps the other. Board history lists the items' names, or the title
 when no item has one.
+
+From 2026.12.24-1, To Do's config also has `follow: true` while *Follow Task Timer* is on. It's off unless it's saved
+`true`. The items are then the Task Timer's activities, each picture card's name in the window's language. Their ids come
+from their places, `t0`, `t1`, and so on, so two devices save the same list. The content also has `ended`, how many
+activities had ended when the list was last set. A reload or another tab then keeps a box checked by hand. A list without
+`ended` is the teacher's own, and no schedule replaces it. Turning *Follow Task Timer* off changes only the config, and
+the next change to the list drops `ended`. An older release ignores `follow` and `ended`, and shows an ordinary list. A
+template keeps `follow` and leaves out the items, as always.
 
 The Player (`youtube-player`) saves a video or a Google Slides deck: `{ source, videoId, hash?, resourceKey?,
 published?, kind?, videoUrl, start?, slide?, history }`. `source` is `"youtube"`, `"drive"`, `"vimeo"`, `"slides"`, or

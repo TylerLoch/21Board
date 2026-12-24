@@ -505,6 +505,28 @@ SCENES['w-todo'] = async () => {
   await shot(p, 'w-todo.jpg', await around(p, ik, 24));
   await ctx.close();
 };
+// ---- 4a. w-todo-follow.jpg: the To Do card, and What's New. A Task Timer partway through Math, beside a To Do that follows
+// it (Follow Task Timer), with Reading and Writing checked.
+SCENES['w-todo-follow'] = async () => {
+  const { ctx, p } = await newBoard();
+  const tt = await addWin(p, 'task-timer'), td = await addWin(p, 'todo');
+  await setRect(p, tt, { x: 380, y: 300, w: 940, h: 700 });
+  await setRect(p, td, { x: 1360, y: 300, w: 660, h: 700 });
+  await wait(p, 800);
+  await taskSchedule(p, tt, [{ card: 'reading', min: 20 }, { card: 'writing', min: 15 }, { card: 'math', min: 20 }, { card: 'clean-up', min: 5 }]);
+  await choose(p, td, 'Follow Task Timer', { exact: true });
+  await frame(p, tt).locator('#btn-playpause').click();
+  await wait(p, 600);
+  await S.later(p, 20 * 60000); await wait(p, 1200);
+  await S.later(p, 23 * 60000); await wait(p, 2500);
+  await p.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(t => t.remove()));
+  await setRect(p, td, { x: 1360, y: 300, w: 660, h: 700 });
+  await deselect(p);
+  await wait(p, 11000);   // (Time's up! shows for 10 seconds)
+  log('  items', JSON.stringify(await frame(p, td).locator('#list .row').evaluateAll(rs => rs.map(r => (r.classList.contains('done') ? '✓ ' : '') + r.querySelector('.name').textContent))));
+  await shot(p, 'w-todo-follow.jpg', await around(p, [tt, td], 24));
+  await ctx.close();
+};
 // ---- Moving pictures for What's New: a finger's soft shadow shows each touch, only while it touches. The board is
 // driven with the mouse, parked out of the way between touches so nothing shows hover. Frames are taken as fast as
 // Chromium gives them and played at 25 fps (gif.js).

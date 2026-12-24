@@ -3,22 +3,13 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, addWin, addNote, noteOf, hear, heard, eventually, release, boardUp, contrast, rgbOf, setLanguage,
-    wordsOf, pictureCards, leftovers, BASE, hexOf, mixOf, hslOf, hueGap, setTheme, setCornerClock, lockBoard, unlockBoard, frameNamed, contentOf, RING_SPY
+    wordsOf, pictureCards, leftovers, BASE, hexOf, mixOf, hslOf, hueGap, setTheme, setCornerClock, lockBoard, unlockBoard, frameNamed, contentOf, RING_SPY, ttIn, ttUp, TT_RWC, ttPlan, ttRun
   } = T;
   // The Task Timer's suites: its frame, its content as the board keeps it, content set as another tab would set it (no
-  // check waits on the clock), a schedule (Reading, Writing, and Clean up unless given), and where things are on screen.
+  // check waits on the clock), and where things are on screen. Its schedules are in tests/lib.js (ttPlan, ttRun).
   const ttFrame = (p, ik) => p.frameLocator(`.win[data-ikey="${ik}"] iframe`);
-  const ttIn = async (p, ik, fn, arg) => { const fr = frameNamed(p, ik); if (!fr) throw new Error(`no frame for ${ik}`); return fr.evaluate(fn, arg); };
   const ttSaved = (p, ik) => p.evaluate(ik => window.__board21.state.data.get(ik) || null, ik);
   const ttPut = (p, ik, data) => p.evaluate(([ik, d]) => window.__board21.state.wins.get(ik).post('data', { data: d, reason: 'remote' }), [ik, data]);
-  const ttUp = (p, ik) => eventually(() => ttIn(p, ik, () => typeof lastTickSecs !== 'undefined' && lastTickSecs !== null));   // (its first tick has run)
-  const TT_RWC = [['📚', 'Reading', 20, '#ff5e57'], ['✏️', 'Writing', 15, '#ffc048'], ['🧹', 'Clean up', 5, '#0be881']];
-  const ttPlan = (tasks = TT_RWC, o = {}) => {
-    const t = tasks.map(([emoji, name, minutes, color]) => ({ emoji, name: `${emoji} ${name}`, minutes, color })), i = o.activeIndex || 0;
-    return Object.assign({ totalMode: 'sum', totalMinutes: 60, tasks: t, activeIndex: 0, secondsLeft: t.length ? t[i].minutes * 60 : 0, running: false, endsAt: null, alarm: false }, o);
-  };
-  // Running activity i, with ms left.
-  const ttRun = (ms, i = 0, tasks = TT_RWC, o = {}) => ttPlan(tasks, Object.assign({ activeIndex: i, running: true, endsAt: Date.now() + ms, secondsLeft: Math.ceil(ms / 1000) }, o));
   // Elements in the window (sel), as boxes on the board's screen.
   const ttRects = (p, ik, sel) => p.evaluate(([ik, sel]) => {
     const f = document.querySelector(`.win[data-ikey="${ik}"] iframe`), r = f.getBoundingClientRect(), k = r.width / f.clientWidth;

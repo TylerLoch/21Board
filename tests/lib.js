@@ -915,6 +915,17 @@ const apng = (w, h, noise) => {
 const alphaAt = (p, src, x, y) => p.evaluate(async ([src, x, y]) => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; const g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(x, y, 1, 1).data[3]; }, [src, x, y]);
 // A window's frame on page p, by its name: 'b21-board:<ikey>', or 'b21-board:<ikey>;<language>' in another language.
 const frameNamed = (p, ikey) => p.frames().find(f => { const n = f.name(); return n === 'b21-board:' + ikey || n.startsWith('b21-board:' + ikey + ';'); }) || null;
+// The Task Timer: something run in its frame, its first tick done, and a schedule (Reading, Writing, and Clean up unless
+// given, each [emoji, name, minutes, color, card's key]), as its window saves it.
+const ttIn = async (p, ik, fn, arg) => { const fr = frameNamed(p, ik); if (!fr) throw new Error(`no frame for ${ik}`); return fr.evaluate(fn, arg); };
+const ttUp = (p, ik) => eventually(() => ttIn(p, ik, () => typeof lastTickSecs !== 'undefined' && lastTickSecs !== null));   // (its first tick has run)
+const TT_RWC = [['📚', 'Reading', 20, '#ff5e57'], ['✏️', 'Writing', 15, '#ffc048'], ['🧹', 'Clean up', 5, '#0be881']];
+const ttPlan = (tasks = TT_RWC, o = {}) => {
+  const t = tasks.map(([emoji, name, minutes, color, card]) => Object.assign({ emoji, name: `${emoji} ${name}`, minutes, color }, card ? { card } : {})), i = o.activeIndex || 0;
+  return Object.assign({ totalMode: 'sum', totalMinutes: 60, tasks: t, activeIndex: 0, secondsLeft: t.length ? t[i].minutes * 60 : 0, running: false, endsAt: null, alarm: false }, o);
+};
+// Running activity i, with ms left.
+const ttRun = (ms, i = 0, tasks = TT_RWC, o = {}) => ttPlan(tasks, Object.assign({ activeIndex: i, running: true, endsAt: Date.now() + ms, secondsLeft: Math.ceil(ms / 1000) }, o));
 // A built-in widget's page as one file, its words.js put inside it, as a widget uploaded in Developer mode must be (a
 // sealed upload can't load another file): tests/output/<id>-one-file.html. Returns its path.
 const oneFile = id => {
@@ -1477,7 +1488,7 @@ module.exports = {
   DRIVE_OPEN, VIMEO_OPEN, DRIVE_LABEL, S1, S2, SE, SP, SLIDES_EMBED, SLIDES_BAR, SLIDES_OPEN, SLIDES_LABEL, SLIDES_CODE, VMSG, vidFrames,
   DRIVE_CODE, VIMEO_CODE, stubVideos, ytWin, ytLook, ytFrames,
   ytMenu, ytData, ytChoose, ytShow, ytBox, ytHistory, ytPick, picWin, picLook, vfLook, vfData, PICKER, putFile, dropFile, ownProfile, picData, picConf, picMenu, picOpen, picFile, makePdf, pdfLook, pdfData,
-  FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, setLanguage, defaultLanguage,
+  FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, ttIn, ttUp, TT_RWC, ttPlan, ttRun, setLanguage, defaultLanguage,
   oneFile, leftovers, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, CH_AUDIO, CH_WATCH, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
   stubWeather, WXT, TESTS_DIR, RING_SPY, MENU_PICKS, keepMenu, MIC_LISTED, setBase, setSuite, counts, RUNNING
 };

@@ -784,7 +784,7 @@
       widgetId: standaloneId(), widgetName: String(man.name || document.title || 'Widget'), widgetVersion: String(man.version || ''), instance: 1,
       data: s.data === undefined ? null : s.data, config: s.config === undefined ? null : s.config, pin: null, locked: false,
       theme: theme, palette: paletteOf(theme), window: windowInfo(),
-      locale: navigator.language || 'en-US', language: language, uiLanguage: 'en', uiLocale: 'en-US', devMode: true, host: 'standalone', timers: [],
+      locale: navigator.language || 'en-US', language: language, uiLanguage: 'en', uiLocale: 'en-US', devMode: true, host: 'standalone', timers: [], schedule: null,
       lessMotion: lessLive()   // (the device's own setting: see applyMotion)
     };
     applyTheme(theme, context.palette);
@@ -942,6 +942,12 @@
       case 'timers':
         if (context) context.timers = m.timers;
         emit('timers', clone(m.timers));
+        break;
+      // The schedule the built-in To Do can follow: { items: [{ name, emoji, card? }], done }, a Task Timer's activities
+      // and how many have ended, or null. context.schedule has it from the start.
+      case 'schedule':
+        if (context) context.schedule = m.schedule;
+        emit('schedule', clone(m.schedule));
         break;
       // Board Sync's ring device, for the built-in Timer and Task Timer: { device, smartboard }, this device's key and the
       // smartboard's in the folder (either null). context.ring has it from the start.
@@ -1277,7 +1283,7 @@
     /** true while Reduce motion is on in 21Board, or the device asks for less motion: skip moving effects. */
     get lessMotion() { return lessLive(); },
 
-    /** Subscribe: 'data', 'config', 'theme', 'motion' (Board21.lessMotion changed), 'resize', 'resizestart', 'resizeend', 'focus', 'blur', 'menu', 'beforeclose', 'lock' (the board locked or unlocked), 'file' (the Player's), 'timers' (the Traffic Light's and the Clock's), 'ring' (the Timer's and the Task Timer's). Returns an unsubscribe function. */
+    /** Subscribe: 'data', 'config', 'theme', 'motion' (Board21.lessMotion changed), 'resize', 'resizestart', 'resizeend', 'focus', 'blur', 'menu', 'beforeclose', 'lock' (the board locked or unlocked), 'file' (the Player's), 'timers' (the Traffic Light's and the Clock's), 'schedule' (To Do's), 'ring' (the Timer's and the Task Timer's). Returns an unsubscribe function. */
     on: function (event, fn) {
       (listeners[event] = listeners[event] || []).push(fn);
       if (event === 'file' && heldFiles.length) {
@@ -1395,6 +1401,9 @@
         if (standalone) console.info('[21Board toast] ' + text); else post('toast', { text: String(text) });
       });
     },
+
+    /** The built-in To Do's: a To Do that follows the Task Timer, the one on the page or a new one beside this window. */
+    followTasks: function () { return readyPromise.then(function () { post('followTasks'); }); },
 
     // ---- Emoji (docs/WIDGET-SDK.md, "Emoji").
     /** Opens the emoji picker. options: { value: the emoji it has now, title: the picker's name for screen readers,

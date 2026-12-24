@@ -12,24 +12,24 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.23-2';
+const VERSION = '2026.12.24-1';
 // Written by tools/release.js --urgent, never by hand: a device on a release older than this one installs this copy at
 // the first quiet moment (board.js, section 15). '' for none. A normal stamp keeps it.
 const URGENT_BELOW = '';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '89cfa87b';
+const BUILD = 'def554b3';
 const FILES = {
-  './': '0d9a6c13b64c6a98',
-  'index.html': '0d9a6c13b64c6a98',
-  'board.js': '9f1076291b63dbeb',
-  'board-words.js': '845c20057c2b952d',
-  'sdk/board21.js': '03dd147faa395f22',
+  './': '1a57f3ba714ba643',
+  'index.html': '1a57f3ba714ba643',
+  'board.js': '0ed5caf5442f0b60',
+  'board-words.js': 'aaa05c3a1c7fb2f2',
+  'sdk/board21.js': 'f01fccbd9dcd4290',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '87e34e389ae05e27',
   'sdk/lab.html': '0f64e592aad54c02',
   'widgets/registry.js': '8876226836763645',
-  'widgets/cards.js': '3ee0619c8d2f6ff2',
+  'widgets/cards.js': 'a066798208563b2b',
   'widgets/ccsd21.js': '76d68de35734d70a',
   'widgets/pictures.js': 'd3f3cfe41f7171fe',
   'manifest.webmanifest': '31bc5d66238072ca',
@@ -42,7 +42,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '68f9b7075f6a8428',
+  'sdk/app.js': 'aaca2b150ab3cdc2',
   'sdk/app-words.js': 'a686b76ad83ef2dd',
   'sdk/emoji/picker.js': '43d07df42b9cf870',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -88,8 +88,8 @@ const FILES = {
   'widgets/notes/fonts/CrayonLibre-LICENSE.txt': 'f4e7f373b9b99695',
   'widgets/notes/fonts/Excalifont-Regular.woff2': 'ee41ec4c06bfa072',
   'widgets/notes/fonts/Excalifont-OFL.txt': '862c615026e6b939',
-  'widgets/todo/index.html': '01da07e008adf8e0',
-  'widgets/todo/words.js': 'ea73d59a60be002c',
+  'widgets/todo/index.html': '8e870480cc1ca762',
+  'widgets/todo/words.js': '3d088ec63e8aa286',
   'widgets/name-picker/index.html': '4d8e7e5e1977dab9',
   'widgets/name-picker/style-bigname.js': '5086b3551d76937d',
   'widgets/name-picker/style-wheel.js': 'e28738b80f08c47e',
@@ -130,7 +130,7 @@ const FILES = {
   'widgets/calculator/fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
   'widgets/weather/index.html': '996e8258b700e77d',
   'widgets/weather/words.js': '083dfd2d7cbfd299',
-  'widgets/sdk-playground/index.html': '73dae228ca8ce896',
+  'widgets/sdk-playground/index.html': '92cb37c71bfb92a2',
   'widgets/timer/app/': 'e1874cd3098aa1bf',
   'widgets/timer/app/index.html': 'e1874cd3098aa1bf',
   'widgets/timer/app/manifest.webmanifest': '59762237de8e023b',
@@ -175,7 +175,7 @@ const SHELL_FILES = [
   'sdk/dev/board-shell.js',
   'sdk/lab.html',
   'widgets/registry.js',
-  'widgets/cards.js',          // the picture cards the Task Timer and First/Then share (any widget may load them)
+  'widgets/cards.js',          // the picture cards the Task Timer, First/Then, and To Do share (any widget may load them)
   'widgets/ccsd21.js',         // the school years the Calendar and Weather share (any widget may load them)
   'widgets/pictures.js',       // the picture code the Player and First/Then share (any widget may load it)
   'manifest.webmanifest',
