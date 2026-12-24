@@ -50,6 +50,7 @@ Each site sees the device's Internet address, but cannot see your board.
 | `www.youtube.com` | A Player shows a YouTube video or its title | The video's ID, the board's address, and the signed-in Google account. YouTube's player also contacts Google's ad servers. |
 | `player.vimeo.com` and `vimeo.com` | A Player shows a Vimeo video or its title | The video's ID, the board's address, and any signed-in Vimeo account. The player is asked not to track. |
 | `drive.google.com` and `docs.google.com` | A Player shows a Drive file, Slides, a Doc, a Sheet, a Drawing, or a Form | The file's ID and the signed-in Google account. |
+| Any website a teacher opens in Mini Browser, such as `www.google.com`, `scratch.mit.edu`, and `www.youtube-nocookie.com` | A Mini Browser window shows it, or its icon | It sees the board's address, and what it would in any browser tab. Its icon comes from the website itself. |
 | `www.googleapis.com` | A Calendar window reads a public `calendar.google.com` link, every 6 hours while it shows | The calendar's ID, 21Board's key, and the board's address. |
 | `calendar.google.com` | A teacher taps *Download it* when a Calendar window can't read a Google calendar | It opens in a new tab. |
 | Any calendar site a teacher pastes | A Calendar window reads its `.ics` link, every 6 hours while it shows | The link and the board's address. |
