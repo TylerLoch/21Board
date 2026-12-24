@@ -49,6 +49,8 @@ A release is a complete set of files with one name and one fingerprint. Before e
    - **Keep `keys.json`.** It holds the Google Calendar key and is the one git-ignored file to keep. Upload it once,
      beside `index.html`, and keep it when you upload a release. If it's lost, only Google Calendar links stop updating.
      A release never needs it to start or update. See [Calendar](#calendar).
+   - **Keep `helper/21board-helper.crx` and `helper/update.xml` on the host,** if IT installs the 21Board Helper. Chrome
+     gets it there. See [its README](helper/README.md#install).
    - **Upload everything else:** `index.html`, `board.js`, `board-words.js`, `sw.js`, `manifest.webmanifest`, `icons/`,
      `LICENSE`, `LICENSE-DOCS`, `fonts/` with its `-OFL.txt` licenses, `sdk/` with the lab and the dev window,
      `widgets/registry.js`, and every other folder in `widgets/`. These are the files `sw.js` lists. A device saves

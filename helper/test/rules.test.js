@@ -18,6 +18,8 @@ test('a rule needs 21Board on top, 21Board asking, and a website off the never l
 });
 
 test('never helped: accounts, money, mail, the district, and 21Board. Never a sign-in page, Drive, or Docs', () => {
+  // Written out again, so taking one off is a choice.
+  assert.deepEqual(Rules.NEVER.slice().sort(), ['account.live.com', 'account.microsoft.com', 'admin.google.com', 'admin.microsoft.com', 'ccsd21.org', 'chrome.google.com', 'chromewebstore.google.com', 'gmail.com', 'mail.google.com', 'myaccount.google.com', 'myaccount.microsoft.com', 'myactivity.google.com', 'mysignins.microsoft.com', 'outlook.live.com', 'outlook.office.com', 'outlook.office365.com', 'passwords.google.com', 'pay.google.com', 'payments.google.com', 'takeout.google.com']);
   for (const u of ['https://myaccount.google.com/', 'https://mail.google.com/mail', 'https://www.gmail.com', 'https://pay.google.com', 'https://static.ccsd21.org/x', 'https://ccsd21.org', 'https://board.example/', 'https://x.board.example/', 'https://MAIL.google.com./', 'https://mail.google.com:8443/',
     'https://shop.example/checkout', 'https://shop.example/a/Checkout/b', 'https://shop.example/payment?x=1', 'http://shop.example/', 'about:blank', 'nonsense', null]) assert.ok(R.never(u), String(u));
   for (const u of Rules.SIGNIN.map(h => `https://${h}/`).concat('https://drive.google.com/', 'https://docs.google.com/', 'https://shop.example/checkouts', 'https://shop.example/payments', 'https://shop.example/?next=/checkout', 'https://notgmail.com/', 'https://ccsd21.org.example/')) assert.ok(!R.never(u), u);
@@ -51,12 +53,14 @@ test('a page counts as 21Board, or as the Mini Browser, only at its own address'
   for (const u of ['https://board.example/21Board/widgets/notes/index.html', 'https://board.example/widgets/mini-browser/index.html', 'https://evil.example/21Board/widgets/mini-browser/index.html']) assert.ok(!B.widget(u), u);
 });
 
-test('tools/helper.js: as committed it’s built for 21Board, and it finds a stale file and a key', () => {
+test('tools/helper.js: it builds a copy for one 21Board, gives the ID its key makes, and finds a stale file and a key', () => {
   const run = (...a) => { try { return [0, execFileSync(process.execPath, [TOOL, ...a], { encoding: 'utf8', stdio: 'pipe' })]; } catch (e) { return [e.status, e.stderr]; } };
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'b21helper-')), out = path.join(dir, 'x'), read = f => fs.readFileSync(path.join(out, f), 'utf8');
   try {
-    assert.match(run('--check')[1], /checks out for https:\/\/boardapp\.ccsd21\.org\/\n/);
-    assert.equal(run('--out', out, '--origin', 'https://board.example', '--base', '21Board', '--version', '1.2', '--id', 'a'.repeat(32))[0], 0);
+    const key = path.join(dir, 'k.pem'), pair = require('crypto').generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'der' } }); fs.writeFileSync(key, pair.privateKey);
+    const id = require('crypto').createHash('sha256').update(pair.publicKey).digest('hex').slice(0, 32).replace(/./g, c => 'abcdefghijklmnop'[parseInt(c, 16)]);   // (how Chrome makes it)
+    const [code, says] = run('--out', out, '--origin', 'https://board.example', '--base', '21Board', '--version', '1.2', '--key', key);
+    assert.equal(code, 0); assert.ok(says.includes(id) && read('update.xml').includes(`appid='${id}'`), says); assert.ok(!fs.readdirSync(out).some(f => /\.pem$/.test(f)), 'and the key stays where it was');
     const m = JSON.parse(read('manifest.json'));
     assert.deepEqual([m.name, m.version, m.update_url, m.host_permissions], ['21Board Helper', '1.2', 'https://board.example/21Board/helper/update.xml', ['https://*/*']]);
     assert.deepEqual(m.permissions, ['declarativeNetRequestWithHostAccess', 'scripting', 'storage', 'webNavigation']);

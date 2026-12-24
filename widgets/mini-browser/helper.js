@@ -7,10 +7,10 @@
 //
 // W is what index.html lends: its trail of pages and where it is in it (trail, at), the frame, and what draws the window.
 // With the Helper, a page in the trail has more: id; real, the address it's at now; src, the address made for windows;
-// signin, for a sign-in page; and no, once it wouldn't open.
+// signin, for a sign-in page; no, once it wouldn't open; and left, once it went on to another address after a tap.
 (function () {
   'use strict';
-  const POPUPS = ' allow-popups allow-popups-to-escape-sandbox', READY = 2000, HALF = 500, SLOW = 20000;
+  const POPUPS = ' allow-popups allow-popups-to-escape-sandbox', READY = 2000, HALF = 500, SLOW = 20000, LONG = 80;   // LONG: what the board keeps of a title
   const MOST = 6, SPAN = 10000;   // second tries with no tap: so many in so long, then no more
   self.B21MiniHelper = function (W) {
     const { E, Sites, OWN } = W, $ = id => document.getElementById(id), root = document.documentElement;
@@ -30,6 +30,7 @@
     function state() {
       if (W.frame) W.frame.setAttribute('sandbox', sandbox());
       // The Helper left while a page that may open pop-ups was up. On a locked board, the page loads again without them.
+      // On any other it stays as it is, and its links can open tabs until it loads again.
       if (popped && !here && W.locked && W.screen === 'site') { popped = false; W.refresh(); }
       if (here) say({ op: 'state', locked: W.locked, kiosk: W.kiosk });
     }
@@ -42,12 +43,14 @@
     function load(url, inPlace) { if (inPlace) W.frame.contentWindow.location.replace(url); else W.frame.src = url; }
     function push(e) { e.id = ++ids; W.trail = W.trail.slice(0, W.at + 1).concat(e); W.at++; }
     function record(id, step) { if (step || n < 0) { native = native.slice(0, n + 1); n++; } native[n] = id; }
+    // Saved: the website as it was opened here, never where its links went.
+    function keep() { for (let i = W.at; i >= 0; i--) if (W.trail[i].url) { if (W.trail[i].url !== W.url) W.keep(W.trail[i].url); break; } }
     function land(e, m, url) { e.real = e.src && url === good(e.src) ? e.url : url; e.signin = m.signin === true; delete e.no; }
 
     // The website is at m.url. m.step: the browser counts it as a new page. m.tapped: someone had tapped the page before.
     function at(m) {
       const w = wait, a = E.address(m.url, OWN);
-      if (/^about:/.test(m.url) && (w || W.at < 0)) return;   // (the frame's own first moment)
+      if (/^about:/.test(m.url)) return;   // (the frame's own first moment, or a website that blanked itself. It's still the one open.)
       expect(null);
       if (!a.url) return W.putOut(a.why);
       popped = /allow-popups/.test(W.frame.getAttribute('sandbox'));
@@ -58,7 +61,7 @@
         W.at = W.trail.indexOf(w.to);
         if (w.go) n = w.go.i; else { if (w.cut) W.trail = W.trail.slice(0, W.at + 1); record(w.to.id, m.step); }
       } else if (kind === 'open') {
-        if (W.at < 0 || now().url !== w.url) push(e);
+        if (W.at < 0 || now().left || now().url !== w.url) push(e);
         now().url = w.url; now().src = w.src; record(now().id, m.step);
       } else if (kind === 'stay') record(now().id, m.step);
       else if (W.at < 0) { push(e); e.url = W.url; e.src = W.srcOf(W.url); record(e.id, true); }
@@ -66,13 +69,13 @@
       else if (kind === 'link' || (kind === 'again' ? w.tapped : m.step && m.tapped)) { push(e); record(e.id, m.step); }
       else if (kind === 'again' || m.step) record(now().id, m.step);   // (it sent itself on before any tap, so Back passes over it)
       else {   // (it went back or forward by itself, or changed its own address)
-        const j = [W.at - 1, W.at + 1].find(i => W.trail[i] && W.trail[i].real === a.url), i = j === undefined ? -1 : native.indexOf(W.trail[j].id);
+        const moved = now().real !== a.url, j = moved ? [W.at - 1, W.at + 1].find(i => W.trail[i] && W.trail[i].real === a.url) : undefined, i = j === undefined ? -1 : native.indexOf(W.trail[j].id);
         if (j !== undefined) W.at = j;
+        else if (moved && m.tapped) { now().left = true; delete now().src; }
         if (i >= 0) n = i;
       }
       land(now(), m, a.url);
-      // Saved: the website as it was opened here, never where its links went.
-      for (let i = W.at; i >= 0; i--) if (W.trail[i].url) { if (W.trail[i].url !== W.url) W.keep(W.trail[i].url); break; }
+      keep();
       W.show();
     }
 
@@ -138,8 +141,13 @@
       off() { heard = true; if (here) { here = false; reset(); state(); W.left(); } if (first) first(); },
       at, failed,
       going() { if (wait && wait.go) expect(Object.assign(wait, { late: null })); },
-      stopped(m) { if (wait && good(m.url) === good(wait.src || wait.to.src || wait.to.real)) expect(null); },
-      title(m) { if (typeof m.title === 'string') { title = m.title.replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').trim(); W.redraw(); } },
+      // A download, or no answer. The page before it is still there.
+      stopped(m) {
+        if (!wait || good(m.url) !== good(wait.src || wait.to.src || wait.to.real)) return;
+        expect(null);
+        if (now()) { keep(); if (now().no) W.wont(nameOf(now().real)); else W.show(); }
+      },
+      title(m) { if (typeof m.title === 'string') { title = m.title.replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').trim(); if (title.length > LONG) title = title.slice(0, LONG).replace(/[\s|:,–—-]+\S*$/, '').slice(0, LONG - 1) + '…'; W.redraw(); } },
       turned() { if (known() && now().signin) { title = ''; now().no = true; W.wont(nameOf(now().real)); } },
       open(m) { const url = good(m.url); if (url && W.frame) { expect({ kind: 'link', src: url }); load(url); } },
       closed() { const s = site(); if (s) { if (s.e.url !== s.url) delete s.e.src; s.e.real = s.url; byAddress(s.e, true); } }
@@ -177,9 +185,9 @@
         return true;
       },
       opening(url, src) { if (here) expect({ kind: 'open', url, src }); },
-      // Where the website is now, and what it was opened as here. '' when that isn't known.
+      // Where the website is now, and what it was opened as here. '' when that isn't known, or it went on from there.
       now: () => (!known() ? '' : asked() ? wait.url : now().real),
-      opened: () => (known() ? now().url : ''),
+      opened: () => (known() && !now().left ? now().url : ''),
       title: () => (known() && !now().no && !asked() ? title : ''),
       // sites.js's list counts only for websites the Helper never helps.
       refuses: src => (!here || never.some(h => host(src) === h || host(src).endsWith('.' + h)) ? Sites.refuses(src) : ''),
@@ -196,7 +204,7 @@
       // The message in place of a website that wouldn't open.
       wont() {
         const s = !W.locked && !W.kiosk && site();
-        $('wsign').hidden = !s;
+        $('wsign').hidden = !s; $('wont').classList.toggle('sign', !!s);
         if (known() && now().no) $('wtry').hidden = true;
         if (s) { $('wbody').textContent = W.t('sign.body', { name: s.name }); $('wtab').hidden = true; }
       }

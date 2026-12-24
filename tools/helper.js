@@ -8,7 +8,7 @@
  *   --origin https://<host>          21Board's address
  *   --base /<path>/                  the folder 21Board is in there. / if left out
  *   --version 1.0.0                  the Helper's own version
- *   --id <32 letters>                also writes update.xml, for a district that hosts the Helper itself
+ *   --key <file.pem>                 the key that packs it: says the extension's ID, and writes update.xml. Never copied
  *   --out <folder>                   writes a whole copy there, and leaves helper/ alone
  *   --test                           a test build: http addresses work too, and its name says so. Needs --out
  *
@@ -18,6 +18,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const crypto = require('crypto');
 
 const ROOT = path.resolve(__dirname, '..'), SRC = path.join(ROOT, 'helper'), NAME = '21Board Helper';
 const Rules = require('../helper/sites/rules.js');
@@ -46,7 +47,7 @@ function args(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--check' || a === '--test') o[a.slice(2)] = true;
-    else if (/^--(origin|base|version|id|out)$/.test(a) && argv[i + 1] !== undefined) o[a.slice(2)] = argv[++i];
+    else if (/^--(origin|base|version|key|out)$/.test(a) && argv[i + 1] !== undefined) o[a.slice(2)] = argv[++i];
     else fail(`tools/helper.js has no ${a}, or it needs a value.`);
   }
   return o;
@@ -63,7 +64,6 @@ function settle(o) {
   const base = ('/' + (o.base || '') + '/').replace(/\/+/g, '/');
   if (!/^\/[\w.~\-/]*$/.test(base)) fail('--base is a path, such as /21Board/');
   if (!/^\d+(\.\d+){0,3}$/.test(o.version || '')) fail('--version is up to four numbers, such as 1.0.0');
-  if (o.id && !/^[a-p]{32}$/.test(o.id)) fail('--id is the extension’s 32 letters');
   return { origin: u.origin, host: u.hostname, base, test: !!o.test, version: o.version };
 }
 function build(c) {
@@ -84,6 +84,10 @@ function build(c) {
     'schema.json': json({ type: 'object', properties: Object.assign({}, ...PARTS.map(p => p.settings)) })
   }, ...PARTS.filter(p => p.rules).map(p => ({ [`${p.name}/rules.json`]: json(p.rules(c)) })));
 }
+// Chrome makes an extension's ID from its key: the first 32 digits of the public half's SHA-256, as the letters a to p.
+function idOf(key) {
+  try { return crypto.createHash('sha256').update(crypto.createPublicKey(read(key)).export({ type: 'spki', format: 'der' })).digest('hex').slice(0, 32).replace(/./g, d => 'abcdefghijklmnop'[parseInt(d, 16)]); } catch (e) { fail('--key is the .pem file that packs the Helper'); }
+}
 const updateXml = (c, id) => `<?xml version='1.0' encoding='UTF-8'?>
 <gupdate xmlns='http://www.google.com/update2/response' protocol='2.0'>
   <app appid='${id}'>
@@ -102,12 +106,13 @@ function problems(dir, c) {
 
 const o = args(process.argv.slice(2)), dir = o.out ? path.resolve(o.out) : SRC, was = had(o.check ? dir : SRC);
 if (o.test && !o.out && !o.check) fail('A test build needs --out, so helper/ stays the real one.');
-const c = settle(Object.assign({}, was, o));
+if (o.key && !o.out) fail('--key needs --out, so update.xml stays out of helper/.');
+const c = settle(Object.assign({}, was, o)), id = o.key && idOf(o.key);
 if (!o.check) {
   if (dir !== SRC) for (const f of ['sw.js'].concat(...PARTS.map(p => p.files))) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.copyFileSync(path.join(SRC, f), path.join(dir, f)); }
   for (const [f, text] of Object.entries(build(c))) fs.writeFileSync(path.join(dir, f), text);
-  if (o.id) fs.writeFileSync(path.join(dir, 'update.xml'), updateXml(c, o.id));
+  if (id) fs.writeFileSync(path.join(dir, 'update.xml'), updateXml(c, id));
 }
 const bad = problems(dir, c);
 if (bad.length) fail(bad.join('\n'));
-console.log(`The Helper ${c.version} ${o.check ? 'checks out' : 'is built'} for ${c.origin}${c.base}`);
+console.log(`The Helper ${c.version} ${o.check ? 'checks out' : 'is built'} for ${c.origin}${c.base}${id ? `\nIts ID is ${id}` : ''}`);

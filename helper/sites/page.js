@@ -18,7 +18,11 @@ self.B21SitePage = function (signin) {
   window.open = function (url, target, features) {
     const t = target == null || target === '' ? '_blank' : String(target), blank = url == null || url === '' || String(url) === 'about:blank', to = blank ? null : goes(url);
     if (/^_(self|new)$/i.test(t) || named(t)) return real.apply(this, arguments);
-    if (signin.length && (blank || (to && isSignin(to)))) return real.call(window, blank ? '' : to.href, t, features || 'popup,width=520,height=680');
+    if (signin.length && (blank || (to && isSignin(to)))) {
+      const tapped = !navigator.userActivation || navigator.userActivation.isActive;   // (opening one uses the tap up)
+      const w = real.call(window, blank ? '' : to.href, t, features || 'popup,width=520,height=680');
+      if (w || !tapped || /noopener|noreferrer/i.test(features || '')) return w;   // (else this page opened before the Helper came, and may open none)
+    }
     if (to) location.assign(to.href);
     return standIn();
   };

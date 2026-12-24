@@ -45,7 +45,7 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch, { once: true }); else watch();
 
   // ---- Service workers (page.js says why)
-  const sweep = () => { if (alive() && navigator.serviceWorker) navigator.serviceWorker.getRegistrations().then(all => all.forEach(r => r.unregister()), () => {}); };
+  const sweep = () => { try { if (alive()) navigator.serviceWorker.getRegistrations().then(all => all.forEach(r => r.unregister()), () => {}); } catch (e) { /* a page with no origin of its own has none */ } };
   sweep(); addEventListener('load', sweep); for (const s of [3, 15]) setTimeout(sweep, s * 1000);
 
   // ---- A drag in Zoom, past the edge of what's loaded. id: one drag. It scrolls one part, picked as the drag starts.

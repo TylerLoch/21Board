@@ -9,7 +9,7 @@
 // to go on, and is asked for it at the next start.
 (function (root) {
   'use strict';
-  const BLANK_MS = 10e3, OWN_MS = 60e3, SETTINGS_MS = 1500;
+  const BLANK_MS = 10e3, SENT_MS = 30e3, OWN_MS = 60e3, OTHER_MS = 5 * 60e3, SETTINGS_MS = 1500;
   root.B21Sites = function (chrome, one, Rules, PAGE) {
     const R = Rules.make(one), nav = chrome.webNavigation, dnr = chrome.declarativeNetRequest;
     const pages = new Map(), wins = new Map(), checks = new Map();
@@ -46,7 +46,7 @@
       if (pages.has(doc)) return p;
       pages.set(doc, p);
       for (const h of Array.isArray(said.seen) ? said.seen : []) p.seen.add(h);
-      for (const w of Array.isArray(said.wins) ? said.wins : []) if (await quiet(chrome.tabs.get(w.tab))) wins.set(w.tab, Object.assign(w, { page: doc, board: tab }));
+      for (const w of Array.isArray(said.wins) ? said.wins : []) if (await quiet(chrome.tabs.get(w.tab))) wins.set(w.tab, Object.assign(w, { page: doc, board: tab, held: w.arrived }));
       if (said.again) await catchUp(p, true);   // (it slept. Otherwise, once the page has heard it's here.)
       return p;
     }
@@ -68,7 +68,7 @@
           else await quiet(chrome.scripting.executeScript({ target: { tabId: t.id, documentIds: [f.documentId] }, files: ['origin.js', 'sites/widget.js'] }));
         }
       }
-      const left = (await dnr.getSessionRules()).map(r => r.id).filter(id => !wins.has(id));
+      const left = (await dnr.getSessionRules()).map(r => r.id).filter(id => !wins.has(id) && !wins.has(Rules.other(id)));
       if (left.length) await dnr.updateSessionRules({ removeRuleIds: left });
     }
     const ready = (async () => {
@@ -140,16 +140,16 @@
       checks.set(d.tabId, check);
     });
     async function keep(tab, p, site, chain, from, url) {
-      const w = { tab, kind: 'signin', page: p.doc, board: p.tab, site, frames: from ? from.frames : chain.map(f => f.frameId), blank: url === 'about:blank', sent: false, arrived: false, held: false, start: url, made: Date.now(), left: 0,
+      const w = { tab, kind: 'signin', page: p.doc, board: p.tab, site, frames: from ? from.frames : chain.map(f => f.frameId), blank: url === 'about:blank', sent: false, arrived: false, held: false, early: false, went: [], start: url, made: Date.now(), left: 0,
         hosts: from ? from.hosts : Array.from(new Set(chain.map(f => hostOf(f.url)).filter(h => h && !Rules.SIGNIN.some(s => Rules.under(h, s))))) };
       wins.set(tab, w); share(p);
-      await hold(w);
       // A small window of its own, even when the website asked for a tab. A blank one waits out of sight.
       const t = await quiet(chrome.tabs.get(tab)), box = t && await quiet(chrome.windows.get(t.windowId));
       if (box && box.type !== 'popup') await quiet(chrome.windows.create({ tabId: tab, type: 'popup', width: 520, height: 680, focused: true }));
-      if (w.blank) { const now = await quiet(chrome.tabs.get(tab)); if (now) await quiet(chrome.windows.update(now.windowId, { state: 'minimized' })); later(sweep, BLANK_MS + 100); }
+      if (w.blank) { const now = await quiet(chrome.tabs.get(tab)); if (now) await quiet(chrome.windows.update(now.windowId, { state: 'minimized' })); later(sweep, BLANK_MS + 100); later(sweep, SENT_MS + 100); }
     }
-    async function hold(w) { if (w.hosts.length) await quiet(dnr.updateSessionRules({ removeRuleIds: [w.tab], addRules: [R.hold(w.tab, w.hosts, w.blank ? w.hosts : [])] })); w.held = true; }
+    const ids = tab => [tab, Rules.other(tab)];
+    async function hold(w) { await quiet(dnr.updateSessionRules({ removeRuleIds: ids(w.tab), addRules: R.hold(w.tab, w.hosts, w.went) })); w.held = true; }
     const share = p => tell(p, { op: 'wins', wins: Array.from(wins.values()).filter(w => w.page === p.doc) });
     const own = (w, url) => w.hosts.some(h => Rules.under(hostOf(url), h));
     const shut = w => quiet(chrome.tabs.remove(w.tab));
@@ -159,10 +159,10 @@
     async function winGoes(d) {
       const w = await mine(d);
       if (!w) return;
-      w.start = d.url; w.sent = R.signin(d.url);
-      // Before the sign-in page shows, only the website can have asked. After it, the rule above holds the website back. (A
+      w.start = d.url; w.sent = R.signin(d.url); w.early = w.arrived && !w.held;
+      // Before its first page shows, only the website can have asked. After it, the rules above hold the website back. (A
       // blank one waits for the page to come: a website may send it on to the sign-in from an address of its own.)
-      if (!w.blank && !R.signin(d.url) && !(w.arrived && (w.held || own(w, d.url)))) out(w, d.url);
+      if (!w.blank && !w.arrived && !w.sent) out(w, d.url);
     }
     async function winAt(d) {
       const w = await mine(d);
@@ -170,27 +170,38 @@
       const p = pages.get(w.page), signin = R.popup(d.url, w.site, set.never);
       if (d.url === 'about:blank' && w.blank) return;
       if (!signin && !(R.web(d.url) && (w.arrived || R.signin(w.start)))) return out(w, d.url);
-      const blank = w.blank;
+      // The rules come with the first page, not before. A sign-in can send that first request straight on, and Chrome
+      // still counts it as the website's. In the moment until they're there (early), the website could send the window on.
+      // Chrome marks a move the page made itself as it loaded. A form's could be either's, so it stays, for five minutes.
+      if (w.early && !signin && !own(w, d.url) && d.transitionType === 'link' && !(d.transitionQualifiers || []).includes('client_redirect')) return out(w, d.url);
+      const blank = w.blank, first = !w.arrived, h = hostOf(d.url), further = !signin && !own(w, d.url) && !w.went.includes(h);
+      if (further) w.went.push(h);
+      if (first || further) hold(w);
       w.blank = false; w.arrived = true;
-      if (blank) { hold(w); const t = await quiet(chrome.tabs.get(w.tab)); if (t) quiet(chrome.windows.update(t.windowId, { state: 'normal', focused: true })); }
-      // Back on the website's own pages, it has answered. A page left up there closes after a minute.
-      if (signin || !own(w, d.url)) w.left = 0; else if (!w.left) { w.left = Date.now(); later(sweep, OWN_MS + 100); }
+      if (blank) { const t = await quiet(chrome.tabs.get(w.tab)); if (t) quiet(chrome.windows.update(t.windowId, { state: 'normal', focused: true })); }
+      // left: when it closes. A sign-in page can stay. One of the website's own has answered by then, so it gets a minute.
+      // Any other, such as a school's login, gets five.
+      const ms = signin ? 0 : own(w, d.url) ? OWN_MS : OTHER_MS;
+      w.left = ms && Math.min(w.left || Infinity, Date.now() + ms);
+      if (ms) later(sweep, ms + 100);
       if (p) share(p);
     }
     async function winFailed(d) {
       const w = await mine(d);
-      if (w && (/ERR_BLOCKED_BY_CLIENT/.test(d.error) || (w.blank && !/ERR_ABORTED/.test(d.error)))) out(w, d.url);
+      if (!w) return;
+      if (/ERR_ABORTED/.test(d.error)) { if (d.url === w.start) { w.sent = false; sweep(); } }   // (the website stopped it, so a blank one's 10 seconds count again)
+      else if (w.blank || /ERR_BLOCKED_BY_CLIENT/.test(d.error)) out(w, d.url);
     }
     // The website, or the frame in it that opened the window, went on to another website, which could steer it.
     function openerMoved(d) { const h = hostOf(d.url); for (const w of wins.values()) if (w.kind === 'signin' && w.board === d.tabId && w.frames.includes(d.frameId) && !w.hosts.includes(h) && !R.signin(d.url)) shut(w); }
-    function sweep() { const now = Date.now(); for (const w of wins.values()) if ((w.blank && !w.sent && now - w.made >= BLANK_MS) || (w.left && now - w.left >= OWN_MS)) shut(w); }
+    function sweep() { for (const w of wins.values()) { const end = w.blank ? w.made + (w.sent ? SENT_MS : BLANK_MS) : w.left; if (end && Date.now() >= end) shut(w); } }
     chrome.tabs.onRemoved.addListener(async tab => {
       await ready;
       for (const p of Array.from(pages.values())) if (p.tab === tab) forget(p);
       const w = wins.get(tab);
       if (!w) return;
       wins.delete(tab);
-      quiet(dnr.updateSessionRules({ removeRuleIds: [tab] }));
+      quiet(dnr.updateSessionRules({ removeRuleIds: ids(tab) }));
       const p = pages.get(w.page);
       if (p) { share(p); if (w.kind === 'small') tell(p, { op: 'closed' }); }
     });

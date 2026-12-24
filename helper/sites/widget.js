@@ -43,6 +43,8 @@
   const start = () => tell(Object.assign({ op: 'hello' }, kept)).then(greet);
   if (document.prerendering) document.addEventListener('prerenderingchange', start, { once: true }); else start();
   addEventListener('pagehide', () => tell({ op: 'bye' }));
+  // Another page came in 21Board's tab, then Back. Chrome kept this page whole, but its frames are new to the Helper.
+  addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
   // Gone, or updated: the page goes on without it. While a sign-in window is open, the background page stays awake.
   let n = 0;
   const beat = setInterval(() => {

@@ -18,6 +18,9 @@
   const PATHS = ['checkout', 'payment'];
   // Where websites send people to sign in. A pop-up there gets a real window.
   const SIGNIN = ['accounts.google.com', 'login.microsoftonline.com', 'login.live.com', 'appleid.apple.com', 'clever.com', 'launchpad.classlink.com'];
+  // The ends of nearly every website's name, for one rule below (hold). A login with another works too, a moment later.
+  const TOPS = ['com', 'org', 'net', 'edu', 'gov', 'us', 'io', 'app', 'dev', 'co', 'ai', 'cloud', 'school'];
+  const other = tab => tab ^ 2 ** 30;   // the number of a tab's second rule. other() of that is the tab again.
 
   // What IT types: "example.org", "https://example.org/", "*.example.org", "example.org:443". '' when it's no host.
   function hostOf(value) {
@@ -66,13 +69,18 @@
     const added = s => [].concat(s.on ? [] : [{ id: OFF, priority: 4, action: { type: 'allow' }, condition: frame() }],
       s.never.length ? [{ id: MORE, priority: 3, action: { type: 'allow' }, condition: frame({ requestDomains: s.never }) }] : []);
     const settingsIn = rules => ({ on: !rules.some(r => r.id === OFF), never: (rules.find(r => r.id === MORE) || { condition: { requestDomains: [] } }).condition.requestDomains.slice() });
-    // While a sign-in window is open, only the sign-in moves it. The website that opened it (from: its hosts) can't send
-    // it anywhere but to a sign-in page. (also: and to these hosts, while it's still blank.)
-    const hold = (tab, from, also = []) => ({ id: tab, priority: 9, action: { type: 'block' }, condition: { resourceTypes: ['main_frame'], tabIds: [tab], initiatorDomains: from, excludedRequestDomains: SIGNIN.concat(also) } });
+    // While a sign-in window is open, only the sign-in moves it on. The website that opened it (from: its hosts) can send it
+    // only to a sign-in page, or back to one the sign-in went on to (went: their hosts), such as a school's login. Nor can
+    // a page with no origin of its own. Chrome gives that one no name, so the second rule stops every asker but the names
+    // there are. Listing only went there isn't enough: Chrome takes a moment, and a login's first page often moves on at once.
+    const hold = (tab, from, went) => {
+      const stop = (id, asker) => ({ id, priority: 9, action: { type: 'block' }, condition: Object.assign({ resourceTypes: ['main_frame'], tabIds: [tab], excludedRequestDomains: SIGNIN.concat(went) }, asker) });
+      return (from.length ? [stop(tab, { initiatorDomains: from })] : []).concat(stop(other(tab), { excludedInitiatorDomains: TOPS.concat(went) }));
+    };
     return { board, widget, never, signin, popup, built, readSettings, added, settingsIn, hold, web: url => web(url, one.test) };
   }
 
-  const api = { NEVER, PATHS, SIGNIN, hostOf, hosts, under, make };
+  const api = { NEVER, PATHS, SIGNIN, TOPS, other, hostOf, hosts, under, make };
   root.B21SiteRules = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);

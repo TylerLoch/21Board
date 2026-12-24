@@ -38,6 +38,11 @@
   #shown { flex: 1 1 auto; min-width: 0; height: 100%; padding: 0 14px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--b21-muted); border-radius: 23px; }
   #fav:not([hidden]) + #shown { padding-left: 9px; }
   #shown b { font-weight: 700; color: var(--b21-text); }
+  /* With the Helper: a name too long for the box loses its start. Its end says whose website it is. */
+  #shown.real { display: flex; align-items: center; }
+  #shown.real b { min-width: 0; overflow: hidden; text-overflow: ellipsis; direction: rtl; }
+  #shown.real b::before { content: '\200e'; }
+  #shown.real span { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   #addr.moved #shown b { font-weight: 500; color: var(--b21-muted); }
   #shown:disabled { cursor: default; }
   #typed { flex: 1 1 auto; min-width: 0; height: 100%; box-sizing: border-box; padding: 0 16px; border: 0; background: none; outline: none; user-select: text; -webkit-user-select: text; }
@@ -81,7 +86,7 @@
   .say h2 { margin: 0; font-size: clamp(20px, min(4vw, 6vh), 46px); line-height: 1.15; text-wrap: balance; overflow-wrap: anywhere; }
   .say p { margin: 0; color: var(--b21-muted); font-size: clamp(16px, min(2.6vw, 4vh), 28px); text-wrap: balance; }
   .btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-  @media (max-height: 319px) { #wont.no #wbody { display: none; } .btns { gap: 6px; } }
+  @media (max-height: 319px) { #wont.no:not(.sign) #wbody { display: none; } .btns { gap: 6px; } }
 
   /* Bookmarks */
   #marks { position: absolute; inset: 0; z-index: 1; overflow: auto; background: var(--b21-bg); padding: 14px clamp(10px, 1.6vw, 22px) calc(16px + var(--low)); box-sizing: border-box; }
@@ -539,15 +544,15 @@
     $('ribbon').classList.toggle('on', marks); $('ribbon').setAttribute('aria-expanded', String(marks));
     $('cundo').disabled = kind !== 'crop';
     // The address: its site in bold, then the rest. Gray once a link led somewhere else, which this page can't read.
-    const shown = $('shown'), a = url ? hostOf(now || url) : null;
-    shown.replaceChildren();
-    if (a) { const b = document.createElement('b'); b.textContent = a[0]; shown.append(b, tidyPath(a[1])); shown.setAttribute('aria-label', t('bar.address') + ': ' + a[0] + a[1]); }
+    const shown = $('shown'), a = url ? hostOf(helper.now() || url) : null;
+    shown.replaceChildren(); shown.classList.toggle('real', !!helper.now());
+    if (a) { const b = document.createElement('b'), rest = document.createElement('span'); b.textContent = a[0]; rest.textContent = tidyPath(a[1]); shown.append(b, rest); shown.setAttribute('aria-label', t('bar.address') + ': ' + a[0] + a[1]); }
     else { shown.textContent = t('bar.address'); shown.removeAttribute('aria-label'); }
     shown.disabled = locked; $('addr').classList.toggle('moved', moved);
     const star = $('star');
     star.hidden = locked || !url || moved || !$('typed').hidden;
     star.classList.toggle('on', !!m); star.title = t(m ? 'bar.star.edit' : 'bar.star.add'); star.setAttribute('aria-label', star.title);
-    const f = url && !moved && $('typed').hidden ? now || url : '';
+    const f = url && !moved && $('typed').hidden ? helper.now() || url : '';
     if (f !== favFor) { favFor = f; $('fav').hidden = true; if (f && screen !== 'offline') iconOf(f, o => { if (favFor === f && o) { $('fav').src = o.src; $('fav').hidden = false; } }); }
     if (frame) frame.title = t('site.frame', { name: m ? m.name : a ? a[0] : '' });
   }

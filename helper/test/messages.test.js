@@ -82,8 +82,8 @@ test('what the scripts may ask, with every type checked', async () => {
 test('a window a website opens stays only for a sign-in, and only the sign-in moves it', async () => {
   const w = await start(), open = async (id, url, o = {}) => { w.tabs[id] = 1; await w.emit('onCreatedNavigationTarget', Object.assign({ tabId: id, sourceTabId: 1, sourceFrameId: 6, url }, o)); }, top = (id, url, o) => Object.assign({ tabId: id, frameId: 0, parentFrameId: -1, url }, o);
   await open(20, 'https://kids.example/game'); assert.deepEqual([w.did.closed, w.said('open').map(m => m.url)], [[20], ['https://kids.example/game']]);
-  await open(21, 'https://accounts.google.com/o'); assert.deepEqual(w.did.closed, [20]); assert.deepEqual(w.session.get(21).condition.initiatorDomains, ['kids.example']);
-  await w.emit('onBeforeNavigate', top(21, 'https://accounts.google.com/o')); await w.emit('onCommitted', top(21, 'https://accounts.google.com/o')); await w.emit('onBeforeNavigate', top(21, 'https://kids.example/back')); await w.emit('onCommitted', top(21, 'https://kids.example/back')); assert.deepEqual(w.did.closed, [20], 'it comes back to the website');
+  await open(21, 'https://accounts.google.com/o'); assert.deepEqual(w.did.closed, [20]); assert.ok(!w.session.has(21), 'nothing holds it until its first page, since a sign-in can send it straight on');
+  await w.emit('onBeforeNavigate', top(21, 'https://accounts.google.com/o')); await w.emit('onCommitted', top(21, 'https://accounts.google.com/o')); assert.deepEqual(w.session.get(21).condition.initiatorDomains, ['kids.example']); await w.emit('onBeforeNavigate', top(21, 'https://kids.example/back')); await w.emit('onCommitted', top(21, 'https://kids.example/back')); assert.deepEqual(w.did.closed, [20], 'it comes back to the website');
   await w.emit('onErrorOccurred', top(21, 'https://kids.example/game', { error: 'net::ERR_BLOCKED_BY_CLIENT' })); assert.deepEqual(w.did.closed, [20, 21], 'the website can’t send it on');
   await open(22, 'https://accounts.google.com/o'); await w.emit('onBeforeNavigate', top(22, 'https://games.example/')); assert.deepEqual(w.did.closed.slice(2), [22], 'or anywhere before the sign-in shows');
   await open(23, 'https://accounts.google.com/o'); await open(24, 'https://games.example/', { sourceTabId: 23, sourceFrameId: 0 }); assert.deepEqual(w.did.closed.slice(3), [24], 'a sign-in window opens no other');
@@ -92,7 +92,24 @@ test('a window a website opens stays only for a sign-in, and only the sign-in mo
   await open(28, 'https://games.example/', { sourceFrameId: 77 }); assert.deepEqual(w.did.closed.slice(5), [28], 'one from a frame that’s gone is a website’s');
   await open(31, 'https://accounts.google.com/o'); await w.emit('onCommitted', top(31, 'https://accounts.google.com/o')); await w.emit('onCommitted', top(31, 'https://kids.example/back')); await open(32, 'about:blank'); w.sites.sweep(); assert.equal(w.did.closed.length, 6);
   const real = Date.now; try { Date.now = () => real() + 11e3; w.sites.sweep(); assert.deepEqual(w.did.closed.slice(6), [32], 'a blank one closes after 10 seconds'); await settle(); Date.now = () => real() + 61e3; w.sites.sweep(); assert.deepEqual(w.did.closed.slice(7), [31], 'and one left on the website’s own page after a minute'); } finally { Date.now = real; }
+  // A page the sign-in went to that isn't the website's own, such as a school's login, moves itself, and closes after five
+  // minutes. A blank one closes after 10 seconds, or 30 while a sign-in is on its way to it.
+  await open(33, 'https://accounts.google.com/o'); await w.emit('onBeforeNavigate', top(33, 'https://accounts.google.com/o')); await w.emit('onCommitted', top(33, 'https://sso.example/in')); assert.deepEqual([w.session.get(33).condition.excludedRequestDomains.at(-1), w.session.get(Rules.other(33)).condition.excludedInitiatorDomains.at(-1)], ['sso.example', 'sso.example']);
+  for (const id of [34, 35]) { await open(id, 'about:blank'); await w.emit('onBeforeNavigate', top(id, 'https://accounts.google.com/slow')); }
+  await w.emit('onErrorOccurred', top(34, 'https://accounts.google.com/slow', { error: 'net::ERR_ABORTED' })); assert.equal(w.did.closed.length, 8);
+  const at = async (s, id, what) => { Date.now = () => real() + s * 1000; w.sites.sweep(); await settle(); assert.deepEqual(w.did.closed.splice(8), [].concat(id), what); };
+  try { await at(11, 34, 'one the website stopped'); await at(31, 35, 'one still on its way'); await at(299, [], 'a school’s login'); await at(301, 33, 'a school’s login left up'); } finally { Date.now = real; }
+  // The moment before Chrome has the rules: the page's own move stays, and the website's closes the window.
+  w.chrome.declarativeNetRequest.updateSessionRules = () => new Promise(() => {});
+  for (const [id, transitionQualifiers] of [[36, ['client_redirect']], [37, []]]) { await open(id, 'https://accounts.google.com/o'); await w.emit('onCommitted', top(id, 'https://accounts.google.com/o')); await w.emit('onBeforeNavigate', top(id, 'https://sso.example/in')); await w.emit('onCommitted', top(id, 'https://sso.example/in', { transitionType: 'link', transitionQualifiers })); }
+  assert.deepEqual(w.did.closed.splice(8), [37]); await w.emit('tabRemoved', 36);
   await w.ask({ b21: 'sites', op: 'state', locked: true, kiosk: false }, mini()); await open(29, 'https://accounts.google.com/o'); await open(30, 'about:blank'); assert.deepEqual(w.did.closed.slice(8), [29, 30], 'locked, none stays');
+});
+
+test('a sign-in window open while the Helper slept goes on where it was', async () => {
+  const w = world({ frames: { 1: BOARD }, tabs: { 1: 1, 40: 1 } }), top = o => Object.assign({ tabId: 40, frameId: 0, parentFrameId: -1, url: 'https://sso.example/in', transitionType: 'link', transitionQualifiers: [] }, o);
+  await w.sites.ready; await w.ask({ b21: 'sites', op: 'hello', locked: false, kiosk: false, wins: [{ tab: 40, kind: 'signin', page: 'old', board: 1, site: 'https://kids.example/', frames: [6], hosts: ['kids.example'], went: [], blank: false, arrived: true, held: false, start: 'https://accounts.google.com/o', left: 0 }] }, mini());
+  await w.emit('onBeforeNavigate', top()); await w.emit('onCommitted', top()); assert.deepEqual(w.did.closed, []);
 });
 
 test('IT’s settings: read, applied at once, and kept while Chrome holds them back', async () => {

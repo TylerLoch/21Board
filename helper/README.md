@@ -9,35 +9,52 @@ window, and knows where each one is. Without it, nothing changes.
 - **A drag in Zoom scrolls the website.**
 - **Signing in works where the website lets it.** See [Signing in](#signing-in).
 
-It stores nothing, sends nothing, and contacts no one. It works in Chrome 141 or newer and on ChromeOS, not on an iPad.
+It keeps nothing about teachers or websites, sends nothing, and contacts no one. It works in Chrome 141 or newer and on
+ChromeOS, not on an iPad.
 
 ## For IT
 
+### Before you install
+
+- **Your web filter must check pages inside pages,** such as GoGuardian's *Filter Embedded Content*. With the Helper, any
+  website the filter allows can open in 21Board.
+- **Install it for teachers and smartboards, not students.**
+- **Try it on one organizational unit first.**
+
 ### Install
 
-Try it on one organizational unit first.
-
-1. Write a clean copy. The ID comes from the district's key and never changes. The first time, leave `--id` out, pack
-   the folder to see its ID, and start again.
+1. Build the folder.
    ```bash
-   node tools/helper.js --out <folder> --id <extension ID>
+   node tools/helper.js --out <folder>
    ```
-2. In Chrome, open `chrome://extensions`, turn on Developer mode, and choose **Pack extension**. Give it that folder
-   and the district's key. Keep the key in the password vault, never in this repository.
-3. Put the packed file, named `21board-helper.crx`, and `update.xml` at `https://boardapp.ccsd21.org/helper/`. They
-   stay there when you upload a new 21Board.
-4. In the Admin console, open Devices › Chrome › Apps & extensions › Users & browsers. Add the Helper from a custom
+2. In Chrome, open `chrome://extensions`, turn on Developer mode, and choose **Pack extension**. Pick the folder. The
+   first time, leave the key empty. Chrome makes one beside the folder, `<folder>.pem`. Move it to the password vault,
+   never into this repository.
+3. Write `update.xml` with that key. This also gives the extension's ID, which never changes.
+   ```bash
+   node tools/helper.js --out <folder> --key <key.pem>
+   ```
+4. Put the packed file, renamed `21board-helper.crx`, and `update.xml` at `https://boardapp.ccsd21.org/helper/`. Keep
+   both there when you upload a new 21Board.
+5. In the Admin console, open Devices › Chrome › Apps & extensions › Users & browsers. Add the Helper from a custom
    URL, with its ID and `https://boardapp.ccsd21.org/helper/update.xml`. Choose **Force install**.
 
-For another 21Board address, add `--origin https://board.example.org --base /21Board/` to step 1.
+For another 21Board address, add `--origin https://board.example.org --base /21Board/` to both commands.
 
 **Give 21Board a host of its own, on https only.** The Helper goes by the host's name. A page on that host counts as
 21Board on any port, on `http`, or on a name under it. Serve it with
 `Strict-Transport-Security: max-age=31536000; includeSubDomains`, so no network can stand in for it.
 
+### Update it
+
+A new 21Board can bring a new Helper. Its version is in `manifest.json`. Do steps 1 to 4 again, with the same key, and
+replace both files. If Chrome says a CRX file is there already, choose **Proceed anyway**. Chrome updates the Helper
+within hours, and only to a higher version. To raise it yourself, add `--version 1.0.1` to both commands.
+
 ### Settings
 
-Set them as the extension's policy. They take effect at once.
+Set them as the extension's policy. They take effect within seconds. A website that's already open changes at its next
+page.
 
 ```json
 { "on": { "Value": true }, "neverSites": { "Value": ["example.org"] } }
@@ -50,16 +67,18 @@ Set them as the extension's policy. They take effect at once.
 
 ### Permissions
 
+Chrome sums these up as *Read and change all your data on all websites*. Here is what each one does.
+
 | Permission | Why |
 | --- | --- |
 | `https://*/*` | A window can show any website. Chrome counts taking off a refusal as changing the website. |
-| `declarativeNetRequestWithHostAccess` | The rules that take the refusal off, and the one that keeps a website from steering its sign-in window. |
+| `declarativeNetRequestWithHostAccess` | The rules that take the refusal off, and the ones that keep a website from steering its sign-in window. |
 | `webNavigation` | Says where a website window is, when a page refuses, and when a website opens a pop-up. Chrome tells it about every tab. It uses only 21Board's. |
 | `scripting` | Puts the Helper's scripts in a website window, and in a Mini Browser that was open before the Helper came. |
-| `storage` | Reads your settings. The Helper saves nothing with it. |
+| `storage` | Reads your settings. Chrome keeps those on the device. The Helper saves nothing else. |
 
 No script runs in every website. In a website window, the scripts keep new-tab links and pop-ups in the window, scroll
-for Zoom, and keep service workers off. They tell the window the page's title, that someone tapped it, and whether a
+for Zoom, and take service workers off. They tell the window the page's title, that someone tapped it, and whether a
 sign-in page turned it away. They read nothing else.
 
 ### When it helps
@@ -73,6 +92,9 @@ A website is helped only when all three are true:
 So a frame inside a website is never helped. Nor is a website in another tab, or one in 21Board while 21Board shows
 inside another page.
 
+The rules go by 21Board's address, so they cover every window that shows a website, such as a Player. The scripts run
+only in Mini Browser.
+
 **The never list:** `ccsd21.org` and 21Board's own host, account and admin pages at Google and Microsoft, Google
 Password Manager, My Activity, Takeout, Google Pay, Gmail, Outlook, and the Chrome Web Store. Also any address with
 `checkout` or `payment` as a whole part of its path. `sites/rules.js` has every host. Sign-in pages, Drive, and Docs
@@ -83,19 +105,20 @@ aren't on it.
 - **Its framing rule,** `X-Frame-Options`.
 - **Its whole Content Security Policy, when that holds the framing rule** (`frame-ancestors`). That policy can also
   limit which scripts the page runs, so the page goes without that protection.
-- **Its service worker,** which would bring the refusal back. It's off for every website in the window.
+- **Its service worker,** which would bring the refusal back. Mini Browser takes off every website's.
 
 A sign-in page loses them too.
 
-They go only for that website, in that window. A framing rule keeps a page from hiding a website under a trick. The
-page around this one is 21Board, and the address shows above the website. The website still can't reach 21Board's page
-or the saved boards. The same website in a tab keeps everything.
+They go only for that website, in that window. A framing rule guards against clickjacking. The page around this website
+is 21Board, and the address shows above it, unless a teacher turns off *Show toolbar*. The website still can't reach
+21Board's page or the saved boards. The same website in a tab keeps everything.
 
 ### Signing in
 
 - **Most Google buttons open a pop-up.** A pop-up to Google, Microsoft, Apple, Clever, or ClassLink gets a small window
-  of its own, and the website hears back from it. The website can't send that window anywhere else. Every other pop-up
-  opens in the website's window.
+  of its own, and the website hears back from it. Only the sign-in moves that window on. A page there that isn't a
+  sign-in page closes by itself. The website's own gets a minute, and any other, such as your district's login, gets
+  five. Every other pop-up opens in the website's window.
 - **Some websites go to the sign-in page itself.** Clever's opens in the window. Google's turns every window away, and
   the Helper doesn't get around that. Mini Browser then offers to open the website in a small window. The teacher signs
   in there and closes it, and the website loads again on the board.
@@ -111,8 +134,9 @@ or the saved boards. The same website in a tab keeps everything.
 
 ### Remove it
 
-Take it off the install list. Chrome removes it, and Mini Browser goes on without it. There's nothing to clean up.
-To pause it, set `on` to `false`.
+Take it off the install list. Chrome removes it, and Mini Browser goes on without it. A website that's open stays as it
+is, and its new-tab links can open tabs until it loads again. There's nothing to clean up. To pause the Helper, set `on`
+to `false`.
 
 ## Files
 
