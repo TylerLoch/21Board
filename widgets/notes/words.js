@@ -45,7 +45,7 @@ Board21.words({
       uk: 'Клейка нотатка' },
     'theme.chalkboard': { note: 'Menu row with a check and a picture. Chalk letters on a green board.',
       en: 'Chalkboard',
-      es: 'Pizarrón',
+      es: 'Pizarrón de gis',
       ru: 'Меловая доска',
       uk: 'Крейдяна дошка' },
     'theme.whiteboard': { note: 'Menu row with a check and a picture. Marker letters on a white board.',

@@ -482,7 +482,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 
 | English | Español (MX/US) | Русский | Українська | Source | Note |
 | --- | --- | --- | --- | --- | --- |
-| screen shade | cortina de pantalla | шторка экрана | шторка екрана | — | The board's cover, pulled down from a tab in a top corner. Board words show English for now. "Pull it down to cover the board": "Bájala para cubrir el tablero", "Потяните её вниз, чтобы скрыть доску", "Потягніть її вниз, щоб сховати дошку". |
+| screen shade | cortina de pantalla | шторка экрана | шторка екрана | — | The board's cover, pulled down from a tab in a top corner. Board words show English for now. "Pull it down to cover the board": "Bájala para cubrir el pizarrón", "Потяните её вниз, чтобы скрыть доску", "Потягніть її вниз, щоб сховати дошку". |
 
 ### Pictures and files
 
