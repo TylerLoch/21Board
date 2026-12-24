@@ -1458,6 +1458,52 @@ const keepMenu = p => p.evaluate(() => { window.__keepMenu = true; });
 // Meter. An init script, or run in a page before the Widget Picker opens, which checks again.
 const MIC_LISTED = () => { const md = navigator.mediaDevices; if (md) md.enumerateDevices = async () => [{ kind: 'audioinput', deviceId: '', groupId: '', label: '', toJSON() { return {}; } }]; };
 
+// ---- The 21Board Helper (helper/), for real, in full Chromium (channel 'chromium'), which loads extensions. The
+// headless shell the other suites use doesn't. Every address there is, real names too, answers from here over https, with
+// a certificate made for the run and thrown away after. Nothing leaves this machine.
+//   site(q, r, url)   answers every host but 21Board's. url: a URL. q: the request, and r: the response
+//   opts.ext          the Helper's folder, or null for a Chrome with none. Left out: one built for this board
+//   opts.change(dir)  changes the Helper's files before Chrome starts
+//   opts.context      more options for the browser's context
+//   opts.late         the Helper can come and go while Chrome runs: dev.add(), dev.drop()
+// Gives { c, p (a page), at (21Board's address), asked (every request to a website), sw() (the Helper's background page),
+// add(), drop(), close() }.
+const helperDirs = [];
+process.on('exit', () => { for (const d of helperDirs) fs.rmSync(d, { recursive: true, force: true }); });
+const helperBuild = (dir, more = []) => { require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'tools', 'helper.js'), '--origin', 'https://board.example', '--version', '1.0.0', '--out', dir].concat(more), { stdio: 'pipe' }); return dir; };
+async function helperChrome(site, opts = {}) {
+  const https = require('https'), dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'b21helper-')), file = n => path.join(dir, n), asked = [];
+  helperDirs.push(dir);
+  require('child_process').execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', file('k'), '-out', file('c'), '-days', '2', '-subj', '/CN=stand-in'], { stdio: 'pipe' });
+  const server = https.createServer({ key: fs.readFileSync(file('k')), cert: fs.readFileSync(file('c')) }, (q, r) => {
+    const url = new URL(q.url, 'https://' + q.headers.host);
+    if (url.hostname !== 'board.example') { asked.push(q.method + ' ' + url.href); return site(q, r, url); }
+    const f = path.join(ROOT, decodeURIComponent(url.pathname).replace(/\/$/, '/index.html')), there = f.startsWith(ROOT + path.sep) && fs.existsSync(f) && fs.statSync(f).isFile();
+    r.writeHead(there ? 200 : 404, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    r.end(there ? fs.readFileSync(f) : '');
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const ext = 'ext' in opts ? opts.ext : helperBuild(file('ext')), port = server.address().port;
+  if (opts.change) opts.change(ext);
+  const args = ['--ignore-certificate-errors', '--no-proxy-server', '--disable-sync', '--disable-background-networking', '--disable-component-update', '--no-pings',
+    `--host-resolver-rules=MAP *:443 127.0.0.1:${port}, MAP * ~NOTFOUND`].concat(opts.late ? ['--enable-unsafe-extension-debugging'] : ext ? [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`] : []);
+  const c = await chromium.launchPersistentContext(file('profile'), Object.assign({ channel: 'chromium', headless: true, args, viewport: { width: 1408, height: 860 } }, opts.context, opts.late ? { ignoreDefaultArgs: ['--disable-extensions'] } : {}));
+  await c.addInitScript(MENU_PICKS);
+  const cdp = opts.late && await c.browser().newBrowserCDPSession(), theirs = w => w.url().startsWith('chrome-extension://');
+  let id = '';
+  const dev = { c, p: await c.newPage(), at: 'https://board.example/', asked, late: !!opts.late,
+    sw: async () => c.serviceWorkers().find(theirs) || c.waitForEvent('serviceworker', { predicate: theirs, timeout: 10000 }),
+    add: async () => { id = (await cdp.send('Extensions.loadUnpacked', { path: ext })).id; },
+    drop: () => cdp.send('Extensions.uninstall', { id }),
+    close: async () => { await c.close().catch(() => {}); server.close(); server.closeAllConnections(); fs.rmSync(dir, { recursive: true, force: true }); } };
+  return dev;
+}
+// '' when full Chromium and openssl are here to run the Helper, or why not.
+async function helperMissing() {
+  try { require('child_process').execFileSync('openssl', ['version'], { stdio: 'pipe' }); } catch (e) { return 'openssl isn’t installed'; }
+  try { await (await chromium.launch({ channel: 'chromium', headless: true })).close(); return ''; } catch (e) { return 'full Chromium isn’t installed: ' + String(e.message).split('\n')[0]; }
+}
+
 // The folder this file is in, for a suite's fixtures: path.join(TESTS_DIR, 'fixtures', …).
 const TESTS_DIR = __dirname;
 // For tests/run.js: the board's address once its server is up, the suite running, and the counts so far.
@@ -1479,5 +1525,5 @@ module.exports = {
   ytMenu, ytData, ytChoose, ytShow, ytBox, ytHistory, ytPick, picWin, picLook, vfLook, vfData, PICKER, putFile, dropFile, ownProfile, picData, picConf, picMenu, picOpen, picFile, makePdf, pdfLook, pdfData,
   FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, setLanguage, defaultLanguage,
   oneFile, leftovers, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, CH_AUDIO, CH_WATCH, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
-  stubWeather, WXT, TESTS_DIR, RING_SPY, MENU_PICKS, keepMenu, MIC_LISTED, setBase, setSuite, counts, RUNNING
+  stubWeather, WXT, TESTS_DIR, RING_SPY, MENU_PICKS, keepMenu, MIC_LISTED, helperBuild, helperChrome, helperMissing, setBase, setSuite, counts, RUNNING
 };

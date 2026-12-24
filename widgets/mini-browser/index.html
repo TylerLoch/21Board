@@ -7,6 +7,7 @@
 <script src="../youtube-player/video-links.js"></script>
 <script src="engine.js"></script>
 <script src="sites.js"></script>
+<script src="helper.js"></script>
 <script type="application/json" id="board21-widget">
   {"id": "mini-browser", "name": "Mini Browser", "version": "1.0.0", "window": {"width": 1040, "height": 700, "minWidth": 200, "minHeight": 120}, "languages": ["en", "es", "ru", "uk"]}
 </script>
@@ -157,7 +158,7 @@
     </div></div>
     <div id="wont" class="page say" hidden><div>
       <h2 id="wtitle" translate="no"></h2><p id="wbody"></p>
-      <div class="btns"><button type="button" class="pill go" id="wtab" data-t="wont.tab">Open in new tab</button><button type="button" class="pill" id="wtry" data-t="wont.try">Try anyway</button></div>
+      <div class="btns"><button type="button" class="pill go" id="wtab" data-t="wont.tab">Open in new tab</button><button type="button" class="pill" id="wtry" data-t="wont.try">Try anyway</button><button type="button" class="pill go" id="wsign" data-t="sign.go" hidden>Sign in</button></div>
     </div></div>
     <section id="marks" aria-labelledby="mtitle" hidden>
       <div class="mhead"><h2 id="mtitle" data-t="marks.title">Bookmarks</h2><button type="button" class="pill" id="medit"></button></div>
@@ -211,6 +212,21 @@
   let mode = '', before = null, drag = null;   // 'zoom' or 'crop'. before: what Undo goes back to. drag: a crop's edge being dragged
   let marks = false, editing = false, sheet = null, backTo = false;
 
+  // With the 21Board Helper, an extension IT can install, this window knows where its website is (helper.js). Without
+  // it, each of these does nothing, or what the window did anyway.
+  const helper = self.B21MiniHelper({
+    E, Sites, OWN, SANDBOX, t,
+    get trail() { return trail; }, set trail(v) { trail = v; }, get at() { return at; }, set at(v) { at = v; },
+    get frame() { return frame; }, get url() { return url; }, get screen() { return screen; }, get locked() { return locked; }, get kiosk() { return kiosk; },
+    markName: u => (markOf(u) || {}).name || '', srcOf: u => check(u).src || u, putOut, refresh: () => refresh(),
+    keep(u) { url = u; save(); },
+    show() { busy(false); if (screen !== 'site') { screen = 'site'; layout(); render(); } else { bar(); title(); menu(); } },
+    wont(name) { busy(false); refused = name; screen = 'wont'; if (mode) leave(); layout(); render(); },
+    redraw() { bar(); title(); },
+    arrived() { if (screen === 'wont' && !frame) open(url, { keep: true }); },
+    left() { going = null; spa = 0; lengthAt = history.length; render(); }
+  });
+
   // ---------------------------------------------------------------- Saved
   const readKind = v => (v && (v.kind === 'zoom' || v.kind === 'crop') ? v.kind : null);
   function readView(v) {
@@ -230,19 +246,19 @@
   // { url: '' } for one a link led to. at: which one shows. The browser keeps the real history. In Chrome a window's
   // Back reaches only its own frame, since the board's sandbox keeps it there.
   let frame = null, trail = [], at = -1, going = null, goingT = 0, used = false, spa = 0, lengthAt = 0;
-  const siteNow = () => (screen === 'site' && at >= 0 ? trail[at].url : screen === 'site' ? url : '');   // '' once a link moved it
+  const siteNow = () => helper.now() || (screen === 'site' && at >= 0 ? trail[at].url : screen === 'site' ? url : '');   // '' once a link moved it. With the Helper, where it is now.
   function makeFrame() {
     frame = document.createElement('iframe');
     frame.id = 'site'; frame.name = '_new';   // (a link to _new opens in it)
-    frame.setAttribute('sandbox', SANDBOX);
+    frame.setAttribute('sandbox', helper.sandbox());
     frame.setAttribute('allow', 'fullscreen; autoplay; encrypted-media; picture-in-picture; clipboard-write');
     frame.addEventListener('load', loaded);
-    trail = []; at = -1; going = null; spa = 0;
+    trail = []; at = -1; going = null; spa = 0; helper.reset();
     $('hold').replaceChildren(frame);
   }
   function dropFrame() {
     if (frame) { frame.remove(); frame = null; }
-    trail = []; at = -1; going = null; spa = 0; busy(false);
+    trail = []; at = -1; going = null; spa = 0; helper.reset(); busy(false);
   }
   // A load is on its way, asked for here. Back and Forward inside one page, such as between a site's own views, load
   // nothing: after 5 seconds they count as that (spa: how many steps back).
@@ -257,16 +273,17 @@
     if (!frame) return false;
     try { const h = frame.contentWindow.location.href; return h !== 'about:blank' && h !== 'about:srcdoc'; } catch (e) { return false; }
   }
-  function putOut() {
+  function putOut(why) {
     dropFrame();
     url = ''; screen = 'start'; endView(); save(); render();
-    Board21.toast(ui('toast.own'));
+    if (why && why !== 'own') say(WHY[why] || 'say.bad'); else Board21.toast(ui('toast.own'));
   }
   function loaded() {
     if (!frame) return;
     if (isOwn()) return putOut();
     try { if (frame.contentWindow.location.href === 'about:blank') return; } catch (e) { /* a website: it can't be read */ }
     const g = going; going = null; clearTimeout(goingT); busy(false);
+    if (helper.here) { used = false; return; }   // (it keeps the trail)
     if (at < 0) { trail = [{ url }]; at = 0; }
     else if (g && g.kind === 'back' && at > 0) at--;
     else if (g && g.kind === 'fwd' && at < trail.length - 1) at++;
@@ -276,10 +293,11 @@
     if (trail[at].url && trail[at].url !== url) { url = trail[at].url; save(); }   // (Back to another bookmark's website)
     bar(); title(); menu();
   }
-  const canBack = () => screen === 'site' && (at > 0 || (CHROME && history.length - lengthAt > spa));
-  const canFwd = () => screen === 'site' && (at < trail.length - 1 || (CHROME && spa > 0));
+  const canBack = () => helper.here ? helper.can(-1) : screen === 'site' && (at > 0 || (CHROME && history.length - lengthAt > spa));
+  const canFwd = () => helper.here ? helper.can(1) : screen === 'site' && (at < trail.length - 1 || (CHROME && spa > 0));
   function step(dir) {
     if (dir < 0 ? !canBack() : !canFwd()) return;
+    if (helper.here) return helper.step(dir);
     go(dir < 0 ? 'back' : 'fwd');
     if (dir < 0) history.back(); else history.forward();
   }
@@ -303,15 +321,19 @@
     const same = c.url === url;
     url = c.url;
     if (!same && !o.keep) endView();
-    refused = o.anyway ? '' : Sites.refuses(c.src);
-    if (refused) { dropFrame(); screen = 'wont'; }
-    else if (navigator.onLine === false) { dropFrame(); screen = 'offline'; }
-    else { screen = 'site'; if (!frame) makeFrame(); used = false; go('open', url); frame.src = c.src; }
+    screen = 'site';
+    if (!helper.later(() => { if (url === c.url) { start(c, o); layout(); render(); } })) start(c, o);
     if (!same && !o.quiet) save();
     if (mode) leave();
     marks = false; editing = false;
     layout(); render();
     return '';
+  }
+  function start(c, o) {
+    refused = o.anyway ? '' : helper.refuses(c.src);
+    if (refused) { dropFrame(); screen = 'wont'; }
+    else if (navigator.onLine === false) { dropFrame(); screen = 'offline'; }
+    else { screen = 'site'; if (!frame) makeFrame(); used = false; go('open', url); helper.opening(url, c.src); frame.src = c.src; }
   }
   // The zoom or crop belongs to the website. Another one starts without it, in a window of the size it had.
   function endView() {
@@ -321,8 +343,8 @@
     if (ready) { constrain(); if (w) sizeBack(w); }
   }
   const sizeBack = w => { if (w.full) Board21.window.maximize(); else Board21.window.setSize(w.w, w.h); };
-  const refresh = () => { if (url) open(url, { keep: true }); };
-  const newTab = () => { if (url && !kiosk && !locked) window.open(url, '_blank', 'noopener,noreferrer'); };
+  const refresh = () => { if (helper.again()) busy(true); else if (url) open(url, { keep: true }); };
+  const newTab = () => { if (url && !kiosk && !locked) window.open(helper.now() || url, '_blank', 'noopener,noreferrer'); };
 
   // ---------------------------------------------------------------- The view: fit, zoom, and crop (engine.js)
   const barTall = () => (config.bar ? BAR : 0);
@@ -454,14 +476,16 @@
     pts.set(e.pointerId, local(e));
     const p = Array.from(pts.values());
     zoomed(p.length === 1 ? E.pan(base.v, p[0][0] - base.p[0][0], p[0][1] - base.p[0][1]) : E.pinch(base.v, base.p.slice(0, 2), p.slice(0, 2)));
+    if (p.length === 1) helper.past(base, view, p[0][0] - base.p[0][0], p[0][1] - base.p[0][1], p[0]);
   });
   for (const type of ['pointerup', 'pointercancel']) glass.addEventListener(type, e => { if (!pts.delete(e.pointerId)) return; rebase(); if (!pts.size) { glass.classList.remove('held'); settle(); } });
   let wheelT = 0;
   glass.addEventListener('wheel', e => {
     e.preventDefault();
     if (mode !== 'zoom') return;
-    const p = local(e), k = e.deltaMode === 1 ? 24 : 1;
+    const p = local(e), k = e.deltaMode === 1 ? 24 : 1, v = view;
     zoomed(e.ctrlKey || e.metaKey ? E.zoomTo(view, view.s * Math.exp(-e.deltaY * k / 220), p[0], p[1]) : E.pan(view, -e.deltaX * k, -e.deltaY * k));
+    if (!e.ctrlKey && !e.metaKey) helper.past({ v }, view, -e.deltaX * k, -e.deltaY * k, p);
     clearTimeout(wheelT); wheelT = setTimeout(settle, 250);
   }, { passive: false });
   $('sl').addEventListener('input', () => { sliding = true; zoomTo(E.sliderToScale($('sl').value / 1000)); });
@@ -502,10 +526,11 @@
     try { const x = new URL(u); let h = x.host.replace(/^www\./, ''); return [h, (x.pathname === '/' ? '' : x.pathname) + x.search + x.hash]; } catch (e) { return [u, '']; }
   }
   const tidyPath = p => { try { return decodeURI(p); } catch (e) { return p; } };
+  const markNow = () => markOf(siteNow()) || markOf(helper.opened());
   const markOf = u => { const i = u ? E.findBookmark(list, u) : -1; return i < 0 ? null : list[i]; };
   let favFor = '';
   function bar() {
-    const site = screen === 'site', now = siteNow(), moved = site && !now, m = now ? markOf(now) : screen === 'start' ? null : markOf(url);
+    const site = screen === 'site', now = siteNow(), moved = site && !now, m = now ? markNow() : screen === 'start' ? null : markOf(url);
     $('bar').hidden = !config.bar && !mode;
     $('main').hidden = !!mode; $('zrow').hidden = mode !== 'zoom'; $('crow').hidden = mode !== 'crop';
     $('back').disabled = !canBack(); $('fwd').disabled = !canFwd(); $('re').disabled = !url;
@@ -514,7 +539,7 @@
     $('ribbon').classList.toggle('on', marks); $('ribbon').setAttribute('aria-expanded', String(marks));
     $('cundo').disabled = kind !== 'crop';
     // The address: its site in bold, then the rest. Gray once a link led somewhere else, which this page can't read.
-    const shown = $('shown'), a = url ? hostOf(url) : null;
+    const shown = $('shown'), a = url ? hostOf(now || url) : null;
     shown.replaceChildren();
     if (a) { const b = document.createElement('b'); b.textContent = a[0]; shown.append(b, tidyPath(a[1])); shown.setAttribute('aria-label', t('bar.address') + ': ' + a[0] + a[1]); }
     else { shown.textContent = t('bar.address'); shown.removeAttribute('aria-label'); }
@@ -522,13 +547,13 @@
     const star = $('star');
     star.hidden = locked || !url || moved || !$('typed').hidden;
     star.classList.toggle('on', !!m); star.title = t(m ? 'bar.star.edit' : 'bar.star.add'); star.setAttribute('aria-label', star.title);
-    const f = url && !moved && $('typed').hidden ? url : '';
+    const f = url && !moved && $('typed').hidden ? now || url : '';
     if (f !== favFor) { favFor = f; $('fav').hidden = true; if (f && screen !== 'offline') iconOf(f, o => { if (favFor === f && o) { $('fav').src = o.src; $('fav').hidden = false; } }); }
     if (frame) frame.title = t('site.frame', { name: m ? m.name : a ? a[0] : '' });
   }
   function title() {
-    const m = markOf(screen === 'site' ? siteNow() : url);
-    Board21.window.setTitle(mode === 'crop' ? ui('title.crop') : mode === 'zoom' ? ui('title.zoom') : m && screen !== 'start' ? m.name : '');
+    const m = screen === 'site' || helper.now() ? markNow() : markOf(url);
+    Board21.window.setTitle(mode === 'crop' ? ui('title.crop') : mode === 'zoom' ? ui('title.zoom') : m && screen !== 'start' ? m.name : helper.title());
   }
   function menu() {
     const site = screen === 'site', rows = [{ id: 'marks', label: ui('menu.marks') }, { id: 'add', label: ui('menu.add'), disabled: locked }, { separator: true }, { id: 'refresh', label: ui('menu.refresh'), disabled: !url }];
@@ -544,7 +569,7 @@
     $('stage').hidden = screen !== 'site'; $('start').hidden = screen !== 'start'; $('wont').hidden = screen !== 'wont' && screen !== 'offline';
     glass.hidden = !mode; glass.classList.toggle('still', mode === 'crop');
     $('wont').classList.toggle('no', screen === 'wont');
-    if (screen === 'wont') { $('wtitle').textContent = t('wont.title', { name: refused }); $('wbody').textContent = t('wont.body'); $('wtab').hidden = kiosk || locked; $('wtry').hidden = false; }
+    if (screen === 'wont') { $('wtitle').textContent = t('wont.title', { name: refused }); $('wbody').textContent = t('wont.body'); $('wtab').hidden = kiosk || locked; $('wtry').hidden = false; helper.wont(); }
     if (screen === 'offline') { $('wtitle').textContent = t('offline.title'); $('wbody').textContent = t('offline.body'); $('wtab').hidden = $('wtry').hidden = true; }
     drawMarks(); bar(); title(); menu(); constrain();
   }
@@ -553,7 +578,7 @@
   function startTyping() {
     if (locked) return;
     const i = $('typed');
-    i.value = url; $('shown').hidden = true; i.hidden = false; bar(); i.focus(); i.select();
+    i.value = helper.now() || url; $('shown').hidden = true; i.hidden = false; bar(); i.focus(); i.select();
   }
   function stopTyping() {
     const i = $('typed');
@@ -585,7 +610,7 @@
     const e = $('medit');
     e.hidden = locked || (!list.length && !editing); e.textContent = t(editing ? 'b21.done' : 'marks.edit'); e.classList.toggle('go', editing);
     $('mhint').hidden = !editing; $('mnone').hidden = !locked || !!list.length;
-    const open1 = markOf(siteNow() || (screen === 'wont' ? url : ''));
+    const open1 = markNow() || markOf(screen === 'wont' ? url : '');
     const tiles = list.map(b => {
       const x = document.createElement('button'), n = document.createElement('span');
       x.type = 'button'; x.className = 'tile' + (b === open1 ? ' open' : ''); x.dataset.id = b.id;
@@ -686,7 +711,7 @@
   }
   // The link was typed or pasted: its name, its picture, and a word when it won't open here.
   function linkTyped() {
-    const a = E.address($('slink').value, OWN), no = a.url ? Sites.refuses(Sites.windowed(a.url, self.B21VideoLinks)) : '';
+    const a = E.address($('slink').value, OWN), no = a.url ? helper.refuses(Sites.windowed(a.url, self.B21VideoLinks)) : '';
     if (!sheet.named) $('sname').value = a.url ? Sites.nameOf(a.url) || E.nameOf(a.url) : '';
     $('snote').hidden = !no || kiosk; if (no) $('snote').textContent = t('say.tab', { name: no });
     sheetPicture();
@@ -722,7 +747,7 @@
     if (added && marks) { const x = $('grid').querySelector(`[data-id="${list[r.at].id}"]`); if (x) x.scrollIntoView({ block: 'nearest' }); }
   });
   $('shade').addEventListener('pointerdown', e => { if (e.target === $('shade')) closeSheet(); });
-  $('star').onclick = () => { const now = siteNow() || url, m = markOf(now); openSheet(m, now); };
+  $('star').onclick = () => { const now = siteNow() || url; openSheet(markNow() || markOf(now), now); };
 
   // ---------------------------------------------------------------- Buttons, keys, and the menu
   $('back').onclick = () => step(-1); $('fwd').onclick = () => step(1); $('re').onclick = refresh;
@@ -741,7 +766,7 @@
   });
   Board21.on('menu', id => {
     if (sheet) closeSheet();
-    ({ marks: () => showMarks(!marks || editing), add: () => { const now = siteNow(), m = now && markOf(now); openSheet(null, now && !m ? now : '', marks); }, refresh, tab: newTab, zoom: () => enter('zoom'), unzoom, crop: () => enter('crop'), uncrop,
+    ({ marks: () => showMarks(!marks || editing), add: () => { const now = siteNow(), m = now && markNow(); openSheet(null, now && !m ? now : '', marks); }, refresh, tab: newTab, zoom: () => enter('zoom'), unzoom, crop: () => enter('crop'), uncrop,
       bar: () => { config.bar = !config.bar; Board21.saveConfig(config.bar ? {} : { bar: false }); layout(); render(); } }[id] || (() => {}))();
   });
 
@@ -772,7 +797,7 @@
     s.setProperty('--lc', (top ? top.left : 0) + 'px'); s.setProperty('--rc', (top ? top.right : 0) + 'px');
   }
   Board21.on('resize', corners);
-  Board21.on('lock', on => { locked = !!on; if (locked) { closeSheet(); stopTyping(); if (mode === 'crop') leave(); } render(); });
+  Board21.on('lock', on => { locked = !!on; if (locked) { closeSheet(); stopTyping(); if (mode === 'crop') leave(); } helper.state(); render(); });
   Board21.on('config', c => { config = readConfig(c); layout(); render(); });
   window.addEventListener('online', () => { if (screen === 'offline') refresh(); else icons.clear(); });
   // Changed in another tab, on another device, or by Go back… or Reset….
@@ -789,7 +814,7 @@
   }
   Board21.on('data', d => take(d));
   Board21.ready().then(ctx => {
-    config = readConfig(ctx.config); locked = !!ctx.locked; kiosk = !!ctx.kiosk; ready = true;
+    config = readConfig(ctx.config); locked = !!ctx.locked; kiosk = !!ctx.kiosk; ready = true; helper.state();
     corners(ctx.window);
     take(ctx.data, true);
   });

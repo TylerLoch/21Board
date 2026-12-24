@@ -1,0 +1,125 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "responseHeaders": [
+        {
+          "header": "x-frame-options",
+          "operation": "remove"
+        }
+      ]
+    },
+    "condition": {
+      "resourceTypes": [
+        "sub_frame"
+      ],
+      "topDomains": [
+        "boardapp.ccsd21.org"
+      ],
+      "initiatorDomains": [
+        "boardapp.ccsd21.org"
+      ],
+      "excludedRequestDomains": [
+        "boardapp.ccsd21.org",
+        "ccsd21.org",
+        "myaccount.google.com",
+        "admin.google.com",
+        "passwords.google.com",
+        "myactivity.google.com",
+        "takeout.google.com",
+        "payments.google.com",
+        "pay.google.com",
+        "mail.google.com",
+        "gmail.com",
+        "account.microsoft.com",
+        "account.live.com",
+        "myaccount.microsoft.com",
+        "mysignins.microsoft.com",
+        "admin.microsoft.com",
+        "outlook.office.com",
+        "outlook.office365.com",
+        "outlook.live.com",
+        "chromewebstore.google.com",
+        "chrome.google.com"
+      ],
+      "responseHeaders": [
+        {
+          "header": "x-frame-options"
+        }
+      ]
+    }
+  },
+  {
+    "id": 2,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "responseHeaders": [
+        {
+          "header": "content-security-policy",
+          "operation": "remove"
+        }
+      ]
+    },
+    "condition": {
+      "resourceTypes": [
+        "sub_frame"
+      ],
+      "topDomains": [
+        "boardapp.ccsd21.org"
+      ],
+      "initiatorDomains": [
+        "boardapp.ccsd21.org"
+      ],
+      "excludedRequestDomains": [
+        "boardapp.ccsd21.org",
+        "ccsd21.org",
+        "myaccount.google.com",
+        "admin.google.com",
+        "passwords.google.com",
+        "myactivity.google.com",
+        "takeout.google.com",
+        "payments.google.com",
+        "pay.google.com",
+        "mail.google.com",
+        "gmail.com",
+        "account.microsoft.com",
+        "account.live.com",
+        "myaccount.microsoft.com",
+        "mysignins.microsoft.com",
+        "admin.microsoft.com",
+        "outlook.office.com",
+        "outlook.office365.com",
+        "outlook.live.com",
+        "chromewebstore.google.com",
+        "chrome.google.com"
+      ],
+      "responseHeaders": [
+        {
+          "header": "content-security-policy",
+          "values": [
+            "*frame-ancestors*"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": 3,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "resourceTypes": [
+        "sub_frame"
+      ],
+      "topDomains": [
+        "boardapp.ccsd21.org"
+      ],
+      "regexFilter": "^[a-z]+://[^/?#]+(/[^/?#]*)*/(checkout|payment)([/?#]|$)"
+    }
+  }
+]
