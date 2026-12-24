@@ -63,7 +63,6 @@
    *             removed, wait, signin, replaced, closed, wrongBoard)
    *   'state'   the board's state, parsed, when it's new, and 'room' { host, show, locked } when that changes
    *   'answer'  { activity, plain, saved, closed } when an answer of this page is sent, saved, or refused
-   *   'reset'   the room started its members over, so this page's answers are gone
    */
   function member(opts) {
     const code = opts.code, beat = opts.beat || BEAT_MS, on = opts.on || (() => {});
@@ -140,12 +139,6 @@
           newState(m);
           break;
         case 'room.info':
-          if (m.memberId && m.memberId !== memberId) {
-            memberId = m.memberId;
-            for (const a of Object.keys(answers)) delete answers[a];
-            save();
-            on('reset', {});
-          }
           Object.assign(room, { host: m.host, show: m.show, locked: m.locked });
           on('room', Object.assign({}, room));
           break;

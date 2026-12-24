@@ -17,6 +17,8 @@ district's matching service. Nothing a student sends is stored on a server's dis
   any `/join/<code>` with `join/index.html`.
 - **A link names the board.** A board's link ends in `#k=` and a fingerprint of the board's key. The page then refuses
   any other board. Browsers never send what follows `#` to a server.
+- **Who the teacher sees.** A room shows the board students' names, or doesn't, from the moment it opens, and that
+  never changes while it lasts. The page says so when names show. A teacher's Close Room ends it for everyone at once.
 - **Languages.** English, Spanish, Russian, and Ukrainian, by the device's language. Every word is in `join/words.js`.
 - **What it keeps.** The student's own answers for this room, in the tab's session storage, so a reload shows them.
   They go when the tab closes or the room ends.
