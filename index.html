@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="89cfa87b">
+<html lang="en" data-build="b95d9f21">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -323,6 +323,12 @@
     .win.focused:not(.maximized).at-t::before { border-top-width: calc(var(--focus-ring-width) * var(--zi, 1)); }
     .win.focused:not(.maximized).at-r::before { border-right-width: calc(var(--focus-ring-width) * var(--zi, 1)); }
     .win.focused:not(.maximized).at-b::before { border-bottom-width: calc(var(--focus-ring-width) * var(--zi, 1)); }
+    /* Crop (setCropping, the Mini Browser): the ring, handles, and title bar are black on a light board and white on a dark
+       one, so it never looks like a plain resize. The handles get a thin edge of the other, to show on any website. */
+    .win.cropping { --focus-ring: #000000; --focus-title: #000000; --title-muted: #e5e7eb; --crop-ink: #ffffff; }
+    body.dark .win.cropping { --focus-ring: #ffffff; --focus-title: #ffffff; --title-muted: #374151; --crop-ink: #000000; }
+    .win.cropping .win-label:not(.open) { color: var(--crop-ink); }
+    .win.cropping .grip::after { filter: drop-shadow(0 0 1px var(--crop-ink)) drop-shadow(0 0 1px var(--crop-ink)); }
     .win.no-resize .grip, .win.maximized .grip { display: none; }
     .win.maximized, .win.maximized .win-title { border-radius: 0; }
     .win.maximized .win-body { border-radius: 0; }

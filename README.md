@@ -214,7 +214,7 @@ order, each open group right after its row. Escape closes all of Settings.
   - **Backups and storage:** *Back up every page*, with *Back up now* and when you last backed up. Whether 21Board
     works offline. *Protected storage*, which says whether the browser will keep 21Board's data, with *Install app*
     when that would help. Storage used, kiosk mode, and *Erase everything* for every page.
-  - **Developer:** Developer mode adds the SDK Playground, the Noise Meter until it's ready, and *Test a widget*, which runs an unregistered widget
+  - **Developer:** Developer mode adds the SDK Playground, the Noise Meter and Mini Browser until they're ready, and *Test a widget*, which runs an unregistered widget
     from a file you upload.
 - **About ▸** shows the version on its row. *What’s new?* beside it opens the list of changes in a new tab.
   Inside: the 21 gear, who made 21Board, the version, where your work is stored, the licenses in full, credits, and
@@ -307,6 +307,7 @@ tests/timings.json      How long each suite takes, to split the tests evenly
 | **This or That** | A two-choice class vote. Votes kept as *content* with the question and words they were cast for, so Board Sync keeps them together. Config keeps a copy of the question and words, so a template carries them and never the votes. A tap counts when the finger lifts, so two students tapping at once both count. Show votes off hides the counts, and turning it back on counts them up together. A 2-second hold on a card opens Edit on the cards themselves. A new word starts its card at 0, and the old word brings its votes back. Twelve ready-made pairs in Ideas, each in the window's language until edited. The shared emoji picker (`pickEmoji`) and emoji for a typed word (`suggestEmoji`). Undo, the last 20 changes. A whole Edit visit is one, colors and all. Four color pairs, as squares between the cards in Edit. Edit and Ideas raise the window's minimum size while open (`setMinSize`). See [This or That](#this-or-that) |
 | **Chance** | Dice, Coin, or D20, from Use in its menu, as `mode` in config. No mode is Dice, so every Dice window opens as Chance. Dice and D20s are true 3D in WebGL 1 with no library, on a canvas when WebGL can't start or is lost. One context per window, released when hidden, closed, or in Coin mode. Nothing draws while still. A penny tosses straight up and down, with a landing sound made on the device. Results from `crypto.getRandomValues`. Every open copy lands on the saved result, and only the copy that threw plays the sound (`throwId`). Reduce motion dims and changes. Its title bar reads Chance · Coin (`setTitle`) |
 | **Traffic Light** | Turns sideways in a window wider than tall, and keeps its shape in any window. Follow timers follows the board's Timers and Task Timers, from its `timers` event. A new time's up keeps it red for 30 seconds. Then it follows the running or paused one with the least time left. With none, it stays red until that one starts again or is reset, or the next morning. One running on another page counts too. That color is worked out in every tab and never saved. Title status text |
+| **Mini Browser** | Developer mode only for now. A website in a window, with an address bar, Back, Forward, Refresh, and up to 60 bookmarks as tiles with each site's own icon. It opens `https` only, and never 21Board's own pages. *Zoom* makes the website bigger and moves it with a drag or a pinch. *Crop* cuts the window down to one part. After either, the website grows with the window. See [Mini Browser](#mini-browser) |
 | **Noise Meter** | Developer mode only for now. How loud the room is, as a Level, a Face, or a Dial, against a goal. The one window that asks for the microphone (`permissions`), and only after Start. A tile shown only on a device with a microphone (`needs`). Settings only in its config, never a level. See [Noise Meter](#noise-meter) |
 | **Player** | A YouTube, Google Drive, or Vimeo video, Google Slides, Docs, Sheets, Drawings, or Forms, from its link, a picture, a PDF, or a video file. *Paste link* reads a copied link or picture. *Select file…* opens a picture, a PDF, or an MP4, WebM, or MOV video. Icons under each button name what it takes. Where the browser won't read the clipboard, a link box takes *Paste link*'s place. Slides fill the window at 16:9, with Google's toolbar under them at first. A finger can tap its ‹ and ›. The window grows by the toolbar's height, so no black bars show. The board keeps its handles off the toolbar (`setBottomBar`). Show slide toolbar, Auto-advance, Loop slides, and Seconds per slide are in its menu. Switching pages starts the slides over. A link pasted or dropped on the board opens one too. The board reads it with the widget's own `video-links.js`. YouTube, Google Drive, and Vimeo see what they would on their own sites: the video, the device, and any account signed in. YouTube and Vimeo also see the board's address. Google sees what it would on its own site: the slides, the device, and any account signed in. It doesn't see the board's address. Controls in the window menu, since nothing may cover the player. *Show captions*, first in its menu, asks YouTube and Vimeo for captions in the window's language. It's on at first, and a new Player takes the last choice. A History of the last 5 videos or slides, kept in the content and titled by YouTube's and Vimeo's oEmbed without cookies. Clear of the board's corner buttons when it fills the board (`corners`). Never under 200 × 200 px on screen with a video or slides (`zoom`). A message when offline. A picture opened, pasted, or dropped on the board or the window: PNG, JPEG, GIF, WebP, or AVIF, animations too. An SVG is drawn as a picture, so nothing in it runs. Kept in the window's content, never in History. A still over 1 MB or 3840 px is redrawn as a WebP, 2560 px at most. An animation is kept as it is, up to 5 MB. The window takes the picture's shape. *Whole picture* or *Crop to fill* in its menu. Board history keeps each picture once. A saved Picture window opens as a Player with its picture. A video file plays from where it is. It's never copied. The window saves only its name, size, and shape. On Chromebooks, Chrome, and Edge, an installed 21Board keeps the file's handle on this device, so it plays again after a reload. Chrome may ask first. Elsewhere, or on another device, the window asks for the file again. A video file dropped on the window plays too. *Start over* and *Loop video* in its menu. A PDF shows one page at a time, with ‹, the page count, and › under it. A swipe, the wheel, or the arrow keys turn pages too, and a pinch zooms in. *Back to page 1*, *Whole page*, *Fit width*, and *Show page toolbar* in its menu. The page syncs. A PDF up to 10 MB is kept in the window's content, as a picture is. A bigger one opens like a video file: it shows from where it is, and stays on this device. PDF.js draws the page from 21Board's own address, never inverted in dark mode. It runs no scripts in a PDF and opens none of its links. The window menu's History never lists a PDF. A Doc, Sheet, Drawing, or Form shows from its link in Google's own view, at 720 × 540, on the window's color. So does any other Drive file, on black. Links inside them don't open. *Text size* makes them 150% or 200%. *Refresh file* loads edits. On Windows and Mac, a Google link file such as a `.gdoc`, dropped or chosen, opens as its link. Only its file id is read |
 | **Calculator** | Its math in one engine, `calc-engine.js`, with its own Node tests. Every menu setting kept in the window's config. The window widens for History, grows for Advanced keys, and gives the room back (`setSize`). The canvas sits beside the keys or above them, and History beside them or across the top, whichever makes the keys bigger. See [Calculator](#calculator) |
@@ -834,6 +835,39 @@ language until you change them.
 **Saved.** The votes are the window's content, so a template starts at 0. The question, words, emoji, colors,
 and switches are its config. A locked board still takes votes, and greys Undo, Start over, and Edit…. When one device
 edits the window while another takes votes, Board Sync keeps both, one as a copy. Picking colors counts as an edit.
+
+## Mini Browser
+
+A window that shows a website. It's in the Widget Picker in Developer mode for now, with the DEV tag. A Mini Browser
+already on a board stays and works.
+
+**Two rules.** It opens only `https`, and never 21Board's own pages. One function decides (`address` in
+`widgets/mini-browser/engine.js`), for a typed address, a bookmark, a saved or synced window, and an imported file. A
+bookmark it refuses stays in the list and opens nothing. A website can still send its own frame to 21Board. Then 21Board
+and its widgets don't start there, and the window closes the website and says so.
+
+**Resizing.** A website is as wide as the window, and never laid out narrower than 1024. In a smaller window it's drawn
+smaller.
+
+**Zoom and Crop.** Zoom has a slider, − and +, and a drag, a pinch, or the wheel moves the website. In Crop, the window's
+edges turn black on a light board and white on a dark one, and the website holds still as they move. Afterwards the
+window keeps its shape, and the website grows with it. *Undo crop* brings back the whole website and the window's size.
+
+**What it can't do.** A page can't read another site. So the address bar shows the address opened here, and turns gray
+once a link leads away. A link to a new tab does nothing. In Zoom, a drag can't scroll further down the website. Some
+websites refuse to open in any window. `widgets/mini-browser/sites.js` lists the ones we know, and the window offers a new
+tab. Others show the browser's gray page.
+
+**Saved:** the bookmarks, the website opened here, and its zoom or crop. Never where a link led. Templates leave them out.
+
+**For IT**
+
+- The website runs in a sandboxed frame with no pop-ups. It can't reach 21Board's page or saved boards.
+- A CSP for `widgets/mini-browser/index.html` needs `frame-src https:` and `img-src https:`, for site icons. They come
+  from each website itself, never from an icon service.
+- Each website sees the device's Internet address, as in any browser. Filters must check pages inside pages, such as
+  GoGuardian's *Filter Embedded Content*.
+- With third-party cookies blocked, websites show signed out.
 
 ## Noise Meter
 

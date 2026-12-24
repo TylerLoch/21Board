@@ -119,6 +119,7 @@
   const MIN_SCALE = 0.25, MAX_SCALE = 5, MIN_SEE = 40, MIN_WIDTH = 320, MAX_WIDTH = 4000, USUAL_WIDTH = 1280;
   const STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
   const scaled = s => clamp(num(s, 1), MIN_SCALE, MAX_SCALE);
+  const grown = s => clamp(num(s, 1), 0.02, 60);   // a resize's: only the zoom has the limits above, so a crop fills any window
   const sizeOf = z => ({ w: clamp(num(z && z.w, 1), 1, 20000), h: clamp(num(z && z.h, 1), 1, 20000) });
   // Every view passes through here: the frame always fills the window, and the window never leaves the frame.
   function hold(v) {
@@ -141,7 +142,7 @@
   // + (dir 1) and - (dir -1): the next step up or down.
   function zoomStep(v, dir, px, py) {
     const next = dir > 0 ? STEPS.find(s => s > v.s + 1e-6) : STEPS.slice().reverse().find(s => s < v.s - 1e-6);
-    return zoomTo(v, next || (dir > 0 ? MAX_SCALE : MIN_SCALE), px, py);
+    return next ? zoomTo(v, next, px, py) : v;   // (past the last step, nothing: a crop that fills a big window can be there)
   }
   // The slider, 0 to 1. Each part of it multiplies the scale by the same amount, so it feels even.
   const sliderToScale = t => t <= 0 ? MIN_SCALE : t >= 1 ? MAX_SCALE : MIN_SCALE * Math.pow(MAX_SCALE / MIN_SCALE, t);
@@ -158,11 +159,23 @@
   // when the resize began, not the last one, so passing a limit and coming back changes nothing.
   function scaleWith(v, win) {
     const z = sizeOf(win);
-    return hold(Object.assign({}, v, { w: z.w, h: z.h, s: scaled(v.s * z.w / v.w) }));
+    return hold(Object.assign({}, v, { w: z.w, h: z.h, s: grown(v.s * z.w / v.w) }));
+  }
+  // The same for a window of another shape, such as one that fills the board. Returns { view, box }: box is where the
+  // view goes in the window, { x, y, w, h }. A crop keeps its shape, in the middle, and nothing else of the page shows.
+  // A zoomed page fills the window, and more of it shows on the longer side.
+  function place(v, win, cropped) {
+    const z = sizeOf(win), k = Math.min(z.w / v.w, z.h / v.h), full = { x: 0, y: 0, w: z.w, h: z.h };
+    if (!cropped) return { view: hold(Object.assign({}, v, { w: z.w, h: z.h, s: grown(v.s * k) })), box: full };
+    const w = v.w * k, h = v.h * k;
+    if (z.w - w < 2 && z.h - h < 2) return { view: scaleWith(v, z), box: full };   // (the board rounds sizes to whole pixels)
+    return { view: scaleWith(v, { w, h }), box: { x: (z.w - w) / 2, y: (z.h - h) / 2, w, h } };
   }
   // Crop. The page stays still on the screen while the window's edges move over it. startCrop keeps the site's layout as
   // it is. crop takes how far each edge has moved since then, right and down, in window pixels: { l, t, r, b }.
   const startCrop = v => hold(Object.assign({}, v, { bw: v.pw, bh: v.ph }));
+  // The window's size changed in Crop, and no edge was dragged: the same scale and top left, with more or less of the page.
+  const cropTo = (v, win) => { const z = sizeOf(win); return hold(Object.assign({}, v, { w: z.w, h: z.h })); };
   // How far out each edge can go before the page ends.
   const cropRoom = v => ({ l: Math.max(0, v.x * v.s), t: Math.max(0, v.y * v.s), r: Math.max(0, (v.pw - v.x) * v.s - v.w), b: Math.max(0, (v.ph - v.y) * v.s - v.h) });
   function crop(v, by) {
@@ -180,7 +193,7 @@
   function readView(o, win) {
     if (!o || typeof o !== 'object' || !['pw', 'ph', 'x', 'y', 'w', 'h'].every(k => Number.isFinite(o[k])) || !(o.w >= 1 && o.h >= 1 && o.pw >= 1 && o.ph >= 1 && o.pw <= 80000 && o.ph <= 200000 && o.w <= o.pw + 1 && o.h <= o.ph + 1)) return null;
     const z = sizeOf(win);
-    return hold({ w: z.w, h: z.h, s: scaled(z.w / o.w), x: o.x, y: o.y, bw: o.pw, bh: o.ph });
+    return hold({ w: z.w, h: z.h, s: grown(z.w / o.w), x: o.x, y: o.y, bw: o.pw, bh: o.ph });
   }
   // How to draw the frame, with transform-origin 0 0 inside a box the window's size.
   function css(v) {
@@ -190,7 +203,7 @@
   // #endregion
 
   const Browser = { MAX_URL, MAX_BOOKMARKS, MAX_NAME, address, nameOf, letterOf, readBookmarks, findBookmark, addBookmark, editBookmark, moveBookmark, removeBookmark, iconUrls, iconSize,
-    MIN_SCALE, MAX_SCALE, MIN_SEE, STEPS, fit, zoomTo, zoomStep, sliderToScale, scaleToSlider, pan, pinch, scaleWith, startCrop, cropRoom, crop, shape, saveView, readView, css };
+    MIN_SCALE, MAX_SCALE, MIN_SEE, STEPS, fit, zoomTo, zoomStep, sliderToScale, scaleToSlider, pan, pinch, scaleWith, place, startCrop, cropTo, cropRoom, crop, shape, saveView, readView, css };
   if (typeof module === 'object' && module.exports) module.exports = Browser;
   else self.B21Browser = Browser;
 })();

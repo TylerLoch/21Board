@@ -118,7 +118,7 @@ test('an icon is drawn no bigger than twice its size, and a blank one is skipped
 const FITS = [{ how: 'window' }, { how: 'width', width: 1280 }, { how: 'both', width: 1024 }];
 const sound = (v, what) => {
   for (const k of ['pw', 'ph', 'w', 'h', 's', 'x', 'y']) yes(Number.isFinite(v[k]), `${what}: ${k} is ${v[k]}`);
-  yes(v.s >= E.MIN_SCALE - 1e-9 && v.s <= E.MAX_SCALE + 1e-9, `${what}: scale ${v.s}`);
+  yes(v.s >= 0.02 && v.s <= 60, `${what}: scale ${v.s}`);
   yes(v.x >= -1e-6 && v.y >= -1e-6 && v.x + v.w / v.s <= v.pw + 1e-6 && v.y + v.h / v.s <= v.ph + 1e-6, `${what}: the window shows past the page: ${JSON.stringify(v)}`);
 };
 const at = (v, px, py) => [v.x + px / v.s, v.y + py / v.s];   // the page point under a window point
@@ -192,6 +192,7 @@ test('Crop: an edge stops where the page ends', () => {
   const s = E.crop(v, { l: 1e5, t: 0, r: 0, b: 1e5 }); yes(s.w >= E.MIN_SEE && s.h > 0, 'never cropped to nothing'); sound(s, 'tiny');
 });
 test('Crop after zooming out keeps the room the site had', () => { const out = E.zoomTo(E.fit({ w: 900, h: 600 }, {}), 0.5, 0, 0), u = E.crop(E.startCrop(out), { l: 100, t: 100, r: -100, b: -100 }); eq([u.pw, u.ph], [out.pw, out.ph], 'the same layout'); });
+test('Crop: a new window size keeps the scale and the top left', () => { const v = E.startCrop(E.pan(E.zoomTo(E.fit({ w: 900, h: 600 }, {}), 2, 0, 0), -100, -50)), u = E.cropTo(v, { w: 700, h: 500 }); sound(u, 'smaller'); eq([u.s, u.x, u.y, u.w, u.h], [2, 50, 25, 700, 500], 'the same place'); });
 test('after a crop, the cropped part grows with the window', () => {
   const c = E.crop(E.startCrop(E.fit({ w: 900, h: 600 }, {})), { l: 200, t: 100, r: -300, b: -200 }), shape = E.shape(c); near(shape, 400 / 300, 'the crop’s shape, which the window keeps');
   const u = E.scaleWith(c, { w: 800, h: 600 }); near(u.s, 2, 'twice as big'); eq([u.x, u.y], [c.x, c.y], 'the same part'); near(u.w / u.s, 400, 'its width'); near(u.h / u.s, 300, 'its height');
@@ -203,7 +204,40 @@ test('a saved view comes back the same, on a window of any size', () => {
   for (const j of [null, 5, {}, { pw: 1 }, { pw: 900, ph: 600, x: -5, y: 0, w: 1e9, h: 5 }, { pw: 'a', ph: 600, x: 0, y: 0, w: 100, h: 100 }, { pw: 900, ph: 600, x: 0, y: 0, w: 0, h: 0 }]) { const v = E.readView(j, { w: 500, h: 400 }); if (v) sound(v, JSON.stringify(j)); }
   eq(E.readView({}, { w: 500, h: 400 }), null, 'nothing saved: null');
 });
+test('a crop fills any window: its shape is kept, in the middle, and nothing else shows', () => {
+  const v = E.crop(E.startCrop(E.fit({ w: 1040, h: 644 }, { how: 'both', width: 1024 })), { l: 300, t: 100, r: -440, b: -394 });   // 300 × 150
+  eq([v.w, v.h, v.x, v.y], [300, 150, 300, 100], 'the crop');
+  const same = E.place(v, { w: 600, h: 301 }, true); eq([same.box, same.view.w, same.view.h], [{ x: 0, y: 0, w: 600, h: 301 }, 600, 301], 'a pixel off its shape fills the window');
+  const wide = E.place(v, { w: 1400, h: 600 }, true); near(wide.box.x, 100, 'in the middle'); eq([wide.box.w, wide.box.h, wide.view.x, wide.view.y], [1200, 600, 300, 100], 'as tall as the window, at the same place');
+  const tiny = E.crop(E.startCrop(E.fit({ w: 1040, h: 644 }, {})), { l: 500, t: 300, r: -500, b: -304 }), big = E.place(tiny, { w: 1600, h: 1600 }, true);   // 40 × 40
+  near(big.view.w / big.view.s, 40, 'a tiny crop still shows just itself on a full board');
+});
+test('a zoomed page fills a window of another shape', () => {
+  const v = E.zoomTo(E.fit({ w: 1040, h: 644 }, { how: 'both', width: 1024 }), 2, 0, 0), p = E.place(v, { w: 1300, h: 644 });
+  eq([p.box, p.view.w, p.view.h, p.view.s], [{ x: 0, y: 0, w: 1300, h: 644 }, 1300, 644, 2], 'as big as before, with more at the side');
+});
+test('+ and − past the last step do nothing', () => { const v = Object.assign({}, E.fit({ w: 900, h: 600 }, {}), { s: 9 }); eq(E.zoomStep(v, 1, 0, 0), v, '+ never makes it smaller'); });
 test('how the frame is drawn', () => { const v = E.pan(E.zoomTo(E.fit({ w: 900, h: 600 }, {}), 2, 0, 0), -100, -50); eq(E.css(v), { width: '900px', height: '600px', transform: 'translate(-100px, -50px) scale(2)' }, 'css'); eq(E.css(E.fit({ w: 900, h: 600 }, {})).transform, 'none', 'no transform at 100%, so text stays sharp'); });
+// ---- What it knows about websites (sites.js).
+const S = require(path.join(__dirname, '..', 'widgets', 'mini-browser', 'sites.js')), L = require(path.join(__dirname, '..', 'widgets', 'youtube-player', 'video-links.js'));
+test('a site that refuses is named, and the parts that open aren’t', () => {
+  eq(['https://pbskids.org/games', 'https://www.ixl.com/', 'https://science.nasa.gov/', 'https://phet.colorado.edu/', 'https://www.google.com/search?q=a', 'https://classroom.google.com/'].map(S.refuses), ['PBS Kids', 'IXL', 'NASA', 'PhET', 'Google', 'Google Classroom'], 'refuse');
+  for (const o of ['https://www.desmos.com/calculator', 'https://phet.colorado.edu/sims/html/build-an-atom/latest/build-an-atom_all.html', 'https://code.org/', 'https://docs.google.com/document/d/x', 'https://notpbskids.org/', 'https://pbskids.org.example.com/', 'https://ixl.com.example.com/', 'https://www.youtube.com/embed/aqz-KE-bpKQ', 'junk'])
+    eq([o, S.refuses(o)], [o, ''], 'opens');
+});
+test('names: the site’s own, or a Wikipedia article’s title', () => {
+  eq(['https://www.desmos.com/calculator', 'https://en.wikipedia.org/wiki/Solar_System', 'https://es.wikipedia.org/wiki/Sistema_solar', 'https://pbskids.org/', 'https://example.org/', 'https://en.wikipedia.org/wiki/%E0%A4%A'].map(S.nameOf), ['Desmos', 'Solar System', 'Sistema solar', 'PBS Kids', '', ''], 'names');
+});
+test('a link with an address made for windows opens that one, and never a site that refuses', () => {
+  const w = u => S.windowed(u, L), id = 'a'.repeat(33);
+  const pairs = { 'https://www.youtube.com/watch?v=aqz-KE-bpKQ&t=90s': 'https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ?rel=0&playsinline=1&start=90', 'https://youtu.be/aqz-KE-bpKQ': 'https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ?rel=0&playsinline=1',
+    'https://vimeo.com/76979871': 'https://player.vimeo.com/video/76979871?dnt=1', ['https://drive.google.com/file/d/' + id + '/view']: `https://drive.google.com/file/d/${id}/preview`, ['https://docs.google.com/document/d/' + id + '/edit']: `https://drive.google.com/file/d/${id}/preview`,
+    ['https://docs.google.com/presentation/d/' + id + '/edit']: `https://docs.google.com/presentation/d/${id}/embed`, 'https://scratch.mit.edu/projects/10128407/': 'https://scratch.mit.edu/projects/10128407/embed',
+    'https://www.google.com/maps/place/Wheeling,+IL/@42.13,-87.92,12z/data=!3m1': 'https://www.google.com/maps?q=Wheeling%2C+IL&ll=42.13%2C-87.92&z=12&output=embed' };
+  for (const [u, want] of Object.entries(pairs)) { eq(w(u), want, u); eq(S.refuses(w(u)), '', 'opens'); eq(E.address(w(u), SELF).url, w(u), 'an address the rules allow'); eq(w(w(u)), w(u), 'and stays the same'); }
+  for (const u of ['https://www.desmos.com/calculator', 'https://www.youtube.com/@pbskids', 'https://example.org/maps/@1,2', 'https://scratch.mit.edu/']) eq(w(u), u, 'its own');
+});
+test('a PDF is told by its address', () => eq(['https://example.org/a.PDF?x=1', 'https://example.org/pdf', 'https://example.org/?f=a.pdf'].map(S.isPdf), [true, false, false], 'PDFs'));
 test('10,000 random gestures never lose the page', () => {
   let r = 20261224; const rnd = (a, b) => { r = (r * 1103515245 + 12345) % 2147483648; return a + (b - a) * (r / 2147483648); };
   for (let k = 0; k < 100; k++) {

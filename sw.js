@@ -12,23 +12,23 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.23-2';
+const VERSION = '2026.12.24-2';
 // Written by tools/release.js --urgent, never by hand: a device on a release older than this one installs this copy at
 // the first quiet moment (board.js, section 15). '' for none. A normal stamp keeps it.
 const URGENT_BELOW = '';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '89cfa87b';
+const BUILD = 'b95d9f21';
 const FILES = {
-  './': '0d9a6c13b64c6a98',
-  'index.html': '0d9a6c13b64c6a98',
-  'board.js': '9f1076291b63dbeb',
-  'board-words.js': '845c20057c2b952d',
-  'sdk/board21.js': '03dd147faa395f22',
+  './': 'dcf6e294393aadd0',
+  'index.html': 'dcf6e294393aadd0',
+  'board.js': '87e364086f195aef',
+  'board-words.js': '8fd504bf71223b1d',
+  'sdk/board21.js': '2f40913dd949b481',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
-  'sdk/dev/board-shell.js': '87e34e389ae05e27',
+  'sdk/dev/board-shell.js': 'f737a3ec55f0478b',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': '8876226836763645',
+  'widgets/registry.js': '49bafd9dd9dafa05',
   'widgets/cards.js': '3ee0619c8d2f6ff2',
   'widgets/ccsd21.js': '76d68de35734d70a',
   'widgets/pictures.js': 'd3f3cfe41f7171fe',
@@ -42,7 +42,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '68f9b7075f6a8428',
+  'sdk/app.js': 'a4044683ce3455f5',
   'sdk/app-words.js': 'a686b76ad83ef2dd',
   'sdk/emoji/picker.js': '43d07df42b9cf870',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -123,6 +123,10 @@ const FILES = {
   'widgets/youtube-player/index.html': '04077b9450f18b25',
   'widgets/youtube-player/video-links.js': 'eb5822fd863afea5',
   'widgets/youtube-player/words.js': '9410e1fdbfa8da0e',
+  'widgets/mini-browser/index.html': '1d7d747aecb75ae1',
+  'widgets/mini-browser/words.js': '6b36cdf730c4e4b7',
+  'widgets/mini-browser/engine.js': '0cb26d9f48275cbb',
+  'widgets/mini-browser/sites.js': '02e877a582b53f4f',
   'widgets/calculator/index.html': 'd3396d4da6be4e1f',
   'widgets/calculator/words.js': '675d909820acbaba',
   'widgets/calculator/calc-engine.js': 'af78e9ef35bb08ea',

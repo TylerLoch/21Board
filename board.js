@@ -24,6 +24,12 @@
  */
 (() => {
   'use strict';
+  // A website open in a Mini Browser window sent its frame to 21Board. A second 21Board in there would open the same saved
+  // boards. So before anything saved is read, it stops, and the Mini Browser empties the frame (widgets/mini-browser).
+  for (let up = window; up !== up.parent;) {
+    up = up.parent;
+    try { if (up.B21_MINI_BROWSER === true) { document.documentElement.hidden = true; window.stop(); return; } } catch (e) { /* another site's page: look past it */ }
+  }
 
   // =====================================================================
   // 1. Constants, icons, helpers
@@ -32,8 +38,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.23-2';
-  const BOARD_BUILD = '89cfa87b';
+  const BOARD_VERSION = '2026.12.24-2';
+  const BOARD_BUILD = 'b95d9f21';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -2217,6 +2223,8 @@
 
     const maxW = Math.min(c.maxW, view.w), maxH = Math.min(c.maxH, view.h);
     const minW = Math.min(c.minW, maxW), minH = Math.min(c.minH, maxH);
+    // Crop (setCropping): each edge stops where the website ends.
+    if (c.crop) { left = Math.max(left, s.x - c.crop.l); top = Math.max(top, s.y - c.crop.t); right = Math.min(right, s.x + s.w + c.crop.r); bottom = Math.min(bottom, s.y + s.h + c.crop.b); }
     if (E || W) { const w = clamp(right - left, minW, maxW); if (W) left = right - w; else right = left + w; }
     if (N || So) { const h = clamp(bottom - top, minH, maxH); if (N) top = bottom - h; else bottom = top + h; }
 
@@ -2449,7 +2457,7 @@
     reload(left = false) {
       Inter.forget(this, true);
       EmojiSheet.forget(this);
-      this.rt = {}; this.menuItems = []; this.subtitle = ''; this.connected = false; this.lastInfo = ''; this.left = left;
+      this.rt = {}; this.cropFrom = null; this.el.classList.remove('cropping'); this.menuItems = []; this.subtitle = ''; this.connected = false; this.lastInfo = ''; this.left = left;
       if (Menu.win === this) Menu.close();
       this.renderTitle();
       this.createFrame();
@@ -2512,6 +2520,7 @@
         maxH: (rt.maxH || w.maxHeight || Infinity) + TITLE_H,
         ratio: rt.ratio !== undefined ? rt.ratio : w.aspectRatio,
         extra: rt.ratio ? rt.extra || 0 : 0,
+        crop: rt.crop || null,
         resizable: rt.resizable !== undefined ? rt.resizable : w.resizable
       };
     }
@@ -2775,9 +2784,29 @@
         case 'setMinSize': this.rt.minW = posOrNull(args[0]) || undefined; this.rt.minH = posOrNull(args[1]) || undefined; this.refit(); break;
         case 'setMaxSize': this.rt.maxW = posOrNull(args[0]) || undefined; this.rt.maxH = posOrNull(args[1]) || undefined; this.refit(); break;
         case 'setResizable': this.rt.resizable = args[0] !== false; this.layout(); break;
+        // Crop (the Mini Browser): black edges on a light board, white on a dark one (index.html, .cropping), nothing
+        // snaps, and each edge stops at its room (computeResize). The window starts from the size it shows, not a saved one
+        // smaller than its minimum, so the least size a crop needs changes nothing. One that fills the board becomes a
+        // window as big as the board, so it has edges to drag. Undo puts back the place, size, and fill from before.
+        case 'setCropping': {
+          const o = args[0] && typeof args[0] === 'object' && !Lock.on() ? args[0] : null, from = this.cropFrom, d = this.disp || inst.rect;
+          const undo = !!(args[1] && args[1].undo === true) && !!from && !Lock.on();
+          let next = null;
+          if (undo) next = { rect: from.rect, maximized: from.maximized && !o };
+          else if (o && !from) next = inst.maximized ? { rect: Object.assign({}, boundsRect()), maximized: false } : { rect: { x: d.x, y: d.y, w: d.w, h: d.h }, maximized: false };
+          if (o) {
+            if (!from) this.cropFrom = { rect: next.rect, maximized: !!inst.maximized };
+            this.rt.crop = { l: posOrNull(o.left) || 0, t: posOrNull(o.top) || 0, r: posOrNull(o.right) || 0, b: posOrNull(o.bottom) || 0 };
+          } else { this.rt.crop = null; this.cropFrom = null; }
+          this.el.classList.toggle('cropping', !!o);
+          if (next && (next.maximized !== !!inst.maximized || !sameJSON(next.rect, inst.rect))) { saveInst(this.ikey, Object.assign({}, inst, next)); Pins.setSize(this.ikey); }
+          this.layout();
+          break;
+        }
         case 'setDragFromContent': this.rt.dragFromContent = args[0] !== false; break;
         case 'setTitle': this.subtitle = String(args[0] == null ? '' : args[0]).slice(0, 80); this.renderTitle(); break;
-        case 'focus': focusWin(this.ikey); break;
+        // (tap: a tap in a website the window shows, which the board can't see. As 'activate', it closes an open menu.)
+        case 'focus': if (args[0] && args[0].tap === true) { touched(); closePopups(); } focusWin(this.ikey); break;
         case 'maximize': setMaximized(this.ikey, true); break;
         case 'restore': setMaximized(this.ikey, false); break;
         case 'close': closeWin(this.ikey); break;
@@ -3992,7 +4021,8 @@
         it.win.keepAt = null;   // (moved by hand: no longer kept where a picture opened it, section 15c)
         // A corner or edge drag: the widget hears when it starts and ends (Board21.on('resizestart'), 'resizeend'). Any
         // other change of size, such as Zoom to fill, a page, or the browser, sends neither.
-        if (it.kind === 'resize') it.win.post('resizestart');
+        if (it.kind === 'resize') it.win.post('resizestart', { edges: it.handle });
+        it.hold = it.kind === 'resize' && !!it.win.rt.crop;   // (step)
         document.body.classList.add('busy');
         // Mouse only: let the pointer pass over widget iframes. Touch and pen stay with their element anyway,
         // and other people can keep using (and dragging) the other windows.
@@ -4017,23 +4047,28 @@
       this.raf = 0;
       const view = boundsRect();
       const brk = S.settings.snapping ? screenPx(RESISTANCE[S.settings.resistance] || RESISTANCE.normal) : 0;
+      let again = false;
       for (const it of this.map.values()) {
         if (!it.moved) continue;
+        // Crop: the first step waits a frame, so the widget has heard which edge moves and holds the website still.
+        if (it.hold) { it.hold = false; again = true; continue; }
         // Pointer movement in layout space (stays right even if the zoom changes mid-drag).
         const dx = (it.x - Zoom.ox) / Zoom.s - it.lx0, dy = (it.y - Zoom.oy) / Zoom.s - it.ly0;
         const obs = obstacles(it.win);
         const r = it.kind !== 'resize'
           ? resolveMove({ x: it.start.x + dx, y: it.start.y + dy, w: it.start.w, h: it.start.h }, obs, view, brk, S.settings.snapping)
+          : it.win.rt.crop ? computeResize(it.start, it.handle, dx, dy, it.win.constraints(), view, [], 0, false)
           : computeResize(it.start, it.handle, dx, dy, it.win.constraints(), view, obs, brk, S.settings.snapping);
         it.result = r;
         it.win.applyRect(r);
       }
+      if (again && !this.raf) this.raf = requestAnimationFrame(() => this.step());
     },
 
     end(e, cancelled) {
       const it = this.map.get(e.pointerId);
       if (!it) return;
-      if (this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; this.step(); }
+      if (this.raf) { it.hold = false; cancelAnimationFrame(this.raf); this.raf = 0; this.step(); }
       this.map.delete(e.pointerId);
       if (it.refused) cancelled = true;   // (a refused drag is no tap either)
       if (it.el) it.el.classList.remove('dragging');
@@ -11405,6 +11440,13 @@
       calculator: d => calcLine(listOf(listOf(d.expr).length ? d.expr : (listOf(d.history)[0] || {}).expr)),
       'first-then-board': d => { const f = strOf(d.first && d.first.label), t = strOf(d.then && d.then.label); return f && t ? ui('history.line.firstThen', { first: f, then: t }) : f ? ui('history.line.first', { first: f }) : t ? ui('history.line.then', { then: t }) : ''; },
       'task-timer': d => listOf(d.tasks).map(t => { const n = strOf(t && t.name), e = strOf(t && t.emoji); return e && n.startsWith(e + ' ') ? n.slice(e.length + 1).trim() : n; }).filter(Boolean).join(', '),
+      // The website open, by its bookmark's name or its address ("Desmos", "example.org"). Else the bookmarks' names.
+      'mini-browser': d => {
+        const marks = listOf(d.bookmarks).filter(b => b && typeof b === 'object' && typeof b.url === 'string'), url = strOf(d.url);
+        const m = url && marks.find(b => b.url === url), name = b => strOf(b.name);
+        let host = ''; try { host = url ? new URL(url).hostname.replace(/^www\./, '') : ''; } catch (e) { /* not an address */ }
+        return (m && name(m)) || host || marks.map(name).filter(Boolean).join(', ');
+      },
       // The items' names in order, without their emoji ("Line up, Snack"). With no names, the title.
       todo: d => listOf(d.items).map(x => strOf(x && x.name)).filter(Boolean).join(', ') || strOf(d.title),
       // The Player's video's title. Without one, the site's name and "video", such as "Vimeo video". A Google Slides
@@ -15187,11 +15229,12 @@
       return (await boardTabs()) !== 1;
     };
     // Does a window on the page shown hold a page the board can't hear a tap or key in? Someone may be using it: a
-    // district app (21Sketch, 21DocCam), or Google's page in a Player (a Doc, Sheet, Drawing, or Form). A window on
-    // another page isn't open in this tab.
+    // district app (21Sketch, 21DocCam), a website in a Mini Browser, or Google's page in a Player (a Doc, Sheet, Drawing,
+    // or Form). A window on another page isn't open in this tab.
     const unheard = () => {
       for (const [ik, w] of S.wins) {
         if (w.widget.external) return true;
+        if (w.widget.id === 'mini-browser') { const b = winData(ik); if (b && typeof b.url === 'string' && b.url) return true; continue; }
         const d = w.widget.id === 'youtube-player' ? winData(ik) : null;
         if (d && typeof d === 'object' && typeof d.videoId === 'string' && !!d.videoId && (d.source === 'drive' || d.source === 'forms')) return true;
       }
