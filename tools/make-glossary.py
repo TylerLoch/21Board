@@ -81,7 +81,7 @@ add(C, 'group', 'grupo', 'группа', 'група', ['CAL-ES p2', 'CAL-RU p2'
 add(C, 'team', 'equipo', 'команда', 'команда', ['HB-ES p38', 'HB-RU p12', 'NL-2023-10-UK p2'],
     '"Deportes de equipo", "командных видах спорта".')
 add(C, 'turn', 'turno', 'ход; очередь', 'хід; черга', [],
-    '"Your turn": "Es tu turno", "Твой ход", "Твій хід". "Take turns": "Tomar turnos", "По очереди", "По черзі".')
+    '"Your turn": "Es tu turno", "Твой ход", "Твій хід". "Take turns": "Turnarse", "По очереди", "По черзі".')
 add(C, 'absent (out today)', 'ausente', 'отсутствует; отсутствующие', 'немає; відсутні', [],
     'In Picker\'s Absent…, a word under one student\'s name must fit anyone: es "Ausente", ru the verb "Отсутствует", uk "Немає", as at roll call ("відсутній" and "відсутня" have a gender). Plurals have none: "Ausentes…", "Отсутствующие…", "Відсутні…". "2 absent": "2 ausentes", "Отсутствуют: 2", "Відсутніх: 2". "Tap who\'s absent", to the teacher: "Toca a los ausentes", "Отметьте отсутствующих", "Позначте відсутніх".')
 add(C, 'winner', 'ganador; ganadora', 'победитель; победительница', 'переможець; переможниця', [],
