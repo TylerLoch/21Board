@@ -175,7 +175,8 @@ module.exports = T => {
     const shrunk = await page.evaluate(() => Array.from(document.querySelectorAll('.win')).map(e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }));
     ok(shrunk.every(r => r.x >= -0.5 && r.y >= -0.5 && r.x + r.w <= 800 + 0.5 && r.y + r.h <= 600 + 0.5), 'windows fit inside a smaller view (on screen)');
     await page.setViewportSize({ width: 1400, height: 860 }); await page.waitForTimeout(400);
-    ok(JSON.stringify(await wins(page)) === JSON.stringify(afterReload), 'growing the view restores original positions');
+    const grown = await wins(page);
+    ok(JSON.stringify(grown) === JSON.stringify(afterReload), 'growing the view restores original positions'); if (JSON.stringify(grown) !== JSON.stringify(afterReload)) console.log(JSON.stringify(afterReload), '\n', JSON.stringify(grown));
 
     // ---- maximize via double-tap on title bar
     const tb = (await wins(page))['timer:1'];
@@ -1401,7 +1402,7 @@ module.exports = T => {
       'first-then-board': 'Pick a First card and a Then card, and mark each one done.', dice: 'Roll dice, flip a coin, or roll a D20.', 'traffic-light': 'Show voice levels or work time in red, yellow, and green.',
       'youtube-player': 'Show a video, a Google file, a picture, or a PDF.', '21sketch': 'Draw with the district’s whiteboard app.',
       '21doccam': 'Show work with the district’s document camera app.', 'zones-check-in': 'Check in on how your class feels.',
-      'this-or-that': 'Ask the class to pick one of two.', weather: 'See the weather and what to wear.' };
+      'this-or-that': 'Ask the class to pick one of two.', weather: 'See the weather and what to wear.', 'mini-browser': 'Open a website and keep your bookmarks.' };
     const offTips = Object.keys(want).filter(id => tips[id] !== want[id]);
     ok(!offTips.length, `each widget’s tooltip says what it does in one sentence that starts with a verb${offTips.length ? ': ' + offTips.map(id => `${id} “${tips[id]}”`).join(', ') : ''}`);
     const guideTiles = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs', 'teacher-guide', 'tiles.json'), 'utf8')), offGuide = guideTiles.filter(t => t.description !== tips[t.id]);

@@ -910,6 +910,18 @@ left. With none, it stays red. The color it follows is never saved. A color
 tapped while following is kept as the window closes, with `over` naming the window and color it followed then, such as
 `"timer:1 green"`. The window drops `over` when it starts again, and the tap shows until that color changes.
 
+Mini Browser (`mini-browser`) saves `{ bookmarks, url, view }`. A bookmark is `{ id, url, name, emoji }`, up to 60 in the
+tiles' order. `id` is up to 40 letters and digits, `name` up to 60 characters, and `emoji` is there only when the teacher
+picked one. Without it, the tile shows the website's own icon. `url` is the website opened in the window, or `""`. Where a
+link led is never saved. A bookmark whose link the window refuses stays in the list and opens nothing. A `url` it refuses
+shows the start page. `view` is `null`, or a zoom or a crop:
+`{ kind, pw, ph, x, y, w, h, was }`. `kind` is `"zoom"` or `"crop"`. `pw` and `ph` are the size the website is laid out
+at, and `x`, `y`, `w`, and `h` the part that shows, all in the website's own pixels, so it's the same in a window of any
+size. `was` comes with a crop: the window's content size before it, `{ w, h }`. One that filled the board has `full: true`
+too, and its `w` and `h` are its size zoomed back out. Its config is `{ bar: false }` while Show toolbar is off. When two
+devices change it at once, Board Sync keeps the later change (`clash: 'later'`), and Board history keeps the other. The
+other's bookmarks join the end of the later list, up to 60. Board history lists the open website's name, or the bookmarks'.
+
 The Noise Meter (`noise-meter`) saves no content. Its config is `{ look, goal, floor, sound }`. `look` is `"level"`,
 `"face"`, or `"dial"`. `goal` is a voice level, `"silent"`, `"whisper"`, `"partner"`, or `"group"`, or a goal of the
 teacher's own as a number of dB above the room's quiet, from `3` to `28`. `floor` is the room's quiet from *Set to

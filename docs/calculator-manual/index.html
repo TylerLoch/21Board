@@ -2557,8 +2557,14 @@ math .ce-rep { text-decoration: overline; text-decoration-thickness: .07em; }
   // (A page rewritten with document.open() keeps its window and document, but not its &lt;html&gt; element: an SDK
   // from the old page doesn't count.)
   if (window.Board21 &amp;&amp; window.Board21.page === document.documentElement) return;
+  // A website open in a Mini Browser window sent its frame to one of 21Board's own pages: nothing runs there (board.js
+  // does the same), and the Mini Browser empties the frame.
+  for (var up = window; up !== up.parent;) {
+    up = up.parent;
+    try { if (up.B21_MINI_BROWSER === true) { window.stop(); return; } } catch (e) { /* another site's page: look past it */ }
+  }
 
-  var SDK_VERSION = '1.17.0';
+  var SDK_VERSION = '1.18.0';
   var PROTOCOL = 1;
   var ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
   var me = document.currentScript;
@@ -3431,7 +3437,7 @@ math .ce-rep { text-decoration: overline; text-decoration-thickness: .07em; }
         emit('resize', m.info);
         break;
       // A corner or edge drag starts and ends: between them, 'resize' comes at every step.
-      case 'resizestart': emit('resizestart'); break;
+      case 'resizestart': emit('resizestart', { edges: typeof m.edges === 'string' ? m.edges : '' }); break;   // (the edges being dragged: 'n', 'se', …)
       case 'resizeend': emit('resizeend'); break;
       case 'focus': if (context &amp;&amp; context.window) context.window.focused = true; emit('focus'); break;
       case 'blur': if (context &amp;&amp; context.window) context.window.focused = false; emit('blur'); break;
@@ -3854,7 +3860,16 @@ math .ce-rep { text-decoration: overline; text-decoration-thickness: .07em; }
       /** false while your widget needs drags itself (e.g. an editing view); true to let the window be dragged from inside. */
       setDragFromContent: function (on) { return windowOp('setDragFromContent', [on !== false]); },
       setTitle: function (subtitle) { return windowOp('setTitle', [subtitle == null ? '' : String(subtitle)]); },
-      focus: function () { return windowOp('focus'); },
+      /** opts.tap: as when the window is tapped, closing an open menu too. For a tap the page can't see, in a website it shows. */
+      focus: function (opts) { return windowOp('focus', opts &amp;&amp; opts.tap === true ? [{ tap: true }] : []); },
+      /**
+       * Crop: while it's on, the window's edges and corners are black on a light board and white on a dark one, nothing
+       * snaps, and each edge stops at the room given, in CSS px: how far out it can go from where it is.
+       * { left, top, right, bottom }. Give it again after each drag. null ends it, and with nothing cropped the window
+       * goes back as it was. opts.undo: the window goes back to its size and place from when Crop began. 'resizestart'
+       * says which edges move.
+       */
+      setCropping: function (room, opts) { return windowOp('setCropping', [room || null, opts &amp;&amp; opts.undo === true ? { undo: true } : null]); },
       maximize: function () { return windowOp('maximize'); },
       restore: function () { return windowOp('restore'); },
       close: function () { return windowOp('close'); },
@@ -8410,7 +8425,7 @@ math .ce-rep { text-decoration: overline; text-decoration-thickness: .07em; }
         <li>A <b>Full backup</b> keeps it all. A <b>Blank template</b> keeps the settings, without the problem or <b>History</b>.</li>
         <li>After a reload, the steps start over and a hidden answer hides again.</li>
       </ul>
-      <footer>This manual is for 21Board 2026.12.24-1. The demo and every example are the real Calculator.</footer>
+      <footer>This manual is for 21Board 2026.12.24-2. The demo and every example are the real Calculator.</footer>
     </div>
   </section>
 </main>
@@ -8544,7 +8559,7 @@ math .ce-rep { text-decoration: overline; text-decoration-thickness: .07em; }
         case 'hello':
           lastInfo = '';
           post('init', { context: {
-            sdkProtocol: 1, boardVersion: '2026.12.24-1', widgetId: W.id, widgetName: W.name, widgetVersion: W.version, instance: 1,
+            sdkProtocol: 1, boardVersion: '2026.12.24-2', widgetId: W.id, widgetName: W.name, widgetVersion: W.version, instance: 1,
             data: clone(data), config: clone(config), theme: look.theme, palette: look.palette, window: info(),
             locale: navigator.language || 'en-US', devMode: false, host: 'board', kiosk: false
           } });

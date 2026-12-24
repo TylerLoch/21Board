@@ -542,6 +542,14 @@ add(C, 'partner voice (voice level)', 'Voz en pareja', 'Голос в паре',
 add(C, 'group voice (voice level)', 'Voz de grupo', 'Голос в группе', 'Голос у групі', [], 'Talking in a small group.')
 add(C, 'quiet check', 'prueba de silencio', 'проверка тишины', 'перевірка тиші', [], 'Five seconds of quiet that set the room\'s quiet. "Stay quiet for 5 seconds.": "Quédense en silencio 5 segundos.", "Посидите тихо 5 секунд.", "Посидьте тихо 5 секунд."')
 
+C = 'Mini Browser'
+add(C, 'website', 'sitio web', 'сайт', 'сайт', [], 'es "sitio" alone where room is short: "Dirección del sitio". uk "сайт" takes "сайту" in the genitive: "Адреса сайту".')
+add(C, 'bookmark', 'marcador', 'закладка', 'закладка', [], 'A saved website, as Chrome says it. es never "favorito". "Add bookmark": "Agregar marcador", "Добавить закладку", "Додати закладку".')
+add(C, 'crop (a website)', 'Recortar', 'Обрезать', 'Обрізати', [], 'Use the verb. Never uk "обрізання" or ru "обрезание". Both mean circumcision. ru "обрезка" is fine: "Отменить обрезку". uk "Undo crop" says what happens: "Показати весь сайт".')
+add(C, 'zoom (a website\'s)', 'Zoom', 'Масштаб', 'Масштаб', [], 'Zoom in: "Acercar", "Увеличить", "Збільшити". Zoom out: "Alejar", "Уменьшить", "Зменшити". Reset zoom: "Restablecer zoom", "Сбросить масштаб", "Скинути масштаб".')
+add(C, 'refresh (a website)', 'Recargar', 'Перезагрузить', 'Перезавантажити', [], 'It loads the website again, as Chrome says it. A district app\'s menu row is shorter in uk: "Оновити 21DocCam".')
+add(C, 'tab (a browser\'s)', 'pestaña', 'вкладка', 'вкладка', [], '"Open in new tab": "Abrir en otra pestaña", "Открыть в новой вкладке", "Відкрити в новій вкладці". A district app\'s menu row is shorter: "Открыть во вкладке", "Відкрити у вкладці". Never the screen shade\'s pull tab.')
+
 C = 'The board'
 add(C, 'screen shade', 'cortina de pantalla', 'шторка экрана', 'шторка екрана', [], 'The board\'s cover, pulled down from a tab in a top corner. Board words show English for now. "Pull it down to cover the board": "Bájala para cubrir el pizarrón", "Потяните её вниз, чтобы скрыть доску", "Потягніть її вниз, щоб сховати дошку".')
 

@@ -24,6 +24,12 @@
  */
 (() => {
   'use strict';
+  // A website open in a Mini Browser window sent its frame to 21Board. A second 21Board in there would open the same saved
+  // boards. So before anything saved is read, it stops, and the Mini Browser empties the frame (widgets/mini-browser).
+  for (let up = window; up !== up.parent;) {
+    up = up.parent;
+    try { if (up.B21_MINI_BROWSER === true) { document.documentElement.hidden = true; window.stop(); return; } } catch (e) { /* another site's page: look past it */ }
+  }
 
   // =====================================================================
   // 1. Constants, icons, helpers
@@ -32,8 +38,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.24-1';
-  const BOARD_BUILD = '3da6e2b8';
+  const BOARD_VERSION = '2026.12.24-2';
+  const BOARD_BUILD = 'ad9ec5ee';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -2217,6 +2223,8 @@
 
     const maxW = Math.min(c.maxW, view.w), maxH = Math.min(c.maxH, view.h);
     const minW = Math.min(c.minW, maxW), minH = Math.min(c.minH, maxH);
+    // Crop (setCropping): each edge stops where the website ends.
+    if (c.crop) { left = Math.max(left, s.x - c.crop.l); top = Math.max(top, s.y - c.crop.t); right = Math.min(right, s.x + s.w + c.crop.r); bottom = Math.min(bottom, s.y + s.h + c.crop.b); }
     if (E || W) { const w = clamp(right - left, minW, maxW); if (W) left = right - w; else right = left + w; }
     if (N || So) { const h = clamp(bottom - top, minH, maxH); if (N) top = bottom - h; else bottom = top + h; }
 
@@ -2449,7 +2457,7 @@
     reload(left = false) {
       Inter.forget(this, true);
       EmojiSheet.forget(this);
-      this.rt = {}; this.menuItems = []; this.subtitle = ''; this.connected = false; this.lastInfo = ''; this.left = left;
+      this.rt = {}; this.cropFrom = null; this.el.classList.remove('cropping'); this.menuItems = []; this.subtitle = ''; this.connected = false; this.lastInfo = ''; this.left = left;
       if (Menu.win === this) Menu.close();
       this.renderTitle();
       this.createFrame();
@@ -2512,6 +2520,7 @@
         maxH: (rt.maxH || w.maxHeight || Infinity) + TITLE_H,
         ratio: rt.ratio !== undefined ? rt.ratio : w.aspectRatio,
         extra: rt.ratio ? rt.extra || 0 : 0,
+        crop: rt.crop || null,
         resizable: rt.resizable !== undefined ? rt.resizable : w.resizable
       };
     }
@@ -2579,6 +2588,9 @@
       // looks the same on every screen that shows it.
       const b = boundsRect();
       i.board = { width: Math.round(b.w), height: Math.round(b.h) };
+      // restored: the content size of a window that fills the board, once zoomed back out. After Undo crop, the Mini
+      // Browser gives it back.
+      if (i.maximized) { const r = fitRect(this.inst.rect, this.constraints(), b); i.restored = { width: Math.round(r.w), height: Math.round(r.h - TITLE_H) }; }
       // corners: the room the board's own buttons and clock take over its bottom corners (and, while locked, the padlocks
       // over its top ones: corners.top). Always for a window that fills the board; for any other, only while one of them
       // is over it.
@@ -2590,7 +2602,7 @@
     notifyInfo() {
       if (!this.connected) return;
       const i = this.info(), c = i.corners;
-      const sig = [i.width, i.height, i.maximized, i.focused, i.zoom, i.board.width, i.board.height, c ? [c.left, c.right, c.height, c.top.left, c.top.right, c.top.height].join('/') : ''].join();
+      const sig = [i.width, i.height, i.maximized, i.focused, i.zoom, i.board.width, i.board.height, c ? [c.left, c.right, c.height, c.top.left, c.top.right, c.top.height].join('/') : '', i.restored ? i.restored.width + '/' + i.restored.height : ''].join();
       if (sig === this.lastInfo) return;
       this.lastInfo = sig;
       this.post('window', { info: i });
@@ -2777,9 +2789,32 @@
         case 'setMinSize': this.rt.minW = posOrNull(args[0]) || undefined; this.rt.minH = posOrNull(args[1]) || undefined; this.refit(); break;
         case 'setMaxSize': this.rt.maxW = posOrNull(args[0]) || undefined; this.rt.maxH = posOrNull(args[1]) || undefined; this.refit(); break;
         case 'setResizable': this.rt.resizable = args[0] !== false; this.layout(); break;
+        // Crop (the Mini Browser): black edges on a light board, white on a dark one (index.html, .cropping), nothing
+        // snaps, and each edge stops at its room (computeResize). The window starts from the size it shows, not a saved one
+        // smaller than its minimum, so the least size a crop needs changes nothing. One that fills the board becomes a
+        // window as big as the board, so it has edges to drag. Undo puts back the place, size, and fill from before, and so
+        // does the end when nothing was cropped. (cropFrom: the window's own place, whether it filled the board, and the
+        // place Crop began with.)
+        case 'setCropping': {
+          const o = args[0] && typeof args[0] === 'object' && !Lock.on() ? args[0] : null, from = this.cropFrom, d = this.disp || inst.rect;
+          const undo = !!(args[1] && args[1].undo === true) && !!from && !Lock.on();
+          let next = null;
+          if (o && !from) {
+            const began = inst.maximized ? Object.assign({}, boundsRect()) : { x: d.x, y: d.y, w: d.w, h: d.h };
+            this.cropFrom = { rect: inst.maximized ? inst.rect : began, maximized: !!inst.maximized, began };
+            next = { rect: began, maximized: false };
+          } else if (undo || (from && !o && !inst.maximized && sameJSON(inst.rect, from.began))) next = o ? { rect: from.began, maximized: false } : { rect: from.rect, maximized: from.maximized };
+          if (o) this.rt.crop = { l: posOrNull(o.left) || 0, t: posOrNull(o.top) || 0, r: posOrNull(o.right) || 0, b: posOrNull(o.bottom) || 0 };
+          else { this.rt.crop = null; this.cropFrom = null; }
+          this.el.classList.toggle('cropping', !!o);
+          if (next && (next.maximized !== !!inst.maximized || !sameJSON(next.rect, inst.rect))) { saveInst(this.ikey, Object.assign({}, inst, next)); Pins.setSize(this.ikey); }
+          this.layout();
+          break;
+        }
         case 'setDragFromContent': this.rt.dragFromContent = args[0] !== false; break;
         case 'setTitle': this.subtitle = String(args[0] == null ? '' : args[0]).slice(0, 80); this.renderTitle(); break;
-        case 'focus': focusWin(this.ikey); break;
+        // (tap: a tap in a website the window shows, which the board can't see. As 'activate', it closes an open menu.)
+        case 'focus': if (args[0] && args[0].tap === true) { touched(); closePopups(); } focusWin(this.ikey); break;
         case 'maximize': setMaximized(this.ikey, true); break;
         case 'restore': setMaximized(this.ikey, false); break;
         case 'close': closeWin(this.ikey); break;
@@ -4069,7 +4104,8 @@
         it.win.keepAt = null;   // (moved by hand: no longer kept where a picture opened it, section 15c)
         // A corner or edge drag: the widget hears when it starts and ends (Board21.on('resizestart'), 'resizeend'). Any
         // other change of size, such as Zoom to fill, a page, or the browser, sends neither.
-        if (it.kind === 'resize') it.win.post('resizestart');
+        if (it.kind === 'resize') it.win.post('resizestart', { edges: it.handle });
+        it.hold = it.kind === 'resize' && !!it.win.rt.crop;   // (step)
         document.body.classList.add('busy');
         // Mouse only: let the pointer pass over widget iframes. Touch and pen stay with their element anyway,
         // and other people can keep using (and dragging) the other windows.
@@ -4094,23 +4130,28 @@
       this.raf = 0;
       const view = boundsRect();
       const brk = S.settings.snapping ? screenPx(RESISTANCE[S.settings.resistance] || RESISTANCE.normal) : 0;
+      let again = false;
       for (const it of this.map.values()) {
         if (!it.moved) continue;
+        // Crop: the first step waits a frame, so the widget has heard which edge moves and holds the website still.
+        if (it.hold) { it.hold = false; again = true; continue; }
         // Pointer movement in layout space (stays right even if the zoom changes mid-drag).
         const dx = (it.x - Zoom.ox) / Zoom.s - it.lx0, dy = (it.y - Zoom.oy) / Zoom.s - it.ly0;
         const obs = obstacles(it.win);
         const r = it.kind !== 'resize'
           ? resolveMove({ x: it.start.x + dx, y: it.start.y + dy, w: it.start.w, h: it.start.h }, obs, view, brk, S.settings.snapping)
+          : it.win.rt.crop ? computeResize(it.start, it.handle, dx, dy, it.win.constraints(), view, [], 0, false)
           : computeResize(it.start, it.handle, dx, dy, it.win.constraints(), view, obs, brk, S.settings.snapping);
         it.result = r;
         it.win.applyRect(r);
       }
+      if (again && !this.raf) this.raf = requestAnimationFrame(() => this.step());
     },
 
     end(e, cancelled) {
       const it = this.map.get(e.pointerId);
       if (!it) return;
-      if (this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; this.step(); }
+      if (this.raf) { it.hold = false; cancelAnimationFrame(this.raf); this.raf = 0; this.step(); }
       this.map.delete(e.pointerId);
       if (it.refused) cancelled = true;   // (a refused drag is no tap either)
       if (it.el) it.el.classList.remove('dragging');
@@ -4546,10 +4587,10 @@
       const pins = this.pinned, modern = !!this.pills().widgets;
       // The panel is drawn at Zoom.ui. Five columns where the screen has room for them, else four or three, with
       // ‹ Page › on a row of its own above the controls (narrow). With five, ‹ Page › ends the controls' row where that
-      // row clears the other corner's ▦ button (fitRow). Six where five rows wouldn't all fit and six do (fitCols).
+      // row clears the other corner's ▦ button (fitRow). Six or seven where five don't all fit and they do (fitCols).
       const room = window.innerWidth / Zoom.ui, cols = room >= 600 ? 5 : room < 440 ? 3 : 4;
       this.el.style.setProperty('--cols', String(cols));
-      this.el.classList.remove('six');
+      this.el.classList.remove('six', 'seven');
       this.el.classList.toggle('narrow', cols < 5);
       this.fitRow();
       const g = $('.panel-widgets', this.el), tiles = widgets.map(a => {
@@ -4655,25 +4696,24 @@
       if (l) l.scrollBy({ top: Math.max(104, l.clientHeight - 104), behavior: lessMotion() ? 'auto' : 'smooth' });
     },
 
-    // Five columns where something scrolls (a large size on a short screen): six, a little closer together (index.html,
-    // .panel.six), where nothing scrolls then: not the tiles, the pins, or the widgets. Else five, and they scroll.
-    // Measured as drawn, so only while the panel is open.
+    // Five columns where something scrolls (a large size on a short screen): six, a little closer together, or seven,
+    // closer still (index.html, .panel.six and .panel.seven), whichever comes first where nothing scrolls: not the
+    // tiles, the pins, or the widgets. Else five, and they scroll. Measured as drawn, so only while the panel is open.
     fitCols() {
       const P = this.el;
       if (!P || !P.classList.contains('open') || P.style.getPropertyValue('--cols') !== '5') return;
       const g = $('.panel-widgets', P);
       const fits = () => this.lists().every(l => l.scrollHeight <= l.clientHeight + 1) && g.scrollWidth <= g.clientWidth + 1 && P.scrollWidth <= P.clientWidth + 1;
-      const six = on => { P.style.setProperty('--cols', on ? '6' : '5'); P.classList.toggle('six', on); this.fitRow(); };
-      // (With pins: six with more than 15 of them, so they take fewer rows, and six wherever five don't fit, even where
-      // six still scroll: fewer rows to scroll past.)
+      const cols = n => { P.style.setProperty('--cols', String(n)); P.classList.toggle('six', n === 6); P.classList.toggle('seven', n === 7); this.fitRow(); };
+      // (With pins: six with more than 15 of them, so they take fewer rows, and six wherever none of them fit: fewer rows
+      // to scroll past.)
       const pins = $$('.pin-rows .pin-tile', P).length;
-      if (pins > 15) { six(true); return; }
-      if (fits()) return;
-      six(true);
-      if (!fits() && !pins) six(false);
+      if (pins <= 15 && fits()) return;
+      for (const n of [6, 7]) { cols(n); if (fits()) return; }
+      cols(pins ? 6 : 5);
     },
 
-    // Five or six columns: ‹ Page › at the end of the controls' row where the panel then clears the other corner's ▦
+    // Five columns or more: ‹ Page › at the end of the controls' row where the panel then clears the other corner's ▦
     // (and fits the screen), else on a row of its own (narrow). Measured as drawn, so only while the panel is open, in
     // the panel's own px: offsetLeft and offsetWidth leave out its zoom and its opening animation.
     fitRow() {
@@ -11482,6 +11522,13 @@
       calculator: d => calcLine(listOf(listOf(d.expr).length ? d.expr : (listOf(d.history)[0] || {}).expr)),
       'first-then-board': d => { const f = strOf(d.first && d.first.label), t = strOf(d.then && d.then.label); return f && t ? ui('history.line.firstThen', { first: f, then: t }) : f ? ui('history.line.first', { first: f }) : t ? ui('history.line.then', { then: t }) : ''; },
       'task-timer': d => listOf(d.tasks).map(t => { const n = strOf(t && t.name), e = strOf(t && t.emoji); return e && n.startsWith(e + ' ') ? n.slice(e.length + 1).trim() : n; }).filter(Boolean).join(', '),
+      // The website open, by its bookmark's name or its address ("Desmos", "example.org"). Else the bookmarks' names.
+      'mini-browser': d => {
+        const marks = listOf(d.bookmarks).filter(b => b && typeof b === 'object' && typeof b.url === 'string'), url = strOf(d.url);
+        const m = url && marks.find(b => b.url === url), name = b => strOf(b.name);
+        let host = ''; try { host = url ? new URL(url).hostname.replace(/^www\./, '') : ''; } catch (e) { /* not an address */ }
+        return (m && name(m)) || host || marks.map(name).filter(Boolean).join(', ');
+      },
       // The items' names in order, without their emoji ("Line up, Snack"). With no names, the title.
       todo: d => listOf(d.items).map(x => strOf(x && x.name)).filter(Boolean).join(', ') || strOf(d.title),
       // The Player's video's title. Without one, the site's name and "video", such as "Vimeo video". A Google Slides
@@ -12963,6 +13010,23 @@
     const ringsHere = (r, startedOn) => !r || !r.device || (r.smartboard ? r.smartboard === r.device : !startedOn || startedOn === r.device);
     // A running Task Timer kept as a copy is paused, the same way on every device, so a copy never rings a second alarm.
     const pauseTask = (v, t) => (v && typeof v === 'object' && v.running && typeof v.endsAt === 'number' ? Object.assign({}, v, { running: false, secondsLeft: Math.max(0, Math.ceil((v.endsAt - t) / 1000)), endsAt: null, alarm: false }) : v);
+    // Mini Browser: the website open is the later change's, and its bookmarks are typed. So where two versions clash, the
+    // later one stays, and the others' bookmarks it lacks join the end of its list, up to 60 (the most a window holds,
+    // widgets/mini-browser/engine.js, whose pageKey this is too). Every device works out the same list, ids and all. A
+    // bookmark one device deleted meanwhile may come back. Returns null when there's nothing to add.
+    const joins = widgetId => widgetId === 'mini-browser', MAX_MARKS = 60;
+    const linkKey = url => { try { const u = new URL(url); return u.host.replace(/^www\./, '') + u.pathname.replace(/\/+$/, '') + u.search + u.hash; } catch (e) { return String(url); } };
+    function joinMarks(val, others) {
+      const marksOf = v => (v && typeof v === 'object' && Array.isArray(v.bookmarks) ? v.bookmarks : []).filter(m => m && typeof m === 'object' && typeof m.url === 'string');
+      const out = marksOf(val).slice(), n = out.length, links = new Set(out.map(m => linkKey(m.url))), ids = new Set(out.map(m => m.id));
+      for (const m of [].concat(...others.map(marksOf))) {
+        if (out.length >= MAX_MARKS || links.has(linkKey(m.url))) continue;
+        let id = String(m.id || 'x').slice(0, 30);
+        while (ids.has(id)) id += 'x';   // (another website under the same id: its link was changed on one device)
+        links.add(linkKey(m.url)); ids.add(id); out.push(Object.assign({}, m, { id }));
+      }
+      return out.length > n ? Object.assign({}, val, { bookmarks: out }) : null;
+    }
 
     // ---- pictures in windows' content: a device file names each one by its file in the folder's Photos (Link.putPics)
     // instead of holding it. A picture is a string in a top-level field of a window's content, or one field down in an
@@ -13551,7 +13615,8 @@
     }
     // One part's versions → { main, pending }: dominated versions go, equal values become one (vectors joined), the later
     // is main. kind 'data': the others stay pending (both kept), and an emptied (null) one gives way to content;
-    // 'lww': the later wins and its vector joins the others'.
+    // 'lww': the later wins and its vector joins the others'; 'join': the same, after any emptied one, and also: the others
+    // with content, whose bookmarks plan joins in (joinMarks).
     function joinVers(list, kind, dev, rank) {
       let vs = list.filter(Boolean);
       if (!vs.length) return null;
@@ -13601,7 +13666,11 @@
           J.main = Object.assign({}, content[0], { vv: empty.reduce((a, v) => vjoin(a, v.vv), content[0].vv) });
           J.pending = content.slice(1);
         } else { J.main = vs[0]; J.pending = vs.slice(1); }
-      } else J.main = Object.assign({}, vs[0], { vv: vs.reduce((a, v) => vjoin(a, v.vv), {}) });
+      } else {
+        const content = kind === 'join' ? vs.filter(v => v.h !== NULL_H) : [], top = content[0] || vs[0];
+        J.main = Object.assign({}, top, { vv: vs.reduce((a, v) => vjoin(a, v.vv), {}) });
+        if (content.length > 1) J.also = content.slice(1);
+      }
       const unite = list => list.reduce((a, v) => { for (const k in v.cover) a[k] = vjoin(a[k] || {}, v.cover[k]); return a; }, {});
       if (covers.length) J.cover = unite(covers);
       // (a shown version beside deletions it hadn't seen: what they had seen, see shown. One shown at a deletion's own
@@ -13645,7 +13714,7 @@
           if (!ex) continue;
           const SW = { wid, ident: w.ident || { widgetId: wid.split('@')[0], n: 1 }, exists: ex, cover: ex.cover || null, parts: {} };
           if (rank && ex.main.h === '0' && SW.cover) { SW.cover = Object.assign({}, SW.cover); for (const k of WIN_PARTS) coverMine(SW.cover, k, w.parts[k]); }
-          for (const k of WIN_PARTS) if (w.parts[k]) SW.parts[k] = joinVers(w.parts[k], k === 'data' && !isLater(SW.ident.widgetId) ? 'data' : 'lww', dev, rank);
+          for (const k of WIN_PARTS) if (w.parts[k]) SW.parts[k] = joinVers(w.parts[k], k !== 'data' ? 'lww' : joins(SW.ident.widgetId) ? 'join' : isLater(SW.ident.widgetId) ? 'lww' : 'data', dev, rank);
           // (content a deletion of the window or its page had seen, still pending: it was deleted on purpose, and isn't
           // kept as a copy if an edit the deletion hadn't seen brings the window back. It joins the window's own version,
           // so that it stays settled once the deletion is no longer in any file.)
@@ -13793,7 +13862,8 @@
         } else if (!wrote && oldE && oldE.applied && oldE.h === J.main.h) for (const k of ['applied', 'prevH', 'prevHs', 'prevV', 'prevSc', 'val']) if (k in oldE) e[k] = oldE[k];   // (kept until a write based on it: see stamp)
         return Object.assign(e, extra);
       };
-      // (the pins' page first: a page window then knows which pins wait this round)
+      const pinVals = new Map();   // (each pin's content, by its wid)
+      // (the pins' page first: a page window then knows which pins wait this round, and what they hold)
       const uids = sortBy(Array.from(new Set(Array.from(state.pages.keys()).concat(Array.from(local.pages.keys())))), x => (x === PIN_UID ? '' : x));
       for (const uid of uids) {
         const S0 = state.pages.get(uid), LP = local.pages.get(uid), M = L.mine[uid], pins = uid === PIN_UID;
@@ -13983,6 +14053,10 @@
             if (k === 'data' && isLater(T.widgetId) && J.pending.length) {   // Timer, Chance, Traffic light: the later state wins
               SW.parts.data = Object.assign({}, J, { main: Object.assign({}, J.main, { vv: J.pending.reduce((a, v) => vjoin(a, v.vv), J.main.vv) }), pending: [], copy: [] });
             }
+            if (k === 'data' && J.also) {   // (its bookmarks from both: a version of its own, the same on every device. took: whose change it is, for the message)
+              const val = joinMarks(valOf(J.main, lp), J.also.map(v => valOf(v, lp)));
+              if (val) SW.parts.data = Object.assign({}, J, { main: Object.assign(nv(J.main.vv, now), { h: hj(val), src: 'plan', val, has: true }), took: [J.main].concat(J.also).filter(v => v.src !== 'local') });
+            }
             const J2 = SW.parts[k];
             t[k] = valOf(J2.main, lp);
             if (k === 'data') {   // (its pictures put back: this device's own content if it is the same; one not here yet: this device's content stays, and the round is owed)
@@ -13998,6 +14072,7 @@
           T.exists = SW.exists.main;
           if (SW.exists.main.h !== '1') sumP.risky = true;
         }
+        if (pins) for (const T of targets) pinVals.set(T.wid, T.t.data);
         // copies: a version that lost, kept beside its window (made by its author, or by anyone once the author is idle or gone)
         const copies = [];
         for (const T of targets) {
@@ -14028,13 +14103,15 @@
         // before the pin arrived, or an older tab's): it goes into a copy window beside it, a regular one with the copy
         // label of the version's device, whose wid comes from that version, so every device makes the same one, once.
         // The window's own content and config then get a version, null, built on it, so no device finds that clash again.
-        // (The Timer, Chance, and Traffic Light make no copy: the pin's state is the later one.)
+        // (The Timer, Chance, and Traffic Light make no copy: the pin's state is the later one. A Mini Browser makes one
+        // only for bookmarks its pin lacks.)
         for (const T of targets) {
           if (pins || !T.t.pin) continue;
           const own = ['data', 'conf'].filter(k => T.SW.parts[k] && T.t[k] !== null && T.t[k] !== undefined && !(T.held && T.held[k]));
           if (!own.length) continue;
           const V = T.SW.parts[own[0]].main, cw = copyWid(T.wid, V);
-          if (!isLater(T.widgetId) && !S.wins.has(cw) && !(LP && LP.wins.has(cw)) && !copies.some(c => c.wid === cw)) {
+          const kept = joins(T.widgetId) ? own.includes('data') && !!joinMarks(pinVals.get(T.t.pin), [T.t.data]) : !isLater(T.widgetId);
+          if (kept && !S.wins.has(cw) && !(LP && LP.wins.has(cw)) && !copies.some(c => c.wid === cw)) {
             copies.push({ wid: cw, T, P: V, val: own.includes('data') ? (T.widgetId === 'task-timer' ? pauseTask(T.t.data, V.t) : T.t.data) : null, conf: own.includes('conf') ? T.t.conf : null, own: true });
             sumP.clashes.push({ wid: T.wid, widgetId: T.widgetId, mine: V.by === dev, devs: [V.by], pin: T.t.pin });
             sumP.risky = true;
@@ -14097,7 +14174,8 @@
             // doesn't include the version held back, which it never showed (no seen, unlike a photo's hold))
             if (T.held && T.held[k]) { mw.p[k] = mw0 && mw0.p[k] ? mw0.p[k] : { hold: 1, h: LW ? LW.parts[k].h : NULL_H }; continue; }
             const lp = LW && LW.parts[k], changedHere = !lp || lp.h !== J.main.h;
-            if (changedHere && J.main.src !== 'local' && J.main.src !== 'plan') { acc.applied.push(J.main); if (mw0 && mw0.p[k] && mw0.p[k].v) acc.replaced.push(mw0.p[k].v); }
+            const took = J.took || (J.main.src !== 'local' && J.main.src !== 'plan' ? [J.main] : []);
+            if (changedHere && took.length) { acc.applied.push(...took); if (mw0 && mw0.p[k] && mw0.p[k].v) acc.replaced.push(mw0.p[k].v); }
             if (changedHere || (k === 'rect' && ch('rect'))) pageChanged = true;
             const wrote = changedHere || (k === 'rect' && ch('rect')) ? revs[k] || 0 : 0;
             // (a window's language with no version here, Rule 1: as if it had no entry, so the English the record held
@@ -15264,11 +15342,12 @@
       return (await boardTabs()) !== 1;
     };
     // Does a window on the page shown hold a page the board can't hear a tap or key in? Someone may be using it: a
-    // district app (21Sketch, 21DocCam), or Google's page in a Player (a Doc, Sheet, Drawing, or Form). A window on
-    // another page isn't open in this tab.
+    // district app (21Sketch, 21DocCam), a website in a Mini Browser, or Google's page in a Player (a Doc, Sheet, Drawing,
+    // or Form). A window on another page isn't open in this tab.
     const unheard = () => {
       for (const [ik, w] of S.wins) {
         if (w.widget.external) return true;
+        if (w.widget.id === 'mini-browser') { const b = winData(ik); if (b && typeof b.url === 'string' && b.url) return true; continue; }
         const d = w.widget.id === 'youtube-player' ? winData(ik) : null;
         if (d && typeof d === 'object' && typeof d.videoId === 'string' && !!d.videoId && (d.source === 'drive' || d.source === 'forms')) return true;
       }

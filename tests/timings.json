@@ -198,7 +198,7 @@
   "Player: SVG drawings, drawn as a picture (Picture…, Paste, pasted and dropped on the board and on a window; no script runs and nothing is fetched; 2560 px on the long side from its size, its viewBox or neither; text in a foreignObject; too big, broken, SVGZ)": 16,
   "This or That: saved data, a reload, the window’s language, and Board history": 16,
   "Timer sounds": 16,
-  "Widget Picker: its bottom row (Help first where Paste was, closed up to ▦: both corners at 1366 × 768 with one page, and with 12 at Size 50%, 80%, and 200%, every widget in view, six columns at 200%; an iPad, ‹ Page › beside the buttons, and on a row of its own where they need the room; Help opens the Teacher Guide in a new tab; windows locked, with no way to the guide; kiosk, with no Help; a Player showing a picture with no clipboard to read; the README)": 16,
+  "Widget Picker: its bottom row (Help first where Paste was, closed up to ▦: both corners at 1366 × 768 with one page, and with 12 at Size 50%, 80%, and 200%, every widget in view, seven columns at 200%; an iPad, ‹ Page › beside the buttons, and on a row of its own where they need the room; Help opens the Teacher Guide in a new tab; windows locked, with no way to the guide; kiosk, with no Help; a Player showing a picture with no clipboard to read; the README)": 16,
   "Chance: the coin (the penny, Tap to flip, a flip, the counts, Start over, and Number of coins)": 15,
   "Chance: WebGL and the canvas (one context, released in Coin mode and while hidden, and canvas when WebGL is off or lost)": 15,
   "Name Picker: two students with one name, typing is kept, adding a name": 15,

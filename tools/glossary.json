@@ -2264,6 +2264,54 @@
   "note": "Five seconds of quiet that set the room's quiet. \"Stay quiet for 5 seconds.\": \"Quédense en silencio 5 segundos.\", \"Посидите тихо 5 секунд.\", \"Посидьте тихо 5 секунд.\""
  },
  {
+  "en": "website",
+  "es": "sitio web",
+  "ru": "сайт",
+  "uk": "сайт",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "es \"sitio\" alone where room is short: \"Dirección del sitio\". uk \"сайт\" takes \"сайту\" in the genitive: \"Адреса сайту\"."
+ },
+ {
+  "en": "bookmark",
+  "es": "marcador",
+  "ru": "закладка",
+  "uk": "закладка",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "A saved website, as Chrome says it. es never \"favorito\". \"Add bookmark\": \"Agregar marcador\", \"Добавить закладку\", \"Додати закладку\"."
+ },
+ {
+  "en": "crop (a website)",
+  "es": "Recortar",
+  "ru": "Обрезать",
+  "uk": "Обрізати",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Use the verb. Never uk \"обрізання\" or ru \"обрезание\". Both mean circumcision. ru \"обрезка\" is fine: \"Отменить обрезку\". uk \"Undo crop\" says what happens: \"Показати весь сайт\"."
+ },
+ {
+  "en": "zoom (a website's)",
+  "es": "Zoom",
+  "ru": "Масштаб",
+  "uk": "Масштаб",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Zoom in: \"Acercar\", \"Увеличить\", \"Збільшити\". Zoom out: \"Alejar\", \"Уменьшить\", \"Зменшити\". Reset zoom: \"Restablecer zoom\", \"Сбросить масштаб\", \"Скинути масштаб\"."
+ },
+ {
+  "en": "refresh (a website)",
+  "es": "Recargar",
+  "ru": "Перезагрузить",
+  "uk": "Перезавантажити",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "It loads the website again, as Chrome says it. A district app's menu row is shorter in uk: \"Оновити 21DocCam\"."
+ },
+ {
+  "en": "tab (a browser's)",
+  "es": "pestaña",
+  "ru": "вкладка",
+  "uk": "вкладка",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Open in new tab\": \"Abrir en otra pestaña\", \"Открыть в новой вкладке\", \"Відкрити в новій вкладці\". A district app's menu row is shorter: \"Открыть во вкладке\", \"Відкрити у вкладці\". Never the screen shade's pull tab."
+ },
+ {
   "en": "screen shade",
   "es": "cortina de pantalla",
   "ru": "шторка экрана",

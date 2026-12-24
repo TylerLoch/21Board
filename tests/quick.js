@@ -26,6 +26,7 @@ const CHECKS = [
   ['tests/waits.js'],
   ['tests/calc-engine.js'],
   ['tests/calendar-engine.js'],   // in Central time, as its suite runs it
+  ['tests/mini-browser-engine.js'],
   ['tests/release-tool.js'],
 ];
 const ENV = { 'tests/calendar-engine.js': { TZ: 'America/Chicago' } };

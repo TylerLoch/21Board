@@ -32,8 +32,14 @@
   // (A page rewritten with document.open() keeps its window and document, but not its <html> element: an SDK
   // from the old page doesn't count.)
   if (window.Board21 && window.Board21.page === document.documentElement) return;
+  // A website open in a Mini Browser window sent its frame to one of 21Board's own pages: nothing runs there (board.js
+  // does the same), and the Mini Browser empties the frame.
+  for (var up = window; up !== up.parent;) {
+    up = up.parent;
+    try { if (up.B21_MINI_BROWSER === true) { window.stop(); return; } } catch (e) { /* another site's page: look past it */ }
+  }
 
-  var SDK_VERSION = '1.17.0';
+  var SDK_VERSION = '1.18.0';
   var PROTOCOL = 1;
   var ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
   var me = document.currentScript;
@@ -906,7 +912,7 @@
         emit('resize', m.info);
         break;
       // A corner or edge drag starts and ends: between them, 'resize' comes at every step.
-      case 'resizestart': emit('resizestart'); break;
+      case 'resizestart': emit('resizestart', { edges: typeof m.edges === 'string' ? m.edges : '' }); break;   // (the edges being dragged: 'n', 'se', …)
       case 'resizeend': emit('resizeend'); break;
       case 'focus': if (context && context.window) context.window.focused = true; emit('focus'); break;
       case 'blur': if (context && context.window) context.window.focused = false; emit('blur'); break;
@@ -1329,7 +1335,16 @@
       /** false while your widget needs drags itself (e.g. an editing view); true to let the window be dragged from inside. */
       setDragFromContent: function (on) { return windowOp('setDragFromContent', [on !== false]); },
       setTitle: function (subtitle) { return windowOp('setTitle', [subtitle == null ? '' : String(subtitle)]); },
-      focus: function () { return windowOp('focus'); },
+      /** opts.tap: as when the window is tapped, closing an open menu too. For a tap the page can't see, in a website it shows. */
+      focus: function (opts) { return windowOp('focus', opts && opts.tap === true ? [{ tap: true }] : []); },
+      /**
+       * Crop: while it's on, the window's edges and corners are black on a light board and white on a dark one, nothing
+       * snaps, and each edge stops at the room given, in CSS px: how far out it can go from where it is.
+       * { left, top, right, bottom }. Give it again after each drag. null ends it, and with nothing cropped the window
+       * goes back as it was. opts.undo: the window goes back to its size and place from when Crop began. 'resizestart'
+       * says which edges move.
+       */
+      setCropping: function (room, opts) { return windowOp('setCropping', [room || null, opts && opts.undo === true ? { undo: true } : null]); },
       maximize: function () { return windowOp('maximize'); },
       restore: function () { return windowOp('restore'); },
       close: function () { return windowOp('close'); },
