@@ -1,7 +1,7 @@
 # 21Board data format
 
 21Board stores everything **on the device**, in the browser's IndexedDB. With Board Sync, the board is also in
-the teacher's Google Drive folder. 21Board has no servers.
+the teacher's Google Drive folder. 21Board has no servers to store data.
 
 - [IndexedDB layout](#indexeddb-layout)
 - [Record types](#record-types)

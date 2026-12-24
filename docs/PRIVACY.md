@@ -1,13 +1,13 @@
 # Privacy
 
 For a district review. Your work is stored only on the device, and in the teacher's school Google Drive folder when
-Board Sync is on. 21Board has no servers and no accounts.
+Board Sync is on. 21Board has no servers to store data and does not store accounts.
 
 ## Where it lives
 
-- **This device.** The board, every page, and Board history live in the browser's storage for 21Board's address.
-- **The Google Drive folder,** with Board Sync on. 21Board writes files to a folder the teacher picks in Google Drive ›
-  My Drive. ChromeOS syncs that folder. 21Board never talks to Google itself.
+- **This device.** The board, every page, and Board history live in the browser's storage for 21Board.
+- **The Google Drive folder,** when Board Sync is on. 21Board writes files to a folder the teacher picks in Google
+  Drive › My Drive, and ChromeOS syncs that folder.
 - **21Board apps.** Each app, such as Picker, keeps its own work on the device, apart from the board.
 - **Files a teacher exports.** A `.21board` file goes where the teacher saves it.
 
@@ -40,7 +40,7 @@ This or That question. Share the Drive folder only with people who should see it
 
 ## Sites 21Board contacts
 
-Each site sees the device's Internet address. None gets the board.
+Each site sees the device's Internet address, but cannot see your board.
 
 | Site | When | What it sees |
 | --- | --- | --- |
@@ -62,7 +62,7 @@ A link a teacher taps in Notes or To Do opens in a new tab, like any link.
 ## Never
 
 - No accounts, sign-in, analytics, or ads of its own.
-- No translation services, on the device or online.
+- No online translation services are used.
 - No location. Weather uses the place the teacher picks.
 - No recording. The Noise Meter turns each moment of sound into one loudness number and keeps none of it. Only
   21DocCam's window gets the camera.
