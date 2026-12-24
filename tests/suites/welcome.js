@@ -40,7 +40,7 @@ module.exports = T => {
     const txt = ids => (ids || '').split(/\s+/).filter(Boolean).map(i => (document.getElementById(i) || {}).textContent || '').join(' ').trim();
     return Array.from(document.querySelectorAll('#welcome .wl-btn')).map(b => `${txt(b.getAttribute('aria-labelledby'))} / ${txt(b.getAttribute('aria-describedby'))} / ${(b.querySelector('[data-icon]') || { dataset: {} }).dataset.icon}`);
   });
-  const TILES = ['Open an old board / From a file you saved. / import', 'Sync your board / Use one board on all your devices. / send', 'Get started / Start with a blank board. / open'];
+  const TILES = ['Open an old board / From a file you saved / import', 'Sync your board / Use one board on all your devices / send', 'Get started / Start with a blank board / open'];
   const tile = (p, label) => p.locator('#welcome .wl-btn', { hasText: label });
   const keyOn = p => p.evaluate(() => { const a = document.activeElement; if (!a || a === document.body) return 'nothing'; if (a.classList.contains('picker-btn')) return (a.classList.contains('left') ? 'left' : 'right') + ' ▦'; if (a.classList.contains('lock-pad')) return 'a padlock';
     if (a.classList.contains('win-label')) return 'a window’s title'; const b = a.querySelector('b'); return (b ? b.textContent : a.textContent).trim(); });
@@ -67,7 +67,7 @@ module.exports = T => {
         langs: Array.from(el.querySelectorAll('[role="radio"]')).map(b => `${b.textContent.trim()} ${(b.querySelector('[lang]') || {}).lang} ${b.getAttribute('aria-checked')}`),
         hint: !document.getElementById('empty-hint').hidden && getComputedStyle(document.getElementById('empty-hint')).visibility !== 'hidden', key: el.contains(document.activeElement) };
     });
-    ok(look.region === 'Welcome to 21Board!' && !look.modal && look.group === 'Widgets use this language' && look.langs.join(' | ') === 'English en true | Español es false | Русский ru false | Українська uk false' &&
+    ok(look.region === 'Welcome to 21Board!' && !look.modal && look.group === 'Widgets use this language:' && look.langs.join(' | ') === 'English en true | Español es false | Русский ru false | Українська uk false' &&
       (await tiles(p)).join(' | ') === TILES.join(' | ') && await stored(p) === 'open' && !look.hint && look.key,
       `“Welcome to 21Board!”, the four languages with English chosen, and three tiles, named and described; saved as open; the empty page hidden; the keyboard in it (${JSON.stringify(look)}; ${(await tiles(p)).join(' | ')})`);
     let c = await clear(p);
@@ -183,14 +183,14 @@ module.exports = T => {
     if (!await upSoon(K.p)) { ok(false, 'kiosk mode: a brand-new board opens with the welcome'); await K.c.close(); return; }
     await settle(K.p);
     let c = await clear(K.p);
-    ok((await tiles(K.p)).join(' | ') === 'Open an old board / From a USB drive. / usb | Get started / Start with a blank board. / open' && !c, `kiosk mode: two tiles, Open with a USB stick and “From a USB drive.”, then Get started (${(await tiles(K.p)).join(' | ')}; ${c})`);
+    ok((await tiles(K.p)).join(' | ') === 'Open an old board / From a USB drive / usb | Get started / Start with a blank board / open' && !c, `kiosk mode: two tiles, Open with a USB stick and “From a USB drive”, then Get started (${(await tiles(K.p)).join(' | ')}; ${c})`);
     await K.c.close();
     // 2. A browser without Board Sync, an iPad upright: two tiles, stacked.
     const I = await fresh(browser, errors, { viewport: { width: 768, height: 1024 }, hasTouch: true }, [() => { window.showDirectoryPicker = undefined; }]);
     await settle(I.p);
     const rows = await I.p.evaluate(() => Array.from(document.querySelectorAll('#welcome .wl-btn')).map(b => b.getBoundingClientRect()).map(r => [r.top, r.bottom]));
     c = await clear(I.p);
-    ok((await tiles(I.p)).join(' | ') === 'Open an old board / From a file you saved. / import | Get started / Start with a blank board. / open' && rows.length === 2 && rows[1][0] >= rows[0][1] && !c,
+    ok((await tiles(I.p)).join(' | ') === 'Open an old board / From a file you saved / import | Get started / Start with a blank board / open' && rows.length === 2 && rows[1][0] >= rows[0][1] && !c,
       `without Board Sync, on an iPad upright: two tiles, one under the other (${(await tiles(I.p)).join(' | ')}; ${c})`);
     await I.c.close();
     // 3. Storage blocked: no welcome.

@@ -12,18 +12,18 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.23-1';
+const VERSION = '2026.12.23-2';
 // Written by tools/release.js --urgent, never by hand: a device on a release older than this one installs this copy at
 // the first quiet moment (board.js, section 15). '' for none. A normal stamp keeps it.
 const URGENT_BELOW = '';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '8c161864';
+const BUILD = '7d119218';
 const FILES = {
-  './': '62fefad53ce95662',
-  'index.html': '62fefad53ce95662',
-  'board.js': 'f3bf7ddf5a3b4031',
-  'board-words.js': '1f5db394f106e14c',
+  './': '322b51c5bffe125a',
+  'index.html': '322b51c5bffe125a',
+  'board.js': '32781872554cc7d6',
+  'board-words.js': '275fb1ea4d7d8c98',
   'sdk/board21.js': '03dd147faa395f22',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '87e34e389ae05e27',
@@ -42,8 +42,8 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': 'bc90722c5d122f9b',
-  'sdk/app-words.js': '290b93e79d1a1d86',
+  'sdk/app.js': '1fda8ba4f5b8e9ae',
+  'sdk/app-words.js': 'a686b76ad83ef2dd',
   'sdk/emoji/picker.js': '43d07df42b9cf870',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
   'sdk/emoji/school.json': 'e1a887d1897933bb',
@@ -83,7 +83,7 @@ const FILES = {
   'widgets/clock/index.html': 'd57b4c19cdff4fb5',
   'widgets/clock/words.js': '727d25bfe9be2303',
   'widgets/notes/index.html': '7c56f4deabe929e4',
-  'widgets/notes/words.js': 'b5f7b370d12e8e5c',
+  'widgets/notes/words.js': '15b55d7b295606f5',
   'widgets/notes/fonts/CrayonLibre-21Board.woff2': '7456bd198b414e6c',
   'widgets/notes/fonts/CrayonLibre-LICENSE.txt': 'f4e7f373b9b99695',
   'widgets/notes/fonts/Excalifont-Regular.woff2': 'ee41ec4c06bfa072',
@@ -362,7 +362,7 @@ self.addEventListener('fetch', event => {
       // part of it. (Each text is a mirror of its row in board-words.js, which a worker can’t read. node tools/words.js
       // checks that they match.)
       return req.destination === 'document' || PRECACHE.some(file => address(file) === url.origin + url.pathname) ? offlinePage(/* words: offline.notYetTitle */ 'Not available offline yet', /* words: offline.notYetText */ 'Connect to the internet once so 21Board can save this for offline use.')
-        : offlinePage(/* words: offline.widgetTitle */ 'This widget needs a connection', /* words: offline.widgetText */ 'Only the widgets in 21Board’s own list are kept for offline use.');
+        : offlinePage(/* words: offline.widgetTitle */ 'This widget needs a connection', /* words: offline.widgetText */ 'Only built-in widgets are kept for offline use.');
     }
   })());
 });

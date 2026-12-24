@@ -916,7 +916,7 @@ module.exports = T => {
       await b.waitForSelector('#modal.open');
       const warn = await b.locator('#modal.open').innerText();
       await b.locator('#modal.open .btn', { hasText: 'Later' }).click();
-      ok(/Update 21Board now\?/.test(warn) && warn.includes('Your latest changes aren’t saved yet. Update now and they’ll be lost.') && await b.evaluate(() => window.__same === 1), 'Update there first says the changes would be lost; Later leaves the board as it is');
+      ok(/Update 21Board now\?/.test(warn) && warn.includes('Your latest changes aren’t saved yet. If you update now they’ll be lost.') && await b.evaluate(() => window.__same === 1), 'Update there first says the changes would be lost; Later leaves the board as it is');
       await b.evaluate(() => { window.__failPut = null; });
       await b.locator('#settings [data-act="update"]').click();
       await b.waitForFunction(() => window.__rel === 'v4' && !window.__same, null, { timeout: 15000 }); await boardUp(b);
@@ -1293,7 +1293,7 @@ module.exports = T => {
       ok(online && tested, 'offline, a widget under test (Developer mode, uploaded as a file) opens and connects: its file is kept on this device, and the SDK put into it comes from the copy');
       // A page of the site that isn't in the copy, shown in a frame (as when a widget's window goes to one).
       const unlisted = await page.evaluate(() => new Promise(res => { const f = document.createElement('iframe'); f.onload = () => { try { res(f.contentDocument.body.innerText.replace(/\n/g, ' / ')); } catch (e) { res(String(e)); } }; f.src = 'widgets/not-in-the-copy/index.html'; document.body.appendChild(f); setTimeout(() => res('(not loaded)'), 8000); }));
-      ok(unlisted === 'This widget needs a connection / Only the widgets in 21Board’s own list are kept for offline use.',
+      ok(unlisted === 'This widget needs a connection / Only built-in widgets are kept for offline use.',
         'offline, a page of the site that isn’t in the copy says in its window that it needs a connection, not that connecting once will save it: ' + unlisted);
       const faces = await page.evaluate(() => new Promise(res => { const f = document.createElement('iframe'); f.onload = async () => { try { await f.contentDocument.fonts.ready; res(Array.from(f.contentDocument.fonts).filter(x => x.family.replace(/"/g, '') === 'Inter').map(x => x.status).join()); } catch (e) { res(String(e)); } }; f.src = 'widgets/not-in-the-copy/again.html'; document.body.append(f); }));
       ok(/loaded/.test(faces), `and says it in Inter, from the copy (${faces || 'no Inter face'})`);
