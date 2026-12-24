@@ -175,7 +175,8 @@ module.exports = T => {
     const shrunk = await page.evaluate(() => Array.from(document.querySelectorAll('.win')).map(e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }));
     ok(shrunk.every(r => r.x >= -0.5 && r.y >= -0.5 && r.x + r.w <= 800 + 0.5 && r.y + r.h <= 600 + 0.5), 'windows fit inside a smaller view (on screen)');
     await page.setViewportSize({ width: 1400, height: 860 }); await page.waitForTimeout(400);
-    ok(JSON.stringify(await wins(page)) === JSON.stringify(afterReload), 'growing the view restores original positions');
+    const grown = await wins(page);
+    ok(JSON.stringify(grown) === JSON.stringify(afterReload), 'growing the view restores original positions'); if (JSON.stringify(grown) !== JSON.stringify(afterReload)) console.log(JSON.stringify(afterReload), '\n', JSON.stringify(grown));
 
     // ---- maximize via double-tap on title bar
     const tb = (await wins(page))['timer:1'];
