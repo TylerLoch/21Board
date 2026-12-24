@@ -5095,6 +5095,14 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       ok(await tfIs(p, k, tfSay('·✓··', E.slice(1))), `a deleted activity goes, and the others keep their boxes (${await tfList(p, k)})`);
     });
 
+    // ---- Title still works. Enter there ends the typing, as the names take none.
+    await part('the title', async () => {
+      const was = await tfList(p, k);
+      await tdChoose(p, k, 'title'); await ftTap(p, k, '#title'); await p.keyboard.type('Today'); await p.keyboard.press('Enter'); await p.keyboard.type('zz'); await p.waitForTimeout(300);
+      const s = await tdSaved(p, k), at = await p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate(() => document.activeElement.id || document.activeElement.tagName);
+      ok(s.title === 'Today' && at === 'BODY' && await tfList(p, k) === was && (await tdConf(p, k)).follow === true, `with Title on, Enter in the title ends the typing, and the list still follows (“${s.title}”; the keyboard is in ${at}; ${await tfList(p, k)})`);
+    });
+
     // ---- 7. Off: the list stays, and it's an ordinary To Do again.
     await part('off', async () => {
       const was = await tfList(p, k);
@@ -5133,10 +5141,14 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       await tfFollow(p, k);
       const pulse = await p.locator(`.win[data-ikey="${f}"].attention`).count(), T = await tfAll(p);
       ok(T.length === 3 && T.find(x => x.k === f).front && pulse === 1, `a second pick brings that one to the front with a pulse, and opens no other (${T.length} To Dos, ${pulse} pulsing)`);
+      await p.evaluate(k => window.__board21.closeWin(k), f); await p.waitForTimeout(300);
+      await tfFollow(p, k);
+      const back = await eventually(async () => (await tfAll(p)).some(x => x.k === f && x.open && x.front)), T2 = await tfAll(p);
+      ok(back && T2.length === 3 && await tfIs(p, f, tfSay('····')), `closed and picked again, the same one opens, and no other (${JSON.stringify(T2.map(x => [x.k, x.open]))})`);
     });
     // The message that opens one: only from To Do, and never on a locked board.
     await part('the message', async () => {
-      await p.evaluate(k => window.__board21.closeWin(k), f); await p.waitForTimeout(300);
+      await p.evaluate(k => window.__board21.deleteInstance(k), f); await p.waitForTimeout(300);
       const n = (await tfAll(p)).length, note = await addWin(p, 'notes');
       for (const q of [note, tt]) await ttIn(p, q, () => parent.postMessage({ b21: 1, type: 'followTasks' }, '*'));
       await lockBoard(p, 'widgets');
@@ -5211,6 +5223,11 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
       const b1 = await p.evaluate(() => window.__board21.pages.ids()[0]);
       await p.evaluate(([b, k, d]) => window.__board21.writer.put(`data:${b}:${k}`, 'data', d), [b1, two, ttRun(6000, 1, TF_FOUR)]);
       ok(there && await tfIs(p, q, tfSay('✓✓··'), 12000), `it follows a Task Timer on another page, and moves on with it (${there}; ${await tfList(p, q)})`);
+      // One open on this page comes before one at All done, or partway, on another. Closed, it doesn't.
+      await p.evaluate(([b, k, d]) => window.__board21.writer.put(`data:${b}:${k}`, 'data', d), [b1, two, ttPlan(TF_FOUR, { activeIndex: 3, secondsLeft: 0, endedAt: Date.now() })]);
+      const over = await tfIs(p, q, tfSay('✓✓✓✓')), here = await tfTimer(p, q, ttPlan(TF_OTHER)), own = await tfIs(p, q, tfSay('··', TF_OTHER));
+      await p.evaluate(k => window.__board21.closeWin(k), here);
+      ok(over && own && await tfIs(p, q, tfSay('✓✓✓✓')), `a ready Task Timer open on this page comes before one at All done on another, and a closed one doesn’t (${over}, ${own}; ${await tfList(p, q)})`);
     });
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await ctx.close();

@@ -33,7 +33,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.24-1';
-  const BOARD_BUILD = 'def554b3';
+  const BOARD_BUILD = '3da6e2b8';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -2937,17 +2937,18 @@
       return !!c && c.follow === true && (!d || !Array.isArray(d.items) || !d.items.length || Number.isInteger(d.ended));
     },
     // Which Task Timer: of every one with an activity, on any page or pinned, open or closed, the first by rank: running,
-    // then partway, at time's up, or at All done today, then any other; in each, one on the page shown, then an open one,
-    // then the lowest number. Two pages can have the same number, so then the page's place and the window's wid. Every tab
-    // picks the same one. Each is read where it is now, as on another page (taskNow).
+    // then open on the page shown, then any other. In each, one partway, at time's up, or at All done today, then one on
+    // the page shown, then an open one, then the lowest number. Two pages can have the same number, so then the page's
+    // place and the window's wid. Every tab on a page picks the same one. Each is read where it is now, as on another page
+    // (taskNow).
     schedule() {
       const now = Date.now(), gone = Pages.gone(), order = Pages.ids();
       let top = null;
       const add = (inst, pin, b, data, conf) => {
         const c = pin ? pin.conf : conf, d = this.taskNow(pin ? pin.data : data, c, now), a = this.taskAt(d, now);
         if (!a) return;
-        const e = this.ofTask('', d, c, now), ended = a.running ? d.endsAt <= now : a.up;
-        const rank = [a.running && !ended ? 0 : e || (!a.running && !a.up && a.i > 0) ? 1 : 2, b === S.boardId ? 0 : 1, inst.open ? 0 : 1, pin ? PIN_N + pin.inst.n : inst.n, order.indexOf(b), pin ? pin.inst.wid : inst.wid || ''];
+        const e = this.ofTask('', d, c, now), ended = a.running ? d.endsAt <= now : a.up, here = b === S.boardId;
+        const rank = [a.running && !ended ? 0 : here && inst.open ? 1 : 2, e || (!a.running && !a.up && a.i > 0) ? 0 : 1, here ? 0 : 1, inst.open ? 0 : 1, pin ? PIN_N + pin.inst.n : inst.n, order.indexOf(b), pin ? pin.inst.wid : inst.wid || ''];
         const k = top ? rank.findIndex((v, j) => v !== top.rank[j]) : 0;
         if (k >= 0 && (!top || rank[k] < top.rank[k])) top = { rank, tasks: a.tasks, done: a.i + (ended ? 1 : 0), next: a.running && !ended ? d.endsAt : 0 };
       };
@@ -3280,12 +3281,15 @@
   }
 
   // To Do's Follow Task Timer, picked in a window with a list in it: that window doesn't change. One on the page that
-  // follows already comes to the front with a pulse. Otherwise a new one opens near it and follows, in its language, with
-  // its Numbers and Emoji symbols. Never on a locked board.
+  // follows already comes to the front with a pulse, or opens again if it was closed. Otherwise a new one opens near it and
+  // follows, in its language, with its Numbers and Emoji symbols. A closed one with the teacher's own list stays closed.
+  // Never on a locked board.
   function followTasks(w) {
     if (Lock.on() || !w.inst) return;
     const on = Array.from(S.wins.values()).filter(x => x !== w && Timers.isToDo(x) && Timers.follower(x.ikey)).sort((a, b) => (b.inst.z || 0) - (a.inst.z || 0))[0];
     if (on) { focusWin(on.ikey); on.attention(); return; }
+    const shut = Array.from(S.insts).filter(([k, i]) => i.widgetId === 'todo' && !i.open && !i.copyOf && !(i.pin && Pins.byWid(i.pin)) && Timers.follower(k)).sort((a, b) => a[1].n - b[1].n)[0];
+    if (shut) { openSpecific(shut[0]); return; }
     const c = winConf(w.ikey) || {};
     openWidget('todo', { fresh: true, at: w.middle(), language: winLang(w), config: { title: false, numbers: c.numbers === true, emoji: c.emoji !== false, follow: true } });
   }

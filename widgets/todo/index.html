@@ -626,7 +626,7 @@
     commit(); typed(titleEl, e.inputType);
   });
   titleEl.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { e.preventDefault(); paused(titleEl); const first = items[0]; if (first) focusName(rows.get(first.id).querySelector('.name'), null); else titleEl.blur(); }
+    if (e.key === 'Enter') { e.preventDefault(); paused(titleEl); const first = !fixed() && items[0]; if (first) focusName(rows.get(first.id).querySelector('.name'), null); else titleEl.blur(); }
     else if (e.key === 'Escape') titleEl.blur();
   });
   titleEl.addEventListener('focusout', () => { if (!paused(titleEl)) fitSoon('keep'); });
