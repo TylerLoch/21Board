@@ -12,18 +12,18 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.24-3';
+const VERSION = '2026.12.24-4';
 // Written by tools/release.js --urgent, never by hand: a device on a release older than this one installs this copy at
 // the first quiet moment (board.js, section 15). '' for none. A normal stamp keeps it.
 const URGENT_BELOW = '';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '64e192a1';
+const BUILD = '51b6380b';
 const FILES = {
-  './': 'ea9b4981354c7ed4',
-  'index.html': 'ea9b4981354c7ed4',
-  'board.js': 'a2a62de195822d7c',
-  'board-words.js': '5ce9aa860f11e9d2',
+  './': '61ddeeca0d2af065',
+  'index.html': '61ddeeca0d2af065',
+  'board.js': '63ddd4313b0473c6',
+  'board-words.js': '5ca3f88c455e890d',
   'sdk/board21.js': '522d8e2994bc6dcf',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '6387df382fe6ae0c',
@@ -42,7 +42,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '8daa6a3296471459',
+  'sdk/app.js': '893bfd6a8b17df2b',
   'sdk/app-words.js': 'a686b76ad83ef2dd',
   'sdk/emoji/picker.js': '43d07df42b9cf870',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -123,7 +123,7 @@ const FILES = {
   'widgets/youtube-player/index.html': '04077b9450f18b25',
   'widgets/youtube-player/video-links.js': 'eb5822fd863afea5',
   'widgets/youtube-player/words.js': '9410e1fdbfa8da0e',
-  'widgets/mini-browser/index.html': '26caabbc28c8890c',
+  'widgets/mini-browser/index.html': 'ee0d1c825dc9ec51',
   'widgets/mini-browser/words.js': 'ba99271403cf1c4a',
   'widgets/mini-browser/engine.js': '0cb26d9f48275cbb',
   'widgets/mini-browser/sites.js': '02e877a582b53f4f',
