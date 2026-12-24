@@ -175,7 +175,7 @@ Board21.words({
       en: 'Absent',
       es: 'Ausente',
       ru: 'Отсутствует',
-      uk: 'Немає' },
+      uk: 'Сьогодні немає' },
     'absent.tile': { note: 'Screen reader name of that tile. {name} is the student’s name, as typed.', to: 'teacher',
       en: '{name}, absent',
       es: '{name}, ausente',

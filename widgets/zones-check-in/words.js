@@ -275,7 +275,7 @@ Board21.words({
       en: 'Choose what to finish first today.',
       es: 'Elige qué vas a terminar primero hoy.',
       ru: 'Выбери, что закончишь сегодня в первую очередь.',
-      uk: 'Вибери, що сьогодні закінчиш спочатку.' },
+      uk: 'Вибери, що сьогодні закінчиш насамперед.' },
 
     'zone.yellow.title': { note: 'Heading of the yellow zone’s Ideas.', max: 14,
       en: 'Yellow zone',

@@ -68,7 +68,7 @@ Board21.words({
       uk: 'Темна' },
     color: { note: 'Heading over six color circles on the Theme page. The color of the buttons and the title bar\'s tint. The board\'s Settings calls it Accent color.', max: 18,
       en: 'Accent color',
-      es: 'Color de acento',
+      es: 'Color de énfasis',
       ru: 'Цвет акцента',
       uk: 'Колір акценту' },
     'color.blue': { note: 'Screen reader name of a color circle (glossary: blue).',

@@ -441,7 +441,7 @@ Board21.words({
       en: 'Waxing gibbous',
       es: 'Gibosa creciente',
       ru: 'Растущая луна',
-      uk: 'Місяць, що росте' },
+      uk: 'Прибутний місяць' },
     'moon.full': {
       en: 'Full moon',
       es: 'Luna llena',
@@ -974,7 +974,7 @@ Board21.words({
       en: 'stormy',
       es: 'con tormenta',
       ru: 'гроза',
-      uk: 'грозово' },
+      uk: 'гроза' },
 
     'loc.title': { note: 'Heading of the sheet where the teacher picks a town. Also its screen reader name.', to: 'teacher',
       en: 'Location',
@@ -1006,8 +1006,8 @@ Board21.words({
     'menu.watches': { note: 'Menu row with a check. Warnings always show. Unchecked, watches don’t.',
       en: 'Watches',
       es: 'Vigilancias',
-      ru: 'Возможные угрозы',
-      uk: 'Можливі загрози' },
+      ru: 'Возможная непогода',
+      uk: 'Можлива негода' },
     'menu.date': { note: 'Menu row. Shows the weather on a past date.',
       en: 'On a date…',
       es: 'Otra fecha…',
@@ -1032,7 +1032,7 @@ Board21.words({
       en: 'Units',
       es: 'Unidades',
       ru: 'Единицы измерения',
-      uk: 'Одиниці виміру' },
+      uk: 'Одиниці вимірювання' },
     'menu.unitsF': {
       en: '°F and mph',
       es: '°F y mph',
