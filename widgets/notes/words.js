@@ -42,10 +42,10 @@ Board21.words({
       en: 'Sticky note',
       es: 'Nota adhesiva',
       ru: 'Стикер',
-      uk: 'Стикер' },
+      uk: 'Клейка нотатка' },
     'theme.chalkboard': { note: 'Menu row with a check and a picture. Chalk letters on a green board.',
       en: 'Chalkboard',
-      es: 'Pizarrón',
+      es: 'Pizarrón de gis',
       ru: 'Меловая доска',
       uk: 'Крейдяна дошка' },
     'theme.whiteboard': { note: 'Menu row with a check and a picture. Marker letters on a white board.',
@@ -83,8 +83,8 @@ Board21.words({
     'color.blue': {
       en: 'Blue',
       es: 'Azul',
-      ru: 'Синий',
-      uk: 'Синій' },
+      ru: 'Голубой',
+      uk: 'Блакитний' },
     'color.green': {
       en: 'Green',
       es: 'Verde',

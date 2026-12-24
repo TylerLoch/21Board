@@ -77,7 +77,7 @@
   "ru": "ход; очередь",
   "uk": "хід; черга",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "\"Your turn\": \"Es tu turno\", \"Твой ход\", \"Твій хід\". \"Take turns\": \"Tomar turnos\", \"По очереди\", \"По черзі\"."
+  "note": "\"Your turn\": \"Es tu turno\", \"Твой ход\", \"Твій хід\". \"Take turns\": \"Turnarse\", \"По очереди\", \"По черзі\"."
  },
  {
   "en": "absent (out today)",
@@ -2269,7 +2269,7 @@
   "ru": "шторка экрана",
   "uk": "шторка екрана",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "The board's cover, pulled down from a tab in a top corner. Board words show English for now. \"Pull it down to cover the board\": \"Bájala para cubrir el tablero\", \"Потяните её вниз, чтобы скрыть доску\", \"Потягніть її вниз, щоб сховати дошку\"."
+  "note": "The board's cover, pulled down from a tab in a top corner. Board words show English for now. \"Pull it down to cover the board\": \"Bájala para cubrir el pizarrón\", \"Потяните её вниз, чтобы скрыть доску\", \"Потягніть її вниз, щоб сховати дошку\"."
  },
  {
   "en": "show (button or heading)",

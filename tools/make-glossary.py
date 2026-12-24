@@ -81,7 +81,7 @@ add(C, 'group', 'grupo', 'группа', 'група', ['CAL-ES p2', 'CAL-RU p2'
 add(C, 'team', 'equipo', 'команда', 'команда', ['HB-ES p38', 'HB-RU p12', 'NL-2023-10-UK p2'],
     '"Deportes de equipo", "командных видах спорта".')
 add(C, 'turn', 'turno', 'ход; очередь', 'хід; черга', [],
-    '"Your turn": "Es tu turno", "Твой ход", "Твій хід". "Take turns": "Tomar turnos", "По очереди", "По черзі".')
+    '"Your turn": "Es tu turno", "Твой ход", "Твій хід". "Take turns": "Turnarse", "По очереди", "По черзі".')
 add(C, 'absent (out today)', 'ausente', 'отсутствует; отсутствующие', 'немає; відсутні', [],
     'In Picker\'s Absent…, a word under one student\'s name must fit anyone: es "Ausente", ru the verb "Отсутствует", uk "Немає", as at roll call ("відсутній" and "відсутня" have a gender). Plurals have none: "Ausentes…", "Отсутствующие…", "Відсутні…". "2 absent": "2 ausentes", "Отсутствуют: 2", "Відсутніх: 2". "Tap who\'s absent", to the teacher: "Toca a los ausentes", "Отметьте отсутствующих", "Позначте відсутніх".')
 add(C, 'winner', 'ganador; ganadora', 'победитель; победительница', 'переможець; переможниця', [],
@@ -543,7 +543,7 @@ add(C, 'group voice (voice level)', 'Voz de grupo', 'Голос в группе'
 add(C, 'quiet check', 'prueba de silencio', 'проверка тишины', 'перевірка тиші', [], 'Five seconds of quiet that set the room\'s quiet. "Stay quiet for 5 seconds.": "Quédense en silencio 5 segundos.", "Посидите тихо 5 секунд.", "Посидьте тихо 5 секунд."')
 
 C = 'The board'
-add(C, 'screen shade', 'cortina de pantalla', 'шторка экрана', 'шторка екрана', [], 'The board\'s cover, pulled down from a tab in a top corner. Board words show English for now. "Pull it down to cover the board": "Bájala para cubrir el tablero", "Потяните её вниз, чтобы скрыть доску", "Потягніть її вниз, щоб сховати дошку".')
+add(C, 'screen shade', 'cortina de pantalla', 'шторка экрана', 'шторка екрана', [], 'The board\'s cover, pulled down from a tab in a top corner. Board words show English for now. "Pull it down to cover the board": "Bájala para cubrir el pizarrón", "Потяните её вниз, чтобы скрыть доску", "Потягніть її вниз, щоб сховати дошку".')
 
 C = 'Pictures and files'
 add(C, 'show (button or heading)', 'Mostrar', 'Показать', 'Показати', [],

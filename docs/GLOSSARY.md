@@ -153,7 +153,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | friend | amigo; amiga | друг; подруга | друг; подруга | ADM3-ES p3 | Zones idea "Help a friend": "Ayuda a un amigo", "Помоги другу", "Допоможи другові". |
 | group | grupo | группа | група | CAL-ES p2, CAL-RU p2, NL-2023-12-UK p7 | Plurals: ru 1 группа, 2 группы, 5 групп; uk 1 група, 2 групи, 5 груп. "Make 3 groups": "Hacer 3 grupos", "Сделать 3 группы", "Створити 3 групи". |
 | team | equipo | команда | команда | HB-ES p38, HB-RU p12, NL-2023-10-UK p2 | "Deportes de equipo", "командных видах спорта". |
-| turn | turno | ход; очередь | хід; черга | — | "Your turn": "Es tu turno", "Твой ход", "Твій хід". "Take turns": "Tomar turnos", "По очереди", "По черзі". |
+| turn | turno | ход; очередь | хід; черга | — | "Your turn": "Es tu turno", "Твой ход", "Твій хід". "Take turns": "Turnarse", "По очереди", "По черзі". |
 | absent (out today) | ausente | отсутствует; отсутствующие | немає; відсутні | — | In Picker's Absent…, a word under one student's name must fit anyone: es "Ausente", ru the verb "Отсутствует", uk "Немає", as at roll call ("відсутній" and "відсутня" have a gender). Plurals have none: "Ausentes…", "Отсутствующие…", "Відсутні…". "2 absent": "2 ausentes", "Отсутствуют: 2", "Відсутніх: 2". "Tap who's absent", to the teacher: "Toca a los ausentes", "Отметьте отсутствующих", "Позначте відсутніх". |
 | winner | ganador; ganadora | победитель; победительница | переможець; переможниця | — | Gendered in all three, and the board does not know a name's gender. Prefer a verb: "{name} wins" as "¡Gana {name}!", "Побеждает {name}!", "Перемагає {name}!". Ukrainian puts names in the vocative when you speak to someone ("Аню"); a name the teacher typed cannot be inflected, so avoid direct address with a name. |
 | name / names | nombre; nombres | имя; имени; имён | ім’я; імені; імен | — | ru 1 имя, 2 имени, 5 имён; uk 1 ім’я, 2 імені, 5 імен. "8 names": "8 nombres", "8 имён", "8 імен". |
@@ -482,7 +482,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 
 | English | Español (MX/US) | Русский | Українська | Source | Note |
 | --- | --- | --- | --- | --- | --- |
-| screen shade | cortina de pantalla | шторка экрана | шторка екрана | — | The board's cover, pulled down from a tab in a top corner. Board words show English for now. "Pull it down to cover the board": "Bájala para cubrir el tablero", "Потяните её вниз, чтобы скрыть доску", "Потягніть її вниз, щоб сховати дошку". |
+| screen shade | cortina de pantalla | шторка экрана | шторка екрана | — | The board's cover, pulled down from a tab in a top corner. Board words show English for now. "Pull it down to cover the board": "Bájala para cubrir el pizarrón", "Потяните её вниз, чтобы скрыть доску", "Потягніть її вниз, щоб сховати дошку". |
 
 ### Pictures and files
 

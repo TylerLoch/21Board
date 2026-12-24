@@ -1249,7 +1249,7 @@ module.exports = T => {
     await page.setInputFiles('#widget-input', txt); await page.waitForTimeout(300);
     ok((await dialogSays()).includes('Choose the widget’s .html file.'), 'a file that isn’t .html is refused: “Choose the widget’s .html file.”');
     await page.setInputFiles('#widget-input', big); await page.waitForTimeout(500);
-    ok((await dialogSays()).includes('at most 5 MB'), 'a file over 5 MB is refused, saying how big a widget file can be');
+    ok((await dialogSays()).includes('A widget can’t be larger than 5 MB.'), 'a file over 5 MB is refused, saying how big a widget file can be');
     await page.setInputFiles('#widget-input', plain); await page.waitForTimeout(300);
     ok((await dialogSays()).includes('isn’t a web page'), 'a file that isn’t a web page is refused');
     ok(await B(() => window.__board21.state.devFiles.size) === 0, 'nothing is kept from a refused file');
