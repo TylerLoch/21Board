@@ -852,7 +852,8 @@ bookmark it refuses stays in the list and opens nothing. A website can still sen
 21Board, its widgets, and its apps don't start there, and the window closes the website and says so.
 
 **Resizing.** A website is as wide as the window, and never laid out narrower than 1024. In a smaller window it's drawn
-smaller.
+smaller. Zoom, Crop, and Bookmarks stay in the toolbar at every size. Refresh and the star give way first, and are in the
+menu too. Forward hides until there's a page ahead.
 
 **Zoom and Crop.** Zoom has a slider, − and +, and a drag, a pinch, or the wheel moves the website. In Crop, the window's
 edges turn black on a light board and white on a dark one, and the website holds still as they move. Afterwards the
