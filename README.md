@@ -43,12 +43,14 @@ A release is a complete set of files with one name and one fingerprint. Before e
    after any change.
 3. **Run the tests** with `node tests/run.js`. They fail if a file changed after the stamp.
 4. **Upload every file together** to the static host.
-   - **Leave out** `.git/`, `.claude/`, `.gitattributes`, `.gitignore`, `README.md`, `docs/`, `tests/`, `tools/`,
-     `widgets/_template/`, and anything git ignores, such as `node_modules/` and `.DS_Store`. Never serve `.git/`:
-     anyone could download the whole history.
+   - **Leave out** `.git/`, `.claude/`, `.gitattributes`, `.gitignore`, `README.md`, `docs/`, `helper/`,
+     `tests/`, `tools/`, `widgets/_template/`, and anything git ignores, such as `node_modules/` and `.DS_Store`. Never
+     serve `.git/`: anyone could download the whole history.
    - **Keep `keys.json`.** It holds the Google Calendar key and is the one git-ignored file to keep. Upload it once,
      beside `index.html`, and keep it when you upload a release. If it's lost, only Google Calendar links stop updating.
      A release never needs it to start or update. See [Calendar](#calendar).
+   - **Keep `helper/21board-helper.crx` and `helper/update.xml` on the host,** if IT installs the 21Board Helper. Chrome
+     gets it there. See [its README](helper/README.md#install).
    - **Upload everything else:** `index.html`, `board.js`, `board-words.js`, `sw.js`, `manifest.webmanifest`, `icons/`,
      `LICENSE`, `LICENSE-DOCS`, `fonts/` with its `-OFL.txt` licenses, `sdk/` with the lab and the dev window,
      `widgets/registry.js`, and every other folder in `widgets/`. These are the files `sw.js` lists. A device saves
@@ -250,6 +252,7 @@ widgets/<id>/words.js   A widget's words in English, Spanish, Russian, and Ukrai
 widgets/<id>/app/       An app's page, manifest, and icons, written by tools/apps.js, never by hand
 widgets/_template/      Starter for new widgets, not registered
 widgets/ccsd21.js       CCSD21's school years, shared by the Calendar and Weather
+helper/                 The 21Board Helper, a Chrome extension for Mini Browser. See helper/README.md.
 keys.example.json       The shape of keys.json, the Google Calendar key (never in the repo). See Calendar.
 docs/WIDGET-SDK.md      How to build a widget; SDK reference; submission checklist
 docs/TRANSLATING.md     How to translate and review a widget's words
@@ -269,6 +272,7 @@ tools/words.js          Checks every words table, and moves words to and from th
 tools/wordy.js          Finds the words still written in board.js, for tools/words.js
 tools/words-left.json   Words in board.js with no row. It stays empty.
 tools/ccsd21.js         Checks CCSD21's school years. See Calendar.
+tools/helper.js         Writes the 21Board Helper's manifest and rules for one 21Board address. --check finds a stale file.
 tools/emoji.js          Builds sdk/emoji/ from emojibase-data and tools/emoji-school.js, the School tab's pictures and words
 tools/vendor.js         Lists the third-party files and their hashes. See Third-party files.
 tools/make-glossary.py  Builds docs/GLOSSARY.md and tools/glossary.json from one list
@@ -865,11 +869,16 @@ tab. Others show the browser's gray page.
 A website's pop-up messages never show, and a question it asks gets a no. It can't print. One with a search box can take
 the keyboard as it opens. Tap the window you're typing in to take it back.
 
+**With the 21Board Helper,** a Chrome extension IT installs, websites that refuse a window open too. The address, title,
+and star follow the website, and new-tab links open in the window. Zoom scrolls it, and more sign-ins work. It's in
+`helper/`, and [its README](helper/README.md) has the steps for IT. `widgets/mini-browser/helper.js` is this window's side.
+
 **Saved:** the bookmarks, the website opened here, and its zoom or crop. Never where a link led. Templates leave them out.
 
 **For IT**
 
-- The website runs in a sandboxed frame with no pop-ups. It can't reach 21Board's page or saved boards.
+- The website runs in a sandboxed frame with no pop-ups. With the Helper, it may open one to sign in. It can't reach
+  21Board's page or saved boards.
 - A CSP for `widgets/mini-browser/index.html` needs `frame-src https:` and `img-src https:`, for site icons. They come
   from each website itself, never from an icon service.
 - Each website sees the device's Internet address, as in any browser. Filters must check pages inside pages, such as
@@ -1121,6 +1130,9 @@ The *District apps* suite uses stand-ins for 21Sketch and 21DocCam. The *Video P
 stand-ins for YouTube, Google Drive, Google Slides, and Vimeo. The *Weather* suites answer for Open-Meteo and the
 National Weather Service with saved answers from `tests/fixtures/weather/`. The *Calendar* suites use stand-ins for
 calendar links, Google's Calendar API, and `keys.json`. The tests never reach the real sites.
+
+The *21Board Helper* suites load the real extension in full Chromium, with stand-in websites on this computer. Without
+full Chromium or `openssl`, they say *skipped*.
 
 The second *Opens maximized* suite installs 21Board as an app in a real Chrome window, on an Xvfb screen of its own,
 and in Chrome's headless mode. It needs Xvfb, the package with `xvfb-run`, and the full Chromium that `npx

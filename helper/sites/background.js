@@ -1,0 +1,260 @@
+// 21Board Helper, websites: the background page's part. rules.json takes the refusals off by itself. This tells each
+// Mini Browser window where its own website is, keeps pop-ups in the window, and minds the windows a sign-in opens.
+//
+// page: a Mini Browser window's own page, right under 21Board's top page. Known by its document, which only Chrome
+//   gives out, so nothing a website sends can name one. A website window is a frame whose parent is a page.
+// win: a window opened to sign in. kind 'signin' is a pop-up of the website's own, and 'small' is the website itself, opened by the
+//   teacher from the message that a sign-in page won't open.
+// Nothing is stored. Chrome stops this page when it's idle, so each page's own script (widget.js) keeps what's needed
+// to go on, and is asked for it at the next start.
+(function (root) {
+  'use strict';
+  const BLANK_MS = 10e3, SENT_MS = 30e3, OWN_MS = 60e3, OTHER_MS = 5 * 60e3, SETTINGS_MS = 1500;
+  root.B21Sites = function (chrome, one, Rules, PAGE) {
+    const R = Rules.make(one), nav = chrome.webNavigation, dnr = chrome.declarativeNetRequest;
+    const pages = new Map(), wins = new Map(), checks = new Map();
+    let set = { on: true, never: [] };
+    const quiet = p => Promise.resolve(p).catch(() => null);
+    const hostOf = url => { const u = R.web(url); return u ? u.hostname : ''; }, bare = h => h.replace(/^www\./, '');
+    const later = (fn, ms) => { const t = setTimeout(fn, ms); if (t && t.unref) t.unref(); };
+
+    // ---- IT's settings
+    async function apply(got) {
+      const next = R.readSettings(got), had = JSON.stringify(set);
+      const rules = await dnr.getDynamicRules();
+      if (JSON.stringify(R.settingsIn(rules)) !== JSON.stringify(next)) await dnr.updateDynamicRules({ removeRuleIds: rules.map(r => r.id), addRules: R.added(next) });
+      set = next;
+      if (JSON.stringify(set) !== had) for (const p of pages.values()) tell(p, state());
+    }
+    // Chrome can hold this read back until its policy loads. The rules from last time stand until then.
+    const settings = () => quiet(chrome.storage.managed.get(null)).then(v => apply(v || {}));
+    const state = () => ({ op: set.on ? 'here' : 'off', never: Rules.NEVER.concat(set.never) });
+    const popups = p => set.on && !p.locked && !p.kiosk;
+
+    // ---- The Mini Browser windows
+    const tell = (p, m) => quiet(chrome.tabs.sendMessage(p.tab, Object.assign({ b21: 'sites' }, m), { documentId: p.doc }));
+    const under = d => pages.get(d.parentDocumentId) || null;   // (the page this frame is the website of)
+    // A page is one only while Chrome's own frame tree says so: the widget's address, right under 21Board in the top page.
+    async function inBoard(tab, frame, doc) {
+      const [f, top] = await Promise.all([quiet(nav.getFrame({ tabId: tab, frameId: frame })), quiet(nav.getFrame({ tabId: tab, frameId: 0 }))]);
+      return !!f && !!top && f.documentId === doc && f.parentFrameId === 0 && R.widget(f.url) && R.board(top.url);
+    }
+    async function meet(tab, frame, doc, said) {
+      if (!await inBoard(tab, frame, doc)) return null;
+      const p = pages.get(doc) || { tab, frame, doc, locked: true, kiosk: true, site: null, met: !!said.again, seen: new Set() };
+      p.locked = said.locked !== false; p.kiosk = said.kiosk !== false;
+      if (pages.has(doc)) return p;
+      pages.set(doc, p);
+      for (const h of Array.isArray(said.seen) ? said.seen : []) p.seen.add(h);
+      for (const w of Array.isArray(said.wins) ? said.wins : []) if (await quiet(chrome.tabs.get(w.tab))) wins.set(w.tab, Object.assign(w, { page: doc, board: tab, held: w.arrived }));
+      if (said.again) await catchUp(p, true);   // (it slept. Otherwise, once the page has heard it's here.)
+      return p;
+    }
+    // A website that opened before the Helper came, or while it slept (again).
+    async function catchUp(p, again) {
+      const all = await quiet(nav.getAllFrames({ tabId: p.tab })) || [], site = all.find(f => f.parentDocumentId === p.doc);
+      if (p.site || !site || !R.web(site.url)) return;
+      if (again) p.site = site.errorOccurred ? null : { frame: site.frameId, doc: site.documentId, url: site.url, tapped: true };
+      else if (site.errorOccurred) tell(p, { op: 'failed', url: site.url, refused: true, tapped: false, signin: R.signin(site.url) });
+      else at(p, site, { late: true });
+    }
+    // At each start: every Mini Browser window open now. One with no script, or an old one's, gets this one's.
+    async function find() {
+      for (const t of await quiet(chrome.tabs.query({ url: one.origin + '/*' })) || []) {
+        for (const f of await quiet(nav.getAllFrames({ tabId: t.id })) || []) {
+          if (f.parentFrameId !== 0 || !R.widget(f.url)) continue;
+          const said = await quiet(chrome.tabs.sendMessage(t.id, { b21: 'sites', op: 'who' }, { documentId: f.documentId }));
+          if (said) await meet(t.id, f.frameId, f.documentId, Object.assign(said, { again: true }));
+          else await quiet(chrome.scripting.executeScript({ target: { tabId: t.id, documentIds: [f.documentId] }, files: ['origin.js', 'sites/widget.js'] }));
+        }
+      }
+      const left = (await dnr.getSessionRules()).map(r => r.id).filter(id => !wins.has(id) && !wins.has(Rules.other(id)));
+      if (left.length) await dnr.updateSessionRules({ removeRuleIds: left });
+    }
+    const ready = (async () => {
+      set = R.settingsIn(await dnr.getDynamicRules());
+      await Promise.race([settings(), new Promise(r => later(r, SETTINGS_MS))]);
+      await find();
+    })().catch(() => {});
+
+    // ---- Where each website is
+    function at(p, d, o = {}) {
+      const was = p.site;
+      p.seen.add(bare(hostOf(d.url)));
+      p.site = { frame: d.frameId, doc: d.documentId, url: d.url, tapped: R.never(d.url, set.never) };   // (no script there to hear a tap)
+      tell(p, { op: 'at', url: d.url, step: d.transitionType === 'manual_subframe', same: false, late: !!o.late, tapped: !was || was.tapped, signin: R.signin(d.url) });
+      if (!set.on || R.never(d.url, set.never)) return;
+      const target = { tabId: p.tab, documentIds: [d.documentId] };
+      quiet(chrome.scripting.executeScript({ target, world: 'MAIN', injectImmediately: true, func: PAGE, args: [popups(p) ? Rules.SIGNIN : []] }));
+      quiet(chrome.scripting.executeScript({ target, injectImmediately: true, files: ['sites/frame.js'] }));
+    }
+    function moved(d) {   // (inside one page)
+      const p = under(d);
+      if (!p || !p.site) return;
+      p.site.url = d.url;
+      tell(p, { op: 'at', url: d.url, step: d.transitionType === 'manual_subframe', same: true, late: false, tapped: p.site.tapped, signin: R.signin(d.url) });
+    }
+    nav.onBeforeNavigate.addListener(async d => { await ready; if (d.frameId === 0) return winGoes(d); const p = under(d); if (p) tell(p, { op: 'going', url: d.url }); });
+    nav.onCommitted.addListener(async d => {
+      await ready;
+      if (d.frameId === 0) { for (const p of Array.from(pages.values())) if (p.tab === d.tabId) forget(p); return winAt(d); }
+      openerMoved(d);
+      const p = under(d);
+      if (p) at(p, d);
+    });
+    nav.onHistoryStateUpdated.addListener(async d => { await ready; if (d.frameId) moved(d); });
+    nav.onReferenceFragmentUpdated.addListener(async d => { await ready; if (d.frameId) moved(d); });
+    nav.onErrorOccurred.addListener(async d => {
+      await ready;
+      if (d.frameId === 0) return winFailed(d);
+      const p = under(d);
+      if (!p) return;
+      // ABORTED: a download, or another page asked for first. The website stays where it was.
+      if (/ERR_ABORTED/.test(d.error)) return tell(p, { op: 'stopped', url: d.url });
+      const tapped = !p.site || p.site.tapped;
+      p.site = null;
+      tell(p, { op: 'failed', url: d.url, refused: /ERR_BLOCKED_BY_(RESPONSE|CSP)$/.test(d.error), tapped, signin: R.signin(d.url) });
+    });
+
+    // ---- Windows a website opens. The website's frame may open them, so a sign-in can answer it. Everything but a
+    // sign-in closes at once, and opens in the website's own window instead.
+    // The frames from the one that opened it up to the website, and its page. null: not a website's.
+    async function openedBy(d) {
+      const all = await quiet(nav.getAllFrames({ tabId: d.sourceTabId })) || [], by = id => all.find(f => f.frameId === id), chain = [];
+      if (!by(d.sourceFrameId)) return { page: null, chain };   // (it's gone already. 21Board's own frames stay.)
+      for (let f = by(d.sourceFrameId); f && f.frameId > 0; f = by(f.parentFrameId)) { chain.push(f); if (pages.has(f.parentDocumentId)) return { page: pages.get(f.parentDocumentId), chain }; }
+      return null;
+    }
+    async function opened(d) {
+      const from = wins.get(d.sourceTabId);
+      if (from ? from.kind === 'small' : !Array.from(pages.values()).some(p => p.tab === d.sourceTabId)) return;
+      const by = from ? { page: pages.get(from.page), chain: [] } : await openedBy(d);
+      if (!by) return;
+      const p = by.page, url = d.url || 'about:blank', site = by.chain.length ? by.chain[by.chain.length - 1].url : from ? from.site : '';
+      if (p && popups(p) && (R.popup(url, site, set.never) || (url === 'about:blank' && !from))) return keep(d.tabId, p, site, by.chain, from, url);
+      await quiet(chrome.tabs.remove(d.tabId));
+      if (p && !from && R.web(url)) tell(p, { op: 'open', url });
+    }
+    nav.onCreatedNavigationTarget.addListener(d => {
+      const check = ready.then(() => opened(d)).catch(() => {}).then(() => { if (checks.get(d.tabId) === check) checks.delete(d.tabId); });
+      checks.set(d.tabId, check);
+    });
+    async function keep(tab, p, site, chain, from, url) {
+      const w = { tab, kind: 'signin', page: p.doc, board: p.tab, site, frames: from ? from.frames : chain.map(f => f.frameId), blank: url === 'about:blank', sent: false, arrived: false, held: false, early: false, went: [], start: url, made: Date.now(), left: 0,
+        hosts: from ? from.hosts : Array.from(new Set(chain.map(f => hostOf(f.url)).filter(h => h && !Rules.SIGNIN.some(s => Rules.under(h, s))))) };
+      wins.set(tab, w); share(p);
+      // A small window of its own, even when the website asked for a tab. A blank one waits out of sight.
+      const t = await quiet(chrome.tabs.get(tab)), box = t && await quiet(chrome.windows.get(t.windowId));
+      if (box && box.type !== 'popup') await quiet(chrome.windows.create({ tabId: tab, type: 'popup', width: 520, height: 680, focused: true }));
+      if (w.blank) { const now = await quiet(chrome.tabs.get(tab)); if (now) await quiet(chrome.windows.update(now.windowId, { state: 'minimized' })); later(sweep, BLANK_MS + 100); later(sweep, SENT_MS + 100); }
+    }
+    const ids = tab => [tab, Rules.other(tab)];
+    async function hold(w) { await quiet(dnr.updateSessionRules({ removeRuleIds: ids(w.tab), addRules: R.hold(w.tab, w.hosts, w.went) })); w.held = true; }
+    const share = p => tell(p, { op: 'wins', wins: Array.from(wins.values()).filter(w => w.page === p.doc) });
+    const own = (w, url) => w.hosts.some(h => Rules.under(hostOf(url), h));
+    const shut = w => quiet(chrome.tabs.remove(w.tab));
+    // The website sent it somewhere that isn't a sign-in: that opens in the window.
+    function out(w, url) { const p = pages.get(w.page); shut(w); if (p && R.web(url)) tell(p, { op: 'open', url }); }
+    const mine = async d => { await checks.get(d.tabId); const w = wins.get(d.tabId); return w && w.kind === 'signin' ? w : null; };
+    async function winGoes(d) {
+      const w = await mine(d);
+      if (!w) return;
+      w.start = d.url; w.sent = R.signin(d.url); w.early = w.arrived && !w.held;
+      // Before its first page shows, only the website can have asked. After it, the rules above hold the website back. (A
+      // blank one waits for the page to come: a website may send it on to the sign-in from an address of its own.)
+      if (!w.blank && !w.arrived && !w.sent) out(w, d.url);
+    }
+    async function winAt(d) {
+      const w = await mine(d);
+      if (!w) return;
+      const p = pages.get(w.page), signin = R.popup(d.url, w.site, set.never);
+      if (d.url === 'about:blank' && w.blank) return;
+      if (!signin && !(R.web(d.url) && (w.arrived || R.signin(w.start)))) return out(w, d.url);
+      // The rules come with the first page, not before. A sign-in can send that first request straight on, and Chrome
+      // still counts it as the website's. In the moment until they're there (early), the website could send the window on.
+      // Chrome marks a move the page made itself as it loaded. A form's could be either's, so it stays, for five minutes.
+      if (w.early && !signin && !own(w, d.url) && d.transitionType === 'link' && !(d.transitionQualifiers || []).includes('client_redirect')) return out(w, d.url);
+      const blank = w.blank, first = !w.arrived, h = hostOf(d.url), further = !signin && !own(w, d.url) && !w.went.includes(h);
+      if (further) w.went.push(h);
+      if (first || further) hold(w);
+      w.blank = false; w.arrived = true;
+      if (blank) { const t = await quiet(chrome.tabs.get(w.tab)); if (t) quiet(chrome.windows.update(t.windowId, { state: 'normal', focused: true })); }
+      // left: when it closes. A sign-in page can stay. One of the website's own has answered by then, so it gets a minute.
+      // Any other, such as a school's login, gets five.
+      const ms = signin ? 0 : own(w, d.url) ? OWN_MS : OTHER_MS;
+      w.left = ms && Math.min(w.left || Infinity, Date.now() + ms);
+      if (ms) later(sweep, ms + 100);
+      if (p) share(p);
+    }
+    async function winFailed(d) {
+      const w = await mine(d);
+      if (!w) return;
+      if (/ERR_ABORTED/.test(d.error)) { if (d.url === w.start) { w.sent = false; sweep(); } }   // (the website stopped it, so a blank one's 10 seconds count again)
+      else if (w.blank || /ERR_BLOCKED_BY_CLIENT/.test(d.error)) out(w, d.url);
+    }
+    // The website, or the frame in it that opened the window, went on to another website, which could steer it.
+    function openerMoved(d) { const h = hostOf(d.url); for (const w of wins.values()) if (w.kind === 'signin' && w.board === d.tabId && w.frames.includes(d.frameId) && !w.hosts.includes(h) && !R.signin(d.url)) shut(w); }
+    function sweep() { for (const w of wins.values()) { const end = w.blank ? w.made + (w.sent ? SENT_MS : BLANK_MS) : w.left; if (end && Date.now() >= end) shut(w); } }
+    chrome.tabs.onRemoved.addListener(async tab => {
+      await ready;
+      for (const p of Array.from(pages.values())) if (p.tab === tab) forget(p);
+      const w = wins.get(tab);
+      if (!w) return;
+      wins.delete(tab);
+      quiet(dnr.updateSessionRules({ removeRuleIds: ids(tab) }));
+      const p = pages.get(w.page);
+      if (p) { share(p); if (w.kind === 'small') tell(p, { op: 'closed' }); }
+    });
+    function forget(p) { pages.delete(p.doc); for (const w of wins.values()) if (w.page === p.doc && w.kind === 'signin') shut(w); }
+    // The website itself, in a small window, to sign in. One for each Mini Browser window.
+    async function small(p, url) {
+      if (!popups(p) || !p.seen.has(bare(hostOf(url))) || Rules.under(hostOf(url), one.host)) return;
+      const had = Array.from(wins.values()).find(w => w.kind === 'small' && w.page === p.doc), t = had && await quiet(chrome.tabs.get(had.tab));
+      if (t) return quiet(chrome.windows.update(t.windowId, { focused: true, state: 'normal' }));
+      const box = await quiet(chrome.windows.create({ url, type: 'popup', width: 960, height: 720, focused: true }));
+      if (!box || !box.tabs || !box.tabs[0]) return;
+      wins.set(box.tabs[0].id, { tab: box.tabs[0].id, kind: 'small', page: p.doc, board: p.tab });
+      share(p);
+    }
+
+    // ---- What the Helper's own scripts say. Chrome fills in from: this extension, the tab, the frame, and the document.
+    const num = n => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 1e5;
+    async function hear(m, from) {
+      await ready;
+      const tab = from.tab.id, doc = from.documentId;
+      if (from.origin === one.origin) {   // widget.js
+        if (!R.widget(from.url)) return null;
+        const p = pages.get(doc);
+        if (m.op === 'hello') return await meet(tab, from.frameId, doc, m) ? state() : null;
+        if (!p || p.tab !== tab) return null;
+        if (m.op === 'state') {
+          p.locked = m.locked !== false; p.kiosk = m.kiosk !== false;
+          if (!popups(p)) for (const w of wins.values()) if (w.page === doc) shut(w);
+          if (!p.met) { p.met = true; catchUp(p); }
+        }
+        if (m.op === 'alive') sweep();
+        if (m.op === 'bye') forget(p);
+        if (m.op === 'small' && typeof m.url === 'string') small(p, m.url);
+        if (m.op === 'reload' && p.site) quiet(chrome.tabs.sendMessage(tab, { b21: 'sites', op: 'reload' }, { documentId: p.site.doc }));
+        if (m.op === 'scroll' && p.site && [m.x, m.y, m.dx, m.dy, m.id].every(num)) quiet(chrome.tabs.sendMessage(tab, { b21: 'sites', op: 'scroll', x: m.x, y: m.y, dx: m.dx, dy: m.dy, id: m.id }, { documentId: p.site.doc }));
+        return null;
+      }
+      const p = Array.from(pages.values()).find(q => q.tab === tab && q.site && q.site.doc === doc);   // frame.js
+      if (!p) return null;
+      if (m.op === 'tap') p.site.tapped = true;
+      if (m.op === 'page' && typeof m.title === 'string') {
+        tell(p, { op: 'title', title: m.title.slice(0, 200) });
+        if (num(m.status) && m.status >= 400 && R.signin(p.site.url)) tell(p, { op: 'turned', url: p.site.url });
+      }
+      return null;
+    }
+    chrome.runtime.onMessage.addListener((m, from, answer) => {
+      if (!m || m.b21 !== 'sites' || typeof m.op !== 'string' || !from || from.id !== chrome.runtime.id || !from.tab || !(from.frameId > 0) || !from.documentId) return false;
+      hear(m, from).then(answer, () => answer(null));
+      return true;
+    });
+    chrome.storage.onChanged.addListener((c, area) => { if (area === 'managed') ready.then(settings); });
+    return { pages, wins, apply, ready, sweep };
+  };
+  if (typeof module === 'object' && module.exports) module.exports = root.B21Sites;
+})(typeof self !== 'undefined' ? self : globalThis);

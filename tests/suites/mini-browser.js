@@ -30,6 +30,7 @@ module.exports = T => {
       if (u.hostname === 'sneaky.example') return html(`<!doctype html><h1 id="at">Sneaky</h1><script>setTimeout(() => { location.href = ${JSON.stringify(toBoard)}; }, 300)</script>`);
       if (u.hostname === 'loud.example') return html(PAGE('loud', u.pathname) + `<script>for (let i = 0; i < 3; i++) alert('Hello'); confirm('Hello?'); onbeforeunload = e => { e.preventDefault(); e.returnValue = 'Stay?'; };</script>`);
       if (u.hostname === 'search.example') return html(PAGE('search', u.pathname) + '<input id="q"><script>q.focus()</script>');   // (as a search page does)
+      if (u.hostname === 'slow.example') await new Promise(done => setTimeout(done, 1500));   // (a website that takes a while)
       if (u.hostname === 'refuse.example') return html(PAGE('refuse', '/'), { 'X-Frame-Options': 'DENY' });
       return html(PAGE(u.hostname, u.pathname));
     });
@@ -115,6 +116,8 @@ module.exports = T => {
     await page.evaluate(k => window.__board21.focusWin(k), K);
     await inner(page).locator('#back').click(); await page.waitForTimeout(500);
     ok(await at2() === '/two' && page.url() === BASE, 'Back in one window leaves the other window and the board where they are');
+    await type(page, 'planets.example/one'); await must(shows(page, '/one'), 'a website opened here'); await type(page, 'slow.example/a'); s = await look(page);
+    ok(s.addr === 'slow.example/a' && await pathOf(page) !== '/a', `a new address shows at once, while its website loads (${s.addr})`);
     ok(!errors.length, `no page errors (${errors.join(' | ')})`);
     await ctx.close();
   }],
