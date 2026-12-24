@@ -56,6 +56,7 @@
   .grow { flex: 1 1 auto; min-width: 0; }
   #hint { flex: 1 1 auto; min-width: 0; padding-left: 10px; font-weight: 650; line-height: 1.15; }
   /* What gives way in a narrow window, first to last. Each is in the menu too. */
+  @media (max-width: 639px) { .empty #back, .empty #fwd, .empty #re, .empty #zoom, .empty #crop { display: none; } }   /* With nothing open, they do nothing, and the box's words need the room. */
   @media (max-width: 559px) { #zoom, #crop { display: none; } }
   @media (max-width: 479px) { .row #zreset { display: none; } }
   @media (max-width: 419px) { #re { display: none; } }
@@ -508,6 +509,7 @@
     const site = screen === 'site', now = siteNow(), moved = site && !now, m = now ? markOf(now) : screen === 'start' ? null : markOf(url);
     $('bar').hidden = !config.bar && !mode;
     $('main').hidden = !!mode; $('zrow').hidden = mode !== 'zoom'; $('crow').hidden = mode !== 'crop';
+    $('main').classList.toggle('empty', !url && screen === 'start');
     $('back').disabled = !canBack(); $('fwd').disabled = !canFwd(); $('re').disabled = !url;
     $('zoom').disabled = !site; $('zoom').classList.toggle('on', kind === 'zoom');
     $('crop').disabled = !site || locked; $('crop').classList.toggle('on', kind === 'crop');
@@ -767,7 +769,7 @@
   Board21.on('resizeend', () => { if (drag) endDrag(); });
   Board21.on('blur', () => { if (mode === 'crop') leave(); });   // (Crop ends when another window is tapped)
   function corners(i) {
-    const c = i && i.corners, s = document.documentElement.style, top = c && c.top && c.top.height > 0 ? c.top : null;
+    const c = i && i.maximized && i.corners, s = document.documentElement.style, top = c && c.top && c.top.height > 0 ? c.top : null;
     s.setProperty('--low', (c && (c.left || c.right) ? c.height : 0) + 'px');
     s.setProperty('--lc', (top ? top.left : 0) + 'px'); s.setProperty('--rc', (top ? top.right : 0) + 'px');
   }

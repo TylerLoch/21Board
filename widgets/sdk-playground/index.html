@@ -287,6 +287,7 @@
       { call: 'Board21.window.setResizable', args: [['resizable', 'bool', 'false']] },
       { call: 'Board21.window.setDragFromContent', args: [['on', 'bool', 'true']] },
       { call: 'Board21.window.setBottomBar', args: [['height', 'num', '36', true]] },
+      { call: 'Board21.window.setCropping', args: [['room', 'json', json({ left: 80, top: 60, right: 80, bottom: 60 })], ['options', 'json', json({ undo: false })]] },
       { call: 'Board21.window.setTitle', args: [['text', 'text', 'Running']] },
       { call: 'Board21.window.requestAttention' },
       { call: 'Board21.window.focus' },

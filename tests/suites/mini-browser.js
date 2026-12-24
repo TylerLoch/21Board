@@ -340,6 +340,8 @@ module.exports = T => {
       const out = [], vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
       const cut = e => vis(e) && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1);
       for (const e of document.querySelectorAll('.pill, #hint, #pc, #start p, .say h2, .say p, #sheet h2, #sheet label, .mhead h2')) if (cut(e)) out.push(`cut off: ${e.id || e.textContent.trim().slice(0, 24)}`);
+      // (With a website open, a long address ends in …. With nothing open, the box's own words must fit.)
+      const box = document.querySelector('#shown'); if (!box.querySelector('b') && cut(box)) out.push('cut off: Website address');
       const inside = (e, box) => { const r = e.getBoundingClientRect(); return r.left >= box.left - 1 && r.right <= box.right + 1; };
       for (const row of document.querySelectorAll('#bar .row, .end, .btns, .line')) {
         const kids = [...row.children].filter(vis), b = row.getBoundingClientRect();
@@ -353,7 +355,7 @@ module.exports = T => {
     const bad = [];
     for (const lang of ['en', 'es', 'ru', 'uk']) {
       await setLanguage(page, K, lang); await must(ZC.connected(page, K), `${lang} starting`);
-      for (const [w, h] of [[320, 260], [440, 360], [600, 420], [1040, 700]]) {
+      for (const [w, h] of [[320, 260], [440, 360], [560, 400], [600, 420], [1040, 700]]) {
         const say = async what => { for (const x of await wrong()) bad.push(`${lang} ${w}×${h} ${what}: ${x}`); };
         await sizeTo(page, w, h);
         await say('start');

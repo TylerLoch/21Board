@@ -297,7 +297,7 @@ self.BOARD21_WIDGETS = [
     description: 'Open a website and keep your bookmarks.',
     version: '1.0.0',
     entry: 'widgets/mini-browser/index.html',
-    files: ['widgets/mini-browser/index.html', 'widgets/mini-browser/words.js', 'widgets/mini-browser/engine.js', 'widgets/mini-browser/sites.js'],
+    files: ['widgets/mini-browser/index.html', 'widgets/mini-browser/words.js', 'widgets/mini-browser/engine.js', 'widgets/mini-browser/sites.js', 'widgets/youtube-player/video-links.js'],
     languages: ['en', 'es', 'ru', 'uk'],
     color: '#0f766e',
     icon: '<svg viewBox="0 0 24 24"><rect x="2.25" y="3.75" width="19.5" height="16.5" rx="3.5"/><rect x="5.25" y="6.75" width="13.5" height="6" rx="3"/></svg>',
