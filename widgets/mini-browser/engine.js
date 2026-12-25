@@ -37,7 +37,8 @@
   }
   // #endregion
 
-  // #region Bookmarks: [{ id, url, name, emoji? }]. Without an emoji, its tile shows the site's own icon.
+  // #region Bookmarks: [{ id, url, name, emoji? }]. emoji is a pick from the emoji picker, one of the teacher's own images
+  // too. Without one, its tile shows the site's own icon.
   const tidy = s => typeof s === 'string' ? Array.from(s.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, MAX_NAME).join('').trim() : '';
   const goodEmoji = s => typeof s === 'string' && s.trim() !== '' && s.length <= 40;
   const newId = () => Array.from({ length: 10 }, () => 'abcdefghijkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 32)]).join('');

@@ -503,7 +503,7 @@
       // the content (save), never in a pin: pinned, the window saves its content again without them, and shows none.
       const MINE_MAX = 12, MINE_RE = /^mine-[a-z0-9]{4,24}$/, PIC_RE = /^data:image\/(png|jpeg|gif|webp|avif);base64,[A-Za-z0-9+/]+=*$/, PIC_MAX = 4e6, PHOTO_SIDE = 512;
       let mine = [], pics = {};
-      const isEmoji = v => typeof v === 'string' && v.length <= 16 && /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u.test(v);   // (as the Task Timer's)
+      const isEmoji = v => Board21.isEmoji(v);   // (one of the teacher's own images from the emoji picker too)
       const pinned = () => !!(Board21.context && Board21.context.pin);
       const locked = () => !!(Board21.context && Board21.context.locked);
       // A card in the picker and on the face: { id, word, icon, category }, and a teacher's, { mine: true, name } with no word.
@@ -520,13 +520,14 @@
       const cardOf = e => ({ id: e.id, label: enName(e), icon: e.icon, category: e.category });
       const entryOf = c => entryById(c && c.id) || AAC_LIBRARY[0];
       const nameOf = c => spokenName(entryOf(c));
-      // A card's picture in el: its photo, or its emoji. Returns the photo's <img>, or null.
+      // A card's picture in el: its photo, or its emoji, which can be an image from the emoji picker. Returns the photo's
+      // <img>, or null.
       const PLACE = '🖼️';   // (a teacher's card whose photo isn't here)
       function putPicture(el, e) {
         const src = photoOf(e);
         let im = el.firstElementChild && el.firstElementChild.tagName === 'IMG' && el.childNodes.length === 1 ? el.firstElementChild : null;
-        if (!src) { const t = e.icon || (e.mine ? PLACE : ''); if (im || el.textContent !== t) el.textContent = t; return null; }
-        if (!im) { el.textContent = ''; im = document.createElement('img'); im.alt = ''; im.decoding = 'async'; el.appendChild(im); }
+        if (!src) { Board21.drawEmoji(el, e.icon || (e.mine ? PLACE : '')); return null; }
+        if (!im || im.hasAttribute('data-b21-img')) { el.textContent = ''; im = document.createElement('img'); im.alt = ''; im.decoding = 'async'; el.appendChild(im); }
         if (im.getAttribute('src') !== src) im.src = src;
         return im;
       }
@@ -895,7 +896,7 @@
         const a = tryIt(false), b = tryIt(true);
         if (b.room <= a.room) tryIt(false);
         for (const t of tiles) {
-          const pic = t.querySelector('.ch-pic'), e = pic.querySelector('.e'), im = e.querySelector('img'), pw = pic.clientWidth, ph = pic.clientHeight;
+          const pic = t.querySelector('.ch-pic'), e = pic.querySelector('.e'), im = e.querySelector('img:not([data-b21-img])'), pw = pic.clientWidth, ph = pic.clientHeight;
           if (im) {
             const nw = im.naturalWidth || 1, nh = im.naturalHeight || 1, k = Math.min(0.92 * pw / nw, 0.92 * ph / nh);
             im.style.width = nw * k + 'px'; im.style.height = nh * k + 'px'; e.style.fontSize = Math.min(nw, nh) * k / 1.2 + 'px';
@@ -979,7 +980,7 @@
         const nameFits = fits(2);
         if (!nameFits && document.body.classList.contains('tight')) name.classList.add('wrap');   // (the last resort: whole, broken inside a word)
         // (air above and below the picture: a tenth of its space, 16 px at least, and 8 px or more at each side)
-        const e = card.querySelector('.glyph .e'), im = e.querySelector('img');
+        const e = card.querySelector('.glyph .e'), im = e.querySelector('img:not([data-b21-img])');   // (an image from the emoji picker takes an emoji's square)
         const ph = pic.clientHeight, pw = pic.clientWidth, side = Math.max(8, pw * 0.06);
         // (a photo: in its own shape, as big as that room allows, its em the short side's, for its corners and the check)
         if (im) {
@@ -1396,7 +1397,7 @@
       function drawDraft() {
         cardPic.textContent = '';
         if (draft.src) { const im = document.createElement('img'); im.alt = ''; im.src = draft.src; cardPic.appendChild(im); }
-        else if (draft.emoji) { const e = document.createElement('span'); e.className = 'emo'; e.textContent = draft.emoji; cardPic.appendChild(e); }
+        else if (draft.emoji) { const e = document.createElement('span'); e.className = 'emo'; Board21.drawEmoji(e, draft.emoji); cardPic.appendChild(e); }
         else cardPic.innerHTML = PHOTO;
         cardPic.classList.toggle('has', !!(draft.src || draft.emoji));
         cardDone.disabled = working || !(draft.src || draft.emoji);

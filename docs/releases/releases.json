@@ -239,5 +239,6 @@
 {"v": "2026.12.24-3", "s": "Mini Browser is ready for the 21Board Helper, which lets websites that refuse open once IT installs it", "k": "behind"},
 {"v": "2026.12.24-4", "s": "in a small Mini Browser window, the address turns into a round URL button, and its tile is now cyan", "k": "better"},
 {"v": "2026.12.24-5", "s": "the round address button in a small Mini Browser window now shows the website’s own icon", "k": "better"},
-{"v": "2026.12.25-1", "s": "the 21Board Helper no longer loses a website for good on a slow computer, before IT installs it", "k": "behind"}
+{"v": "2026.12.25-1", "s": "the 21Board Helper no longer loses a website for good on a slow computer, before IT installs it", "k": "behind"},
+{"v": "2026.12.25-2", "s": "the emoji picker takes your own images, finds them by name, and keeps the ones you used last", "k": "new"}
 ]

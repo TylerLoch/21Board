@@ -317,8 +317,7 @@
   // 0 to 9999, an unknown idea or pair is the first one, and long text is cut.
   const whole = v => (Number.isInteger(v) ? Math.min(MOST, Math.max(0, v)) : 0);
   const text = (v, most) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').slice(0, most) : null);
-  const isEmoji = v => typeof v === 'string' && v.length > 0 && v.length <= 32 && /\p{Extended_Pictographic}|\p{Regional_Indicator}|⃣/u.test(v);
-  function readCard(c) { c = obj(c); const emoji = isEmoji(c.emoji) ? c.emoji : null; return { word: text(c.word, MAX_W), emoji, picked: !!emoji && c.picked === true }; }
+  function readCard(c) { c = obj(c); const emoji = Board21.isEmoji(c.emoji) ? c.emoji : null; return { word: text(c.word, MAX_W), emoji, picked: !!emoji && c.picked === true }; }
   function readSetup(c) { c = obj(c); return { idea: Object.prototype.hasOwnProperty.call(IDEA, c.idea) ? c.idea : 'pets', question: text(c.question, MAX_Q), a: readCard(c.a), b: readCard(c.b) }; }
   function readConfig(c) {
     c = obj(c);
@@ -550,7 +549,7 @@
     for (const s of SIDES) {
       const c = face[s], w = shownWord(s), e = emojiOf(s);
       if (c.name.textContent !== w) { c.name.textContent = w; fitSoon(); }
-      if (c.face.textContent !== e) c.face.textContent = e;
+      Board21.drawEmoji(c.face, e);
       if (c.n.textContent !== fmt(d[s])) c.n.textContent = fmt(d[s]);
       c.pct.textContent = share[s] + '%';
       c.node.classList.toggle('lead', lead && state[s] === Math.max(state.a, state.b));
@@ -714,7 +713,7 @@
     for (const s of SIDES) {
       const c = edit[s], w = wordOf(s), word = shownWord(s);
       if ((all || a !== c.word) && c.word.value !== w) c.word.value = w;
-      if (c.e.textContent !== emojiOf(s)) c.e.textContent = emojiOf(s);
+      Board21.drawEmoji(c.e, emojiOf(s));
       c.emo.setAttribute('aria-label', t('emoji.label', { word }));
       c.minus.setAttribute('aria-label', t('less.label', { word }));
       c.plus.setAttribute('aria-label', t('more.label', { word }));

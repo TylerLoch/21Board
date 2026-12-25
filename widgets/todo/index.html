@@ -211,7 +211,7 @@
 
   // ---- Saved content and config can come from an imported file: checked before use, shown as text only.
   const str = (v, n) => (typeof v === 'string' ? v.replace(/[\r\n\t]+/g, ' ').slice(0, n) : '');
-  const emojiOk = v => (typeof v === 'string' && v.length <= 32 && !/[<>\s]/.test(v) ? v : '');
+  const emojiOk = v => (Board21.isEmoji(v) ? v : '');   // (an emoji, or one of the teacher's own images)
   function readData(d) {
     if (!d || !Array.isArray(d.items)) return null;
     const seen = new Set();
@@ -366,7 +366,7 @@
     li.querySelector('.num').textContent = String(items.indexOf(it) + 1);
     emo.classList.toggle('none', !it.emoji);
     emo.setAttribute('aria-disabled', String(fixed()));
-    li.querySelector('.glyph').textContent = it.emoji;
+    Board21.drawEmoji(li.querySelector('.glyph'), it.emoji);
     if (document.activeElement !== name && name.textContent !== it.name) name.textContent = it.name;
     // A checked name turns editable as it's tapped (the pointerdown on the list). Until then the browser lets its
     // spaces collapse, so the line through it stops at the last letter of each line.

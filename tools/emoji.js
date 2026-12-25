@@ -18,6 +18,7 @@
  *                   tab: 1 Faces, 2 Nature, 3 Food, 4 Places, 5 Play, 6 Objects, 7 Symbols (0, School, is school.json).
  *                   tones: 1 when a skin tone goes after each person or hand in it, 2 when tones lists its five forms.
  *                   tonedVersion: the Emoji version of its toned forms, when newer than its own.
+ *                   The picker shows only the yellow ones, so it reads none of the tone fields today.
  *   words-<lang>.json   en, es (Mexico), ru, and uk: [[name, [search words]], …], one for each emoji, in the same order.
  *   school.json     tools/emoji-school.js as JSON.
  * Left out for a K-8 board: the rude hand, cigarettes, nine drinks, the 18+ sign, a slot machine, and a biting lip. Words

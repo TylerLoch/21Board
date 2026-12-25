@@ -2564,7 +2564,7 @@ math .ce-rep { text-decoration: overline; text-decoration-thickness: .07em; }
     try { if (up.B21_MINI_BROWSER === true) { window.stop(); return; } } catch (e) { /* another site's page: look past it */ }
   }
 
-  var SDK_VERSION = '1.18.0';
+  var SDK_VERSION = '1.19.0';
   var PROTOCOL = 1;
   var ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
   var me = document.currentScript;
@@ -2802,46 +2802,86 @@ math .ce-rep { text-decoration: overline; text-decoration-thickness: .07em; }
         es: 'Cerrar',
         ru: 'Закрыть',
         uk: 'Закрити' },
-      'b21.emoji.tone': { note: 'The ✋ button that opens the emoji picker’s skin tones, and the name of that row.',
-        en: 'Skin tone',
-        es: 'Tono de piel',
-        ru: 'Тон кожи',
-        uk: 'Тон шкіри' },
-      'b21.emoji.tone0': { note: 'The first hand in the skin tones: the yellow one, with no skin tone.',
-        en: 'Yellow',
-        es: 'Amarillo',
-        ru: 'Жёлтый',
-        uk: 'Жовтий' },
-      'b21.emoji.tone1': { note: 'The second hand in the skin tones. Also added to a toned emoji’s name, as in “Waving hand, light skin tone”. CLDR’s words.',
-        en: 'Light skin tone',
-        es: 'Tono de piel claro',
-        ru: 'Очень светлый тон кожи',
-        uk: 'Світлий тон шкіри' },
-      'b21.emoji.tone2': { note: 'The third hand in the skin tones. CLDR’s words.',
-        en: 'Medium-light skin tone',
-        es: 'Tono de piel claro medio',
-        ru: 'Светлый тон кожи',
-        uk: 'Помірно світлий тон шкіри' },
-      'b21.emoji.tone3': { note: 'The fourth hand in the skin tones. CLDR’s words.',
-        en: 'Medium skin tone',
-        es: 'Tono de piel medio',
-        ru: 'Средний тон кожи',
-        uk: 'Помірний тон шкіри' },
-      'b21.emoji.tone4': { note: 'The fifth hand in the skin tones. CLDR’s words.',
-        en: 'Medium-dark skin tone',
-        es: 'Tono de piel oscuro medio',
-        ru: 'Тёмный тон кожи',
-        uk: 'Помірно темний тон шкіри' },
-      'b21.emoji.tone5': { note: 'The sixth hand in the skin tones. CLDR’s words.',
-        en: 'Dark skin tone',
-        es: 'Tono de piel oscuro',
-        ru: 'Очень тёмный тон кожи',
-        uk: 'Темний тон шкіри' },
-      'b21.emoji.recent': { note: 'The heading over the emoji picked last, first on the School tab.',
-        en: 'Recent',
-        es: 'Recientes',
-        ru: 'Недавние',
-        uk: 'Нещодавні' },
+      'b21.emoji.image': { note: 'What a screen reader calls one of the teacher’s own images with no name, in the emoji picker.', to: 'teacher',
+        en: 'Image',
+        es: 'Imagen',
+        ru: 'Картинка',
+        uk: 'Картинка' },
+      'b21.emoji.add': { note: 'A button in the emoji picker. It opens the device’s files, to add an image of the teacher’s own. The first thing on the Mine tab, and at the end of the picker’s bottom row.', max: 20, to: 'teacher',
+        en: 'Add image…',
+        es: 'Agregar imagen…',
+        ru: 'Добавить картинку…',
+        uk: 'Додати картинку…' },
+      'b21.emoji.empty': { note: 'The Mine tab of the emoji picker before the teacher adds an image.', to: 'teacher',
+        en: 'Add your own images here.',
+        es: 'Agrega aquí tus propias imágenes.',
+        ru: 'Добавьте сюда свои картинки.',
+        uk: 'Додайте сюди свої картинки.' },
+      'b21.emoji.noRecent': { note: 'The Recent tab of the emoji picker before anything is picked.',
+        en: 'Emoji you pick show up here.',
+        es: 'Aquí aparecen los emojis que eliges.',
+        ru: 'Здесь будут выбранные эмодзи.',
+        uk: 'Тут будуть вибрані емодзі.' },
+      'b21.emoji.name': { note: 'Gray words in the empty name box under a new image, and the box’s screen reader name. A search finds the image by it.', to: 'teacher',
+        en: 'Image name',
+        es: 'Nombre de la imagen',
+        ru: 'Название картинки',
+        uk: 'Назва картинки' },
+      'b21.emoji.save': { note: 'The button under a new image. It adds the image and picks it.', max: 12, to: 'teacher',
+        en: 'Add',
+        es: 'Agregar',
+        ru: 'Добавить',
+        uk: 'Додати' },
+      'b21.emoji.edit': { note: 'A button on the Mine tab. It puts a pencil on each image. Then it says Done.', max: 12, to: 'teacher',
+        en: 'Edit',
+        es: 'Editar',
+        ru: 'Изменить',
+        uk: 'Змінити' },
+      'b21.emoji.change': { note: 'Screen reader name of an image with a pencil on the Mine tab, and of the step it opens. {name} is the image’s name. The colon keeps the name out of grammar cases.', to: 'teacher',
+        en: 'Change {name}',
+        es: 'Editar {name}',
+        ru: 'Изменить: {name}',
+        uk: 'Змінити: {name}' },
+      'b21.emoji.delete': { note: 'A button under an image of the teacher’s own, from its pencil. Also the button after the question that deletes it.', max: 20, to: 'teacher',
+        en: 'Delete image',
+        es: 'Eliminar imagen',
+        ru: 'Удалить картинку',
+        uk: 'Видалити картинку' },
+      'b21.emoji.ask': { note: 'The question after a tap on Delete image. Its buttons are Cancel and Delete image.', to: 'teacher',
+        en: 'Delete this image?',
+        es: '¿Eliminar esta imagen?',
+        ru: 'Удалить эту картинку?',
+        uk: 'Видалити цю картинку?' },
+      'b21.emoji.wait': { note: 'Shown in the emoji picker while a big image opens. The same words as the Player’s.', to: 'teacher',
+        en: 'Opening…',
+        es: 'Abriendo…',
+        ru: 'Открывается…',
+        uk: 'Відкривається…' },
+      'b21.emoji.why.type': { note: 'The emoji picker’s message when the file isn’t an image. Keep the file kinds as they are. The same words as First/Then’s.', to: 'teacher',
+        en: 'Can’t show that file. Choose a PNG, JPEG, GIF, WebP, AVIF, or SVG.',
+        es: 'No se puede mostrar ese archivo. Elige un PNG, JPEG, GIF, WebP, AVIF o SVG.',
+        ru: 'Не удаётся показать этот файл. Выберите PNG, JPEG, GIF, WebP, AVIF или SVG.',
+        uk: 'Не вдається показати цей файл. Виберіть PNG, JPEG, GIF, WebP, AVIF або SVG.' },
+      'b21.emoji.why.heic': { note: 'When the file is a HEIC, the kind an iPhone makes, which a browser can’t show. The same words as First/Then’s.', to: 'teacher',
+        en: 'Can’t show a HEIC photo. Save it as a JPEG first.',
+        es: 'No se puede mostrar una foto HEIC. Primero guárdala como JPEG.',
+        ru: 'Не удаётся показать фото HEIC. Сначала сохраните его как JPEG.',
+        uk: 'Не вдається показати фото HEIC. Спочатку збережіть його як JPEG.' },
+      'b21.emoji.why.big': { note: 'When the file is over 25 MB. The same words as First/Then’s.', to: 'teacher',
+        en: 'That file is over 25 MB. Choose a smaller one.',
+        es: 'Ese archivo pesa más de 25 MB. Elige uno más pequeño.',
+        ru: 'Этот файл больше 25 МБ. Выберите поменьше.',
+        uk: 'Цей файл більший за 25 МБ. Виберіть менший.' },
+      'b21.emoji.why.pixels': { note: 'When the image has too many pixels to open.', to: 'teacher',
+        en: 'That image is too large. Choose a smaller one.',
+        es: 'Esa imagen es demasiado grande. Elige una más pequeña.',
+        ru: 'Эта картинка слишком большая. Выберите поменьше.',
+        uk: 'Ця картинка завелика. Виберіть меншу.' },
+      'b21.emoji.why.broken': { note: 'When the file is damaged or can’t be read.', to: 'teacher',
+        en: 'Couldn’t open that image. Try another one.',
+        es: 'No se pudo abrir esa imagen. Prueba con otra.',
+        ru: 'Не удалось открыть эту картинку. Попробуйте другую.',
+        uk: 'Не вдалося відкрити цю картинку. Спробуйте іншу.' },
       'b21.emoji.results': { note: 'The search results’ name for screen readers. It never shows.',
         en: 'Search results',
         es: 'Resultados',
@@ -2862,7 +2902,17 @@ math .ce-rep { text-decoration: overline; text-decoration-thickness: .07em; }
         es: 'Los emojis no se cargaron. Inténtalo más tarde.',
         ru: 'Эмодзи не загрузились. Попробуй позже.',
         uk: 'Емодзі не завантажилися. Спробуй пізніше.' },
-      'b21.emoji.tab.school': { note: 'The emoji picker’s first tab: class pictures. A word under a small picture, about 7 letters at most.',
+      'b21.emoji.tab.recent': { note: 'The emoji picker’s first tab: the emoji and images picked last. A word under a small picture, about 10 letters at most.',
+        en: 'Recent',
+        es: 'Recientes',
+        ru: 'Недавние',
+        uk: 'Нещодавні' },
+      'b21.emoji.tab.mine': { note: 'A tab: the teacher’s own images. Feminine in Spanish, for imágenes.', to: 'teacher',
+        en: 'Mine',
+        es: 'Mías',
+        ru: 'Мои',
+        uk: 'Мої' },
+      'b21.emoji.tab.school': { note: 'A tab: class pictures.',
         en: 'School',
         es: 'Escuela',
         ru: 'Школа',
@@ -3313,7 +3363,7 @@ math .ce-rep { text-decoration: overline; text-decoration-thickness: .07em; }
     context = {
       standalone: true, sdkVersion: SDK_VERSION, boardVersion: null,
       widgetId: standaloneId(), widgetName: String(man.name || document.title || 'Widget'), widgetVersion: String(man.version || ''), instance: 1,
-      data: s.data === undefined ? null : s.data, config: s.config === undefined ? null : s.config, pin: null, locked: false,
+      data: s.data === undefined ? null : takeImages(s.data), config: s.config === undefined ? null : takeImages(s.config), pin: null, locked: false,
       theme: theme, palette: paletteOf(theme), window: windowInfo(),
       locale: navigator.language || 'en-US', language: language, uiLanguage: 'en', uiLocale: 'en-US', devMode: true, host: 'standalone', timers: [], schedule: null,
       lessMotion: lessLive()   // (the device's own setting: see applyMotion)
@@ -3391,6 +3441,8 @@ math .ce-rep { text-decoration: overline; text-decoration-thickness: .07em; }
         if (context) return; // already initialised (or already fell back to standalone)
         context = m.context;
         context.standalone = false;
+        context.data = takeImages(context.data); context.config = takeImages(context.config);
+        if (context.schedule) context.schedule = takeImages(context.schedule);
         takeLanguage(context);
         applyTheme(context.theme, context.palette);
         boardMotion = context.lessMotion === true;   // (an older board sends none: the device's own setting)
@@ -3406,10 +3458,12 @@ math .ce-rep { text-decoration: overline; text-decoration-thickness: .07em; }
         break;
       }
       case 'data':
+        m.data = takeImages(m.data);
         if (context) context.data = m.data;
         emit('data', clone(m.data), { reason: m.reason || 'remote' });
         break;
       case 'config':
+        m.config = takeImages(m.config);
         if (context) context.config = m.config;
         emit('config', clone(m.config), { reason: m.reason || 'remote' });
         break;
@@ -3477,6 +3531,7 @@ math .ce-rep { text-decoration: overline; text-decoration-thickness: .07em; }
       // The schedule the built-in To Do can follow: { items: [{ name, emoji, card? }], done }, a Task Timer's activities
       // and how many have ended, or null. context.schedule has it from the start.
       case 'schedule':
+        m.schedule = takeImages(m.schedule);
         if (context) context.schedule = m.schedule;
         emit('schedule', clone(m.schedule));
         break;
@@ -3682,13 +3737,70 @@ math .ce-rep { text-decoration: overline; text-decoration-thickness: .07em; }
     else startStandalone();
   }
 
+  // ---------------------------------------------------------- the teacher's own images
+  // A pick can be one of the teacher's own images: 'img:' and 24 hex digits, the start of the SHA-256 of its bytes. A
+  // widget saves that where it saves an emoji. This carries the bytes: content or config that holds one is saved with a
+  // top-level field, b21pics: { &quot;&lt;24 hex&gt;&quot;: &quot;data:image/webp;base64,…&quot; }, each image it names once, in order. The field
+  // comes off again before the widget sees what was saved. So an export, a template, a pin, Board history, Board Sync,
+  // and another teacher's board all have every image a window shows. Only an object can carry them.
+  var IMAGE_RE = /^img:[0-9a-f]{24}$/, IMAGE_SRC = /^data:image\/(png|jpeg|gif|webp|avif);base64,/, IMAGE_MAX = 4e6;
+  var images = {}, anyImage = false;   // (by its 24 digits: the ones this window's content, picks, and schedule brought)
+  function isPlain(v) { return !!v &amp;&amp; typeof v === 'object' &amp;&amp; !Array.isArray(v); }
+  function learnImage(id, src) {
+    if (!/^[0-9a-f]{24}$/.test(id) || typeof src !== 'string' || src.length &gt; IMAGE_MAX || !IMAGE_SRC.test(src.slice(0, 40))) return;
+    images[id] = src; anyImage = true;
+  }
+  function takeImages(v) {
+    if (!isPlain(v) || !hasOwn(v, 'b21pics')) return v;
+    if (isPlain(v.b21pics)) Object.keys(v.b21pics).forEach(function (id) { learnImage(id, v.b21pics[id]); });
+    var out = Object.assign({}, v);
+    delete out.b21pics;
+    return out;
+  }
+  // (v is JSON already. Found with indexOf: content can hold a PDF of several million characters.)
+  function withImages(v) {
+    if (!anyImage || !isPlain(v)) return v;
+    var s = JSON.stringify(v), i = -1, ids = [];
+    while ((i = s.indexOf('&quot;img:', i + 1)) &gt;= 0) {
+      var id = s.substr(i + 1, 28);
+      if (s.charAt(i + 29) === '&quot;' &amp;&amp; IMAGE_RE.test(id) &amp;&amp; images[id = id.slice(4)] &amp;&amp; ids.indexOf(id) &lt; 0) ids.push(id);
+    }
+    if (!ids.length) return v;
+    var out = Object.assign({}, v), pics = out.b21pics = {};
+    ids.sort().forEach(function (id) { pics[id] = images[id]; });
+    return out;
+  }
+  function imageOf(v) { return typeof v === 'string' &amp;&amp; IMAGE_RE.test(v) ? images[v.slice(4)] || '' : ''; }
+  // An image takes an emoji's room: a square 1.1 of the letters' size, as big as 🟥 is drawn, on a line 1 high, in its
+  // own shape inside it.
+  var IMAGE_CSS = 'position:static;display:inline-block;box-sizing:border-box;width:1.1em;height:1.1em;max-width:none;max-height:none;min-width:0;margin:-.05em 0;padding:0;border:0;border-radius:0;vertical-align:-.13em;object-fit:contain;pointer-events:none;-webkit-user-drag:none';
+  function drawEmoji(el, value) {
+    var src = imageOf(value), one = el.childNodes.length === 1 &amp;&amp; el.firstChild.nodeType === 1 &amp;&amp; el.firstChild.hasAttribute('data-b21-img') ? el.firstChild : null;
+    if (!src) {
+      var text = value == null ? '' : IMAGE_RE.test(value) ? '\uD83D\uDDBC\uFE0F' : String(value);   // (🖼️: an image that isn't here)
+      if (one || el.textContent !== text) el.textContent = text;
+      return;
+    }
+    if (!one) {
+      one = document.createElement('img');
+      one.alt = ''; one.draggable = false; one.decoding = 'sync';
+      one.setAttribute('data-b21-img', '');
+      one.style.cssText = IMAGE_CSS;
+      el.textContent = '';
+      el.appendChild(one);
+    }
+    if (one.getAttribute('src') !== src) one.src = src;
+  }
+
   // ---------------------------------------------------------- the emoji picker
   // Board21.pickEmoji() and Board21.suggestEmoji(): one picker for every widget (docs/WIDGET-SDK.md, &quot;Emoji&quot;). Its code
   // and data are sdk/emoji/, loaded the first time a picker opens or a name is matched. Inside 21Board the board draws
   // it as a sheet beside the window (init context.emojiSheet), and this asks it to. Anywhere else, and with an older
   // board, this draws the same picker in the page, at a size that keeps its emoji 48 px or more on the screen. Its words
   // are the common words b21.emoji.*, in the window's language. It never opens while the board is locked. Words to
-  // start the search with (options.search, such as a row's name) go to either picker; an older board ignores them.
+  // start the search with (options.search, such as a row's name) go to either picker; an older board ignores them. The
+  // teacher's own images are the board's: its sheet has them, and this one doesn't. A name typed is matched to one only
+  // for 21Board's own widgets (context.myImages): the board does it, and gives back that image alone.
   var emojiBase = /sdk\/board21(\.min)?\.js$/.test(sdkFile) ? sdkFile.replace(/board21(\.min)?\.js$/, '') + 'emoji/' : '';
   // Board21.pdf(): sdk/pdf.mjs, beside this file, loaded on first use (a promise of its reader, kept).
   var pdfBase = /sdk\/board21(\.min)?\.js$/.test(sdkFile) ? sdkFile.replace(/board21(\.min)?\.js$/, '') : '';
@@ -3721,6 +3833,7 @@ math .ce-rep { text-decoration: overline; text-decoration-thickness: .07em; }
       var row = COMMON_WORDS.window[k], v = language === PSEUDO ? Words.pseudo(row) : row[language];
       out[k.slice(10)] = blank(v) ? row.en : v;
     });
+    ['cancel', 'done'].forEach(function (k) { out[k] = book.t('b21.' + k); });
     return out;
   }
   // In the page: the whole page, as a panel, when the page is less than half again the picker's own size (the board's
@@ -3766,7 +3879,7 @@ math .ce-rep { text-decoration: overline; text-decoration-thickness: .07em; }
           emojiLayer = null;
           resolve({ emoji: ch, focus: how !== 'outside' });
         };
-        handle = E.open({ mount: box, kind: 'page', lang: language, locale: currentLocale(), words: emojiWords(), value: value, title: title, search: search, keyboard: emojiKeys, calm: lessLive(), done: done });
+        handle = E.open({ mount: box, kind: 'page', lang: language, locale: currentLocale(), words: emojiWords(), value: value, title: title, search: search, image: imageOf, keyboard: emojiKeys, calm: lessLive(), done: done });
         place();
         window.addEventListener('resize', place);
         host.addEventListener('pointerdown', function (e) { if (e.composedPath &amp;&amp; e.composedPath()[0] === host) handle.close(null, 'outside'); });
@@ -3781,15 +3894,17 @@ math .ce-rep { text-decoration: overline; text-decoration-thickness: .07em; }
       if (emojiAsk) emojiAsk.resolve({ emoji: null, focus: false });
       emojiAsk = { id: id, resolve: resolve };
       pending[id] = {
-        resolve: function (r) { if (emojiAsk &amp;&amp; emojiAsk.id === id) emojiAsk = null; resolve(r &amp;&amp; typeof r === 'object' ? r : { emoji: null, focus: false }); },
+        resolve: function (r) { if (emojiAsk &amp;&amp; emojiAsk.id === id) emojiAsk = null; resolve(r &amp;&amp; typeof r === 'object' ? withPick(r) : { emoji: null, focus: false }); },
         reject: function () { if (emojiAsk &amp;&amp; emojiAsk.id === id) emojiAsk = null; resolve({ emoji: null, focus: false }); }
       };
-      post('emoji', { reqId: id, value: value, title: title, search: search, language: language, locale: currentLocale(), words: emojiWords(), keyboard: emojiKeys });
+      post('emoji', { reqId: id, value: value, pic: imageOf(value), title: title, search: search, language: language, locale: currentLocale(), words: emojiWords(), keyboard: emojiKeys });
     });
   }
-  // The emoji itself, never longer than one emoji can be. (A keycap, such as 1️⃣, is a digit and U+20E3.)
+  // The board's answer: an image comes with its bytes.
+  function withPick(r) { if (typeof r.emoji === 'string' &amp;&amp; IMAGE_RE.test(r.emoji)) learnImage(r.emoji.slice(4), r.pic); return r; }
+  // The emoji itself, never longer than one emoji can be, or an image. (A keycap, such as 1️⃣, is a digit and U+20E3.)
   var EMOJI_RE = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u;
-  function emojiOrNull(v) { return typeof v === 'string' &amp;&amp; v.length &lt;= 32 &amp;&amp; EMOJI_RE.test(v) ? v : null; }
+  function emojiOrNull(v) { return typeof v === 'string' &amp;&amp; v.length &lt;= 32 &amp;&amp; (IMAGE_RE.test(v) || EMOJI_RE.test(v)) ? v : null; }
 
   // ---------------------------------------------------------- public API
   function windowOp(op, args) {
@@ -3830,17 +3945,17 @@ math .ce-rep { text-decoration: overline; text-decoration-thickness: .07em; }
     // ---- Content: this instance's saved state. NOT included in template exports.
     load: function () { return readyPromise.then(function () { return clone(context.data); }); },
     save: function (data) {
-      var safe = jsonSafe(data, 'save() data');
+      var safe = takeImages(jsonSafe(data, 'save() data'));
       if (context) context.data = safe;
-      return request('save', { data: safe });
+      return request('save', { data: withImages(safe) });
     },
 
     // ---- Config: this instance's preferences. Included in template exports.
     loadConfig: function () { return readyPromise.then(function () { return clone(context.config); }); },
     saveConfig: function (config) {
-      var safe = jsonSafe(config, 'saveConfig() config');
+      var safe = takeImages(jsonSafe(config, 'saveConfig() config'));
       if (context) context.config = safe;
-      return request('saveConfig', { config: safe });
+      return request('saveConfig', { config: withImages(safe) });
     },
 
     // ---- Window control. Sizes are the content area (excluding the title bar), in CSS px.
@@ -3948,7 +4063,8 @@ math .ce-rep { text-decoration: overline; text-decoration-thickness: .07em; }
     // ---- Emoji (docs/WIDGET-SDK.md, &quot;Emoji&quot;).
     /** Opens the emoji picker. options: { value: the emoji it has now, title: the picker's name for screen readers,
      *  search: words to start the search with, such as the name the teacher typed }. Resolves with the emoji picked, or
-     *  null when it's closed. The keyboard goes back where it was. */
+     *  one of the teacher's own images as a short string ('img:…'), or null when it's closed. Save it, and show it with
+     *  drawEmoji(). The keyboard goes back where it was. */
     pickEmoji: function (options) {
       options = options || {};
       var value = emojiOrNull(options.value), title = options.title == null ? '' : String(options.title).slice(0, 80);
@@ -3963,11 +4079,23 @@ math .ce-rep { text-decoration: overline; text-decoration-thickness: .07em; }
       });
     },
     /** The emoji for a name a teacher types, such as &quot;Story time&quot; 📖, or null: whole words only, from 3 letters on, in the
-     *  window's language and the School tab's class words in any language. */
+     *  window's language and the School tab's class words in any language. In 21Board's own widgets, a teacher's own image
+     *  comes first, when all of its name is in the text. */
     suggestEmoji: function (text) {
-      return loadEmoji().then(function (E) { return E.load().then(function () { return E.suggest(String(text == null ? '' : text), language); }); })
-        .then(emojiOrNull, function () { return null; });
+      text = String(text == null ? '' : text);
+      var mine = context &amp;&amp; context.myImages &amp;&amp; !standalone &amp;&amp; text.trim() ? request('emojiName', { text: text.slice(0, 400) }).then(function (r) { return r ? emojiOrNull(withPick(r).emoji) : null; }).catch(function () { return null; }) : Promise.resolve(null);
+      return mine.then(function (image) {
+        return image || loadEmoji().then(function (E) { return E.load().then(function () { return E.suggest(text, language); }); }).then(emojiOrNull, function () { return null; });
+      });
     },
+    /** Whether value is a pick: an emoji, or one of the teacher's own images. Check saved content with it. */
+    isEmoji: function (value) { return emojiOrNull(value) !== null; },
+    /** Shows a pick in el: the emoji as text, or the image, as big as the emoji would be. 🖼️ for an image that isn't here. */
+    drawEmoji: function (el, value) { if (el &amp;&amp; el.nodeType === 1) drawEmoji(el, value); },
+    /** A pick as text, for a label or the title bar: the emoji itself, and '' for an image. */
+    emojiText: function (value) { return value == null || IMAGE_RE.test(value) ? '' : String(value); },
+    /** An image's data: URL, for a canvas or an SVG. '' for an emoji, and for an image that isn't here. */
+    emojiImage: function (value) { return imageOf(value); },
 
     // ---- Words: your table, in English, Spanish, Russian, and Ukrainian (docs/WIDGET-SDK.md, &quot;Languages&quot;).
     /** Adds your words table: { window, board, dynamic }. Call it before you show any words. */
@@ -8425,7 +8553,7 @@ math .ce-rep { text-decoration: overline; text-decoration-thickness: .07em; }
         <li>A <b>Full backup</b> keeps it all. A <b>Blank template</b> keeps the settings, without the problem or <b>History</b>.</li>
         <li>After a reload, the steps start over and a hidden answer hides again.</li>
       </ul>
-      <footer>This manual is for 21Board 2026.12.25-1. The demo and every example are the real Calculator.</footer>
+      <footer>This manual is for 21Board 2026.12.25-2. The demo and every example are the real Calculator.</footer>
     </div>
   </section>
 </main>
@@ -8559,7 +8687,7 @@ math .ce-rep { text-decoration: overline; text-decoration-thickness: .07em; }
         case 'hello':
           lastInfo = '';
           post('init', { context: {
-            sdkProtocol: 1, boardVersion: '2026.12.25-1', widgetId: W.id, widgetName: W.name, widgetVersion: W.version, instance: 1,
+            sdkProtocol: 1, boardVersion: '2026.12.25-2', widgetId: W.id, widgetName: W.name, widgetVersion: W.version, instance: 1,
             data: clone(data), config: clone(config), theme: look.theme, palette: look.palette, window: info(),
             locale: navigator.language || 'en-US', devMode: false, host: 'board', kiosk: false
           } });

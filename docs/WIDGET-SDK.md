@@ -134,6 +134,7 @@ The **context**:
   locked: false,             // the board is locked (Lock in the Widget Picker): hold back editing
   lessMotion: false,         // Reduce motion is on, or the device asks for less motion (see Reduce motion)
   emojiSheet: true,          // the board draws Board21.pickEmoji()'s picker beside the window (see Emoji)
+  myImages: true,            // 21Board's own widgets only: suggestEmoji() can find a teacher's own image by name
   timers: [ ... ],           // the built-in Traffic Light and Clock only (see Events); [] standalone
   schedule: { items, done } | null,      // the built-in To Do only (see Events)
   ring: { device, smartboard } | null,   // the built-in Timer and Task Timer only (see Events)
@@ -337,22 +338,38 @@ One emoji picker for every widget. Call it from your own button, such as the emo
 
 ```js
 const emoji = await Board21.pickEmoji({ value: task.emoji, title: Board21.t('emoji'), search: task.name });
-if (emoji) { task.emoji = emoji; Board21.save(state); }
+if (emoji) { task.emoji = emoji; Board21.drawEmoji(button, emoji); Board21.save(state); }
 ```
+
+A pick is a short string: an emoji, or one of the teacher's own images. Save it, and show it with `drawEmoji`.
 
 | Call | Description |
 | --- | --- |
-| `Board21.pickEmoji(options)` | Opens the picker. `options.value`: the emoji you have now, marked in the picker. `options.title`: its name for screen readers, in the window's language. `options.search`: words to start the search with, such as the name the teacher typed. Resolves with the emoji picked, or `null` when it's closed. The keyboard goes back to your button. On a locked board it gives `null`. |
-| `Board21.suggestEmoji(text)` | The emoji for a name the teacher types, such as `'Story time'` 📖, or `null`. Whole words only, from 3 letters on. Wait until typing stops, and stop suggesting once the teacher picks one. |
+| `Board21.pickEmoji(options)` | Opens the picker. `options.value`: the emoji you have now, marked in the picker. `options.title`: its name for screen readers, in the window's language. `options.search`: words to start the search with, such as the name the teacher typed. Resolves with the pick, or `null` when it's closed. The keyboard goes back to your button. On a locked board it gives `null`. |
+| `Board21.drawEmoji(el, value)` | Shows a pick in `el`: the emoji as text, or the image, as big as the emoji would be and in its own shape. Size it with the font size. An image that isn't here shows 🖼️. |
+| `Board21.isEmoji(value)` | Whether `value` is a pick. Check saved content with it, since it can come from a file. |
+| `Board21.emojiText(value)` | A pick as text, for a label or the title bar. `''` for an image. |
+| `Board21.emojiImage(value)` | An image's `data:` URL, for a canvas or an SVG. `''` for an emoji. |
+| `Board21.suggestEmoji(text)` | The emoji for a name the teacher types, such as `'Story time'` 📖, or `null`. Whole words only, from 3 letters on. Wait until typing stops, and stop suggesting once the teacher picks one. In 21Board's own widgets, an image comes first when its whole name is in the text, such as Mr. Goat in "Read to Mr. Goat". |
 
 - **Where it opens.** Inside 21Board, the board draws it as a sheet beside your window, at the size of its menus, or
   over the window when there's no room. A small window never squeezes it. In a 21Board app, the dev window, your
   widget on its own, or an older board without `context.emojiSheet`, the SDK draws the same picker in your page, with
   48 px targets on that screen. It fills a small page.
-- **What it has.** The School tab first, with class pictures and our own names for them. Then Faces, Nature, Food,
-  Places, Play, Objects, and Symbols. Recent picks, search in all four languages and parts of words, and one skin tone
-  that sticks. Each device shows its own emoji, and one it can't draw stays hidden. The rude hand, cigarettes,
-  alcohol, the 18+ sign, a slot machine, and a biting lip are left out.
+- **What it has.** Recent, with the picks of every widget, newest first. Mine, with the teacher's own images. School,
+  with class pictures and our own names for them. Then Faces, Nature, Food, Places, Play, Objects, and Symbols. It opens
+  on Recent once something was picked, else on School. Search works in all four languages and on parts of words. Every
+  emoji is the yellow one. Each device shows its own emoji, and one it can't draw stays hidden. The rude hand,
+  cigarettes, alcohol, the 18+ sign, a slot machine, and a biting lip are left out.
+- **The teacher's own images.** *Add image…*, a paste, or a drop on the picker adds one, with a name a search finds.
+  It's a WebP of 512 × 512 at most, see-through where it was. Only the board's picker has them. A 21Board app, the dev
+  window, and a widget on its own have no Mine, but show the images already in their content.
+- **An image goes with your content.** A pick is `'img:'` and 24 digits that name its bytes. When you save content or
+  config with one anywhere in it, the SDK saves the image too, in a field of its own, `b21pics`. It takes the field off
+  before you see the content again. So an export, a template, a pin, and Board Sync keep every image your window shows.
+  Save an object, not a list: only an object can carry them.
+- **Your file gets only the pick.** A widget uploaded in Developer mode never learns which images a teacher has, or
+  their names.
 - **Search from a name.** Pass the row's name as `search` whenever it has words, so emoji like it show first. The
   picker opens with those words in its search box, their results showing, and your emoji marked when it's among them.
   When the words find nothing together, as in Clean up your desk, each word is searched on its own, and the emoji most
@@ -360,10 +377,12 @@ if (emoji) { task.emoji = emoji; Board21.save(state); }
   teacher types replaces the words, and ✕ clears them. Escape closes the picker at once while only your words are
   there. Words that find nothing open the picker as usual, with an empty search box. An older 21Board ignores `search`.
   To Do, the Task Timer, and First/Then pass the name of the item, activity, or card.
-- **What you save.** The emoji itself, such as `'🧑🏽‍🏫'`. Never the name shown. Every language shows the same picture.
+- **What you save.** The pick itself, such as `'📖'`. Never the name shown. Every language shows the same picture. Your
+  labels say your item's name, never the picture's.
 - **Its words** are the common words `b21.emoji.*`, in the window's language. You add none.
-- **Stored on the device only.** Recent picks and the skin tone are shared by every widget on the device. Never in a
-  board, Board Sync, or online. Its code and data are in `sdk/emoji/`, loaded the first time it opens, and kept offline.
+- **Where it's kept.** Recent picks stay on the device, shared by every widget there. Never in a board, Board Sync, or
+  online. The teacher's images are part of the board, as pins are. The picker's code and data are in `sdk/emoji/`, loaded
+  the first time it opens, and kept offline.
 
 ### Words
 
@@ -601,18 +620,19 @@ card's word. The words Sheet lists them in a tab of their own, `cards`.
 ### Pictures from a file
 
 The Player's picture code is one file every widget can share: `widgets/pictures.js`. The Player shows pictures with it,
-and First/Then makes its teachers' photos with it. Load it after the SDK, with a relative path:
+First/Then makes its teachers' photos with it, and the board makes the emoji picker's own images with it. Load it after
+the SDK, with a relative path:
 
 ```html
 <script src="../pictures.js"></script>
 ```
 
 It adds `BOARD21_PICTURES`. `prepare(file)` takes a File or Blob and resolves with `{ src, w, h, bytes }`, where `src`
-is a `data:` URL ready to save. It checks a file by its bytes, never its name. Small stills stay as they are. Others
-are drawn again as a WebP, 2560 px at most on the long side, and animations are kept as they are.
-`prepare(file, { side: 512, still: true })` draws every picture again as a still, 512 px at most on its long side and
-never larger. When a file can't be used, it fails with an Error whose `why` is `big`, `heic`, `type`, `pixels`, `anim`,
-`svgBig`, `svgBroken`, or `broken`. Say each in your own words, from your words table.
+is a `data:` URL ready to save. It checks a file by its bytes, never its name. Small stills stay as they are. Others are
+drawn again as a WebP, 2560 px at most on the long side, and animations are kept as they are. `prepare(file, { side:
+512, still: true })` draws every picture again as a still, 512 px at most on its long side and never larger. Add
+`quality`, from 0 to 1, to choose the WebP's. When a file can't be used, it fails with an Error whose `why` is `big`,
+`heic`, `type`, `pixels`, `anim`, `svgBig`, `svgBroken`, or `broken`. Say each in your own words, from your words table.
 
 Save a picture in a top-level field of your content, or one field down. One of 32,768 characters or more is kept once
 in Board history and in Board Sync's `Photos/` folder (DATA-FORMAT.md). The board keeps `pictures.js` for offline use,
