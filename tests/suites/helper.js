@@ -186,17 +186,19 @@ module.exports = T => {
     ok(file && await heading(await web(p)) === 'plain /two', 'a download downloads, and the page stays');
     await type(p, 'plain.example/file.zip'); ok(await eventually(async () => { s = await look(p); return s.addr === 'plain.example/two' && !s.busy; }) && await saved(p) === 'https://plain.example/x', `an address that’s a download leaves the page, its address, and what’s saved (${JSON.stringify([s.addr, s.busy, await saved(p)])})`);
     ok(await (await web(p)).evaluate(() => !document.getElementById('mail').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))), 'a mail link is stopped, so the page stays');
-    // Before the Helper's script, and past it: a window opened anyway closes, and opens here.
-    await (await web(p)).evaluate(() => { const f = document.createElement('iframe'); document.body.append(f); setTimeout(() => f.contentWindow.open('https://plain.example/slipped'), 50); });   // (after this answers: the page goes)
-    ok(await shows(p, 'plain /slipped') && await eventually(async () => !tabs(d).length), `a pop-up that gets around the script opens here too (${tabs(d)})`);
     // Still refused: it says so, and Back works.
     await click('#never'); s = null; ok(await eventually(async () => { s = await look(p); return s.wont === 'mail.google.com won’t open here.'; }) && s.tab && !s.tryIt && !s.sign && s.addr === 'mail.google.com/box' && await saved(p) === 'https://plain.example/x', `a page that still refuses says so, with a new tab (${JSON.stringify(s)})`);
-    await inner(p).locator('#back').click(); ok(await shows(p, 'plain /slipped') && !(await look(p)).wont, 'and Back leaves it');
+    await inner(p).locator('#back').click(); ok(await shows(p, 'plain /two') && !(await look(p)).wont, 'and Back leaves it');
     const n = d.asked.length; await type(p, 'refuse.example/loop'); ok(await eventually(async () => (await look(p)).wont === 'refuse.example won’t open here.', 20000) && d.asked.length - n < 40, `a website that sends itself round and round is stopped (${d.asked.length - n} requests)`);
     // Locked: the links work the same, and nothing can be typed or kept.
     await type(p, 'plain.example/x'); await must(shows(p, 'plain /x'), 'a plain website'); await lockBoard(p);
     await click('#blank'); s = await look(p); ok(await shows(p, 'plain /blank') && !s.star && !tabs(d).length && await addrIs(p, 'plain.example/blank'), 'locked, a new-tab link still opens in the window, and the address follows');
     await unlockBoard(p);
+    // Before the Helper's script, and past it: a window opened anyway closes, and opens here. Last, and by its address and
+    // the request: Playwright now and then leaves the website's process paused when a new window closes this soon.
+    await type(p, 'plain.example/x'); await must(shows(p, 'plain /x'), 'a plain website'); const before = d.asked.length;
+    await (await web(p)).evaluate(() => { const f = document.createElement('iframe'); document.body.append(f); setTimeout(() => f.contentWindow.open('https://plain.example/slipped'), 50); });   // (after this answers: the page goes)
+    ok(await addrIs(p, 'plain.example/slipped') && d.asked.slice(before).includes('GET https://plain.example/slipped') && await eventually(async () => !tabs(d).length), `a pop-up that gets around the script opens here too (${tabs(d)})`);
   }),
 
   suite('21Board Helper: two windows at once, and a drag in Zoom that scrolls the website', async d => {
@@ -298,10 +300,10 @@ module.exports = T => {
       await p.evaluate(k => window.__board21.setRect(k, { x: 20, y: 20, w: 1040, h: 740 }), K);
     }
     ok(!bad.length, `the message fits, with its line (${bad.join(' | ')})`);
-    // In a narrow window the address keeps its end, which says whose website it is.
+    // A name too long for the box keeps its end, which says whose website it is. (Under 520 wide, the box is a round button.)
     await type(p, 'accounts.google.com.kids-prizes.example/in'); await must(addrIs(p, 'accounts.google.com.kids-prizes.example/in'), 'a look-alike');
     const cut = [];
-    for (const w of [320, 480, 1040]) {
+    for (const w of [520, 640, 1040]) {
       await p.evaluate(([k, w]) => window.__board21.setRect(k, { x: 20, y: 20, w, h: 600 }), [K, w]); await p.waitForTimeout(250);
       const got = await inner(p).locator('#shown').evaluate(x => { const n = document.createTreeWalker(x, NodeFilter.SHOW_TEXT).nextNode(), r = document.createRange(), b = x.getBoundingClientRect(), i = n.data.lastIndexOf('.'); r.setStart(n, i); r.setEnd(n, n.data.length); const q = r.getBoundingClientRect(); return [Math.round(q.left - b.left), Math.round(b.right - q.right)]; });
       if (Math.min(...got) < 0) cut.push(`${w}: ${got}`);

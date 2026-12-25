@@ -42,8 +42,8 @@ ChromeOS, not on an iPad.
 For another 21Board address, add `--origin https://board.example.org --base /21Board/` to both commands.
 
 **Give 21Board a host of its own, on https only.** The Helper goes by the host's name. A page on that host counts as
-21Board on any port, on `http`, or on a name under it. Serve it with
-`Strict-Transport-Security: max-age=31536000; includeSubDomains`, so no network can stand in for it.
+21Board on any port, on `http`, or on a name under it. So on an unsafe network, a fake page at that name would get the
+Helper's help too. It couldn't reach the saved boards.
 
 ### Update it
 
