@@ -266,12 +266,17 @@
   const EVENTS = ['data', 'config', 'theme', 'resize', 'resizestart', 'resizeend', 'focus', 'blur', 'menu', 'beforeclose', 'lock', 'motion', 'file', 'timers', 'schedule', 'ring'];
   const SIGNATURES = { data: '(data, { reason })', config: '(config, { reason })', theme: '(theme, palette)', resize: '(info)', resizestart: '()', resizeend: '()', focus: '()', blur: '()', menu: '(id, item)', beforeclose: '()', lock: '(locked)', motion: '(lessMotion)', file: '(file, { reason })', timers: '(timers)', schedule: '(schedule)', ring: '(ring)' };
 
-  // ---- Every call. args: [name, kind, default, nullable]. prop: a value read, not called.
+  // ---- Every call. args: [name, kind, default, nullable]. prop: a value read, not called. button: it's called on Pick
+  // emoji's button.
   const json = v => JSON.stringify(v, null, 2);
   const GROUPS = [
     ['Emoji', 'The emoji follows the name until you pick one.', [
       { call: 'Board21.pickEmoji', args: [['options', 'json', json({ value: '⭐', title: 'Pick emoji' })]] },
-      { call: 'Board21.suggestEmoji', args: [['text', 'text', 'Story time']] }
+      { call: 'Board21.suggestEmoji', args: [['text', 'text', 'Story time']] },
+      { call: 'Board21.drawEmoji', args: [['value', 'text', '🐐']], button: true },
+      { call: 'Board21.isEmoji', args: [['value', 'text', '🐐']] },
+      { call: 'Board21.emojiText', args: [['value', 'text', '🐐']] },
+      { call: 'Board21.emojiImage', args: [['value', 'text', '🐐']] }
     ], true],
     ['Saving', null, [
       { call: 'Board21.save', args: [['data', 'json', json({ count: 1 })]] },
@@ -450,6 +455,7 @@
       vals.push(r.value); codes.push(r.code);
     }
     if (c.def.handler) { vals.push(handlers[vals[0]]); codes.push('handler'); }
+    if (c.def.button) { vals.unshift($('#emoji-btn')); codes.unshift('button'); }
     return { vals, code: c.def.prop ? c.def.call : `${c.def.call}(${codes.join(', ')});` };
   }
   function update(c) {

@@ -357,10 +357,10 @@ A pick is a short string: an emoji, or one of the teacher's own images. Save it,
   widget on its own, or an older board without `context.emojiSheet`, the SDK draws the same picker in your page, with
   48 px targets on that screen. It fills a small page.
 - **What it has.** Recent, with the picks of every widget, newest first. Mine, with the teacher's own images. School,
-  with class pictures and our own names for them. Then Faces, Nature, Food, Places, Play, Objects, and Symbols. Search
-  works in all four languages and on parts of words. Every emoji is the yellow one. Each device shows its own emoji, and
-  one it can't draw stays hidden. The rude hand, cigarettes, alcohol, the 18+ sign, a slot machine, and a biting lip
-  are left out.
+  with class pictures and our own names for them. Then Faces, Nature, Food, Places, Play, Objects, and Symbols. It opens
+  on Recent once something was picked, else on School. Search works in all four languages and on parts of words. Every
+  emoji is the yellow one. Each device shows its own emoji, and one it can't draw stays hidden. The rude hand,
+  cigarettes, alcohol, the 18+ sign, a slot machine, and a biting lip are left out.
 - **The teacher's own images.** *Add image…*, a paste, or a drop on the picker adds one, with a name a search finds.
   It's a WebP of 512 × 512 at most, see-through where it was. Only the board's picker has them. A 21Board app, the dev
   window, and a widget on its own have no Mine, but show the images already in their content.
@@ -380,8 +380,9 @@ A pick is a short string: an emoji, or one of the teacher's own images. Save it,
 - **What you save.** The pick itself, such as `'📖'`. Never the name shown. Every language shows the same picture. Your
   labels say your item's name, never the picture's.
 - **Its words** are the common words `b21.emoji.*`, in the window's language. You add none.
-- **Stored on the device only.** Recent picks are shared by every widget on the device. Never in a board, Board Sync, or
-  online. The teacher's images are part of the board, as pins are. The picker's code and data are in `sdk/emoji/`, loaded the first time it opens, and kept offline.
+- **Where it's kept.** Recent picks stay on the device, shared by every widget there. Never in a board, Board Sync, or
+  online. The teacher's images are part of the board, as pins are. The picker's code and data are in `sdk/emoji/`, loaded
+  the first time it opens, and kept offline.
 
 ### Words
 
