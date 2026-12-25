@@ -402,32 +402,40 @@ module.exports = T => {
     await A.p.context().close(); await B.p.context().close();
   }],
 
-  ['Mini Browser: Zoom and Crop stay beside Bookmarks in a window of any size', async browser => {
+  ['Mini Browser: in a small window the address box gives way first, to a round URL button', async browser => {
     const { ctx, page, errors } = await start(browser, { viewport: { width: 1600, height: 1000 } });
-    // The buttons that show, left to right, and the address box's width.
-    const row = () => inner(page).locator('#main').evaluate(m => { const seen = e => e.getBoundingClientRect().width > 0; return { ids: [...m.querySelectorAll('#main > *')].filter(seen).map(e => e.id).join(' '), box: Math.round(m.querySelector('#addr').getBoundingClientRect().width) }; });
-    const tail = r => r.ids.endsWith('addr zoom crop ribbon');
-    const bad = [], sizes = [[320, 260], [390, 300], [440, 320], [500, 340], [600, 420], [1040, 700]];
-    for (const [w, h] of sizes) { await sizeTo(page, w, h); const r = await row(); if (!tail(r)) bad.push(`${w} empty: ${r.ids}`); }
+    // The buttons that show, left to right, and the address box: its width, and the word in it once it's round.
+    const row = () => inner(page).locator('#main').evaluate(m => {
+      const seen = e => e.getBoundingClientRect().width > 0, a = m.querySelector('#shown'), r = a.getBoundingClientRect(), word = getComputedStyle(a, '::after').content;
+      return { ids: [...m.querySelectorAll('#main > *')].filter(seen).map(e => e.id).join(' '), box: Math.round(m.querySelector('#addr').getBoundingClientRect().width), round: r.width === r.height && r.width >= 44 && word === '"URL"' };
+    });
+    const ALL = 'back fwd re addr zoom crop ribbon', bad = [];
+    for (const [w, h] of [[320, 260], [400, 300], [519, 360], [520, 360], [1040, 700]]) {
+      await sizeTo(page, w, h); const r = await row();
+      if (!r.ids.endsWith('addr zoom crop ribbon') || r.box < 150 || r.round) bad.push(`${w}: ${JSON.stringify(r)}`);
+    }
+    ok(!bad.length, `with no website open, the box stays, beside Zoom, Crop, and Bookmarks (${bad.join(' | ')})`);
     await type(page, 'planets.example'); await must(shows(page, '/'), 'the website opening');
-    for (const [w, h] of sizes) { await sizeTo(page, w, h); const r = await row(); if (!tail(r) || !r.ids.startsWith('back') || r.box < 90) bad.push(`${w} open: ${r.ids}, address ${r.box}`); }
-    ok(!bad.length, `from the smallest window to the usual one, with a website and without (${bad.join(' | ')})`);
+    for (const [w, h] of [[320, 260], [360, 280], [400, 300], [519, 360], [520, 360], [1040, 700]]) {
+      await sizeTo(page, w, h); const r = await row();
+      if (r.ids !== ALL || r.round !== (w < 520) || (w >= 520 && r.box < 190)) bad.push(`${w}: ${JSON.stringify(r)}`);
+    }
+    ok(!bad.length, `with one open, the box turns round and every other button stays (${bad.join(' | ')})`);
     await page.evaluate(() => window.__board21.setBoardScale(2)); await sizeTo(page, 1040, 700); const big = await row();
-    ok(tail(big), `and in the usual window at Size 200% (${big.ids})`);
+    ok(big.ids === ALL, `and in the usual window at Size 200% (${big.ids})`);
     await page.evaluate(() => window.__board21.setBoardScale(1)); await sizeTo(page, 320, 260);
     await inner(page).locator('#zoom').click(); const z = await inner(page).locator('#zrow').isVisible(); await inner(page).locator('#zdone').click();
     await inner(page).locator('#crop').click(); const c = await inner(page).locator('#crow').isVisible(); await inner(page).locator('#cdone').click();
-    ok(z && c, `both work in the smallest window (${[z, c]})`);
-    // What gave way comes back when it's needed: Forward once there's a page ahead, and room to type.
-    await siteFrame(page).locator('#two').click(); await must(shows(page, '/two'), 'the link'); const none = await row();
-    await inner(page).locator('#back').click(); await must(shows(page, '/'), 'Back'); const ahead = await row();
-    ok(!/fwd/.test(none.ids) && /^back fwd addr/.test(ahead.ids) && tail(ahead), `Forward shows once there's a page ahead (${none.ids} | ${ahead.ids})`);
-    await inner(page).locator('#shown').click(); const typing = await row();
-    ok(typing.box >= 180 && typing.ids.endsWith('ribbon'), `the address box gets the room while someone types (${typing.box}: ${typing.ids})`);
-    await inner(page).locator('#typed').press('Escape'); ok(tail(await row()), 'and gives it back');
+    ok(z && c, `Zoom and Crop work in the smallest window (${[z, c]})`);
+    // A tap on URL opens the box across the toolbar.
+    await inner(page).locator('#shown').click(); const typing = await row(), text = await inner(page).locator('#typed').inputValue();
+    ok(typing.ids === 'addr' && typing.box > 290 && text === 'https://planets.example/', `a tap on URL opens the whole box to type in (${JSON.stringify(typing)}, ${text})`);
+    await inner(page).locator('#typed').press('Escape'); ok((await row()).ids === ALL, 'Escape puts the buttons back');
+    await type(page, 'maps.example/m'); ok(await shows(page, '/m') && (await row()).ids === ALL, 'and an address typed there opens');
+    await lockBoard(page); ok(await eventually(() => inner(page).locator('#shown').isDisabled()), 'a locked board greys it'); await unlockBoard(page);
     await sizeTo(page, 900, 600, 100, 100); await inner(page).locator('#crop').click(); await pull(page, 'se', -800, -560); await inner(page).locator('#cdone').click(); await page.waitForTimeout(200);
     const least = [(await win(page)).w, (await row()).ids];
-    ok(least[0] < 260 && least[1] === 'back zoom crop ribbon', `and in the least a crop leaves (${least})`);
+    ok(least[0] < 232 && least[1] === 'back zoom crop ribbon', `the least a crop leaves still has Zoom, Crop, and Bookmarks (${least})`);
     ok(!errors.length, `no page errors (${errors.join(' | ')})`);
     await ctx.close();
   }],
