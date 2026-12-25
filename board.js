@@ -39,7 +39,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.25-3';
-  const BOARD_BUILD = 'fc3a4fd6';
+  const BOARD_BUILD = 'c4ece3d0';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -1069,11 +1069,15 @@
     },
 
     // (Before the stored board has been read there is nothing to save a change against: see Startup.)
-    // opts.undo: the Undo of a merge (u, so other devices can say so). opts.moved: the board's own move of a First/Then
-    // photo, no change of anyone's (mv, see Merge's MOVE): the fingerprint of the content it moved, or 1 for a new image.
-    put(key, type, value, opts = {}) {
+    // opts.undo: the Undo of a merge (u, so other devices can say so).
+    put(key, type, value, opts = {}) { if (!Store.loaded) return Promise.resolve(false); this.pending.set(key, this.based(key, { type, value: clone(value), u: opts.undo ? 1 : 0 })); return this.kick(key); },
+    // The board's own move of First/Then's old photos, no change of anyone's (mv, see Merge's MOVE): of, the fingerprint of
+    // the content it moved, or 1 for a new image. It stands in for what it moved: the stored record (see write), or a change
+    // to it still waiting here.
+    move(key, type, value, of) {
       if (!Store.loaded) return Promise.resolve(false);
-      this.pending.set(key, this.based(key, { type, value: clone(value), u: opts.undo ? 1 : 0, mv: opts.moved || 0 }, !!opts.moved));
+      const was = this.pending.get(key), op = { type, value: clone(value), u: 0, mv: of };
+      this.pending.set(key, was && !was.del ? Object.assign(op, { base: was.base, u: was.u }) : Object.assign(op, { base: Raced.missed.has(key) ? Raced.missed.get(key) : Known.get(key) || 0, over: 1 }));
       return this.kick(key);
     },
     del(key) { if (!Store.loaded) return Promise.resolve(false); this.pending.set(key, this.based(key, { del: true })); return this.kick(key); },
@@ -1087,10 +1091,9 @@
       this.pending.set(key, op);
       return this.kick(key);
     },
-    // The base of a queued change: the earliest of the changes to that record that it stands for. (shown: it's made from
-    // what this tab shows, so a merge just applied here is its base, not one it may have missed.)
-    based(key, op, shown) {
-      const was = this.pending.get(key), b = shown && !Raced.missed.has(key) ? Known.get(key) || 0 : Raced.base(key);
+    // The base of a queued change: the earliest of the changes to that record that it stands for.
+    based(key, op) {
+      const was = this.pending.get(key), b = Raced.base(key);
       op.base = was && typeof was.base === 'number' ? Math.min(was.base, b) : b;
       return op;
     },
@@ -1148,7 +1151,12 @@
               const rec = { key, type: op.type, rev: Math.max(((g.result && g.result.rev) || 0) + 1, Date.now()), updatedAt: Date.now(), by: TAB_ID, value };
               if (typeof op.base === 'number') rec.base = op.base;
               if (op.u) rec.u = 1;
-              if (op.mv) rec.mv = op.mv;
+              if (op.mv) {
+                rec.mv = op.mv;
+                // (the record it moved, when it's still the one stored: its time, its base, and whether it undid a merge)
+                const r0 = op.over && g.result && g.result.rev === op.base ? g.result : null;
+                if (r0) { rec.updatedAt = r0.updatedAt; if (!r0.m) { if (typeof r0.base === 'number') rec.base = r0.base; else delete rec.base; } if (r0.u) rec.u = 1; }
+              }
               // (A put the browser refuses outright ends the whole batch: keep its reason.)
               try { s.put(rec); out.push(rec); } catch (err) { thrown = thrown || err; try { s.transaction.abort(); } catch (e) { /* already ended */ } }
             };
@@ -5475,13 +5483,14 @@
       if (this.pin(id)) this.rename(id, name); else this.put(id, src, name);
       return id;
     },
-    put(id, src, name, moved = 0) {
+    // (moved: by movePhotos)
+    put(id, src, name, moved) {
       let n = parseInt(id.slice(4, 12), 16) + 1;
       while (S.pins.has(`${Merge.IMAGES}:${n}`)) n++;
       const ik = `${Merge.IMAGES}:${n}`, at = Math.max(Date.now(), ...this.list().slice(0, 1).map(x => x.at + 1));   // (newest first, also when two come in the same moment)
       const inst = { widgetId: Merge.IMAGES, n, wid: this.wid(id), name: this.name(name), rect: { x: 0, y: 0, w: 400, h: 340 }, open: false, z: 0, maximized: false, createdAt: at };
       S.pins.set(ik, { inst, data: { src } });
-      Writer.put(Keys.pin(ik), 'pin', inst, { moved }); Writer.put(Keys.pdata(ik), 'pdata', { src }, { moved });
+      for (const [key, type, v] of [[Keys.pin(ik), 'pin', inst], [Keys.pdata(ik), 'pdata', { src }]]) if (moved) Writer.move(key, type, v, 1); else Writer.put(key, type, v);
     },
     rename(id, name) { const p = this.pin(id), next = this.name(name); if (p && p.inst.name !== next) Pins.putInst(p.ik, Object.assign({}, p.inst, { name: next })); },
     // Deleted from Mine. A window or a pin, on any page, that shows it without having it (see fill) keeps it first.
@@ -5526,11 +5535,11 @@
       for (const x of list) {
         const id = of.get(x.key);
         pics[id.slice(4)] = x.src;
-        if (!this.pin(id) && !off.includes(id)) this.put(id, x.src, x.name, 1);
+        if (!this.pin(id) && !off.includes(id)) this.put(id, x.src, x.name, true);
       }
       next.b21pics = Object.fromEntries(Object.keys(pics).sort().map(id => [id, pics[id]]));   // (as the SDK writes them)
       S.data.set(ikey, next);
-      Writer.put(Keys.data(S.boardId, ikey), 'data', next, { moved: hash53(JSON.stringify(d)) });
+      Writer.move(Keys.data(S.boardId, ikey), 'data', next, hash53(JSON.stringify(d)));
       win.post('data', { data: next, reason: 'window' });
     },
     // The photos in such content, [{ key, name, src }], for the cards the widget takes (its readMine).

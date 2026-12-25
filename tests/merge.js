@@ -252,8 +252,9 @@ class Device {
     // (every fifth note names one of the teacher's own images, with the image, as a widget with an emoji pick does: in the
     // runs with images, see run)
     if (LOG.images && widgetId === W.NOTES && LOG.n % 5 === 2) { LOG.typed.add(t); const src = images()[LOG.n % 12]; return { text: t, b21pics: { [imageId(src)]: src } }; }
-    // (and one with a photo as older releases save it, which this release moves to an image: see moveOld)
-    if (LOG.images && widgetId === W.NOTES && LOG.n % 5 === 3) { LOG.typed.add(t); return { text: t, old: images()[LOG.n % 12] }; }
+    // (and one with a photo as older releases save it, which this release moves to an image, see moveOld. A small one, which
+    // stays in the file until then, so that the rest of each run is as it was. ownImages has a big one.)
+    if (LOG.images && widgetId === W.NOTES && LOG.n % 5 === 3) { LOG.typed.add(t); return { text: t, old: images()[1 + 3 * (LOG.n % 4)] }; }
     // (every tenth note also holds a picture, as a widget with pictures would: it goes through Photos, see PICS)
     if (widgetId === W.NOTES) { LOG.typed.add(t); return LOG.n % 10 ? { text: t } : { text: t, img: picURL('png', 24576, LOG.n) }; }
     if (widgetId === W.TASK) { LOG.typed.add(t); const run = rnd() < 0.3; return { tasks: [t], running: run, endsAt: run ? this.now() + 5 * MIN : null, secondsLeft: 300, alarm: false }; }
@@ -934,7 +935,7 @@ function run(seed, nDev, steps, variant = {}) {
   // (and, in those runs, some on 2026.11.29-4, each updated at a step of its own, all before Drive catches up; now and
   // then a step does something with pins, or 21Board starts again on a device, moving window numbers. A stream of
   // numbers of its own.)
-  const prnd = seeded(seed * 3571 + 13);
+  const prnd = seeded(seed * 3571 + 13), mrnd = seeded(seed * 6700417 + 19);   // (mrnd: the moves of old photos, see moveOld)
   if (!variant.old && !LOG.images) for (const d of devs) if (!d.rel && prnd() < OLD_29) { asRel(d, Merge29, '29'); d.up29 = Math.floor(prnd() * steps); }
   LOG.folder = folder.name;
   devs[0].addPage('Math'); devs[0].addWindow(devs[0].ids()[1], W.NOTES);
@@ -963,7 +964,7 @@ function run(seed, nDev, steps, variant = {}) {
     if (!variant.old && !d.rel && lrnd() < LANG_EDITS) langEdit(d, lrnd);
     if (!variant.old && !d.rel && prnd() < PIN_EDITS) pinEdit(d, prnd);
     if (LOG.images && !d.rel && prnd() < IMAGE_EDITS) imageEdit(d, prnd);
-    if (LOG.images && !d.rel && !d.stale.size && prnd() < 0.1) for (const [b, ik] of d.liveWins()) moveOld(d, b, ik);   // (21Board opened: its windows move their old photos)
+    if (LOG.images && !d.rel && !d.stale.size && mrnd() < 0.1) for (const [b, ik] of d.liveWins()) moveOld(d, b, ik);   // (21Board opened: its windows move their old photos)
     if (!variant.old && !d.rel && prnd() < 0.01) tidyNums(d);
     if (r < 0.40) edit(d);
     else if (r < 0.62) roundOf(d);
@@ -1147,7 +1148,8 @@ function moveOld(d, b, ik) {
   if (!r || !r.value || !r.value.old) return;
   const { old, ...rest } = r.value, h = imageId(old), unit = d.pinUnit('my-image@' + h);
   if (!LOG.dels.some(x => x.unit === unit && x.folder === d.folderName && d.know.has(x.id))) putImage(d, old, 'Old', 1);
-  d.put(key, 'data', Object.assign(rest, { b21pics: { [h]: old } }), { mv: Merge.partH('data', r.value), base: r.rev, quiet: true });
+  // (standing in for the record it moved, as Writer.move writes it: its base, its time, and whether it undid a merge)
+  Object.assign(d.put(key, 'data', Object.assign(rest, { b21pics: { [h]: old } }), { mv: Merge.partH('data', r.value), base: r.m ? r.rev : r.base, u: r.u, quiet: true }), { updatedAt: r.updatedAt });
 }
 function imageEdit(d, r) {
   if (d.away || !d.ids().length) return;
@@ -3086,7 +3088,7 @@ function ownImages() {
   const IMG = 'my-image', id = imageId, put = putImage, sv = d => fileOf(d).sync.v;
   const mine = d => Array.from(d.recs.values()).filter(r => r.key.startsWith(`pin:${IMG}:`)).map(r => ({ wid: r.value.wid, name: r.value.name, src: (d.recs.get('pdata:' + r.key.slice(4)) || { value: {} }).value.src, copyOf: r.value.copyOf || null }));
   const named = d => mine(d).map(x => x.wid.slice(9, 15) + ' ' + x.name).sort().join();
-  const imgs = [1, 2, 3].map(i => picURL('webp', 3000 + i, 900 + i));
+  const imgs = [1, 2, 3, 4].map(i => picURL('webp', i < 4 ? 3000 + i : 40000, 900 + i));
   block(() => {
     const val = { items: [], b21pics: { [id(imgs[0])]: imgs[0] }, icon: imgs[1] }, sl = Merge.slim(val, () => 'f'), whole = Merge.slim({ src: imgs[0] }, () => 'f', true, true);
     ok(sl && sl.val.icon === imgs[1] && sl.val.b21pics[id(imgs[0])].b21photo === 'f' && sl.files.length === 1 && whole && whole.val.src.b21photo === 'f' && !Merge.slim({ src: imgs[0] }, () => 'f'),
@@ -3135,10 +3137,10 @@ function ownImages() {
     const { A, B, C, b, ik, sync } = pair(3, undefined, { 2: Merge7 }), uid = A.boardOf(b).uid, W = A.winVal(b, ik).wid;
     const at = d => [bOf(d, uid), ikOf(d, uid, W)], write = (d, v) => { const [b, ik] = at(d); d.put(`data:${b}:${ik}`, 'data', v); LOG.typed.add(v.text); }, move = d => moveOld(d, ...at(d));
     const shows = d => { const v = dataOf(d, uid, W) || {}; return `${v.text} ${v.old ? 'old' : Object.values(v.b21pics || {}).map(s => imgs.indexOf(s)).join('')}`; }, none = () => [A, B].every(d => !copiesOfD(d).length && !d.pending());
-    write(A, { text: 'Goat', old: imgs[0] }); NOW += 1000; sync(3);
+    write(A, { text: 'Goat', old: imgs[3] }); NOW += 1000; sync(3);
     move(A); move(B); NOW += 1000; sync(3);
     const both = [shows(A), shows(B)], w0 = LOG.writes; sync(2);
-    ok(both.join() === 'Goat 0,Goat 0' && none() && mine(A).length === 1 && named(A) === named(B) && LOG.writes === w0, `moved on two devices at once: the same content, no copy, one image in Mine, and nothing written again (${both}; ${named(A)})`);
+    ok(both.join() === 'Goat 3,Goat 3' && none() && mine(A).length === 1 && named(A) === named(B) && LOG.writes === w0, `moved on two devices at once: the same content, no copy, one image in Mine, and nothing written again (${both}; ${named(A)})`);
     // An older release changes the window, old photo and all: that is its content now, moved again.
     write(C, { text: 'Voted', old: imgs[0] }); NOW += 1000; sync(3);
     const came = [shows(A), shows(B)]; move(A); move(B); NOW += 1000; sync(3);
@@ -3149,6 +3151,12 @@ function ownImages() {
     // Moved on one device and deleted from Mine there. The other moves the same photo before it hears of either.
     write(A, { text: 'Bus', old: imgs[2] }); NOW += 1000; sync(3); move(A); A.round('full'); NOW += 1000; A.unpinClosed(`${IMG}@${id(imgs[2])}`); A.round('full'); move(B); NOW += 1000; sync(3);
     ok([A, B].every(d => shows(d) === 'Bus 2' && !named(d).includes(id(imgs[2]).slice(0, 6))) && none(), `deleted from Mine, it stays deleted when another device moves it late (${named(A)} / ${named(B)})`);
+    // A tab that hadn't seen a merge writes back what it showed, old photo and all, and then the photo moves: what the merge
+    // wrote is still the window's.
+    write(A, { text: 'Before', old: imgs[0] }); NOW += 1000; sync(3);
+    const [ab, ai] = at(A), was = A.recs.get(`data:${ab}:${ai}`); write(B, { text: 'Merged', old: imgs[0] }); NOW += 1000; sync(3);
+    A.put(`data:${ab}:${ai}`, 'data', was.value, { base: was.rev, quiet: true }); move(A); NOW += 1000; sync(3); move(A); move(B); sync(3);
+    ok(shows(A) === 'Merged 0' && shows(B) === 'Merged 0' && none(), `an old copy of the content written over a merge, then moved: the merge stays (${shows(A)}, ${shows(B)})`);
     // A change made in the same window before the move was synced is a change: both sides keep theirs.
     write(A, { text: 'Left', old: imgs[0] }); move(A); write(B, { text: 'Right' }); NOW += 1000; sync(4);
     const all = d => winsOf(d, uid).map(v => (dataOf(d, uid, v.wid) || {}).text);
