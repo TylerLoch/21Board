@@ -62,14 +62,18 @@
   #pc { flex: none; min-width: 66px; height: 44px; font-weight: 650; font-variant-numeric: tabular-nums; text-align: center; border-radius: 12px; }
   .grow { flex: 1 1 auto; min-width: 0; }
   #hint { flex: 1 1 auto; min-width: 0; padding-left: 10px; font-weight: 650; line-height: 1.15; }
-  /* What gives way in a narrow window, first to last. Each is in the menu too. */
-  @media (max-width: 639px) { .empty #back, .empty #fwd, .empty #re, .empty #zoom, .empty #crop { display: none; } }   /* With nothing open, they do nothing, and the box's words need the room. */
-  @media (max-width: 559px) { #zoom, #crop { display: none; } }
-  @media (max-width: 479px) { .row #zreset { display: none; } }
-  @media (max-width: 419px) { #re { display: none; } }
-  @media (max-width: 379px) { #star { display: none; } #hint { visibility: hidden; } #zrow .grow { display: none; } #zrow .pill, #crow .pill { padding: 0 11px; } #pc { min-width: 56px; } }
+  /* What gives way in a narrow window, first to last. Zoom, Crop, and Bookmarks never do. Refresh and the star are in the
+     menu too, and Forward is back once there's a page ahead. Under 320, only a cropped website is that small. */
+  @media (max-width: 639px) { .empty #back, .empty #fwd, .empty #re { display: none; } }   /* With nothing open, they do nothing, and the box's words need the room. */
+  @media (max-width: 559px) { #fwd:disabled { display: none; } }
+  @media (max-width: 519px) { #re { display: none; } }
+  @media (max-width: 479px) { .row #zreset { display: none; } #main:has(#typed:not([hidden])) :is(#fwd, #zoom, #crop) { display: none; } }   /* (someone typing an address needs the room) */
+  @media (max-width: 399px) { #star { display: none; } }
+  @media (max-width: 379px) { #hint { visibility: hidden; } #zrow .grow { display: none; } #zrow .pill, #crow .pill { padding: 0 11px; } #pc { min-width: 56px; } }
+  @media (max-width: 359px) { .ib { width: 44px; height: 44px; } #addr { margin: 0 2px; } #fav { margin-left: 10px; } #shown { padding: 0 10px; } .empty #shown { font-size: 16px; line-height: 1.1; white-space: normal; } #fav:not([hidden]) + #shown { padding-left: 7px; } }
   @media (max-width: 319px) { #fwd, #sl { display: none; } #zrow, #crow { justify-content: space-between; } #zrow .pill { margin: 0; } }
-  @media (max-width: 259px) { #back, #pc, #hint { display: none; } #zrow .pill, #crow .pill { margin: 0; padding: 0 9px; font-size: 15px; } }
+  @media (max-width: 299px) { #addr { display: none; } #back { margin-right: auto; } }
+  @media (max-width: 259px) { #pc, #hint { display: none; } #zrow .pill, #crow .pill { margin: 0; padding: 0 9px; font-size: 15px; } }
 
   /* The website: the box is where it shows, and hold keeps it still while Crop's edges move. */
   #body { position: absolute; inset: var(--top, 0px) 0 0; overflow: hidden; }
