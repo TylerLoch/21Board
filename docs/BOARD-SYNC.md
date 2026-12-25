@@ -93,6 +93,7 @@ window here. Entries stay on this device only, for 30 days, with *Bring back*.
 | A window moved on one side and typed in on the other | Both apply. |
 | A page's scale on one side, and a window moved on the other | The move lands right at the new scale. |
 | A page or window deleted on one side, and edited on another that hadn't seen it | It comes back, with the edit. |
+| First/Then's old photos, moved by the board on one side or both | No one's change, and no copy. A change made without seeing the move wins, and its photos move again. |
 
 A widget with `clash: 'later'` in widgets/registry.js, such as the Timer, To Do, the Player, or Weather, makes no
 copy. The later content wins. A Mini Browser's bookmarks are typed, so the other version's join the later list, up to 60

@@ -332,17 +332,17 @@
         es: 'Abriendo…',
         ru: 'Открывается…',
         uk: 'Відкривається…' },
-      'b21.emoji.why.type': { note: 'The emoji picker’s message when the file isn’t an image. Keep the file kinds as they are. The same words as First/Then’s.', to: 'teacher',
+      'b21.emoji.why.type': { note: 'The emoji picker’s message when the file isn’t an image. Keep the file kinds as they are.', to: 'teacher',
         en: 'Can’t show that file. Choose a PNG, JPEG, GIF, WebP, AVIF, or SVG.',
         es: 'No se puede mostrar ese archivo. Elige un PNG, JPEG, GIF, WebP, AVIF o SVG.',
         ru: 'Не удаётся показать этот файл. Выберите PNG, JPEG, GIF, WebP, AVIF или SVG.',
         uk: 'Не вдається показати цей файл. Виберіть PNG, JPEG, GIF, WebP, AVIF або SVG.' },
-      'b21.emoji.why.heic': { note: 'When the file is a HEIC, the kind an iPhone makes, which a browser can’t show. The same words as First/Then’s.', to: 'teacher',
+      'b21.emoji.why.heic': { note: 'When the file is a HEIC, the kind an iPhone makes, which a browser can’t show. The same words as the Player’s.', to: 'teacher',
         en: 'Can’t show a HEIC photo. Save it as a JPEG first.',
         es: 'No se puede mostrar una foto HEIC. Primero guárdala como JPEG.',
         ru: 'Не удаётся показать фото HEIC. Сначала сохраните его как JPEG.',
         uk: 'Не вдається показати фото HEIC. Спочатку збережіть його як JPEG.' },
-      'b21.emoji.why.big': { note: 'When the file is over 25 MB. The same words as First/Then’s.', to: 'teacher',
+      'b21.emoji.why.big': { note: 'When the file is over 25 MB. The same words as the Player’s.', to: 'teacher',
         en: 'That file is over 25 MB. Choose a smaller one.',
         es: 'Ese archivo pesa más de 25 MB. Elige uno más pequeño.',
         ru: 'Этот файл больше 25 МБ. Выберите поменьше.',
@@ -1363,7 +1363,7 @@
     }, function (err) { console.warn(err.message); return { emoji: null, focus: true }; });
   }
   // On the board: its sheet. No time limit: the teacher may take a while. The board answers { emoji, focus }.
-  function pickOnBoard(value, title, search) {
+  function pickOnBoard(value, title, search, file) {
     return new Promise(function (resolve) {
       var id = ++reqSeq;
       if (emojiAsk) emojiAsk.resolve({ emoji: null, focus: false });
@@ -1372,7 +1372,7 @@
         resolve: function (r) { if (emojiAsk && emojiAsk.id === id) emojiAsk = null; resolve(r && typeof r === 'object' ? withPick(r) : { emoji: null, focus: false }); },
         reject: function () { if (emojiAsk && emojiAsk.id === id) emojiAsk = null; resolve({ emoji: null, focus: false }); }
       };
-      post('emoji', { reqId: id, value: value, pic: imageOf(value), title: title, search: search, language: language, locale: currentLocale(), words: emojiWords(), keyboard: emojiKeys });
+      post('emoji', { reqId: id, value: value, pic: imageOf(value), title: title, search: search, file: file, language: language, locale: currentLocale(), words: emojiWords(), keyboard: emojiKeys });
     });
   }
   // The board's answer: an image comes with its bytes.
@@ -1537,9 +1537,10 @@
 
     // ---- Emoji (docs/WIDGET-SDK.md, "Emoji").
     /** Opens the emoji picker. options: { value: the emoji it has now, title: the picker's name for screen readers,
-     *  search: words to start the search with, such as the name the teacher typed }. Resolves with the emoji picked, or
-     *  one of the teacher's own images as a short string ('img:…'), or null when it's closed. Save it, and show it with
-     *  drawEmoji(). The keyboard goes back where it was. */
+     *  search: words to start the search with, such as the name the teacher typed, file: an image to add, such as one
+     *  pasted on your button (21Board's own widgets only) }. Resolves with the emoji picked, or one of the teacher's own
+     *  images as a short string ('img:…'), or null when it's closed. Save it, and show it with drawEmoji(). The keyboard
+     *  goes back where it was. */
     pickEmoji: function (options) {
       options = options || {};
       var value = emojiOrNull(options.value), title = options.title == null ? '' : String(options.title).slice(0, 80);
@@ -1547,7 +1548,8 @@
       var from = document.activeElement;
       return readyPromise.then(function () {
         if (context && context.locked) return { emoji: null, focus: false };
-        return !standalone && context && context.emojiSheet && context.host === 'board' ? pickOnBoard(value, title, search) : pickInPage(value, title, search);
+        var file = context && context.myImages && typeof Blob !== 'undefined' && options.file instanceof Blob ? options.file : null;
+        return !standalone && context && context.emojiSheet && context.host === 'board' ? pickOnBoard(value, title, search, file) : pickInPage(value, title, search);
       }).then(function (r) {
         if (r.focus && from && from !== document.body && from.isConnected && from.focus) { try { from.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
         return emojiOrNull(r.emoji);

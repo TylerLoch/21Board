@@ -5,8 +5,7 @@
   <script src="../../sdk/board21.js"></script>
   <script src="words.js"></script>
   <script src="../cards.js"></script>
-  <script src="../pictures.js"></script>
-  <script type="application/json" id="board21-widget">{"id":"first-then-board","name":"First/Then Board","version":"2.4.0","languages":["en","es","ru","uk"],"window":{"width":540,"height":360,"minWidth":280,"minHeight":200}}</script>
+  <script type="application/json" id="board21-widget">{"id":"first-then-board","name":"First/Then Board","version":"2.5.0","languages":["en","es","ru","uk"],"window":{"width":540,"height":360,"minWidth":280,"minHeight":200}}</script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>First/Then Board</title>
   <style>
@@ -87,7 +86,7 @@
     .pic { flex: 1; min-height: 0; position: relative; display: grid; place-items: center; }
     .glyph { position: relative; display: grid; place-items: center; line-height: 1; }
     .glyph .e { display: block; line-height: 1.2; }
-    /* A teacher's photo: in its own shape, as big as the picture's room allows (fitCard), with rounded corners. */
+    /* A teacher's own image: in its own shape, as big as the picture's room allows (fitCard), with rounded corners. */
     .glyph .e img { display: block; border-radius: .12em; }
     /* Done is a check on the faded picture, as the Task Timer's: opacity 0.55 and grayscale 0.35. The name stays. */
     .done .glyph .e { opacity: .55; filter: grayscale(.35); }
@@ -283,7 +282,7 @@
     .aac-tile-icon {
       font-size: clamp(34px, 6.5vmin, 50px);
       line-height: 1;
-      height: 1em;   /* (a photo takes an emoji's room) */
+      height: 1em;   /* (an image takes an emoji's room) */
       display: flex;
       align-items: center;
       justify-content: center;
@@ -324,16 +323,15 @@
     .mine-full[hidden] { display: none; }
 
     /* ---- A teacher's card: New card, or a tile's pencil. Over the picker, a box: its heading (or Delete card), Cancel,
-       and Done; the picture, with Open…, Paste, and Choose emoji under it, and what they say under those; and the name.
-       Done waits for a picture. Narrow, the name goes under the picture. Delete card asks first, in a box of its own over the card. */
+       and Done; one big picture, a button with a pencil in its corner; and the name. The picture gives way in a short
+       window, to 96 px. Delete card asks first, in a box of its own over the card. */
     #card-sheet { position: absolute; inset: 0; z-index: 120; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
                   padding: calc(8px + var(--clear-top, 0px)) 8px calc(8px + var(--clear-bottom, 0px)); background: rgba(15, 23, 42, .55); }
     #card-sheet[hidden], #card-ask[hidden] { display: none; }
     #card-sheet *, #card-sheet *::before { box-sizing: border-box; }
-    .card-box { position: relative; width: min(640px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 14px; padding: 14px;
+    .card-box { --pic: clamp(260px, 44vmin, 460px); position: relative; width: min(max(460px, calc(var(--pic) + 28px)), 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 14px; padding: 14px;
                 border-radius: 18px; background: var(--b21-surface, #ffffff); color: var(--b21-text, #1f2937); box-shadow: 0 10px 28px rgb(0 0 0 / .28); }
-    .card-box:focus { outline: none; }
-    .card-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .card-head { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
     #card-title { margin: 0 auto 0 4px; font-size: 20px; font-weight: 800; line-height: 1.2; }
     #card-delete { margin-right: auto; }
     .card-btn { min-width: 48px; min-height: 48px; margin: 0; padding: 0 16px; border-radius: 999px; border: 2px solid var(--b21-border, #cbd5e1); cursor: pointer;
@@ -342,23 +340,17 @@
     .card-btn:disabled { opacity: .45; cursor: default; }
     .card-btn.danger { background: transparent; border-color: currentColor; color: #b91c1c; }
     [data-b21-theme="dark"] .card-btn.danger { color: #fca5a5; }
-    .card-btn:focus-visible, #card-name:focus-visible, #card-ask button:focus-visible { outline: 3px solid var(--b21-text, #111); outline-offset: 2px; }
-    .card-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-    .card-left { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-    .card-pic { position: relative; height: 160px; display: grid; place-items: center; overflow: hidden; container-type: size; border-radius: 14px; border: 2px dashed var(--b21-border, #cbd5e1);
-                background: var(--b21-bg, #f8fafc); color: var(--b21-muted, #64748b); }
-    .card-pic.has { border-style: solid; }
-    .card-pic img { position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); object-fit: contain; }   /* (whole, in its own shape) */
-    .card-pic .emo { font-size: 62cqh; line-height: 1.1; }
-    .card-pic svg { width: 64px; height: 64px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-    .card-btns { display: flex; flex-wrap: wrap; gap: 8px; }
-    .card-btns .card-btn { flex: 1 1 auto; }
-    .card-right { min-width: 0; }
-    #card-name { width: 100%; min-height: 52px; margin: 0; padding: 0 14px; border: 2px solid var(--b21-border, #cbd5e1); border-radius: 14px;
-                 background: var(--b21-surface, #ffffff); color: var(--b21-text, #1f2937); font: inherit; font-size: 18px; }
-    .card-say { margin: 0 2px; font-size: 15px; line-height: 1.3; color: var(--b21-text, #1f2937); }
-    .card-say:empty { display: none; }
-    @media (max-width: 520px) { .card-body { grid-template-columns: minmax(0, 1fr); } .card-pic { height: 120px; } }
+    :is(.card-btn, #card-pic, #card-name, #card-ask button):focus-visible { outline: 3px solid var(--b21-text, #111); outline-offset: 2px; }
+    #card-pic { position: relative; flex: 0 1 var(--pic); min-height: 96px; aspect-ratio: 1; align-self: center; max-width: 100%; margin: 0; padding: 0; display: grid; place-items: center; container-type: size;
+                border-radius: 18px; border: 2px solid var(--b21-border, #cbd5e1); background: var(--b21-bg, #f8fafc); color: inherit; font: inherit; cursor: pointer; }
+    #card-pic.empty { border-style: dashed; }   /* (nothing typed or picked: a faded ✨ holds the place) */
+    #card-pic.empty .e { opacity: .35; }
+    #card-pic .e { font-size: 62cqh; line-height: 1.1; }
+    #card-pic .e img { position: absolute; inset: 10px; width: calc(100% - 20px); height: calc(100% - 20px); object-fit: contain; }   /* (whole, in its own shape) */
+    #card-pic .chip { position: absolute; top: 6px; right: 6px; --chip: clamp(30px, 18cqh, 44px); margin: 0; }
+    #card-pic:active .chip { transform: scale(.92); }
+    #card-name { flex: none; width: 100%; min-height: 52px; margin: 0; padding: 0 14px; border: 2px solid var(--b21-border, #cbd5e1); border-radius: 14px;
+                 background: var(--b21-surface, #ffffff); color: var(--b21-text, #1f2937); font: inherit; font-size: 18px; text-align: center; }
     #card-ask { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 8px; border-radius: 18px; background: color-mix(in srgb, var(--b21-surface, #ffffff) 72%, transparent); }
     .card-ask-box { max-width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px; border-radius: 16px;
                     border: 2px solid var(--b21-border, #d1d5db); background: var(--b21-surface, #ffffff); box-shadow: 0 10px 28px rgb(0 0 0 / .22); }
@@ -434,28 +426,15 @@
     </div>
     <!-- A teacher's own card: New card, or a tile's pencil. Filled when it opens. -->
     <div id="card-sheet" role="dialog" aria-modal="true" aria-labelledby="card-title" hidden>
-      <div class="card-box" tabindex="-1">
+      <div class="card-box">
         <div class="card-head">
           <h2 id="card-title" data-t="mine.new">New card</h2>
           <button type="button" class="card-btn danger" id="card-delete" data-t="mine.delete" hidden>Delete card</button>
           <button type="button" class="card-btn" id="card-cancel" data-t="b21.cancel">Cancel</button>
           <button type="button" class="card-btn primary" id="card-done" data-t="b21.done" disabled>Done</button>
         </div>
-        <div class="card-body">
-          <div class="card-left">
-            <div class="card-pic" id="card-pic" aria-hidden="true"></div>
-            <div class="card-btns">
-              <button type="button" class="card-btn" id="card-open" data-t="pic.open">Open…</button>
-              <button type="button" class="card-btn" id="card-paste" data-t="pic.paste">Paste</button>
-              <button type="button" class="card-btn" id="card-emoji" data-t="mine.emoji">Choose emoji</button>
-            </div>
-            <p class="card-say" id="card-say" aria-live="polite"></p>
-          </div>
-          <div class="card-right">
-            <input type="text" id="card-name" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Card name" aria-label="Card name" data-t-placeholder="mine.name" data-t-aria-label="mine.name">
-          </div>
-        </div>
-        <input type="file" id="card-file" accept="image/*" hidden>
+        <button type="button" id="card-pic" class="empty"><span class="e" aria-hidden="true"></span><span class="chip" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span></button>
+        <input type="text" id="card-name" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Card name" aria-label="Card name" data-t-placeholder="mine.name" data-t-aria-label="mine.name">
         <div id="card-ask" role="alertdialog" aria-modal="true" aria-labelledby="card-ask-line" hidden>
           <div class="card-ask-box">
             <p id="card-ask-line" data-t="mine.ask">Delete this card?</p>
@@ -497,19 +476,23 @@
 
       const CATEGORIES = ['All', 'Academic', 'Sensory', 'Routine', 'Snack', 'Reward', 'Social', 'Seasonal'];
 
-      // My cards: a teacher's own cards, up to 12 a window, in the order made. Each is { key, name, emoji }: its key ('mine-'
-      // and 8 letters or digits, never shown), its name as typed (it may be ''), and its emoji, when its picture is one.
-      // A photo is in pics, by its key: a data: URL, a WebP 512 × 512 at most (widgets/pictures.js). They are saved in
-      // the content (save), never in a pin: pinned, the window saves its content again without them, and shows none.
-      const MINE_MAX = 12, MINE_RE = /^mine-[a-z0-9]{4,24}$/, PIC_RE = /^data:image\/(png|jpeg|gif|webp|avif);base64,[A-Za-z0-9+/]+=*$/, PIC_MAX = 4e6, PHOTO_SIDE = 512;
+      // My cards: a teacher's own cards, up to 12 a window, in the order made. Each is { key, name, emoji, picked }: its key
+      // ('mine-' and 8 letters or digits, never shown), its name as typed (it may be ''), its picture, an emoji or one of
+      // the teacher's own images from the emoji picker, and whether the teacher picked it. One not picked follows the name.
+      // They are saved in the content (save), never in a pin: pinned, the window saves its content again without them, and
+      // shows none.
+      // pics: a card's photo from before 2026.12.25-3, by its key, a data: URL. The board moves each to an image of the
+      // teacher's soon after the window opens (board.js, MyImages.movePhotos), and sends the content again. One it can't
+      // move shows, and is saved, as it was.
+      const MINE_MAX = 12, MINE_RE = /^mine-[a-z0-9]{4,24}$/, PIC_RE = /^data:image\/(png|jpeg|gif|webp|avif);base64,[A-Za-z0-9+/]+=*$/, PIC_MAX = 4e6;
       let mine = [], pics = {};
-      const isEmoji = v => Board21.isEmoji(v);   // (one of the teacher's own images from the emoji picker too)
+      const isEmoji = v => Board21.isEmoji(v);
       const pinned = () => !!(Board21.context && Board21.context.pin);
       const locked = () => !!(Board21.context && Board21.context.locked);
       // A card in the picker and on the face: { id, word, icon, category }, and a teacher's, { mine: true, name } with no word.
       const mineEntry = id => { const c = mine.find(x => x.key === id); return c ? { id: c.key, word: null, icon: c.emoji || '', category: 'Mine', mine: true, name: c.name } : null; };
       const entryById = id => (typeof id === 'string' && (AAC_LIBRARY.find(i => i.id === id) || mineEntry(id))) || null;
-      const photoOf = e => (e && e.mine && pics[e.id]) || '';
+      const imageOf = e => (e && e.mine && (pics[e.id] || Board21.emojiImage(e.icon))) || '';   // (its data: URL)
       // Its name as it shows (a teacher's may be none), as a screen reader hears it (Picture, for none), and in English.
       const shownName = e => e.mine ? e.name : Board21.t(e.word);
       const spokenName = e => e.mine ? e.name || Board21.t('mine.picture') : Board21.t(e.word);
@@ -520,14 +503,13 @@
       const cardOf = e => ({ id: e.id, label: enName(e), icon: e.icon, category: e.category });
       const entryOf = c => entryById(c && c.id) || AAC_LIBRARY[0];
       const nameOf = c => spokenName(entryOf(c));
-      // A card's picture in el: its photo, or its emoji, which can be an image from the emoji picker. Returns the photo's
-      // <img>, or null.
-      const PLACE = '🖼️';   // (a teacher's card whose photo isn't here)
+      // A card's picture in el: its emoji, or its image, in its own shape. Returns the image's <img>, or null.
+      const PLACE = '🖼️';   // (a teacher's card with no picture here)
       function putPicture(el, e) {
-        const src = photoOf(e);
+        const src = imageOf(e);
         let im = el.firstElementChild && el.firstElementChild.tagName === 'IMG' && el.childNodes.length === 1 ? el.firstElementChild : null;
         if (!src) { Board21.drawEmoji(el, e.icon || (e.mine ? PLACE : '')); return null; }
-        if (!im || im.hasAttribute('data-b21-img')) { el.textContent = ''; im = document.createElement('img'); im.alt = ''; im.decoding = 'async'; el.appendChild(im); }
+        if (!im) { el.textContent = ''; im = document.createElement('img'); im.alt = ''; im.decoding = 'async'; el.appendChild(im); }
         if (im.getAttribute('src') !== src) im.src = src;
         return im;
       }
@@ -581,13 +563,13 @@
       // ---- Saving: the content is { first, then, firstDone, thenDone, undo, day, recent, pairs }, with choices and chosen
       // while the student chooses Then, with My cards' below, and the settings { sound, daily, pencils }. (21Board keeps
       // trying by itself.)
-      // With My cards, also mine, [{ key, name, emoji }], and each photo in its own field, 'pic:' and its key, so Board Sync
-      // keeps it in the Photos folder. A pinned window saves none.
+      // With My cards, also mine, [{ key, name, emoji, picked }], and a photo the board hasn't moved in its own field, 'pic:'
+      // and its key. A pinned window saves none.
       const save = () => {
         const d = { first: state.first, then: state.then, firstDone: state.firstDone, thenDone: state.thenDone, undo: state.undo, day: state.day, recent: state.recent, pairs: state.pairs };
         if (state.choices) { d.choices = state.choices; d.chosen = state.chosen; }
         if (mine.length && !pinned()) {
-          d.mine = mine.map(c => Object.assign({ key: c.key, name: c.name }, c.emoji ? { emoji: c.emoji } : {}));
+          d.mine = mine.map(c => Object.assign({ key: c.key, name: c.name }, c.emoji ? { emoji: c.emoji, picked: c.picked } : {}));
           for (const c of mine) if (pics[c.key]) d['pic:' + c.key] = pics[c.key];
         }
         return Promise.resolve(Board21.save(d)).catch(() => {});
@@ -896,7 +878,7 @@
         const a = tryIt(false), b = tryIt(true);
         if (b.room <= a.room) tryIt(false);
         for (const t of tiles) {
-          const pic = t.querySelector('.ch-pic'), e = pic.querySelector('.e'), im = e.querySelector('img:not([data-b21-img])'), pw = pic.clientWidth, ph = pic.clientHeight;
+          const pic = t.querySelector('.ch-pic'), e = pic.querySelector('.e'), im = e.querySelector('img'), pw = pic.clientWidth, ph = pic.clientHeight;
           if (im) {
             const nw = im.naturalWidth || 1, nh = im.naturalHeight || 1, k = Math.min(0.92 * pw / nw, 0.92 * ph / nh);
             im.style.width = nw * k + 'px'; im.style.height = nh * k + 'px'; e.style.fontSize = Math.min(nw, nh) * k / 1.2 + 'px';
@@ -930,7 +912,7 @@
         card.removeAttribute('aria-haspopup');
         card.style.setProperty('--group', own(CAT_CONFIG, item.category) ? CAT_CONFIG[item.category].border : '#64748b');
         const im = putPicture(card.querySelector('.glyph .e'), item);
-        if (im && !im.onload) im.onload = () => layout();   // (a photo's shape is known once it loads)
+        if (im && !im.onload) im.onload = () => layout();   // (an image's shape is known once it loads)
         const name = spokenName(item), nm = card.querySelector('.name'), shows = shownName(item);
         if (nm.textContent !== shows) nm.textContent = shows;
         const done = !!cur[slot + 'Done'];
@@ -980,9 +962,9 @@
         const nameFits = fits(2);
         if (!nameFits && document.body.classList.contains('tight')) name.classList.add('wrap');   // (the last resort: whole, broken inside a word)
         // (air above and below the picture: a tenth of its space, 16 px at least, and 8 px or more at each side)
-        const e = card.querySelector('.glyph .e'), im = e.querySelector('img:not([data-b21-img])');   // (an image from the emoji picker takes an emoji's square)
+        const e = card.querySelector('.glyph .e'), im = e.querySelector('img');
         const ph = pic.clientHeight, pw = pic.clientWidth, side = Math.max(8, pw * 0.06);
-        // (a photo: in its own shape, as big as that room allows, its em the short side's, for its corners and the check)
+        // (an image: in its own shape, as big as that room allows, its em the short side's, for its corners and the check)
         if (im) {
           const nw = im.naturalWidth || 1, nh = im.naturalHeight || 1, k = Math.min(Math.max(24, pw - 2 * side) / nw, Math.max(24, ph - Math.max(16, ph * 0.1)) / nh);
           const w = nw * k, h = nh * k;
@@ -1001,7 +983,7 @@
         const pr = pic.getBoundingClientRect(), er = e.getBoundingClientRect(), em = parseFloat(e.style.fontSize) || 0;
         const s = Math.max(25, 0.4 * em), ring = Math.max(3, Math.round(s * 0.09));   // (25 px: 14 px on the Chromebook board)
         const cx = er.left + er.width / 2 - pr.left, cy = er.top + er.height / 2 - pr.top, im = e.querySelector('img');
-        // (on the em box's bottom-right corner, or a photo's, kept 4 px and its ring inside the card, and off the name)
+        // (on the em box's bottom-right corner, or an image's, kept 4 px and its ring inside the card, and off the name)
         const right = im ? er.right - pr.left : cx + em / 2, bottom = im ? er.bottom - pr.top : cy + em / 2;
         const x = Math.max(0, Math.min(right - s, pic.clientWidth - s - ring - 4));
         const y = Math.max(0, Math.min(bottom - s, pic.clientHeight - s - ring - 4));
@@ -1056,7 +1038,6 @@
       const START_OVER = '<svg viewBox="0 0 24 24"><path d="M4.87 11.48A7.5 7.5 0 1 0 13.19 6.4"/><path d="M7.2 6.3L12 2.3L12 10.3Z" fill="currentColor" stroke-width="1.5"/></svg>';   // (the board's Reset picture)
       const PENCIL = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
       const PLUS = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
-      const PHOTO = '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-5 4 4 2.5-2.5L20 18"/></svg>';   // (no picture yet)
       function setMenu(cur) {
         if (!menuReady) return;
         const en = c => enName(entryOf(c)), many = !!cur.choices;
@@ -1363,19 +1344,22 @@
         tight.filter(over).forEach(l => l.classList.add('wrap'));
       }
 
-      // ---- A teacher's card: New card, in Recent, My cards, or All, or a tile's pencil in My cards. Over the picker,
-      // which can't be reached while it's open: the picture (a photo from Open… or Paste, or an emoji from the board's emoji sheet; the last one chosen
-      // wins), and the name, which may stay empty. Done waits for a picture, and saves it. A photo is drawn again as a
-      // WebP, 512 × 512 at most (widgets/pictures.js). Delete card asks first, then takes the card out of My cards,
-      // Recent, the pairs, the choices, and Undo, and Classwork (First) or Free choice (Then) takes its place on the face. Escape or
-      // Cancel closes it, and the keyboard goes back to the tile. With 12 cards, New card says so and opens nothing.
-      const sheet = $('card-sheet'), sheetBox = sheet.querySelector('.card-box'), cardPic = $('card-pic'), cardName = $('card-name'), cardSay = $('card-say');
-      const cardDone = $('card-done'), cardDel = $('card-delete'), cardTitle = $('card-title'), cardAsk = $('card-ask'), cardFile = $('card-file'), mineFull = $('mine-full');
-      const clip = navigator.clipboard, canPaste = !!(clip && typeof clip.read === 'function');   // (elsewhere, Ctrl+V or ⌘V pastes)
-      $('card-paste').hidden = !canPaste;
-      const PIC_SAY = { big: 'pic.big', heic: 'pic.heic', type: 'pic.type', pixels: 'pic.pixels' };   // (anything else: pic.broken)
-      let editKey = null, draft = null, busy = 0, working = false, waitT = 0;
+      // ---- A teacher's card: New card, in Recent, My cards, or All, or a tile's pencil in My cards. Over the picker, which
+      // can't be reached while it's open: one big picture, and the name, where the keyboard starts. The picture follows
+      // the name as it's typed, as in This or That's Edit: one of the teacher's own images with that name, else an emoji,
+      // 0.4 s after typing stops, else ✨. A tap on it opens the emoji picker, its search started with the name, and what's
+      // picked there stays. An image pasted or dropped on the card goes to the picker, where it gets its name. Done waits
+      // for a name or a picked picture, and saves the card. Delete card asks first, then takes the card out of My cards,
+      // Recent, the pairs, the choices, and Undo, and Classwork (First) or Free choice (Then) takes its place on the face.
+      // Escape or Cancel closes it, and the keyboard goes back to the tile. With 12 cards, New card says so and opens nothing.
+      const sheet = $('card-sheet'), cardPic = $('card-pic'), cardName = $('card-name'), sheetBox = sheet.querySelector('.card-box');
+      const cardDone = $('card-done'), cardDel = $('card-delete'), cardTitle = $('card-title'), cardAsk = $('card-ask'), mineFull = $('mine-full');
+      const NO_MATCH = '✨';
+      // draft: { emoji, picked, src, named, changed }, the picture as the card has it now. src: a photo the board hasn't
+      // moved. named: the name its emoji was found for. changed: not the picture the card opened with.
+      let editKey = null, draft = null, nameT = 0, finishing = false;
       const newKey = () => { let k; do { k = 'mine-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), b => (b % 36).toString(36)).join(''); } while (mine.some(c => c.key === k)); return k; };
+      const typedName = () => cardName.value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40);
       function newCard() {
         if (mine.length >= MINE_MAX) { mineFull.hidden = false; say(Board21.t('mine.full')); return; }
         openSheet(null);
@@ -1384,51 +1368,84 @@
         const c = key ? mine.find(x => x.key === key) : null;
         if (locked() || (key && !c)) return;
         editKey = c ? c.key : null;
-        draft = { emoji: c ? c.emoji : '', src: c ? pics[c.key] || '' : '' };
+        draft = { emoji: c ? c.emoji : '', picked: !!c && c.picked, src: (c && pics[c.key]) || '', named: c ? c.name : '', changed: false };
         cardName.value = c ? c.name : '';
         cardTitle.hidden = !!c; cardDel.hidden = !c;
         if (c) { sheet.removeAttribute('aria-labelledby'); sheet.setAttribute('aria-label', Board21.t('mine.edit', { card: spokenName(mineEntry(c.key)) })); }
         else { sheet.removeAttribute('aria-label'); sheet.setAttribute('aria-labelledby', 'card-title'); }
-        cardAsk.hidden = true; cardSay.textContent = ''; mineFull.hidden = true; working = false;
+        cardAsk.hidden = true; mineFull.hidden = true;
         sheet.hidden = false; pickerBox.inert = true;
         drawDraft();
-        sheetBox.focus();   // (never the name box: a touch screen's keyboard would pop up)
+        cardName.focus(); cardName.select();
+        Board21.suggestEmoji('');   // (loads the emoji now, so the first name's picture comes at once)
       }
       function drawDraft() {
-        cardPic.textContent = '';
-        if (draft.src) { const im = document.createElement('img'); im.alt = ''; im.src = draft.src; cardPic.appendChild(im); }
-        else if (draft.emoji) { const e = document.createElement('span'); e.className = 'emo'; Board21.drawEmoji(e, draft.emoji); cardPic.appendChild(e); }
-        else cardPic.innerHTML = PHOTO;
-        cardPic.classList.toggle('has', !!(draft.src || draft.emoji));
-        cardDone.disabled = working || !(draft.src || draft.emoji);
+        const e = cardPic.querySelector('.e'), src = draft.src || Board21.emojiImage(draft.emoji), name = typedName();
+        if (!src) Board21.drawEmoji(e, draft.emoji || NO_MATCH);
+        else if (!e.firstElementChild || e.firstElementChild.src !== src) { const im = document.createElement('img'); im.alt = ''; im.src = src; e.replaceChildren(im); }
+        cardPic.classList.toggle('empty', !src && !draft.emoji);
+        cardPic.setAttribute('aria-label', name ? Board21.t('mine.change', { card: name }) : Board21.t('mine.picture'));
+        cardDone.disabled = !name && !draft.picked;
+      }
+      // The picture for the name as typed. Nothing typed: the faded ✨.
+      async function suggest() {
+        clearTimeout(nameT);
+        const d = draft, name = typedName();
+        if (!d || d.picked || d.named === name) return;
+        let e = null;
+        if (name.replace(/\s+/g, '').length >= 3) try { e = await Board21.suggestEmoji(name); } catch (err) { e = null; }
+        if (draft !== d || d.picked || typedName() !== name) return;
+        Object.assign(d, { emoji: !name ? '' : isEmoji(e) ? e : NO_MATCH, named: name, changed: true });
+        drawDraft();
+      }
+      cardName.addEventListener('input', () => {
+        if (!draft) return;
+        clearTimeout(nameT);
+        if (!typedName()) suggest(); else if (!draft.picked) nameT = setTimeout(suggest, 400);
+        drawDraft();
+      });
+      // The emoji picker, from a tap on the picture, or with an image pasted or dropped on the card (file), to name first.
+      async function pickPicture(file) {
+        const d = draft;
+        if (!d) return;
+        let v = null;
+        try { v = await Board21.pickEmoji({ value: d.emoji || null, title: cardPic.getAttribute('aria-label'), search: typedName(), file }); } catch (err) { v = null; }
+        if (draft !== d || !isEmoji(v)) return;
+        Object.assign(d, { emoji: v, picked: true, src: '', changed: true });
+        drawDraft();
       }
       // Closed: the keyboard goes back to the card's pencil, or New card, when it was in the sheet.
       function closeSheet(focus) {
         if (sheet.hidden) return;
         const had = sheet.contains(document.activeElement), key = editKey;
         sheet.hidden = true; cardAsk.hidden = true; pickerBox.inert = false;
-        busy++; working = false; clearTimeout(waitT); editKey = null; draft = null;
+        clearTimeout(nameT); finishing = false; editKey = null; draft = null;
         if (focus === false || !had) return;
         const back = (key && aacGrid.querySelector(`.mine-edit[data-key="${key}"]`)) || $('mine-new');
         if (back) back.focus(); else pickerBox.focus();
       }
-      // Done: the card saved, new at the end of My cards, and made from Recent, first there while the picker is open. A card
-      // on the face shows its new name and picture at once.
-      function finishSheet() {
-        if (!draft || working || !(draft.src || draft.emoji)) return;
-        const name = cardName.value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40);
+      // Done: the card saved, new at the end of My cards, and made from Recent, first there while the picker is open. A name
+      // typed a moment ago gets its picture first. A card on the face shows its new name and picture at once.
+      async function finishSheet() {
+        const d = draft;
+        if (!d || finishing || cardDone.disabled) return;
+        finishing = true;
+        while (draft === d && !d.picked && d.named !== typedName()) await suggest();
+        if (draft !== d) return;
+        finishing = false;
+        const name = typedName();
         let key = editKey;
         if (key) {
           const c = mine.find(x => x.key === key);
           if (!c) { closeSheet(true); return; }
-          Object.assign(c, { name, emoji: draft.src ? '' : draft.emoji });
+          c.name = name;
+          if (d.changed) { Object.assign(c, { emoji: d.emoji, picked: d.picked }); delete pics[key]; }   // (else as it is now: a photo may have moved since)
         } else {
           if (mine.length >= MINE_MAX) { closeSheet(true); newCard(); return; }
           key = newKey();
-          mine.push({ key, name, emoji: draft.src ? '' : draft.emoji });
+          mine.push({ key, name, emoji: d.emoji, picked: d.picked });
           if (activeCategory === 'Recent') recentNow = [key].concat(recentNow).slice(0, RECENT);
         }
-        if (draft.src) pics[key] = draft.src; else delete pics[key];
         for (const slot of ['first', 'then']) if (state[slot].id === key) state = Object.assign({}, state, { [slot]: cardOf(mineEntry(key)) });
         save(); render(); renderGrid();
         closeSheet(true);
@@ -1453,84 +1470,37 @@
         save(); render(); renderCategories(); renderGrid();
         const nb = $('mine-new'); if (nb) nb.focus();
       }
-      // A photo, from Open… or Paste: Opening… shows when it takes a while. Only the last one chosen counts.
-      async function takePhoto(file) {
-        const n = ++busy;
-        working = true; drawDraft(); cardSay.textContent = '';
-        clearTimeout(waitT);
-        waitT = setTimeout(() => { if (n === busy) cardSay.textContent = Board21.t('pic.wait'); }, 300);
-        try {
-          const out = await BOARD21_PICTURES.prepare(file, { side: PHOTO_SIDE, still: true });
-          if (n !== busy || !draft) return;
-          draft = { emoji: '', src: out.src }; cardSay.textContent = '';
-        } catch (e) {
-          if (n === busy && draft) cardSay.textContent = Board21.t(PIC_SAY[e && e.why] || 'pic.broken');
-        } finally {
-          if (n === busy) { clearTimeout(waitT); working = false; if (draft) drawDraft(); }
-        }
-      }
-      // Paste reads the clipboard inside the tap. Blocked, it says how to allow it; with no picture, what to copy.
-      async function pastePic() {
-        const n = ++busy;
-        cardSay.textContent = '';
-        if (!document.hasFocus()) window.focus();
-        let got;
-        try { got = await clip.read(); } catch (e) {
-          if (n === busy && draft) cardSay.textContent = Board21.t(e && e.name === 'NotAllowedError' ? 'pic.blocked' : 'pic.empty');
-          return;
-        }
-        for (const it of got || []) {
-          const t = it.types.find(x => /^image\/(png|jpeg|gif|webp|avif)$/i.test(x)) || it.types.find(x => /^image\//i.test(x));
-          if (!t) continue;
-          const blob = await it.getType(t);
-          if (n === busy && draft) takePhoto(new File([blob], '', { type: t }));
-          return;
-        }
-        if (n === busy && draft) cardSay.textContent = Board21.t('pic.empty');
-      }
-      // An emoji, from the emoji sheet the board draws beside the window. Its search starts with the card's name, when the
-      // name has words.
-      async function askEmoji() {
-        const n = ++busy, name = cardName.value.trim();
-        working = false; clearTimeout(waitT); cardSay.textContent = ''; drawDraft();
-        let ch = null;
-        try { ch = await Board21.pickEmoji({ value: draft.emoji || null, title: Board21.t('mine.emoji'), search: /[\p{L}\p{N}]/u.test(name) ? name : '' }); } catch (e) { ch = null; }
-        if (n !== busy || !draft || !isEmoji(ch)) return;
-        draft = { emoji: ch, src: '' }; drawDraft();
-      }
       // (a second touch of a double touch, wherever it lands in the sheet, does nothing)
       const tap = (el, fn) => el.addEventListener('click', e => { if (again(e)) return; mark(e); fn(e); });
-      tap($('card-open'), () => { cardFile.value = ''; cardFile.click(); });
-      cardFile.addEventListener('change', () => { const f = cardFile.files && cardFile.files[0]; if (f && draft) takePhoto(f); });
-      tap($('card-paste'), () => pastePic());
-      tap($('card-emoji'), () => askEmoji());
+      tap(cardPic, () => pickPicture());
       tap(cardDone, () => finishSheet());
       tap($('card-cancel'), () => closeSheet(true));
       tap(cardDel, () => { cardAsk.hidden = false; $('card-ask-cancel').focus(); });
       tap($('card-ask-cancel'), () => { cardAsk.hidden = true; cardDel.focus(); });
       tap($('card-ask-delete'), () => deleteCard());
       cardName.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); finishSheet(); } });
-      // A picture pasted while the sheet is open is its photo; text goes to the name box. (Closed, the board opens a window.)
+      // An image pasted or dropped while the sheet is open goes to the emoji picker, and no Player opens behind the card. In
+      // the name box, words are words, also when copied with a picture of them, as a spreadsheet copies.
+      const imageIn = dt => { const all = Array.from((dt && dt.files) || []); return all.find(f => /^image\//i.test(f.type)) || all[0]; };
       document.addEventListener('paste', e => {
-        if (sheet.hidden || e.defaultPrevented || !draft) return;
-        const dt = e.clipboardData, f = dt && dt.files && dt.files[0];
-        if (f) { e.preventDefault(); takePhoto(f); return; }
-        if (e.target === cardName) return;
+        if (sheet.hidden || e.defaultPrevented) return;
+        const f = imageIn(e.clipboardData);
+        if (e.target === cardName && (!f || e.clipboardData.getData('text/plain').trim())) return;
         e.preventDefault();
-        cardSay.textContent = Board21.t('pic.empty');
+        if (f && cardAsk.hidden) pickPicture(f);
       });
-      // A file dropped while the sheet is open is its photo too. (Closed, the board opens a window.)
       document.addEventListener('drop', e => {
-        if (sheet.hidden || e.defaultPrevented || !draft) return;
-        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-        if (f) { e.preventDefault(); takePhoto(f); }
+        const f = !sheet.hidden && !e.defaultPrevented && imageIn(e.dataTransfer);
+        if (!f) return;
+        e.preventDefault();
+        if (cardAsk.hidden) pickPicture(f);
       });
       // Tab stays in the sheet, or in its question, and Escape closes the question, then the sheet.
       function sheetKeys(e) {
         const asking = !cardAsk.hidden;
         if (e.key === 'Escape') { e.preventDefault(); if (asking) { cardAsk.hidden = true; cardDel.focus(); } else closeSheet(true); return; }
         if (e.key !== 'Tab') return;
-        const stops = [...(asking ? cardAsk : sheetBox).querySelectorAll('button, input:not([type="file"])')].filter(b => !b.disabled && b.getClientRects().length && (asking || !cardAsk.contains(b)));
+        const stops = [...(asking ? cardAsk : sheetBox).querySelectorAll('button, input')].filter(b => !b.disabled && b.getClientRects().length && (asking || !cardAsk.contains(b)));
         if (!stops.length) return;
         const first = stops[0], last = stops[stops.length - 1], at = document.activeElement, inside = stops.includes(at);
         if (e.shiftKey && (at === first || !inside)) { e.preventDefault(); last.focus(); }
@@ -1544,8 +1514,9 @@
       // to the usual board, or is dropped. A window saved before Recent and pairs has no Recent, so its picker opens on All,
       // and shows the three starting pairs. A theme is ignored: the window uses the board's accent.
       // My cards: a card is a key of its own ('mine-' and letters or digits), a name (text, 40 letters at most) or none,
-      // and an emoji or none, up to 12. A photo is a data: URL of a PNG, JPEG, GIF, WebP, or AVIF, 4 MB at most. Anything
-      // else is dropped. A pinned window has none.
+      // and an emoji or none, up to 12. Its picture was picked unless it says picked: false, as one saved before there was
+      // picked was. An old photo is a data: URL of a PNG, JPEG, GIF, WebP, or AVIF, 4 MB at most. Anything else is dropped.
+      // A pinned window has none.
       function readMine(d) {
         mine = []; pics = {};
         if (pinned() || !d || typeof d !== 'object' || !Array.isArray(d.mine)) return;
@@ -1553,9 +1524,9 @@
           if (mine.length >= MINE_MAX) break;
           if (!c || typeof c !== 'object' || typeof c.key !== 'string' || !MINE_RE.test(c.key) || mine.some(x => x.key === c.key)) continue;
           if (c.name !== undefined && typeof c.name !== 'string') continue;
-          mine.push({ key: c.key, name: String(c.name || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40), emoji: isEmoji(c.emoji) ? c.emoji : '' });
-          const src = d['pic:' + c.key];
+          const src = d['pic:' + c.key], emoji = isEmoji(c.emoji) ? c.emoji : '';
           if (typeof src === 'string' && src.length <= PIC_MAX && PIC_RE.test(src)) pics[c.key] = src;
+          mine.push({ key: c.key, name: String(c.name || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40), emoji, picked: !!pics[c.key] || (!!emoji && c.picked !== false) });
         }
       }
       // Content with a teacher's cards in a pinned window (just pinned): saved again without them, so a pin never keeps them.

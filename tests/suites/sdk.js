@@ -2432,10 +2432,10 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
       await ftf.locator('.filter-tab-btn[data-cat="Mine"]').click();
       await ftf.locator('#mine-new').click();
       await ftf.locator('#card-name').fill('Snack time');
-      await ftf.locator('#card-emoji').click(); await opened();
+      await ftf.locator('#card-pic').click(); await opened();
       const card = await seen();
       await page.keyboard.press('Escape'); await shut();
-      ok(!!card && card.q === 'Snack time' && card.results, `First/Then: a new card’s Choose emoji opens the search on its name (${text(card)})`);
+      ok(!!card && card.q === 'Snack time' && card.results, `First/Then: a new card’s picture opens the search on its name (${text(card)})`);
     });
 
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
@@ -2618,13 +2618,13 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     const [wide, tall, square] = await page.evaluate(l => Promise.all(l.map(([s, n]) => window.__board21.images.add(s, n))), [[wideP, 'Bus'], [tallP, 'Plant'], [squareP, 'Goat']]);
     const b21pics = { [wide.slice(4)]: wideP, [tall.slice(4)]: tallP, [square.slice(4)]: squareP }, gone = 'img:' + '0'.repeat(24);
     // Each image in a window: loaded, in a square the size of the emoji, and all that's drawn of it inside the window and
-    // every box that clips, round corners too.
-    const look = ik => frameNamed(page, ik).evaluate(async () => {
-      const bad = [], seen = [...document.querySelectorAll('img[data-b21-img], svg image')].filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
+    // every box that clips, round corners too. own: images in their own shapes, as big as there's room for, as First/Then's.
+    const look = (ik, own) => frameNamed(page, ik).evaluate(async own => {
+      const bad = [], seen = [...document.querySelectorAll(own || 'img[data-b21-img], svg image')].filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
       for (const e of seen) {
         const r = e.getBoundingClientRect(), svg = e.tagName !== 'IMG', what = (e.closest('[id]') || {}).id + ' ' + Math.round(r.width) + ' × ' + Math.round(r.height);
-        if (!svg) { await e.decode().catch(() => bad.push(what + ' didn’t load')); if (getComputedStyle(e).objectFit !== 'contain') bad.push(what + ' may stretch'); if (e.getAttribute('alt') !== '') bad.push(what + ' has a name'); }
-        if (Math.abs(r.width - r.height) > 1.5 || r.width < 8) bad.push(what + ' isn’t a square');
+        if (!svg) { await e.decode().catch(() => bad.push(what + ' didn’t load')); if (!own && getComputedStyle(e).objectFit !== 'contain') bad.push(what + ' may stretch'); if (e.getAttribute('alt') !== '') bad.push(what + ' has a name'); }
+        if (own ? Math.abs(r.width / r.height - e.naturalWidth / e.naturalHeight) > 0.05 : Math.abs(r.width - r.height) > 1.5 || r.width < 8) bad.push(what + (own ? ' isn’t in its own shape' : ' isn’t a square'));
         const k = svg ? 1 : Math.min(r.width / e.naturalWidth, r.height / e.naturalHeight), dw = svg ? r.width : e.naturalWidth * k, dh = svg ? r.height : e.naturalHeight * k;
         const d = { left: r.left + (r.width - dw) / 2, top: r.top + (r.height - dh) / 2 }; d.right = d.left + dw; d.bottom = d.top + dh;
         const boxes = [{ left: 0, top: 0, right: innerWidth, bottom: innerHeight, n: 'the window' }];
@@ -2634,24 +2634,24 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
         for (const b of boxes) if (d.left < b.left - 1 || d.top < b.top - 1 || d.right > b.right + 1 || d.bottom > b.bottom + 1 || past(b)) { bad.push(`${what} is cut off by ${b.n && b.n.baseVal !== undefined ? b.n.baseVal : b.n}`); break; }
       }
       return { n: seen.length, bad };
-    });
+    }, own);
     // The window at its smallest, its usual size, and the whole board. least: how many images show there, at each.
-    const sizes = async (ik, what, least) => {
+    const sizes = async (ik, what, least, own) => {
       const said = [];
       for (const [i, size] of ['its smallest', 'its usual size', 'the whole board'].entries()) {
         await page.evaluate(([ik, i]) => { const B = window.__board21, w = B.catalog().find(x => x.id === ik.split(':')[0]).win; B.setMaximized(ik, i === 2); if (i < 2) B.setRect(ik, { x: 20, y: 20, w: i ? w.width : w.minWidth, h: (i ? w.height : w.minHeight) + 40 }); }, [ik, i]);
         await page.waitForTimeout(600);
-        const a = await look(ik);
+        const a = await look(ik, own);
         said.push(`${size}: ${a.n}${a.bad.length ? ', ' + a.bad.join('; ') : ''}`);
         if (a.n < least[i] || a.bad.length) said.bad = true;
       }
       ok(!said.bad, `${what} shows images whole (${said.join(' / ')})`);
       await page.evaluate(ik => window.__board21.setMaximized(ik, false), ik);
     };
-    const run = async (id, what, data, least, then) => {
+    const run = async (id, what, data, least, then, own) => {
       const ik = await addWin(page, id); await seedWin(page, ik, data ? Object.assign({}, data, { b21pics }) : null);
       if (then) await then(ik);
-      await sizes(ik, what, least);
+      await sizes(ik, what, least, own);
       return ik;
     };
     const items = [['Bus', wide], ['Plant', tall], ['Gone', gone]].map(([name, emoji], i) => ({ id: 'x' + i, name, emoji, done: i === 1 }));
@@ -2687,7 +2687,7 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     const mf = page.frameLocator(`.win[data-ikey="${mb}"] iframe`); await mf.locator('button', { hasText: /^Edit$/ }).click(); await mf.locator('.tile').first().click(); await mf.locator('#spic img').waitFor({ timeout: 5000 });
     await sizes(mb, 'Mini Browser’s bookmark sheet', [1, 1, 1]);
     const card = (key, name, icon) => ({ id: key, label: name, icon, category: 'Mine' });
-    await run('first-then-board', 'First/Then', { first: card('mine-aaaa1111', 'Bus', wide), then: card('mine-bbbb2222', 'Plant', tall), firstDone: false, thenDone: false, undo: [], day: null, recent: [], pairs: [], mine: [{ key: 'mine-aaaa1111', name: 'Bus', emoji: wide }, { key: 'mine-bbbb2222', name: 'Plant', emoji: tall }] }, [2, 2, 2]);
+    await run('first-then-board', 'First/Then', { first: card('mine-aaaa1111', 'Bus', wide), then: card('mine-bbbb2222', 'Plant', tall), firstDone: false, thenDone: false, undo: [], day: null, recent: [], pairs: [], mine: [{ key: 'mine-aaaa1111', name: 'Bus', emoji: wide }, { key: 'mine-bbbb2222', name: 'Plant', emoji: tall }] }, [2, 2, 2], null, '.glyph img');
     // The Playground: a pick there shows on its button.
     await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]'); await page.keyboard.press('Escape');
     const pg = await addWin(page, 'sdk-playground'), pf = page.frameLocator(`.win[data-ikey="${pg}"] iframe`);

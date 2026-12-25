@@ -38,8 +38,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.25-2';
-  const BOARD_BUILD = '309ed1e2';
+  const BOARD_VERSION = '2026.12.25-3';
+  const BOARD_BUILD = 'fc3a4fd6';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -1069,8 +1069,13 @@
     },
 
     // (Before the stored board has been read there is nothing to save a change against: see Startup.)
-    // opts.undo: the Undo of a merge (u, so other devices can say so).
-    put(key, type, value, opts = {}) { if (!Store.loaded) return Promise.resolve(false); this.pending.set(key, this.based(key, { type, value: clone(value), u: opts.undo ? 1 : 0 })); return this.kick(key); },
+    // opts.undo: the Undo of a merge (u, so other devices can say so). opts.moved: the board's own move of a First/Then
+    // photo, no change of anyone's (mv, see Merge's MOVE): the fingerprint of the content it moved, or 1 for a new image.
+    put(key, type, value, opts = {}) {
+      if (!Store.loaded) return Promise.resolve(false);
+      this.pending.set(key, this.based(key, { type, value: clone(value), u: opts.undo ? 1 : 0, mv: opts.moved || 0 }, !!opts.moved));
+      return this.kick(key);
+    },
     del(key) { if (!Store.loaded) return Promise.resolve(false); this.pending.set(key, this.based(key, { del: true })); return this.kick(key); },
     // Some keys of a record (settings), put over the stored value when written, with deletedBoards changed as set
     // operations: a tab with an old copy of the settings never writes its old lists over newer ones (Merge.patchSettings).
@@ -1082,9 +1087,10 @@
       this.pending.set(key, op);
       return this.kick(key);
     },
-    // The base of a queued change: the earliest of the changes to that record that it stands for.
-    based(key, op) {
-      const was = this.pending.get(key), b = Raced.base(key);
+    // The base of a queued change: the earliest of the changes to that record that it stands for. (shown: it's made from
+    // what this tab shows, so a merge just applied here is its base, not one it may have missed.)
+    based(key, op, shown) {
+      const was = this.pending.get(key), b = shown && !Raced.missed.has(key) ? Known.get(key) || 0 : Raced.base(key);
       op.base = was && typeof was.base === 'number' ? Math.min(was.base, b) : b;
       return op;
     },
@@ -1142,6 +1148,7 @@
               const rec = { key, type: op.type, rev: Math.max(((g.result && g.result.rev) || 0) + 1, Date.now()), updatedAt: Date.now(), by: TAB_ID, value };
               if (typeof op.base === 'number') rec.base = op.base;
               if (op.u) rec.u = 1;
+              if (op.mv) rec.mv = op.mv;
               // (A put the browser refuses outright ends the whole batch: keep its reason.)
               try { s.put(rec); out.push(rec); } catch (err) { thrown = thrown || err; try { s.transaction.abort(); } catch (e) { /* already ended */ } }
             };
@@ -2615,6 +2622,7 @@
       if (LAB) LabBridge.log('out', this, msg);
       // (A sealed-off frame's origin is opaque: '*', which still reaches only this window's frame.)
       try { this.iframe.contentWindow.postMessage(msg, this.widget.sealed ? '*' : ORIGIN); } catch (e) { /* frame gone */ }
+      if (type === 'init' || type === 'data') MyImages.movePhotos(this);   // (First/Then's photos from an older release)
     }
 
     ack(reqId, ok, result, error) {
@@ -2743,7 +2751,7 @@
       let p;
       if (v === null) { map.delete(this.ikey); p = Writer.del(key); }
       else { map.set(this.ikey, v); p = Writer.put(key, kind, v); }
-      if (kind === 'data') unlabel(this.ikey);   // (a copy whose content is changed is an ordinary window now)
+      if (kind === 'data') { unlabel(this.ikey); MyImages.movePhotos(this); }   // (a copy whose content is changed is an ordinary window now)
       Timers.soon();   // (a Timer's content or config)
       p.then(ok => { if (ok === false) this.ack(reqId, false, null, 'Not saved yet'); else { stored(); this.ack(reqId, true); } });   // (not saved: the board keeps it and tries again)
     }
@@ -3534,6 +3542,7 @@
       if (e.inst || e.data !== undefined || e.conf !== undefined) S.pins.set(k.ikey, e); else S.pins.delete(k.ikey);
       const wid = (e.inst || was || {}).wid;
       if (!wid) return;
+      if (slot === 'inst' && was && !e.inst && Merge.isImage(wid)) MyImages.noteDeleted(wid);
       if (slot === 'inst') {
         // (a pin here now, or gone: its windows show it, or their own; renamed: their titles; another language: they start again)
         const there = !!e.inst !== !!was;
@@ -3574,7 +3583,7 @@
     reload(wid) { for (const ik of this.wins(wid)) { const w = S.wins.get(ik); if (w) w.reload(); } },
     // Something Settings or the Widget Picker shows of the pins changed.
     changed() { Picker.render(); if (Settings.isOpen) Settings.refresh(); },
-    // What a pin never keeps of a window's content, by widget: First/Then's own cards and their photos. With some, Pin…
+    // What a pin never keeps of a window's content, by widget: First/Then's own cards and their images. With some, Pin…
     // says so, and Board history keeps a version first.
     leaves: { 'first-then-board': d => !!d && Array.isArray(d.mine) && d.mine.length > 0 },
     leavesOut(ikey) { const i = S.insts.get(ikey), f = i && this.leaves[i.widgetId]; return !!f && S.data.has(ikey) && f(S.data.get(ikey)); },
@@ -5373,6 +5382,8 @@
       });
       this.place();
       document.addEventListener('pointerdown', this.away, true);
+      // (an image pasted or dropped on the widget's own button, from one of 21Board's own widgets: its name comes first)
+      if (m.file instanceof Blob && !win.widget.sealed && !win.widget.external) this.take([m.file]);
     },
     // A tap outside it, on the board (a tap in a window's widget closes it through closePopups).
     away: e => { if (EmojiSheet.host && !EmojiSheet.host.contains(e.target)) EmojiSheet.close(); },
@@ -5461,14 +5472,16 @@
     async add(src, name) {
       if (!this.good(src) || !Store.loaded) return null;
       const id = await this.idOf(src);
-      if (this.pin(id)) { this.rename(id, name); return id; }
+      if (this.pin(id)) this.rename(id, name); else this.put(id, src, name);
+      return id;
+    },
+    put(id, src, name, moved = 0) {
       let n = parseInt(id.slice(4, 12), 16) + 1;
       while (S.pins.has(`${Merge.IMAGES}:${n}`)) n++;
       const ik = `${Merge.IMAGES}:${n}`, at = Math.max(Date.now(), ...this.list().slice(0, 1).map(x => x.at + 1));   // (newest first, also when two come in the same moment)
       const inst = { widgetId: Merge.IMAGES, n, wid: this.wid(id), name: this.name(name), rect: { x: 0, y: 0, w: 400, h: 340 }, open: false, z: 0, maximized: false, createdAt: at };
       S.pins.set(ik, { inst, data: { src } });
-      Writer.put(Keys.pin(ik), 'pin', inst); Writer.put(Keys.pdata(ik), 'pdata', { src });
-      return id;
+      Writer.put(Keys.pin(ik), 'pin', inst, { moved }); Writer.put(Keys.pdata(ik), 'pdata', { src }, { moved });
     },
     rename(id, name) { const p = this.pin(id), next = this.name(name); if (p && p.inst.name !== next) Pins.putInst(p.ik, Object.assign({}, p.inst, { name: next })); },
     // Deleted from Mine. A window or a pin, on any page, that shows it without having it (see fill) keeps it first.
@@ -5483,6 +5496,54 @@
       }
       for (const [key, r] of Array.from(Pages.held)) { const k = Keys.parse(key); if (k.kind === 'data' || k.kind === 'conf') keep(r.value, k.widgetId, v => { Writer.put(key, k.kind, v); }); }
       Pins.takePin(p);
+      this.noteDeleted(p.inst.wid);
+    },
+    // The last 200 images deleted from Mine here, or by a merge, by their ids: a photo that moves later (movePhotos) never
+    // brings one back.
+    noteDeleted(wid) {
+      const id = 'img:' + wid.slice(Merge.IMAGES.length + 1), was = Array.isArray(S.settings.deletedImages) ? S.settings.deletedImages : [];
+      if (!was.includes(id)) updateSettings({ deletedImages: was.concat(id).slice(-200) }, true);
+    },
+    // ---- First/Then's photos from before 2026.12.25-3. Each was a field of its window's content, "pic:<key>", for the card
+    // of My cards with that key. Once its window opens, or shows such content again (Board history, an import, a device on
+    // an older release), each becomes the card's emoji, an image like any other, its bytes as they are, and goes into Mine
+    // with the card's name. One in Mine already keeps its name there, and one deleted from Mine stays deleted. It's no
+    // change of anyone's (Merge's MOVE), and every device makes the same content. One that can't be moved stays as it is,
+    // shows, and is tried again the next time the window opens.
+    async movePhotos(win) {
+      const ikey = win.ikey, now = () => (S.wins.get(ikey) === win && !Pins.ofWin(ikey) ? this.oldPhotos(S.data.get(ikey)) : []);
+      if (win.widget.id !== 'first-then-board' || win.moving || !this.can() || !now().length) return;
+      win.moving = true;
+      const ids = new Map();   // (by its bytes, worked out while the window goes on: what it holds is read again after each)
+      try { for (let x; (x = now().find(p => !ids.has(p.src)));) ids.set(x.src, await this.idOf(x.src)); } catch (e) { return; } finally { win.moving = false; }
+      const list = now();
+      if (!list.length) return;
+      const d = S.data.get(ikey), of = new Map(list.map(x => [x.key, ids.get(x.src)])), pics = Object.assign({}, d.b21pics), next = {};
+      for (const [k, v] of Object.entries(d)) if (k !== 'b21pics' && !(k.startsWith('pic:') && of.has(k.slice(4)))) next[k] = v;
+      next.mine = d.mine.map(c => (c && of.has(c.key) ? Object.assign({}, c, { emoji: of.get(c.key), picked: true }) : c));
+      for (const slot of ['first', 'then']) if (next[slot] && of.has(next[slot].id)) next[slot] = Object.assign({}, next[slot], { icon: of.get(next[slot].id) });
+      const off = Array.isArray(S.settings.deletedImages) ? S.settings.deletedImages : [];
+      for (const x of list) {
+        const id = of.get(x.key);
+        pics[id.slice(4)] = x.src;
+        if (!this.pin(id) && !off.includes(id)) this.put(id, x.src, x.name, 1);
+      }
+      next.b21pics = Object.fromEntries(Object.keys(pics).sort().map(id => [id, pics[id]]));   // (as the SDK writes them)
+      S.data.set(ikey, next);
+      Writer.put(Keys.data(S.boardId, ikey), 'data', next, { moved: hash53(JSON.stringify(d)) });
+      win.post('data', { data: next, reason: 'window' });
+    },
+    // The photos in such content, [{ key, name, src }], for the cards the widget takes (its readMine).
+    oldPhotos(d) {
+      const out = [], seen = new Set();
+      for (const c of d && typeof d === 'object' && Array.isArray(d.mine) ? d.mine : []) {
+        if (seen.size >= 12) break;
+        if (!c || typeof c !== 'object' || typeof c.key !== 'string' || !/^mine-[a-z0-9]{4,24}$/.test(c.key) || seen.has(c.key) || (c.name !== undefined && typeof c.name !== 'string')) continue;
+        seen.add(c.key);
+        const src = d['pic:' + c.key];
+        if (this.good(src) && Merge.picType(src, 0)) out.push({ key: c.key, name: c.name, src });
+      }
+      return out;
     },
     // A window's content or settings, on its way to its widget, with every image it names. An older release drops b21pics
     // when a window that has it is changed there, so an image that's still here is put back.
@@ -12987,6 +13048,11 @@
     // ---- versions: [by, vv, t] (+ 'u': made by the Undo of a merge); inside, objects that also carry their part's
     // fingerprint h, the value (val, has) where it is known, and where the value is (src: 'local', 'pending' or a device)
     const leq = (a, b) => { for (const k in a) if (a[k] > (b[k] || 0)) return false; return true; };
+    // MOVE: how often the board itself moved a First/Then window's old photos (board.js, MyImages.movePhotos), counted in
+    // the vector beside the devices'. It's no change of anyone's: the version keeps who made it and when, so every device
+    // that moves the same content makes the same version, and any change made without seeing the move replaces it. That
+    // window's content, still with its old photos, is then moved again, as the same version everywhere. leqMove leaves it out.
+    const MOVE = 'moved', unmoved = vv => { if (!(MOVE in vv)) return vv; const o = Object.assign({}, vv); delete o[MOVE]; return o; }, leqMove = (a, b) => leq(unmoved(a), b);
     const vjoin = (a, b) => { const o = Object.assign({}, a); for (const k in b) if (!(o[k] >= b[k])) o[k] = b[k]; return o; };
     const nOf = v => v.vv[v.by] || 0;
     // v is older than w: w includes it, or w includes a later change to this part by v's device. (A device's changes to
@@ -12994,9 +13060,10 @@
     // device at once. A version that joined others' vectors in, made by a device that kept a copy, emptied content or
     // found equal values, still names the device whose value it holds: a later change by that device replaces it, and
     // is no clash with that device's own older value.)
-    const superseded = (v, w) => (leq(v.vv, w.vv) && !leq(w.vv, v.vv)) || (w.vv[v.by] || 0) > nOf(v);
+    const superseded = (v, w) => (leqMove(v.vv, w.vv) && !leq(w.vv, v.vv)) || (w.vv[v.by] || 0) > nOf(v);
     // v is within what a deletion's cover had seen: the vector, or that device's change at v's counter or a later one.
-    const covered = (v, C) => leq(v.vv, C || {}) || ((C || {})[v.by] || 0) >= nOf(v);
+    // (An image only a move put in Mine: a deletion of it stands, seen or not.)
+    const covered = (v, C) => v.by === MOVE || leq(v.vv, C || {}) || ((C || {})[v.by] || 0) >= nOf(v);
     // (the vector's devices in one order: a version joined from the same ones in another order is the same version,
     // and its file and ledger mustn't change with it)
     const sortVV = vv => { const o = {}; for (const k of Object.keys(vv).sort()) o[k] = vv[k]; return o; };
@@ -13346,7 +13413,7 @@
         local.style[k] = { val, h: hj(val), at: t === null ? sAt : t, chosen: t !== null };
       }
       const lp = (key, val, h, rec, x) => Object.assign({ key, val, h, rev: rec ? fin(rec.rev, 0) : 0, at: rec ? fin(rec.updatedAt, null) : null,
-        base: rec && typeof rec.base === 'number' ? rec.base : undefined, u: !!(rec && rec.u), m: !!(rec && rec.m), skipped: skipped.has(key) }, x);
+        base: rec && typeof rec.base === 'number' ? rec.base : undefined, u: !!(rec && rec.u), m: !!(rec && rec.m), mv: (rec && rec.mv) || 0, skipped: skipped.has(key) }, x);
       // (o.hcache, a Map the caller keeps between rounds: a record's fingerprints are worked out again only when its revision changes)
       const cache = o.hcache instanceof Map ? o.hcache : null, seen = cache ? new Set() : null;
       const hOf = (rec, tag, f) => {
@@ -13376,7 +13443,7 @@
         W.parts.name = lp(W.keys.inst, name, name ? hOf(ir, 'name', () => hj(name)) : NULL_H, ir);
         for (const [kind, r] of [['data', dr], ['conf', cr]]) {
           const val = r && r.value !== undefined ? r.value : null;
-          W.parts[kind] = lp(W.keys[kind], val, val === null ? NULL_H : hOf(r, kind, () => hj(val)), r);
+          W.parts[kind] = lp(W.keys[kind], val, val === null ? NULL_H : hOf(r, kind, () => hj(val)), r, !r && ir.mv === 1 ? { mv: 1 } : null);   // (an image a move put in Mine has no settings: that's the move's too)
         }
         return W;
       };
@@ -13473,6 +13540,8 @@
       let maxAt = 0;
       const note = at => { if (typeof at === 'number' && at > maxAt) maxAt = at; };
       const nv = (base, at, u) => n => arr({ by: dev, vv: vjoin(base || {}, { [dev]: n }), t: fin(at, now), u: !!u });
+      // (an image a move put in Mine: the same version on every device, so deleting it there covers one made here meanwhile)
+      const newV = (P, base, at, u) => (P.mv === 1 && !base ? () => arr({ by: MOVE, vv: { [MOVE]: 1 }, t: fin(at, now) }) : nv(base, at, u));
       const cloned = new Set();
       const mineOf = (uid, b) => { const m = cloned.has(uid) ? L.mine[uid] : L.mine[uid] ? cloneMine(L.mine[uid]) : newMine(uid, b); L.mine[uid] = m; cloned.add(uid); return m; };
       const touched = new Set();
@@ -13490,7 +13559,9 @@
         // (The same for a window's pin and a pin's name: a window that never showed a pin stamps none. One unpinned before a
         // round, its pin written as null (was), gets a version.)
         if (NULL_PARTS.includes(P.part) && P.val === null && !P.was && (!E || !E.v)) { if (!E || E.h !== NULL_H || E.rev !== P.rev) set({ h: NULL_H, rev: P.rev }); return; }
-        if (!E || !E.v) { note(P.at); items.push(n => { set(withS1({ h: P.h, v: nv(cover, P.at, P.u)(n), rev: P.rev }, P)); touched.add(M); }); return; }
+        if (!E || !E.v) { note(P.at); items.push(n => { set(withS1({ h: P.h, v: newV(P, cover, P.at, P.u)(n), rev: P.rev }, P)); touched.add(M); }); return; }
+        // (its old photos moved, and nothing else: see MOVE)
+        if (P.mv && P.mv === E.h) { set(clean({ h: P.h, v: [E.v[0], sortVV(Object.assign({}, E.v[1], { [MOVE]: (E.v[1][MOVE] || 0) + 1 }))].concat(E.v.slice(2)), rev: P.rev, pending: E.pending })); return; }
         // (a place within NEAR_PX of the version's, at scale 1: the same place, rounded another way after a rescale here)
         const near = P.part === 'rect' && E.s1 && E.h !== P.h && E.lh !== P.h && nearS1(E.s1, s1Of(P.val, P.page.scale, H));
         if (E.h === P.h || (E.lh && E.lh === P.h) || near) {   // (lh: the same place, written at this page's scale by a merge, or rescaled here)
@@ -13519,7 +13590,7 @@
           // (only an old value carried along: the merged one is put back, by a merge write of its own, so that this tab's
           // next save, based on its own write, is still found to be one that never saw the merge)
           const ph = P.part === 'rect' && E.prevSc ? partH('rect', P.val, E.prevSc, H) : P.h;
-          if ([P.h, ph].some(h => h === E.prevH || (E.prevHs || []).includes(h)) && 'val' in E) { restore(P, E.val, E.h); set(Object.assign({}, E, { rev: fixRev(P.key), applied: fixRev(P.key) })); return; }
+          if ([P.h, ph].concat(P.mv || []).some(h => h === E.prevH || (E.prevHs || []).includes(h)) && 'val' in E) { restore(P, E.val, E.h); set(Object.assign({}, E, { rev: fixRev(P.key), applied: fixRev(P.key) })); return; }
           note(P.at);
           items.push(n => { set(withS1(clean({ h: P.h, v: nv(E.prevV ? E.prevV[1] : {}, P.at, P.u)(n), rev: P.rev, pending: (E.pending || []).concat('val' in E ? [{ v: E.v, val: E.val, h: E.h, here: 1 }] : []) }), P)); touched.add(M); });
           return;
@@ -13620,7 +13691,7 @@
           const cov = k => (back ? pc[`${W.wid}/${k}`] : tomb ? (tomb.cover || {})[k] : null);
           if (!mw0) {
             note(tomb ? now : W.parts.rect.at);
-            items.push(n => { mw.p.exists = { h: '1', v: nv(tomb ? tomb.exists[1] : back ? pc[`${W.wid}/exists`] : {}, tomb ? now : W.parts.rect.at)(n), rev: W.parts.rect.rev }; delete M.wgone[W.wid]; touched.add(M); });
+            items.push(n => { mw.p.exists = { h: '1', v: newV(W.parts.rect, tomb ? tomb.exists[1] : back ? pc[`${W.wid}/exists`] : null, tomb ? now : W.parts.rect.at)(n), rev: W.parts.rect.rev }; delete M.wgone[W.wid]; touched.add(M); });
           } else if (mw.p.exists && mw.p.exists.rev !== W.parts.rect.rev) mw.p.exists = Object.assign({}, mw.p.exists, { rev: W.parts.rect.rev });
           for (const k of WIN_PARTS) part(M, mw0 ? mw0.p[k] : null, W.parts[k], cov(k), e => { mw.p[k] = e; });
         }
@@ -13781,12 +13852,13 @@
         // includes goes, and see loop below)
         const all = vs.length > 1 && vs.every(v => vs.some(w => w !== v && superseded(v, w)));
         if (all) loop = true;
-        const over = all ? (v, w) => leq(v.vv, w.vv) && !leq(w.vv, v.vv) : superseded;
+        const over = all ? (v, w) => leqMove(v.vv, w.vv) && !leq(w.vv, v.vv) : superseded;
         for (const v0 of vs) {
           if (vs.some(w => w !== v0 && over(v0, w))) continue;
           // (what a version it replaces only by its device's later change had settled stays settled: its vector joins in)
           let v = v0;
-          for (const u of vs) if (u !== v0 && !leq(u.vv, v.vv) && over(u, v0)) v = Object.assign({}, v, { vv: vjoin(v.vv, u.vv) });
+          // (but never a move: this content isn't the one it moved)
+          for (const u of vs) if (u !== v0 && !leqMove(u.vv, v.vv) && over(u, v0)) v = Object.assign({}, v, { vv: vjoin(v.vv, unmoved(u.vv)) });
           const i = keep.findIndex(w => w.h === v.h);
           if (i >= 0) keep[i] = merge(keep[i], v); else keep.push(v);
         }

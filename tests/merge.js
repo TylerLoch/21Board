@@ -48,6 +48,9 @@
  *   - the teacher's own images: each one a file in Photos whatever its size, added, renamed, and deleted on every device,
  *     sync.v 4 while the file has one, and a device on an older release, which merges no such file until it's updated.
  *     The randomized run has them too, in Mine and in windows;
+ *   - old photos the board moves to images by itself, which is no change of anyone's: on two devices at once, on one
+ *     that hasn't seen a change made after another moved them, and in content an older release changed meanwhile, there is
+ *     no clash and no copy, and an image deleted from Mine stays deleted. The randomized run moves them too;
  *   - a Mini Browser's bookmarks: the later change wins the website, and the bookmarks of both stay, with no copy; also
  *     in random runs of three devices, and with a window pinned on another device;
  *   - that the oracle bites: the same run with plain "later wins" content, and with the first draft's rules for
@@ -186,6 +189,7 @@ class Device {
     // (a record made again after a Reset is based on the one deleted: Raced.gone)
     rec.base = opts.base !== undefined ? opts.base : this.staleBase.has(key) ? this.staleBase.get(key) : cur ? cur.rev : (this.goneRev && this.goneRev.get(key)) || 0;
     if (opts.u) rec.u = 1;
+    if (opts.mv) rec.mv = opts.mv;
     // (what this change replaced, as the tab that made it showed it: opts.was for a stale tab; nothing for a stale tab
     // writing back what it showed, or a rescale, which doesn't move windows)
     const before = opts.was !== undefined ? opts.was : cur && cur.value;
@@ -248,6 +252,8 @@ class Device {
     // (every fifth note names one of the teacher's own images, with the image, as a widget with an emoji pick does: in the
     // runs with images, see run)
     if (LOG.images && widgetId === W.NOTES && LOG.n % 5 === 2) { LOG.typed.add(t); const src = images()[LOG.n % 12]; return { text: t, b21pics: { [imageId(src)]: src } }; }
+    // (and one with a photo as older releases save it, which this release moves to an image: see moveOld)
+    if (LOG.images && widgetId === W.NOTES && LOG.n % 5 === 3) { LOG.typed.add(t); return { text: t, old: images()[LOG.n % 12] }; }
     // (every tenth note also holds a picture, as a widget with pictures would: it goes through Photos, see PICS)
     if (widgetId === W.NOTES) { LOG.typed.add(t); return LOG.n % 10 ? { text: t } : { text: t, img: picURL('png', 24576, LOG.n) }; }
     if (widgetId === W.TASK) { LOG.typed.add(t); const run = rnd() < 0.3; return { tasks: [t], running: run, endsAt: run ? this.now() + 5 * MIN : null, secondsLeft: 300, alarm: false }; }
@@ -957,6 +963,7 @@ function run(seed, nDev, steps, variant = {}) {
     if (!variant.old && !d.rel && lrnd() < LANG_EDITS) langEdit(d, lrnd);
     if (!variant.old && !d.rel && prnd() < PIN_EDITS) pinEdit(d, prnd);
     if (LOG.images && !d.rel && prnd() < IMAGE_EDITS) imageEdit(d, prnd);
+    if (LOG.images && !d.rel && !d.stale.size && prnd() < 0.1) for (const [b, ik] of d.liveWins()) moveOld(d, b, ik);   // (21Board opened: its windows move their old photos)
     if (!variant.old && !d.rel && prnd() < 0.01) tidyNums(d);
     if (r < 0.40) edit(d);
     else if (r < 0.62) roundOf(d);
@@ -1123,15 +1130,24 @@ const images = () => imageList || (imageList = Array.from({ length: 12 }, (_, i)
 const imageId = src => { if (!imageIds.has(src)) imageIds.set(src, crypto.createHash('sha256').update(Buffer.from(src.split(',')[1], 'base64')).digest('hex').slice(0, 24)); return imageIds.get(src); };
 const isImage = v => v.widgetId === 'my-image';
 // An image added in Mine, as MyImages.add writes it. Its bytes and its name.
-function putImage(d, src, name) {
+function putImage(d, src, name, mv) {
   const h = imageId(src), wid = 'my-image@' + h;
-  if (d.pinRecs(wid)) { d.renamePin(wid, name); return h; }
+  if (d.pinRecs(wid)) { if (!mv) d.renamePin(wid, name); return h; }
   let n = parseInt(h.slice(0, 8), 16) + 1;
   while (d.recs.has('pin:my-image:' + n)) n++;
-  d.put('pin:my-image:' + n, 'pin', { widgetId: 'my-image', n, wid, name, rect: { x: 0, y: 0, w: 400, h: 340 }, open: false, z: 0, maximized: false, createdAt: Math.round(d.now()) }, { quiet: true });
-  d.put('pdata:my-image:' + n, 'pdata', { src }, { quiet: true });
-  d.touch(d.pinUnit(wid));
+  d.put('pin:my-image:' + n, 'pin', { widgetId: 'my-image', n, wid, name, rect: { x: 0, y: 0, w: 400, h: 340 }, open: false, z: 0, maximized: false, createdAt: Math.round(d.now()) }, { quiet: true, mv });
+  d.put('pdata:my-image:' + n, 'pdata', { src }, { quiet: true, mv });
+  if (!mv) d.touch(d.pinUnit(wid));
   return h;
+}
+// The board moving a window's old photo (board.js, MyImages.movePhotos): content with old becomes content with b21pics,
+// flagged with the fingerprint it had, and the photo goes in Mine, unless this device saw it deleted there.
+function moveOld(d, b, ik) {
+  const key = `data:${b}:${ik}`, r = d.recs.get(key);
+  if (!r || !r.value || !r.value.old) return;
+  const { old, ...rest } = r.value, h = imageId(old), unit = d.pinUnit('my-image@' + h);
+  if (!LOG.dels.some(x => x.unit === unit && x.folder === d.folderName && d.know.has(x.id))) putImage(d, old, 'Old', 1);
+  d.put(key, 'data', Object.assign(rest, { b21pics: { [h]: old } }), { mv: Merge.partH('data', r.value), base: r.rev, quiet: true });
 }
 function imageEdit(d, r) {
   if (d.away || !d.ids().length) return;
@@ -3112,6 +3128,31 @@ function ownImages() {
     ok([A, B, C].every(d => mine(d).length === 2 && has(d)), `deleted, it goes everywhere, and the window that uses it keeps it (${[A, B, C].map(named).join(' / ')})`);
     const w0 = LOG.writes; sync(3);
     ok(LOG.writes === w0, 'then no device writes again');
+  });
+  // Old photos the board moves to images by itself: no change of anyone's. The third device is on an older release, and
+  // never moves any.
+  block(() => {
+    const { A, B, C, b, ik, sync } = pair(3, undefined, { 2: Merge7 }), uid = A.boardOf(b).uid, W = A.winVal(b, ik).wid;
+    const at = d => [bOf(d, uid), ikOf(d, uid, W)], write = (d, v) => { const [b, ik] = at(d); d.put(`data:${b}:${ik}`, 'data', v); LOG.typed.add(v.text); }, move = d => moveOld(d, ...at(d));
+    const shows = d => { const v = dataOf(d, uid, W) || {}; return `${v.text} ${v.old ? 'old' : Object.values(v.b21pics || {}).map(s => imgs.indexOf(s)).join('')}`; }, none = () => [A, B].every(d => !copiesOfD(d).length && !d.pending());
+    write(A, { text: 'Goat', old: imgs[0] }); NOW += 1000; sync(3);
+    move(A); move(B); NOW += 1000; sync(3);
+    const both = [shows(A), shows(B)], w0 = LOG.writes; sync(2);
+    ok(both.join() === 'Goat 0,Goat 0' && none() && mine(A).length === 1 && named(A) === named(B) && LOG.writes === w0, `moved on two devices at once: the same content, no copy, one image in Mine, and nothing written again (${both}; ${named(A)})`);
+    // An older release changes the window, old photo and all: that is its content now, moved again.
+    write(C, { text: 'Voted', old: imgs[0] }); NOW += 1000; sync(3);
+    const came = [shows(A), shows(B)]; move(A); move(B); NOW += 1000; sync(3);
+    ok(came.join() === 'Voted old,Voted old' && shows(A) === 'Voted 0' && shows(B) === 'Voted 0' && none(), `a change made on the older release arrives in the window, with no copy, and moves again (${came}; ${shows(A)})`);
+    // One device moves the photo and changes the window while the other is closed, which then opens and moves it too.
+    write(A, { text: 'New', old: imgs[1] }); NOW += 1000; sync(3); move(A); NOW += 1000; write(A, Object.assign({}, dataOf(A, uid, W), { text: 'Changed' })); A.round('full'); NOW += 1000; move(B); sync(3);
+    ok(shows(A) === 'Changed 1' && shows(B) === 'Changed 1' && none(), `moved late on a device that hadn’t seen the other’s change: the change stays, with no copy (${shows(A)}, ${shows(B)})`);
+    // Moved on one device and deleted from Mine there. The other moves the same photo before it hears of either.
+    write(A, { text: 'Bus', old: imgs[2] }); NOW += 1000; sync(3); move(A); A.round('full'); NOW += 1000; A.unpinClosed(`${IMG}@${id(imgs[2])}`); A.round('full'); move(B); NOW += 1000; sync(3);
+    ok([A, B].every(d => shows(d) === 'Bus 2' && !named(d).includes(id(imgs[2]).slice(0, 6))) && none(), `deleted from Mine, it stays deleted when another device moves it late (${named(A)} / ${named(B)})`);
+    // A change made in the same window before the move was synced is a change: both sides keep theirs.
+    write(A, { text: 'Left', old: imgs[0] }); move(A); write(B, { text: 'Right' }); NOW += 1000; sync(4);
+    const all = d => winsOf(d, uid).map(v => (dataOf(d, uid, v.wid) || {}).text);
+    ok([A, B].every(d => all(d).includes('Left') && all(d).includes('Right')), `typed on one device and moved before it synced, and typed on the other: both are kept (${all(A)})`);
   });
   // Mini Browser: bookmarks joined from both devices bring their images.
   block(() => {
