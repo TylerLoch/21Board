@@ -2457,13 +2457,13 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     const shows = i => tf.locator(`#list .row:nth-child(${i}) .glyph img`).evaluate(async im => { await im.decode().catch(() => {}); return `${im.naturalWidth} × ${im.naturalHeight} ${im.src.slice(5, im.src.indexOf(';'))} alt="${im.alt}"`; }).catch(() => 'no image');
     const file = async (btn, f) => { const [fc] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), btn.click()]); await fc.setFiles(f); };
     const png = async (w, h, o) => ({ mimeType: 'image/png', buffer: await drawPic(page, w, h, 'image/png', o) });
-    const add = () => S('.b21ep-yes').click().then(() => page.waitForTimeout(300));
+    // Add, until the picker is gone and item i has an image.
+    const add = async i => { await S('.b21ep-yes').click(); return eventually(async () => !(await S('.b21ep').count()) && /^img:/.test(await emojiOf(i))); };
 
-    // ---- Ten tabs, School open while Recent is empty, no skin color button, and Mine's line.
+    // ---- No skin color button beside the search box, and Mine's line.
     await open(1); await S('.b21ep-clear').click().catch(() => {});
-    const tabs = (await S('.b21ep-tab').allTextContents()).map(t => t.trim());
-    ok(tabs.join() === 'Recent,Mine,School,Faces,Nature,Food,Places,Play,Objects,Symbols' && await S('.b21ep-tab[data-tab="school"]').getAttribute('aria-selected') === 'true' && !(await S('.b21ep-tonebtn, .b21ep-tones').count()),
-      `ten tabs, School open while nothing is in Recent, and no skin color button (${tabs.join(', ')})`);
+    const beside = await S('.b21ep-top button').evaluateAll(els => els.filter(e => e.getClientRects().length).map(e => e.getAttribute('aria-label')));
+    ok(beside.join() === 'Close', `only Close is beside the search box, no skin color (${beside.join(', ')})`);
     await tab('mine');
     const empty = (await S('.b21ep-body').innerText()).replace(/\s+/g, ' ').trim();
     ok(/^Add image…/.test(empty) && empty.includes('Add your own images here.') && await S('.b21ep-foot .b21ep-add').isVisible(), `Mine starts with Add image… and one line, and Add image… is at the end of the bottom row too (${empty})`);
@@ -2474,7 +2474,7 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     await step.waitFor({ timeout: 10000 });
     const box = await name.evaluate(el => ({ v: el.value, all: el.selectionStart === 0 && el.selectionEnd === el.value.length, on: el.getRootNode().activeElement === el, most: el.maxLength }));
     ok(box.v === 'Feed Mr. Goat' && box.all && box.on && box.most === 40 && await S('.b21ep-no').isVisible(), `then its name: the item’s, all selected, with Cancel and Add (${JSON.stringify(box)})`);
-    await name.fill('Mr. Goat'); await add();
+    await name.fill('Mr. Goat'); await add(1);
     const goat = await emojiOf(1), shown1 = await shows(1);
     const rec = await page.evaluate(async ([ik, id]) => {
       const d = window.__board21.state.data.get(ik), src = (d.b21pics || {})[id.slice(4)] || '', h = src && await crypto.subtle.digest('SHA-256', await (await fetch(src)).arrayBuffer());
@@ -2488,7 +2488,7 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     await open(3); await tab('mine');
     await file(S('.b21ep-add'), Object.assign({ name: 'class-plant.png' }, await png(300, 200, { alpha: true })));
     await step.waitFor({ timeout: 10000 });
-    const named = await name.inputValue(); await add();
+    const named = await name.inputValue(); await add(3);
     const plant = await emojiOf(3), shown3 = await shows(3), clear = await tf.locator('#list .row:nth-child(3) .glyph img').evaluate(async im => { const c = document.createElement('canvas'); c.width = 300; c.height = 200; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return [g.getImageData(20, 20, 1, 1).data[3], g.getImageData(250, 150, 1, 1).data[3]]; }).catch(() => []);
     ok(named === 'Class plant' && shown3 === '300 × 200 image/webp alt=""' && clear[0] === 0 && clear[1] === 255, `a 300 × 200 see-through image keeps its size and stays see-through, named from its file (${named}, ${shown3}, ${clear})`);
 
@@ -2508,13 +2508,21 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     await shut(); await page.mouse.click(1100, 700); await page.keyboard.press('Control+V');
     ok(await eventually(async () => await wins() === before + 1), 'with no picker open, a pasted image opens a Player, as before');
 
-    // ---- A second image pasted while one is being named takes its place. The name typed stays, though the second is slow.
+    // ---- A second image pasted while one is being named takes its place, and so does a third pasted while that one
+    // opens. The name typed stays.
     await open(4); await page.keyboard.press('Control+V'); await step.waitFor({ timeout: 8000 }); await name.fill('Kept');
-    await page.evaluate(() => { const I = window.__board21.images, was = I.prepare; I.prepare = async f => { await new Promise(r => { window.__opened = r; }); I.prepare = was; return I.prepare(f); }; });
-    await page.keyboard.press('Control+V'); await S('.b21ep-note').waitFor({ timeout: 5000 }); const wait = (await S('.b21ep-note').innerText()).trim();
-    await page.evaluate(() => window.__opened()); await step.waitFor({ timeout: 8000 });
-    ok(wait === 'Opening…' && await name.inputValue() === 'Kept', `a second image takes the first one’s place and keeps the name typed (${wait} ${await name.inputValue()})`);
-    await S('.b21ep-no').click();
+    await page.evaluate(() => { const I = window.__board21.images, was = I.prepare; window.__opening = []; I.prepare = async f => { await new Promise(r => { window.__opening.push(r); }); return was.call(I, f); }; window.__quick = () => { I.prepare = was; window.__opening.forEach(r => r()); }; });
+    const opening = n => page.waitForFunction(n => window.__opening.length === n, n, { timeout: 8000 });
+    await page.keyboard.press('Control+V'); await opening(1); await S('.b21ep-note').waitFor({ timeout: 5000 }); const wait = (await S('.b21ep-note').innerText()).trim();
+    await page.keyboard.press('Control+V'); await opening(2);
+    await page.evaluate(() => window.__quick()); await step.waitFor({ timeout: 8000 });
+    ok(wait === 'Opening…' && await name.inputValue() === 'Kept', `a newer image takes the first one’s place, though it’s slow and pasted twice, and the name typed stays (${wait} ${await name.inputValue()})`);
+    // Words copied with a picture of them, as a spreadsheet copies: in the name box they're words, and the image stays.
+    await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = 80; c.height = 20; await navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob(['Mr. Bus'], { type: 'text/plain' }), 'image/png': await new Promise(r => c.toBlob(r)) })]); });
+    const pasted = () => S('.b21ep-pic img').evaluate(async im => { await im.decode().catch(() => {}); return `${im.naturalWidth} × ${im.naturalHeight}`; });
+    await name.focus(); await name.selectText(); await page.keyboard.press('Control+V');
+    ok(await eventually(async () => await name.inputValue() === 'Mr. Bus') && await pasted() === '512 × 512', `words pasted with a picture of them go in the name box, and the image stays (${await name.inputValue()}, ${await pasted()})`);
+    await S('.b21ep-no').click(); await copyPic(page, await drawPic(page, 640, 640));
 
     // ---- A drop does the same, and a file it can't use says so and leaves the picker open.
     const drop = f => page.evaluate(([b64, name, type]) => {
@@ -2584,11 +2592,15 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     // ---- An image added in a second tab is in this tab's next picker.
     const page2 = await ctx.newPage(); page2.on('pageerror', e => errors.push('tab 2: ' + e.message)); await page2.goto(BASE); await boardUp(page2);
     const two = await page2.evaluate(async () => { const c = document.createElement('canvas'); c.width = c.height = 40; c.getContext('2d').fillRect(5, 5, 20, 20); return window.__board21.images.add(c.toDataURL('image/png'), 'From tab two'); });
-    await page2.close(); await page.bringToFront();
-    await page.waitForFunction(id => window.__board21.images.list().some(x => x.id === id), two, { timeout: 8000 }).catch(() => {});
+    const here = id => page.evaluate(id => window.__board21.images.list().some(x => x.id === id), id);
+    await page.bringToFront(); const there = await eventually(() => here(two));
     await open(4); await tab('mine');
-    ok((await cells())[0] === two, 'an image added in one tab is in the other’s picker');
-    await shut();
+    ok(there && (await cells())[0] === two, 'an image added in one tab is in the other’s picker');
+    // Deleted in that tab while this picker shows it: a tap still gives the window the image.
+    await page2.evaluate(id => window.__board21.images.remove(id), two); const left = await eventually(async () => !(await here(two)));
+    await page2.close(); await page.bringToFront();
+    await S(`.b21ep-cell[data-ch="${two}"]`).click();
+    ok(left && await eventually(async () => await emojiOf(4) === two) && await shows(4) === '40 × 40 image/png alt=""', `an image another tab deleted is still whole when it’s tapped in an open picker (${await shows(4)})`);
     // ---- A toned emoji in content stays. The picker has the yellow one, marked, and the saved skin tone goes.
     await page.evaluate(() => localStorage.setItem('21board-emoji-tone', '4'));
     await page.evaluate(() => localStorage.setItem('21board-emoji-recent', JSON.stringify(['👋🏾', '🌈'])));
@@ -2602,19 +2614,24 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
   }],
   ['Emoji picker: images wherever an emoji shows (To Do, the Task Timer, This or That, First/Then’s My cards, Mini Browser’s bookmarks, a To Do that follows, and the Playground, each at its smallest, its usual size, and the whole board), and 🖼️ for one that isn’t here', async (browser) => {
     const errors = [], { ctx, page } = await mineBoard(browser, errors);
-    const wideP = await pngOf(page, 400, 160), tallP = await pngOf(page, 150, 420, { alpha: true });
-    const [wide, tall] = await page.evaluate(([a, b]) => Promise.all([window.__board21.images.add(a, 'Bus'), window.__board21.images.add(b, 'Plant')]), [wideP, tallP]);
-    const b21pics = { [wide.slice(4)]: wideP, [tall.slice(4)]: tallP }, gone = 'img:' + '0'.repeat(24);
-    // Each image in a window: loaded, in a square the size of the emoji, whole in the window and in every box that clips.
+    const wideP = await pngOf(page, 400, 160), tallP = await pngOf(page, 150, 420, { alpha: true }), squareP = await pngOf(page, 200, 200);
+    const [wide, tall, square] = await page.evaluate(l => Promise.all(l.map(([s, n]) => window.__board21.images.add(s, n))), [[wideP, 'Bus'], [tallP, 'Plant'], [squareP, 'Goat']]);
+    const b21pics = { [wide.slice(4)]: wideP, [tall.slice(4)]: tallP, [square.slice(4)]: squareP }, gone = 'img:' + '0'.repeat(24);
+    // Each image in a window: loaded, in a square the size of the emoji, and all that's drawn of it inside the window and
+    // every box that clips, round corners too.
     const look = ik => frameNamed(page, ik).evaluate(async () => {
       const bad = [], seen = [...document.querySelectorAll('img[data-b21-img], svg image')].filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
       for (const e of seen) {
         const r = e.getBoundingClientRect(), svg = e.tagName !== 'IMG', what = (e.closest('[id]') || {}).id + ' ' + Math.round(r.width) + ' × ' + Math.round(r.height);
         if (!svg) { await e.decode().catch(() => bad.push(what + ' didn’t load')); if (getComputedStyle(e).objectFit !== 'contain') bad.push(what + ' may stretch'); if (e.getAttribute('alt') !== '') bad.push(what + ' has a name'); }
         if (Math.abs(r.width - r.height) > 1.5 || r.width < 8) bad.push(what + ' isn’t a square');
+        const k = svg ? 1 : Math.min(r.width / e.naturalWidth, r.height / e.naturalHeight), dw = svg ? r.width : e.naturalWidth * k, dh = svg ? r.height : e.naturalHeight * k;
+        const d = { left: r.left + (r.width - dw) / 2, top: r.top + (r.height - dh) / 2 }; d.right = d.left + dw; d.bottom = d.top + dh;
         const boxes = [{ left: 0, top: 0, right: innerWidth, bottom: innerHeight, n: 'the window' }];
-        for (let p = e.parentElement; p; p = p.parentElement) { const cs = getComputedStyle(p); if (/hidden|clip/.test(cs.overflowX + cs.overflowY) && p !== document.body && p !== document.documentElement) { const b = p.getBoundingClientRect(); boxes.push({ left: b.left, top: b.top, right: b.right, bottom: b.bottom, n: p.id || p.className }); } }
-        for (const b of boxes) if (r.left < b.left - 1.5 || r.top < b.top - 1.5 || r.right > b.right + 1.5 || r.bottom > b.bottom + 1.5) { bad.push(`${what} is cut off by ${b.n && b.n.baseVal !== undefined ? b.n.baseVal : b.n}`); break; }
+        for (let p = e.parentElement; p; p = p.parentElement) { const cs = getComputedStyle(p); if (/hidden|clip/.test(cs.overflowX + cs.overflowY) && p !== document.body && p !== document.documentElement) { const b = p.getBoundingClientRect(), br = cs.borderTopLeftRadius; boxes.push({ left: b.left, top: b.top, right: b.right, bottom: b.bottom, round: Math.min(b.width / 2, b.height / 2, br.endsWith('%') ? b.width * parseFloat(br) / 100 : parseFloat(br) || 0), n: p.id || p.className }); } }
+        // (a corner past the box's curve: farther from the curve's center than its radius)
+        const past = b => { const x = Math.max(b.left + b.round - d.left, d.right - b.right + b.round, 0), y = Math.max(b.top + b.round - d.top, d.bottom - b.bottom + b.round, 0); return b.round > 0 && Math.hypot(x, y) > b.round + 1; };
+        for (const b of boxes) if (d.left < b.left - 1 || d.top < b.top - 1 || d.right > b.right + 1 || d.bottom > b.bottom + 1 || past(b)) { bad.push(`${what} is cut off by ${b.n && b.n.baseVal !== undefined ? b.n.baseVal : b.n}`); break; }
       }
       return { n: seen.length, bad };
     });
@@ -2650,9 +2667,25 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     const fo = await addWin(page, 'todo'); await seedWin(page, fo, null, { title: false, numbers: false, emoji: true, follow: true });
     await page.frameLocator(`.win[data-ikey="${fo}"] iframe`).locator('.glyph img').nth(1).waitFor({ timeout: 8000 }).catch(() => {}); await sizes(fo, 'A To Do that follows the Task Timer', [2, 2, 2]);
     const setup = { idea: 'pets', question: null, a: { word: 'Bus', emoji: wide, picked: true }, b: { word: 'Plant', emoji: tall, picked: true } };
-    await run('this-or-that', 'This or That', { a: 3, b: 5, setup, undo: [] }, [2, 2, 2]);
+    const tot = await run('this-or-that', 'This or That', { a: 3, b: 5, setup, undo: [] }, [2, 2, 2]);
+    // A square image, with its votes under it: the digits start below it, as they do below an emoji.
+    await seedWin(page, tot, { a: 13, b: 15, setup: Object.assign({}, setup, { a: { word: 'Goat', emoji: square, picked: true } }), undo: [], b21pics });
+    const votes = [];
+    for (const full of [false, true]) {
+      await page.evaluate(([ik, on]) => window.__board21.setMaximized(ik, on), [tot, full]); await page.waitForTimeout(600);
+      votes.push(await frameNamed(page, tot).evaluate(() => {
+        const im = document.querySelector('#face img[data-b21-img]'), n = document.querySelector('#face .count .n'), at = document.createElement('i'), g = document.createElement('canvas').getContext('2d');
+        at.style.cssText = 'display:inline-block;width:0;height:0'; n.prepend(at); const cs = getComputedStyle(n); g.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        const top = at.getBoundingClientRect().bottom - g.measureText('13').actualBoundingBoxAscent; at.remove();
+        return Math.round(top - im.getBoundingClientRect().bottom);
+      }));
+    }
+    ok(votes.every(v => v > 0), `the votes are clear of a square image above them, in a usual window and on the whole board (${votes.join(' and ')} px)`);
+    await page.evaluate(ik => window.__board21.setMaximized(ik, false), tot);
     await run('this-or-that', 'This or That’s Edit', { a: 3, b: 5, setup, undo: [] }, [2, 2, 2], async ik => { await page.click(`.win[data-ikey="${ik}"] .win-label`); await page.click('#menu [data-id="edit"]'); });
-    await run('mini-browser', 'Mini Browser’s bookmarks', { bookmarks: [{ id: 'a1', url: 'https://example.org/', name: 'Bus', emoji: wide }, { id: 'a2', url: 'https://example.com/', name: 'Plant', emoji: tall }], url: '', view: null }, [1, 2, 2], ik => page.frameLocator(`.win[data-ikey="${ik}"] iframe`).locator('#ribbon').click());
+    const mb = await run('mini-browser', 'Mini Browser’s bookmarks', { bookmarks: [[square, 'Goat'], [tall, 'Plant']].map(([emoji, name], i) => ({ id: 'a' + i, url: `https://example.org/${i}`, name, emoji })), url: '', view: null }, [1, 2, 2], ik => page.frameLocator(`.win[data-ikey="${ik}"] iframe`).locator('#ribbon').click());
+    const mf = page.frameLocator(`.win[data-ikey="${mb}"] iframe`); await mf.locator('button', { hasText: /^Edit$/ }).click(); await mf.locator('.tile').first().click(); await mf.locator('#spic img').waitFor({ timeout: 5000 });
+    await sizes(mb, 'Mini Browser’s bookmark sheet', [1, 1, 1]);
     const card = (key, name, icon) => ({ id: key, label: name, icon, category: 'Mine' });
     await run('first-then-board', 'First/Then', { first: card('mine-aaaa1111', 'Bus', wide), then: card('mine-bbbb2222', 'Plant', tall), firstDone: false, thenDone: false, undo: [], day: null, recent: [], pairs: [], mine: [{ key: 'mine-aaaa1111', name: 'Bus', emoji: wide }, { key: 'mine-bbbb2222', name: 'Plant', emoji: tall }] }, [2, 2, 2]);
     // The Playground: a pick there shows on its button.
@@ -2696,6 +2729,13 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     const back = await eventually(async () => await imgs(page, todo) === 1);
     await page.frameLocator(`.win[data-ikey="${todo}"] iframe`).locator('#list .check').first().click();
     ok(back && await eventually(() => page.evaluate(([ik, id]) => window.__board21.store.getAll().then(l => { const v = l.find(r => r.key === `data:1:${ik}`).value; return v.items[0].done && !!(v.b21pics || {})[id.slice(4)]; }), [todo, bus])), 'an image an older release dropped comes back from Mine, and the next save has it');
+    // Deleted from Mine while windows on two pages show it without having it: each one keeps it.
+    const bare = { title: '', items: [{ id: 'a', name: 'Bus', emoji: bus, done: false }] };
+    await page.evaluate(() => window.__board21.pages.add()); const two = await page.evaluate(() => window.__board21.state.boardId), far = await addWin(page, 'todo'); await seedWin(page, far, bare);
+    await page.evaluate(() => window.__board21.pages.go(1)); await page.waitForFunction(ik => (window.__board21.state.wins.get(ik) || {}).connected, todo); await seedWin(page, todo, bare);
+    await page.evaluate(id => window.__board21.images.remove(id), bus);
+    const keep = await eventually(() => page.evaluate(([ks, id]) => window.__board21.store.getAll().then(l => ks.every(k => !!((l.find(r => r.key === k) || { value: {} }).value.b21pics || {})[id])), [[`data:1:${todo}`, `data:${two}:${far}`], bus.slice(4)]));
+    ok(keep, 'deleted from Mine, an image stays with every window that shows it, on another page too');
     // ---- A pin, and Board history: emptied, then Go back.
     await page.evaluate(ik => window.__board21.pins.pin(ik, 'Morning'), todo); await page.waitForTimeout(500);
     const pinned = await page.evaluate(() => { const p = window.__board21.pins.all(); return p.length === 1 && Object.keys(p[0].data.b21pics || {}).length; });
@@ -2730,6 +2770,8 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
       }
       return out;
     });
+    // At the board's usual Size, every button and box is 48 px or more to tap.
+    const small = () => S('button, input:not([type="file"])').evaluateAll(els => els.map(e => [e, e.matches('input') ? e.closest('.b21ep-search') || e : e]).filter(([e]) => e.getClientRects().length).map(([e, box]) => [(e.textContent.trim() || e.getAttribute('aria-label') || '').slice(0, 24), box.getBoundingClientRect()]).filter(([, r]) => r.width < 47.5 || r.height < 47.5).map(([t, r]) => `${t} is ${Math.round(r.width)} × ${Math.round(r.height)} px`));
     const frame = () => page.frameLocator(`.win[data-ikey="${todo}"] iframe`);
     const bad = [], how = [];
     for (const lang of ['en', 'es', 'ru', 'uk', 'qps']) {
@@ -2738,8 +2780,8 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
       for (const [w, h, what] of [[1408, 860, 'full size'], [360, 640, 'smallest'], [1280, 400, 'short']]) {
         await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(400);
         await frame().locator('#list .emoji').first().click(); await S('.b21ep-cell').first().waitFor({ timeout: 5000 }); await page.waitForTimeout(250);
-        const mark = async at => { for (const x of await cut()) bad.push(`${lang}, ${what}, ${at}: ${x}`); };
-        if (what === 'full size' && lang === 'en') how.push(await S('.b21ep-icons').count() ? 'pictures only' : 'words');
+        const mark = async at => { for (const x of (await cut()).concat(what === 'full size' ? await small() : [])) bad.push(`${lang}, ${what}, ${at}: ${x}`); };
+        if (what === 'full size' && lang !== 'qps') how.push(await S('.b21ep-icons').count() ? 'pictures only' : await S('.b21ep-tight').count() ? 'smaller words' : 'words');
         await mark('tabs'); await S('.b21ep-tab[data-tab="mine"]').click(); await mark('Mine');
         if (!(await S('.b21ep-new').isVisible())) bad.push(`${lang}, ${what}: no Add image…`);
         await S('.b21ep-edit').click(); await mark('Edit');
@@ -2752,7 +2794,7 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
       }
       await page.setViewportSize({ width: 1408, height: 860 }); await page.waitForTimeout(300);
     }
-    ok(!bad.length && how[0] === 'words', `every word shows whole, and the ten tabs keep their words in English at full size (${how.join()}; ${bad.join(' | ') || 'nothing cut'})`);
+    ok(!bad.length && how.length === 4 && how.every(x => x === 'words'), `every word shows whole, the tabs’ at one size in all four languages, and at full size everything is 48 px or more to tap (${how.join()}; ${bad.join(' | ') || 'nothing cut'})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],

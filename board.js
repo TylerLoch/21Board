@@ -39,7 +39,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.25-2';
-  const BOARD_BUILD = '355e3f32';
+  const BOARD_BUILD = 'e103000d';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -5368,7 +5368,7 @@
       this.handle = E.open({
         mount: box, kind: 'board', lang, locale: LANG_LOCALES[lang], words: this.words(m.words), keyboard: m.keyboard === true,
         value: typeof m.value === 'string' ? m.value.slice(0, 32) : null, title: String(m.title || '').slice(0, 80),
-        search: typeof m.search === 'string' ? m.search.slice(0, 80) : '', calm: lessMotion(), done: (ch, how) => this.done(req, ch, how),
+        search: typeof m.search === 'string' ? m.search.slice(0, 80) : '', calm: lessMotion(), done: (ch, how, src) => this.done(req, ch, how, src),
         image: id => (id === m.value && MyImages.good(m.pic) ? m.pic : ''), mine: MyImages.can() ? MyImages : null
       });
       this.place();
@@ -5376,15 +5376,15 @@
     },
     // A tap outside it, on the board (a tap in a window's widget closes it through closePopups).
     away: e => { if (EmojiSheet.host && !EmojiSheet.host.contains(e.target)) EmojiSheet.close(); },
-    done(req, ch, how) {
+    // src: the picked image's bytes, as the picker showed it. Another tab or device may have deleted it since.
+    done(req, ch, how, src) {
       document.removeEventListener('pointerdown', this.away, true);
       if (this.host) this.host.remove();
       this.host = this.handle = this.win = null;
       if (this.req === req) this.req = null;
       const back = how !== 'outside', w = req.win;
       if (back && S.wins.get(w.ikey) === w && w.iframe) { try { w.iframe.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
-      const x = MyImages.byId(ch);
-      w.ack(req.reqId, true, Object.assign({ emoji: typeof ch === 'string' ? ch : null, focus: back }, x ? { pic: x.src } : {}));
+      w.ack(req.reqId, true, Object.assign({ emoji: typeof ch === 'string' ? ch : null, focus: back }, MyImages.good(src) ? { pic: src } : {}));
     },
     // Files pasted or dropped while it's open, wherever the keyboard is: its picker's. False with none open.
     take(files) {
@@ -5471,14 +5471,28 @@
       return id;
     },
     rename(id, name) { const p = this.pin(id), next = this.name(name); if (p && p.inst.name !== next) Pins.putInst(p.ik, Object.assign({}, p.inst, { name: next })); },
-    remove(id) { const p = this.pin(id); if (p) Pins.takePin(p); },
+    // Deleted from Mine. A window or a pin, on any page, that shows it without having it (see fill) keeps it first.
+    remove(id) {
+      const p = this.pin(id);
+      if (!p) return;
+      const keep = (value, widgetId, save) => { const w = getWidget(widgetId), v = w && (w.sealed || w.external) ? value : this.withPics(value, id); if (v !== value) save(v); };
+      for (const kind of ['data', 'conf']) {
+        const map = kind === 'data' ? S.data : S.conf, slot = kind === 'data' ? 'pdata' : 'pconf';
+        for (const [ik, value] of Array.from(map)) keep(value, ik.split(':')[0], v => { map.set(ik, v); Writer.put(Keys[kind](S.boardId, ik), kind, v); });
+        for (const [ik, e] of Array.from(S.pins)) keep(e[kind], ik.split(':')[0], v => { e[kind] = v; Writer.put(Keys[slot](ik), slot, v); });
+      }
+      for (const [key, r] of Array.from(Pages.held)) { const k = Keys.parse(key); if (k.kind === 'data' || k.kind === 'conf') keep(r.value, k.widgetId, v => { Writer.put(key, k.kind, v); }); }
+      Pins.takePin(p);
+    },
     // A window's content or settings, on its way to its widget, with every image it names. An older release drops b21pics
     // when a window that has it is changed there, so an image that's still here is put back.
-    fill(win, value) {
-      if (!value || typeof value !== 'object' || Array.isArray(value) || win.widget.sealed || win.widget.external || !this.list().length) return value;
+    fill(win, value) { return win.widget.sealed || win.widget.external || !this.list().length ? value : this.withPics(value); },
+    // The value with each image of Mine it names (only: that one) but doesn't have, or the value itself.
+    withPics(value, only) {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
       const own = value.b21pics && typeof value.b21pics === 'object' ? value.b21pics : {}, add = {};
       const walk = v => {
-        if (typeof v === 'string') { const x = v.length === 28 && v.startsWith('img:') && !own[v.slice(4)] && this.byId(v); if (x) add[v.slice(4)] = x.src; }
+        if (typeof v === 'string') { const x = v.length === 28 && v.startsWith('img:') && (!only || v === only) && !own[v.slice(4)] && this.byId(v); if (x) add[v.slice(4)] = x.src; }
         else if (v && typeof v === 'object' && v !== own) Object.values(v).forEach(walk);
       };
       walk(value);
@@ -12930,9 +12944,10 @@
     const NULL_PARTS = ['language', 'pin', 'name'];
     // Pinned widgets (2026.11.29-5): the pins go through the merge as one more page, with this uid and board id, whose
     // windows are the pins (pin:<widgetId>:<n>, pdata:, pconf:). It never shows and is never a page anywhere. A window
-    // that shows a pin is numbered from PIN_N. SYNC_V: the highest sync.v this release reads and writes (3 once a board in
-    // the folder has had a pin; 2, byte for byte as 2026.11.29-4, before).
-    const PIN_UID = 'pinned-widgets', PIN_B = 0, PIN_N = 1000, SYNC_V = 3;
+    // that shows a pin is numbered from PIN_N. SYNC_V: the highest sync.v this release reads and writes (4 while the file
+    // has one of the teacher's own images, see encode; 3 once a board in the folder has had a pin; 2, byte for byte as
+    // 2026.11.29-4, before).
+    const PIN_UID = 'pinned-widgets', PIN_B = 0, PIN_N = 1000, SYNC_V = 4;
     // The teacher's own images in the emoji picker (board.js, MyImages) are pins of a widget no one has. They merge as any
     // pin does. A change to one is no risk, is never said, and never saves a Board history version: a window that uses an
     // image has its own copy.
@@ -14534,9 +14549,13 @@
       obj.instances = main.instances;
       if (pages.length > 1) obj.pages = pages.map((p, i) => (i === 0 ? { main: true } : p));
       if (pinned) obj.pinned = pinned;
-      // (sync.v 3 with pins, else 2: byte for byte the file 2026.11.29-4 writes for the same board)
+      // (sync.v 4 with one of the teacher's own images: in a window or a pin, in Mine, or deleted from Mine. A release from
+      // before them drops a pick it doesn't know as soon as its window changes there, so it must not merge such a file.
+      // Else 3 with pins, else 2: byte for byte the file 2026.11.29-4 writes for the same board)
+      const picks = i => [i.data, i.config].concat(i.pending ? i.pending.data.map(q => q.val) : []).some(v => isObj(v) && isObj(v.b21pics));
+      const v4 = pages.some(pg => pg.instances.some(picks)) || (!!pinned && (pinned.instances.some(i => i.widgetId === IMAGES || picks(i)) || pinned.gone.some(t => isImage(t.wid))));
       const v3 = !!pinned || pages.some(pg => pg.instances.some(i => i.v.pin || i.v.name));
-      obj.sync = { v: v3 ? SYNC_V : 2, dev: m.dev, folder: m.folder || null, name: m.name || '', seq: m.seq || 0, write: m.write || '', at: fin(m.at, 0), merged: m.merged || {},
+      obj.sync = { v: v4 ? SYNC_V : v3 ? 3 : 2, dev: m.dev, folder: m.folder || null, name: m.name || '', seq: m.seq || 0, write: m.write || '', at: fin(m.at, 0), merged: m.merged || {},
         gone: { pages: goneP, windows: goneW }, style, left: m.left || null, sum: '' };
       // Bookkeeping (seq, write, at, merged) and z never make a write: only the parts do.
       const partsH = hash53(JSON.stringify([m.name || '', m.folder || null, m.left || null, goneP, goneW, canon, STYLE_PARTS.filter(k => k in obj).map(k => obj[k]).concat([style])]));
@@ -14559,7 +14578,7 @@
       // (1 to SYNC_V: one above is a newer 21Board's, merged by none of this release)
       if (!(Number.isInteger(s.v) && s.v >= 1 && s.v <= SYNC_V)) return typeof s.v === 'number' && s.v > SYNC_V ? { peer: null, skipped: [], newer: true } : null;
       // (pictures named in Photos from 2 on; the pins, and a window's pin and a pin's name, only from 3: a file that says 2
-      // is read exactly as 2026.11.29-4 reads it)
+      // is read exactly as 2026.11.29-4 reads it. 4 is read as 3 is: see encode)
       const v2 = s.v >= 2, v3 = s.v >= 3, HASH_RE = /^[0-9a-z]{1,16}$/;
       if (!DEV_RE.test(s.dev || '')) return null;
       const skipped = [];
@@ -14582,7 +14601,7 @@
         const vals = { rect: rv, open: !!i.open, label, data: i.data === undefined ? null : i.data, conf: i.config === undefined ? null : i.config, language: normLang(i.language),
           pin: pins ? null : normPin(i.pin), name: pins ? normName(i.name) : null };
         if (pins && v3 && iv.name && !vals.name) throw new Error('window');   // (a pin's name it can't read: the pin is left out)
-        // (content naming its pictures: only in a sync.v 2 file, and only with its fingerprint beside it)
+        // (content naming its pictures: only from sync.v 2 on, and only with its fingerprint beside it)
         const refs = iv.data && v2 ? refsIn(vals.data) : [], dh = refs && refs.length && i.vh && HASH_RE.test(i.vh.data || '') ? i.vh.data : null;
         if (!refs || (refs.length && !dh)) throw new Error('window');
         for (const k of WIN_PARTS) {
@@ -14633,7 +14652,7 @@
         if (e === obj && !obj.board) continue;
         try { const pp = pageOf(e); if (pp && !peer.pages.has(pp.uid)) peer.pages.set(pp.uid, pp); } catch (err) { skipped.push(LEFT_OUT.page(e && e.board && e.board.uid)); }
       }
-      // The pins (a sync.v 3 file only): their page, at scale 1, and their tombstones.
+      // The pins (from sync.v 3 on): their page, at scale 1, and their tombstones.
       const pn = v3 && obj.pinned && typeof obj.pinned === 'object' ? obj.pinned : null;
       if (pn) {
         const ex = pn.v && typeof pn.v === 'object' ? V(pn.v.exists, { h: '1', val: true }) : null;

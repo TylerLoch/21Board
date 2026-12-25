@@ -252,16 +252,17 @@ module.exports = T => {
     const text = await fileText(A.p, await ownFile(A.p)), photos = await readPhotos(A.p) || {}, named = id => Object.keys(photos).find(n => n.startsWith(id.slice(4)));
     ok(src.bus.length < 32768 && !/"data:image/.test(text) && Object.keys(photos).length === 2 && photos[named(bus)] === src.bus.split(',')[1] && photos[named(plant)] === src.plant.split(',')[1],
       `every image is a file in Photos, the small one too, once, and the laptop’s file holds none (${src.bus.length} and ${src.plant.length} characters; ${Object.keys(photos).join(', ')})`);
+    ok(JSON.parse(text).sync.v === 4, 'with an image, the file is sync.v 4, which an older release leaves alone until it’s updated');
     const shows = d => d.p.evaluate(async id => { const r = (await window.__board21.store.getAll()).find(r => /^data:/.test(r.key) && r.value && r.value.items), v = r && r.value; return !!v && v.items[0].emoji === id && Object.keys(v.b21pics || {}).join() === id.slice(4) && v.b21pics[id.slice(4)]; }, bus);
     ok(await mine(B) === await mine(A) && await mine(B) === [`${short(bus)} Bus`, `${short(plant)} Plant`].sort().join(', ') && await shows(B) === src.bus, `the smartboard has both images with their names, and the To Do that uses one (${await mine(B)})`);
 
     // ---- Renamed on one device and deleted on the other, both adding one, and both adding the same one, before they meet.
     const v0 = await B.p.evaluate(() => window.__board21.history.metas.length);
     await B.p.evaluate(id => window.__board21.images.rename(id, 'School bus'), bus); await A.p.evaluate(id => window.__board21.images.remove(id), plant);
-    const goat = await add(A, src.goat, 'Mr. Goat'), cat = await add(B, src.both.replace(/.*/, () => src.plant), 'Fern'), [t1, t2] = [await add(A, src.both, 'Twin'), await add(B, src.both, 'Twin')];
+    const goat = await add(A, src.goat, 'Mr. Goat'), fern = await add(B, src.plant, 'Fern'), [t1, t2] = [await add(A, src.both, 'Twin'), await add(B, src.both, 'Twin')];
     await A.p.waitForTimeout(500); await exchange(A, B); await exchange(A, B);
-    const want = [`${short(bus)} School bus`, `${short(goat)} Mr. Goat`, `${short(t1)} Twin`, `${short(cat)} Fern`].sort().join(', ');
-    ok(cat === plant && t1 === t2 && await mine(A) === want && await mine(B) === want, `renamed, added, and brought back on each, both devices agree, with the same image once (${await mine(A)})`);
+    const want = [`${short(bus)} School bus`, `${short(goat)} Mr. Goat`, `${short(t1)} Twin`, `${short(fern)} Fern`].sort().join(', ');
+    ok(fern === plant && t1 === t2 && await mine(A) === want && await mine(B) === want, `renamed, added, and brought back on each, both devices agree, with the same image once (${await mine(A)})`);
     await A.p.evaluate(id => window.__board21.images.remove(id), bus); await A.p.waitForTimeout(500); await exchange(A, B);
     const gone = [await mine(A), await mine(B)].map(m => m.includes(short(bus)));
     await B.p.reload(); await boardUp(B.p);

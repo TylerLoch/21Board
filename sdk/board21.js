@@ -314,7 +314,7 @@
         uk: 'Змінити' },
       'b21.emoji.change': { note: 'Screen reader name of an image with a pencil on the Mine tab, and of the step it opens. {name} is the image’s name. The colon keeps the name out of grammar cases.', to: 'teacher',
         en: 'Change {name}',
-        es: 'Cambiar {name}',
+        es: 'Editar {name}',
         ru: 'Изменить: {name}',
         uk: 'Змінити: {name}' },
       'b21.emoji.delete': { note: 'A button under an image of the teacher’s own, from its pencil. Also the button after the question that deletes it.', max: 20, to: 'teacher',
@@ -1246,9 +1246,9 @@
     return out;
   }
   function imageOf(v) { return typeof v === 'string' && IMAGE_RE.test(v) ? images[v.slice(4)] || '' : ''; }
-  // An image takes an emoji's room: a square 1.17 of the letters' size, as emoji are drawn, on a line 1 high, in its
+  // An image takes an emoji's room: a square 1.1 of the letters' size, as big as 🟥 is drawn, on a line 1 high, in its
   // own shape inside it.
-  var IMAGE_CSS = 'position:static;display:inline-block;box-sizing:border-box;width:1.17em;height:1.17em;max-width:none;max-height:none;min-width:0;margin:-.085em 0;padding:0;border:0;border-radius:0;vertical-align:-.15em;object-fit:contain;pointer-events:none;-webkit-user-drag:none';
+  var IMAGE_CSS = 'position:static;display:inline-block;box-sizing:border-box;width:1.1em;height:1.1em;max-width:none;max-height:none;min-width:0;margin:-.05em 0;padding:0;border:0;border-radius:0;vertical-align:-.13em;object-fit:contain;pointer-events:none;-webkit-user-drag:none';
   function drawEmoji(el, value) {
     var src = imageOf(value), one = el.childNodes.length === 1 && el.firstChild.nodeType === 1 && el.firstChild.hasAttribute('data-b21-img') ? el.firstChild : null;
     if (!src) {

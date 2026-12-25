@@ -8,8 +8,8 @@
  *
  *   Board21Emoji.load()           loads the data in this folder (emoji.json, school.json, and words-<lang>.json), once
  *   Board21Emoji.open(options)    draws a picker in options.mount: { kind: 'board' | 'page', lang, locale, words, value,
- *                                 title, search, keyboard, calm, done(emoji | null, how) }. how: 'pick', 'key' (Escape or
- *                                 ✕), or 'outside'. keyboard: it was opened from the keyboard, so the keyboard's ring
+ *                                 title, search, keyboard, calm, done(emoji | null, how, src) }. how: 'pick', 'key' (Escape
+ *                                 or ✕), or 'outside'. src: a picked image's data: URL, else ''. keyboard: it was opened from the keyboard, so the keyboard's ring
  *                                 shows. calm: Reduce motion is on, so it opens without moving (so does the device's own
  *                                 setting).
  *                                 search: words to start with, such as a row's name. They show in the search box with
@@ -37,7 +37,7 @@
   const LOCALES = { en: 'en-US', es: 'es-US', ru: 'ru-RU', uk: 'uk-UA' };
   const SECS = ['subjects', 'supplies', 'routines', 'feelings', 'food', 'play', 'places', 'people'];
   const GROUPS = ['school', 'faces', 'nature', 'food', 'places', 'play', 'objects', 'symbols'];   // (emoji.json's tabs, by number)
-  const RECENT_KEY = '21board-emoji-recent', TONE_KEY = '21board-emoji-tone', RECENT_MAX = 56;   // (7 rows of 8: the tab at the picker's full size)
+  const RECENT_KEY = '21board-emoji-recent', TONE_KEY = '21board-emoji-tone', RECENT_MAX = 56;   // (7 rows of 8: more than the picker shows at its full size)
   const IMAGE = /^img:[0-9a-f]{24}$/, NAME_MAX = 40;
   const PIC = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u;   // (a keycap, such as 1️⃣, is a digit and U+20E3)
   const FLAG = /[\u{1F1E6}-\u{1F1FF}]|[\u{E0061}-\u{E007A}]/u;
@@ -330,10 +330,15 @@
 .b21ep-clear svg { width: 20px; height: 20px; }
 .b21ep-btn { flex: none; width: var(--bar); height: var(--bar); padding: 0; border: 0; border-radius: 999px; background: var(--ep-field); box-shadow: inset 0 0 0 1px var(--ep-border); display: grid; place-items: center; color: var(--ep-muted); cursor: pointer; }
 .b21ep-btn svg { width: 22px; height: 22px; }
-.b21ep-tabs { flex: none; display: flex; padding: 0; border-bottom: 1px solid var(--ep-border); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+.b21ep-tabs { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); padding: 0; border-bottom: 1px solid var(--ep-border); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
 .b21ep-tabs::-webkit-scrollbar { display: none; }
+/* The tabs, in two rows of five: each is wide enough to tap, and its word fits in every language. In a short picker, one
+   row. */
+.b21ep.compact .b21ep-tabs { display: flex; }
+.b21ep.compact .b21ep-tab { flex: 1 0 auto; min-width: 44px; }
+.b21ep.compact.b21ep-tight .b21ep-tab { min-width: 0; }
 /* Tab words 14 px and headings 15 px, as the board's menus are (12 on a Chromebook at Size 80%). */
-.b21ep-tab { position: relative; flex: 1 0 auto; min-width: 44px; height: var(--tabh); padding: 0 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; border-radius: 10px 10px 0 0; background: none; color: var(--ep-muted); font-weight: 600; font-size: 14px; line-height: 1.1; letter-spacing: -.02em; white-space: nowrap; cursor: pointer; }
+.b21ep-tab { position: relative; height: var(--tabh); padding: 0 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; border-radius: 10px 10px 0 0; background: none; color: var(--ep-muted); font-weight: 600; font-size: 14px; line-height: 1.1; letter-spacing: -.02em; white-space: nowrap; cursor: pointer; }
 .b21ep-tab svg { width: 22px; height: 22px; }
 .b21ep-tab[aria-selected="true"] { color: var(--ep-accent); }
 .b21ep-tab[aria-selected="true"]::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--ep-accent); }
@@ -355,10 +360,10 @@
 .b21ep-foot .big { flex: none; min-width: 1.15em; text-align: center; font-size: 46px; line-height: 1; font-family: ${EMOJI_FONT}; }
 .b21ep-foot .nm { min-width: 0; font-weight: 700; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .b21ep.compact .b21ep-foot { display: none; }
-/* An image takes an emoji's room, in its own shape. */
-.b21ep-img { display: block; width: 1.17em; height: 1.17em; margin: -.085em auto; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
+/* An image takes an emoji's room, in its own shape: as big as a square emoji, 🟥, is drawn. */
+.b21ep-img { display: block; width: 1.1em; height: 1.1em; margin: -.05em auto; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
 /* Buttons with words: Add image… in the bottom row, Edit on Mine, and an image's Cancel, Add, Done, and Delete image. */
-.b21ep-pill { flex: none; min-height: 48px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--ep-field); box-shadow: inset 0 0 0 1px var(--ep-border); color: var(--ep-text); font-weight: 650; font-size: 16px; line-height: 1.15; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.b21ep-pill { flex: none; min-height: var(--bar); padding: 0 16px; border: 0; border-radius: 999px; background: var(--ep-field); box-shadow: inset 0 0 0 1px var(--ep-border); color: var(--ep-text); font-weight: 650; font-size: 16px; line-height: 1.15; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
 .b21ep-pill svg { width: 20px; height: 20px; }
 .b21ep-pill[hidden] { display: none; }
 .b21ep-pill.main { background: var(--ep-accent); color: var(--ep-on); box-shadow: none; }
@@ -366,7 +371,7 @@
 .b21ep-pill.bad { color: var(--ep-bad); }
 /* Mine: Add image… is its first cell, as wide as its words, with Edit at the end of that row. The images start under
    them. */
-.b21ep-mine .b21ep-new { grid-column: 1 / -3; justify-self: start; display: flex; align-items: center; justify-content: center; gap: 8px; margin: 6px 0; height: 48px; padding: 0 18px 0 14px; border: 2px dashed var(--ep-border); border-radius: 14px; color: var(--ep-text); font-family: inherit; font-weight: 650; font-size: 16px; line-height: 1.15; white-space: nowrap; }
+.b21ep-mine .b21ep-new { grid-column: 1 / -3; justify-self: start; display: flex; align-items: center; justify-content: center; gap: 8px; margin: 6px 0; height: var(--bar); padding: 0 18px 0 14px; border: 2px dashed var(--ep-border); border-radius: 14px; color: var(--ep-text); font-family: inherit; font-weight: 650; font-size: 16px; line-height: 1.15; white-space: nowrap; }
 .b21ep-mine .b21ep-new svg { width: 20px; height: 20px; }
 .b21ep-mine .b21ep-edit { grid-column: -3 / -1; justify-self: end; align-self: center; }
 .b21ep-mine .b21ep-cell[data-ch].first { grid-column-start: 1; }
@@ -382,7 +387,7 @@
 .b21ep-naming > :is(.b21ep-top, .b21ep-tabs, .b21ep-body, .b21ep-foot, .b21ep-note) { display: none; }
 .b21ep-pic { flex: 1 1 auto; min-height: 0; display: grid; place-items: center; }
 .b21ep-pic img { display: block; max-width: 100%; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
-.b21ep-name { flex: none; width: 100%; height: 54px; margin: 0; padding: 0 18px; border: 0; border-radius: 14px; background: var(--ep-field); box-shadow: inset 0 0 0 1px var(--ep-border); color: var(--ep-text); font: inherit; font-size: 20px; font-weight: 600; text-align: center; outline: none; -webkit-appearance: none; appearance: none; user-select: text; -webkit-user-select: text; }
+.b21ep-name { flex: none; width: 100%; height: var(--bar); margin: 0; padding: 0 18px; border: 0; border-radius: 14px; background: var(--ep-field); box-shadow: inset 0 0 0 1px var(--ep-border); color: var(--ep-text); font: inherit; font-size: 20px; font-weight: 600; text-align: center; outline: none; -webkit-appearance: none; appearance: none; user-select: text; -webkit-user-select: text; }
 .b21ep-name:focus { box-shadow: inset 0 0 0 2px var(--ep-accent); }
 .b21ep-name::placeholder { color: var(--ep-muted); opacity: 1; font-weight: 400; }
 .b21ep-act { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
@@ -392,7 +397,6 @@
 .b21ep-asking .b21ep-name { display: none; }
 .b21ep-asking .b21ep-act { justify-content: center; }
 .b21ep.compact .b21ep-step { gap: 8px; padding: 10px; }
-.b21ep.compact .b21ep-name { height: 48px; }
 .b21ep-file { display: none; }
 .b21ep-bubble { position: absolute; z-index: 5; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 12px 8px; border-radius: 18px; background: var(--ep-solid); color: var(--ep-text); box-shadow: 0 10px 28px rgba(0, 0, 0, .28), 0 0 0 1px var(--ep-border); }
 .b21ep-bubble[hidden] { display: none; }
@@ -405,7 +409,7 @@
 .b21ep-pointer :is(.b21ep-tab, .b21ep-cell, .b21ep-btn, .b21ep-clear, .b21ep-pill):focus-visible { outline: none; }
 /* Tab words that don't fit: closer and smaller, then pictures only. In the page, closer only, never smaller than the
    board's. */
-.b21ep-tight .b21ep-tab { min-width: 0; padding: 0 1px; font-size: 12px; letter-spacing: -.03em; }
+.b21ep-tight .b21ep-tab { padding: 0 1px; font-size: 12px; letter-spacing: -.03em; }
 .b21ep[data-kind="page"].b21ep-tight .b21ep-tab { font-size: 14px; }
 .b21ep-icons .b21ep-tab span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .b21ep-icons .b21ep-tab svg { width: 26px; height: 26px; }
@@ -461,7 +465,8 @@
 
     // given: the search box holds only the words the widget gave (o.search), as if selected, so a key replaces them.
     // editing: Edit is on, on Mine. step: an image's name is being typed ({ id } for one of Mine's, { src } for a new one).
-    const P = { tab: at('school'), q: '', given: false, closed: false, quiet: true, ready: false, recent: [], editing: false, step: null, busy: 0 };
+    // typed: the name typed for a new image, while a newer one that takes its place opens.
+    const P = { tab: at('school'), q: '', given: false, closed: false, quiet: true, ready: false, recent: [], editing: false, step: null, typed: '', busy: 0 };
     const uid = 'b21ep' + (++seq);
     const value = typeof o.value === 'string' && o.value ? o.value : null;
     const given = typeof o.search === 'string' ? o.search.replace(/\s+/g, ' ').trim().slice(0, 80) : '';
@@ -636,11 +641,13 @@
     });
     input.addEventListener('compositionstart', () => { if (P.given) { P.given = false; input.value = ''; } });
     input.addEventListener('focus', () => { if (P.given) input.select(); });
-    // An image pasted or dropped anywhere in the picker is added, wherever the keyboard is. Other pasted text goes in the
-    // search box, or the name box while one shows. A long press in a box is its own. The board or the page around never
+    // An image pasted or dropped anywhere in the picker is added, wherever the keyboard is. In the name box, words copied
+    // with a picture of them, as a spreadsheet copies, are words. Other pasted text goes in the search box, or the name
+    // box while one shows. A long press in a box is its own. The board or the page around never
     // sees any of it. (A picker with no Mine leaves files to the page.)
     root.addEventListener('paste', e => {
       const dt = e.clipboardData, box = e.composedPath()[0];
+      if (box === nameBox && dt && dt.getData('text/plain').trim()) { e.stopPropagation(); return; }
       if (mine && dt && dt.files.length) { e.preventDefault(); e.stopPropagation(); takeFiles(dt.files); return; }
       if (box === input || box === nameBox) { e.stopPropagation(); return; }
       const text = P.ready && !P.step && dt && !dt.files.length ? String(dt.getData('text/plain') || '').replace(/\s+/g, ' ').trim().slice(0, 80) : '';
@@ -671,13 +678,13 @@
     async function takeFiles(list) {
       const all = Array.from(list || []), f = all.find(x => /^image\//i.test(x.type || '')) || all[0];
       if (!f || !mine || P.closed) return;
-      let out = null, why = '', typed = '';   // (typed: the name typed for the image this one takes the place of)
-      const n = ++P.busy, wait = setTimeout(() => { if (n === P.busy && !P.closed) { if (P.step && P.step.src) typed = nameBox.value; leaveStep(false); say(t('wait')); } }, 300);
+      let out = null, why = '';
+      const n = ++P.busy, wait = setTimeout(() => { if (n === P.busy && !P.closed) { if (P.step && P.step.src) P.typed = nameBox.value; leaveStep(false); say(t('wait')); } }, 300);
       try { out = await mine.prepare(f); } catch (e) { why = (e && e.why) || 'broken'; }
       clearTimeout(wait);
       if (n !== P.busy || P.closed) return;
-      if (out) { say(''); nameImage({ src: out.src, id: out.id, file: f.name, typed }); return; }
-      leaveStep(false);
+      if (out) { say(''); nameImage({ src: out.src, id: out.id, file: f.name }); return; }
+      P.typed = ''; leaveStep(false);
       say(t('why.' + (['type', 'heic', 'big', 'pixels'].includes(why) ? why : 'broken')));
     }
     // A file's name, when it reads as words: "class-plant.png" is "Class plant". Not a camera's or a screenshot's, nor one
@@ -689,13 +696,13 @@
       if (!parts.every(x => /^\p{L}[\p{L}\p{M}'’]*$/u.test(x) || /^\d{1,2}$/.test(x)) || !parts.some(x => /\p{L}{2}/u.test(x))) return '';
       return cap(w);
     }
-    // The name step, in place of the grid. x: { id } an image of Mine's, or { src, id, file, typed } a new one (when Mine
-    // has its id already, it isn't added twice: its own name shows).
+    // The name step, in place of the grid. x: { id } an image of Mine's, or { src, id, file } a new one (when Mine has its
+    // id already, it isn't added twice: its own name shows).
     function nameImage(x) {
       const have = x.id ? imageAt(x.id) : null, fresh = !!x.src;
       if (!fresh && !have) return;
-      const words = fresh && P.step && P.step.src ? nameBox.value : x.typed || (have && have.name) || (fresh ? given || fileWords(x.file) : '');
-      P.step = x;
+      const words = fresh && P.step && P.step.src ? nameBox.value : (fresh && P.typed) || (have && have.name) || (fresh ? given || fileWords(x.file) : '');
+      P.step = x; if (fresh) P.typed = '';
       hide();
       pic.replaceChildren(h('img', { alt: '', draggable: 'false', src: fresh ? x.src : have.src }));
       nameBox.value = words.slice(0, NAME_MAX);
@@ -825,7 +832,7 @@
       P.closed = true;
       hide();
       root.remove();
-      o.done(ch || null, how || 'key');
+      o.done(ch || null, how || 'key', ch && IMAGE.test(ch) ? srcOf(ch) : '');
     }
     o.mount.append(root);
     fit();
