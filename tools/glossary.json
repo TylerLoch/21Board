@@ -576,6 +576,14 @@
   "note": "The teacher's own images. A plural that fits imágenes, картинки, and картинки. \"Add image…\": \"Agregar imagen…\", \"Добавить картинку…\", \"Додати картинку…\"."
  },
  {
+  "en": "signs (the Symbol Picker's last tab)",
+  "es": "Signos",
+  "ru": "Знаки",
+  "uk": "Знаки",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Hearts, arrows, plus, question marks, and flags. Called Symbols until 2026.12.25-6. \"Search symbols\" searches every tab, so no one tab is Symbols."
+ },
+ {
   "en": "emoji",
   "es": "emoji",
   "ru": "эмодзи",

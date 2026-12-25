@@ -196,6 +196,8 @@ add(C, 'Symbol Picker', 'Galería de símbolos', 'Галерея символо�
     'Where a teacher picks an emoji or a picture of their own. Called the emoji picker until 2026.12.25-5. Named like the Widget Picker: "Galería de widgets", "Галерея виджетов", "Галерея віджетів". A symbol is an emoji or a picture: "símbolo", "символ", "символ".')
 add(C, 'mine (the Symbol Picker\'s tab)', 'Mías', 'Мои', 'Мої', [],
     'The teacher\'s own images. A plural that fits imágenes, картинки, and картинки. "Add image…": "Agregar imagen…", "Добавить картинку…", "Додати картинку…".')
+add(C, 'signs (the Symbol Picker\'s last tab)', 'Signos', 'Знаки', 'Знаки', [],
+    'Hearts, arrows, plus, question marks, and flags. Called Symbols until 2026.12.25-6. "Search symbols" searches every tab, so no one tab is Symbols.')
 add(C, 'emoji', 'emoji', 'эмодзи', 'емодзі', [],
     'Spanish plural "emojis", as in "3 emojis". Russian and Ukrainian stay the same. uk "емодзі", not "емоджі". The Faces tab is "Caritas", "Смайлики", "Смайлики".')
 add(C, 'next', 'Siguiente', 'Далее; следующий', 'Далі; наступний', ['HB-ES p15', 'HB-RU p15', 'NL-2023-10-UK p5'],

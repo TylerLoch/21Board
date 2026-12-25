@@ -1097,7 +1097,10 @@ module.exports = T => {
     const tried = async (p, site, file) => {
       site.asked.length = 0;
       await updateCheck(p);
-      for (const t0 = Date.now(); !site.asked.includes(file) && Date.now() - t0 < 10000;) await p.waitForTimeout(50);
+      // (On a busy computer, a check made while the download before it is still ending can bring no new one: once more
+      // every 3 s, as the device would at its next look.)
+      let again = Date.now() + 3000;
+      for (const t0 = Date.now(); !site.asked.includes(file) && Date.now() - t0 < 10000;) { await p.waitForTimeout(50); if (Date.now() > again) { await updateCheck(p); again = Date.now() + 3000; } }
       await idle(p); await p.waitForTimeout(300);
       return site.asked.includes(file);
     };
@@ -1161,15 +1164,17 @@ module.exports = T => {
       // ---- a release that doesn't download whole (one of the files it changed; the rest come from the copy)
       const s4 = deploy('kiosk', { version: 'TEST-4', change: marked('v4') });
       s4.fault['widgets/dice/index.html'] = res => { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<html>Sign in to this network</html>'); return true; };
-      const portal = await tried(page, s4, 'widgets/dice/index.html') && !(await page.evaluate(() => window.__board21.state.sw.updateReady));
+      const taken = async () => !await tried(page, s4, 'widgets/dice/index.html') ? 'never asked for' : await page.evaluate(() => window.__board21.state.sw.updateReady) ? 'offered' : 'not offered';
+      const portal = await taken();
       s4.fault['widgets/dice/index.html'] = res => { res.destroy(); return true; };
-      const dropped = await tried(page, s4, 'widgets/dice/index.html') && !(await page.evaluate(() => window.__board21.state.sw.updateReady));
+      const dropped = await taken();
       await ctx.setOffline(true);
       await page.reload(); await boardUp(page);
       await page.evaluate(() => window.__board21.openWidget('notes'));
       await page.waitForFunction(() => { const w = window.__board21.state.wins.get('notes:1'); return w && w.connected; });
-      ok(portal && dropped && await parts(page) === 'v2 v2 v2 v2' && await page.evaluate(() => caches.keys().then(k => k.length)) === 1,
-        'a release with one file that doesn’t arrive right (a sign-in page in its place, then a dropped connection) is not taken: no prompt, and offline the device still runs the whole old release');
+      const held = await parts(page), kept = await page.evaluate(() => caches.keys());
+      ok(portal === 'not offered' && dropped === 'not offered' && held === 'v2 v2 v2 v2' && kept.length === 1,
+        `a release with one file that doesn’t arrive right (a sign-in page in its place, then a dropped connection) is not taken: no prompt, and offline the device still runs the whole old release (sign-in page: ${portal}; dropped: ${dropped}; ${held}; ${kept.join(', ')})`);
       await ctx.setOffline(false);
       delete s4.fault['widgets/dice/index.html'];
       await updateCheck(page); await offered(page);

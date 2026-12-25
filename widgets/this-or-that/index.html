@@ -276,9 +276,9 @@
   //           { a, b, setup, pair } for a visit to Edit, pair the colors it opened with. Steps from 2026.12.08-6 have
   //           none. A step with no known pair leaves the colors alone.
   // Config (Board21.saveConfig): { idea, question, a, b, pair, paused, showVotes, showPercent, sound }
-  //   idea, question, a, b: a copy of the content's setup, for templates, which carry config only. A window with no
-  //             setup in its content yet, such as one from a template, shows it. Saved again at the next change
-  //             whenever it differs.
+  //   idea, question, a, b: a copy of the content's setup. A window with no setup in its content yet shows it: one from
+  //             a template, or saved before the content had it. A template keeps the idea and leaves out the question,
+  //             words, and emoji (typed in widgets/registry.js). Saved again at the next change whenever it differs.
   //   idea      the ready-made pair the words and emoji come from, by its key, such as 'pets'.
   //   question  null: the idea's, in the window's language. '': none. Else the question as typed.
   //   a, b      each card: { word, emoji, picked }. word null: the idea's, in the window's language. '': none, so the
