@@ -37,6 +37,7 @@
   #fav { flex: none; width: 22px; height: 22px; margin-left: 14px; object-fit: contain; }
   #shown { flex: 1 1 auto; min-width: 0; height: 100%; padding: 0 14px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--b21-muted); border-radius: 23px; }
   #fav:not([hidden]) + #shown { padding-left: 9px; }
+  #globe { display: none; }
   #shown b { font-weight: 700; color: var(--b21-text); }
   /* With the Helper: a name too long for the box loses its start. Its end says whose website it is. */
   #shown.real { display: flex; align-items: center; }
@@ -63,16 +64,19 @@
   .grow { flex: 1 1 auto; min-width: 0; }
   #hint { flex: 1 1 auto; min-width: 0; padding-left: 10px; font-weight: 650; line-height: 1.15; }
   /* What gives way in a narrow window, first to last: the address, which turns into a round button, then the star, then
-     Refresh. (The star and Refresh are in the menu too.) A tap on the round button opens the whole box to type in. With no
-     website open, the box stays, and Back, Forward, and Refresh go, since they'd do nothing. */
+     Refresh. (The star and Refresh are in the menu too.) The round button has the website's icon, or a globe when there's
+     none or a link led somewhere else. A tap on it opens the whole box to type in. With no website open, the box stays, and
+     Back, Forward, and Refresh go, since they'd do nothing. */
   @media (max-width: 639px) { .empty #back, .empty #fwd, .empty #re { display: none; } }
   @media (max-width: 519px) {
     .typing > .ib { display: none; }
-    .round #addr { flex: none; height: 48px; gap: 2px; margin: 0 auto 0 2px; border-radius: 0; background: none; overflow: visible; }
-    .round #fav, .round #shown > * { display: none; }
-    .round #shown { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--b21-surface-2); color: var(--b21-text); }
-    .round #shown::after { content: attr(data-round); font-size: 14px; font-weight: 700; }
-    .round #shown:disabled { opacity: .4; }
+    .round #addr { position: relative; flex: none; height: 48px; gap: 2px; margin: 0 auto 0 2px; border-radius: 0; background: none; overflow: visible; }
+    .round #addr:has(#shown:disabled) { opacity: .4; }
+    .round #shown > *, .round #fav:not([hidden]) ~ #globe { display: none; }
+    .round #shown { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--b21-surface-2); }
+    .round #fav, .round #globe { position: absolute; left: 8px; top: 10px; width: 28px; height: 28px; margin: 0; border-radius: 14%; pointer-events: none; }
+    .round #globe { display: block; }
+    :root[data-b21-theme="dark"] .round #fav:not([hidden]) + #shown { background: #dfe3e8; }   /* (icons are drawn for light tabs: a black one would vanish) */
   }
   @media (max-width: 479px) { .row #zreset { display: none; } }
   @media (max-width: 409px) { .round #star { display: none; } }
@@ -152,6 +156,7 @@
       <form id="addr" novalidate>
         <img id="fav" alt="" hidden>
         <button type="button" id="shown"></button>
+        <svg id="globe" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18c-5-5-5-13 0-18z"/></svg>
         <input type="text" id="typed" inputmode="url" enterkeyhint="go" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="2000" placeholder="Website address" data-t-placeholder="bar.address" aria-label="Website address" data-t-aria-label="bar.address" aria-describedby="say" hidden>
         <button type="button" class="ib" id="star"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fillable" d="M12 3.600l2.600 5.300 5.800.850-4.200 4.100 1 5.800-5.200-2.750-5.200 2.750 1-5.800-4.200-4.100 5.800-.850z"/></svg></button>
       </form>
@@ -612,7 +617,7 @@
     shown.replaceChildren(); shown.classList.toggle('real', !!helper.now());
     if (a) { const b = document.createElement('b'), rest = document.createElement('span'); b.textContent = a[0]; rest.textContent = tidyPath(a[1]); shown.append(b, rest); shown.setAttribute('aria-label', t('bar.address') + ': ' + a[0] + a[1]); }
     else { shown.textContent = t('bar.address'); shown.removeAttribute('aria-label'); }
-    shown.disabled = locked; shown.dataset.round = t('bar.url'); $('addr').classList.toggle('moved', moved);
+    shown.disabled = locked; $('addr').classList.toggle('moved', moved);
     const star = $('star');
     star.hidden = locked || !url || moved || !$('typed').hidden;
     star.classList.toggle('on', !!m); star.title = t(m ? 'bar.star.edit' : 'bar.star.add'); star.setAttribute('aria-label', star.title);
