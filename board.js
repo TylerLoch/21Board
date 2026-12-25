@@ -39,7 +39,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.25-3';
-  const BOARD_BUILD = '428d33fa';
+  const BOARD_BUILD = 'c76b7f9f';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -5577,6 +5577,13 @@
       walk(value);
       return Object.keys(add).length ? Object.assign({}, value, { b21pics: Object.assign({}, own, add) }) : value;
     },
+    // Settings for a template, with none of the teacher's own images: a template is for sharing, and one may show the
+    // class. ✨ takes each one's place.
+    without(v) {
+      if (typeof v === 'string') return /^img:[0-9a-f]{24}$/.test(v) ? '✨' : v;
+      if (!v || typeof v !== 'object') return v;
+      return Array.isArray(v) ? v.map(x => this.without(x)) : Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'b21pics').map(([k, x]) => [k, this.without(x)]));
+    },
     // A name typed in one of 21Board's own widgets (the SDK's suggestEmoji): the image whose whole name is in it, or null.
     // Never for an uploaded file or a district app: neither learns that an image is here, nor its name.
     async named(win, text) {
@@ -8593,7 +8600,7 @@
         rect: inst.rect, createdAt: kind === 'full' && inst.createdAt ? inst.createdAt : undefined,   // which window is which (Board history)
         wid: kind === 'full' && inst.wid ? inst.wid : undefined   // (and on every device: Board Sync)
       }, kind === 'full' && inst.copyOf ? { copyOf: inst.copyOf } : {}, lang ? { language: lang } : {}, kind === 'full' && usePin ? { pin: pin.inst.wid } : {}, {   // (its language, as its config: a template keeps it)
-        config: usePin ? pin.conf : parts.conf === undefined ? null : parts.conf,
+        config: (v => (kind === 'template' ? MyImages.without(v) : v))(usePin ? pin.conf : parts.conf === undefined ? null : parts.conf),
         data: kind !== 'full' ? null : usePin ? pin.data : parts.data !== undefined ? parts.data : null
       }));
     }
