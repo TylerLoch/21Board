@@ -38,8 +38,8 @@
     try { if (up.B21_MINI_BROWSER === true) { window.stop(); return; } } catch (e) { /* another site's page: look past it */ }
   }
   // Written by tools/release.js, never by hand: the release (VERSION in sw.js) and its build, as board.js has them.
-  const APP_VERSION = '2026.12.24-4';
-  const APP_BUILD = '0d46796c';
+  const APP_VERSION = '2026.12.24-5';
+  const APP_BUILD = 'f91103ac';
   var me = document.currentScript;
   var ID = me && me.getAttribute('data-widget');
   var BASE = (me ? me.src : '').replace(/[?#].*$/, '').replace(/sdk\/app\.js$/, '');

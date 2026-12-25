@@ -852,8 +852,8 @@ bookmark it refuses stays in the list and opens nothing. A website can still sen
 21Board, its widgets, and its apps don't start there, and the window closes the website and says so.
 
 **Resizing.** A website is as wide as the window, and never laid out narrower than 1024. In a smaller window it's drawn
-smaller. In a window under 520 wide, the address box turns into a round *URL* button, so the other buttons stay. A
-tap opens the whole box to type in.
+smaller. In a window under 520 wide, the address box turns into a round button, so the other buttons stay. It shows the
+website's icon, or a globe when there's none. A tap opens the whole box to type in.
 
 **Zoom and Crop.** Zoom has a slider, − and +, and a drag, a pinch, or the wheel moves the website. In Crop, the window's
 edges turn black on a light board and white on a dark one, and the website holds still as they move. Afterwards the
