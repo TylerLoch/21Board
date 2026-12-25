@@ -279,7 +279,6 @@
   //   idea, question, a, b: a copy of the content's setup, for templates, which carry config only. A window with no
   //             setup in its content yet, such as one from a template, shows it. Saved again at the next change
   //             whenever it differs.
-  //             The copy never has one of the teacher's own images: a template is for sharing, and one may show the class.
   //   idea      the ready-made pair the words and emoji come from, by its key, such as 'pets'.
   //   question  null: the idea's, in the window's language. '': none. Else the question as typed.
   //   a, b      each card: { word, emoji, picked }. word null: the idea's, in the window's language. '': none, so the
@@ -343,16 +342,14 @@
   const cur = () => state.setup || config;
   function own() { if (!state.setup) state.setup = setupOf(config); return state.setup; }
   const keep = p => Promise.resolve(p).catch(() => {});   // (21Board keeps trying by itself)
-  // The setup as config keeps it, with no image of the teacher's own: ✨ takes its place, or the idea's emoji.
-  function copyOf(c) { const v = setupOf(c); for (const s of SIDES) if (/^img:/.test(v[s].emoji)) Object.assign(v[s], { emoji: v[s].word ? '✨' : null, picked: false }); return v; }
   // The votes are saved with their setup, and the config's copy follows it. conf: the config changed too (the colors).
   function save(conf) {
     const setup = own();
     keep(Board21.save({ a: state.a, b: state.b, setup, undo: state.undo }));
-    if (conf || JSON.stringify(setupOf(config)) !== JSON.stringify(copyOf(setup))) saveConfig();
+    if (conf || JSON.stringify(setupOf(config)) !== JSON.stringify(setup)) saveConfig();
   }
   function saveConfig() {
-    if (state.setup) Object.assign(config, copyOf(state.setup));
+    if (state.setup) Object.assign(config, setupOf(state.setup));
     keep(Board21.saveConfig(config));
   }
 

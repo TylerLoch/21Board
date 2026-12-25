@@ -17,11 +17,11 @@ Board Sync is on. 21Board has no servers to store data and does not store accoun
 
 - **Names.** Picker, To Do, Notes, Calendar marks such as birthdays, and the names of pins and pages.
 - **How the class feels.** Zones Check-In keeps a count for each zone, with no names.
-- **Photos.** Pictures in a Player, a First/Then Board's My cards, the board's background photo, and the Photos folder
-  inside the Drive folder.
+- **Photos.** Pictures in a Player, a First/Then Board's My cards, the teacher's own images in the emoji picker, the
+  board's background photo, and the Photos folder inside the Drive folder.
 
-A *Blank template* leaves out content, pins, and the background photo. It keeps page names and settings, such as a
-This or That question. Share the Drive folder only with people who should see it.
+A *Blank template* leaves out content, pins, and the background photo. It keeps page names, settings, and every image in
+Mine, with its name. An image may show a student. Share the Drive folder only with people who should see it.
 
 ## How long it stays
 

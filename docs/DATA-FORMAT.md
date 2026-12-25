@@ -877,10 +877,9 @@ Edit opened with. Steps from 2026.12.08-6 have none. A step with no known `pair`
 `{ idea, question, a, b, pair, paused, showVotes, showPercent, sound }`.
 `idea`, `question`, `a`, and `b` are a copy of the setup, for templates, which carry config only. A window shows them
 until its content has a setup, as one made from a template does at first. Whenever the copy differs from the content's,
-the window saves it again at its next change. The copy never has one of the teacher's own images. It has the idea's
-emoji, or ✨ for a typed word. `idea` is the key of the ready-made pair the words come from, such as `pets` or
-`truefalse`. `question` is `null` for the idea's question in the window's language, `""` for none, or the question as
-typed, 120 characters at most. `a` and `b` are each card's `{ word, emoji, picked }`. `word` is `null` for the idea's
+the window saves it again at its next change. `idea` is the key of the ready-made pair the words come from, such as
+`pets` or `truefalse`. `question` is `null` for the idea's question in the window's language, `""` for none, or the question
+as typed, 120 characters at most. `a` and `b` are each card's `{ word, emoji, picked }`. `word` is `null` for the idea's
 word, `""` for none, which shows This or That, or the word as typed, 40 characters at most. `emoji` is `null` for the
 idea's. `picked: true` means the teacher chose the emoji, so a typed word no longer suggests one. `pair` is `"bo"`,
 `"pg"`, `"pt"`, or `"rb"`, for Blue and orange, Purple and green, Pink and teal, and Red and blue. `showVotes` and
@@ -1389,9 +1388,10 @@ on Chrome) reads it.
 | --- | --- | --- |
 | Open windows | ✅ | ✅ |
 | Closed windows | ✅ | ❌ |
-| `config` | ✅ | ✅, with ✨ for each of the teacher's own images (one may show the class) |
+| `config` | ✅ | ✅ |
 | `data` (content) | ✅ | ❌ always `null` |
 | `media.background` (photo) | ✅ | ❌ (a template is for sharing; a photo may show the class) |
+| The teacher's own images (`pinned`) | ✅ | ✅ |
 
 A file's `21timer` window reads as a Timer, and its `image` window as a Player, as under `data:…` above. So does a
 Picture pin in its `pinned`. *Add to this page* gives it a new `wid`, as it does every window.
@@ -1454,7 +1454,10 @@ opens it with everything in it, and with `"pin": "<wid>"`. A top-level `pinned` 
   is the first window's in the file that shows the pin. A window whose `pin` the file's `pinned` doesn't name comes in
   as a regular window, with its content as its own. A file never pins 21Sketch or 21DocCam, so their windows
   come in as regular ones too. A page whose `board.uid` is `pinned-widgets` gets a new one.
-- A template has no `pinned` and no `pin`: each pinned window is a regular window with the pin's config and language.
+- Every export (from 2026.12.25-4) lists the teacher's own images there too, each with its name and bytes, as
+  `my-image` entries (*The teacher's own images*, above). Opened, each goes into Mine unless it's there already.
+- A template has no `pin`, and only those images in `pinned`: each pinned window is a regular window with the pin's
+  config and language. A release from before 2026.12.25-4 skips a template's `pinned`.
 - Entries with `unpinned` (only "Before erasing everything" has them) are read only when going back to that version.
   Import drops them. *Recently unpinned* is never in a file otherwise.
 - Importing, the pins and the page go in one transaction, and a pinned window gets no `data:` or `conf:` of its own:

@@ -241,5 +241,6 @@
 {"v": "2026.12.24-5", "s": "the round address button in a small Mini Browser window now shows the website’s own icon", "k": "better"},
 {"v": "2026.12.25-1", "s": "the 21Board Helper no longer loses a website for good on a slow computer, before IT installs it", "k": "behind"},
 {"v": "2026.12.25-2", "s": "the emoji picker takes your own images, finds them by name, and keeps the ones you used last", "k": "new"},
-{"v": "2026.12.25-3", "s": "a card you make in First/Then Board gets its picture from its name, and its photos are now in Mine", "k": "better"}
+{"v": "2026.12.25-3", "s": "a card you make in First/Then Board gets its picture from its name, and its photos are now in Mine", "k": "better"},
+{"v": "2026.12.25-4", "s": "every board you export has your own images, and on a touch board a card’s name waits for a tap", "k": "better"}
 ]

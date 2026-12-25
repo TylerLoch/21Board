@@ -3132,14 +3132,15 @@ module.exports = T => {
         `a crafted file: the first 12 good cards, a photo that isn’t a picture left out, and a card that isn’t there shows Classwork (${b.tiles.slice(0, 3).join(' | ')} … ${b.tiles[12]})`);
     });
 
-    // ---- 9. A template keeps no content: no teacher's cards, no photos.
+    // ---- 9. A template keeps no content: no teacher's cards. Their photos are in Mine, which every export has.
     await part('a template', async () => {
       const photo = await photoFor(400, 300, { type: 'image/webp', q: 0.85 });
       const src = 'data:image/webp;base64,' + photo.toString('base64');
       await ftPut(p, k, { first: { id: 'mine-tpl1', label: 'Reading nook', icon: '', category: 'Mine' }, then: { id: 'free-play' }, firstDone: false, thenDone: false, undo: [], day: null, recent: ['mine-tpl1'], pairs: [], mine: [{ key: 'mine-tpl1', name: 'Reading nook' }], 'pic:mine-tpl1': src });
       await eventually(async () => (await faceOf())[0].name === 'Reading nook');
-      const tpl = await p.evaluate(() => window.__board21.buildExport('template')), one = tpl.instances.find(i => i.widgetId === 'first-then-board'), text = JSON.stringify(tpl);
-      ok(!!one && one.data === null && !text.includes('mine-tpl1') && !text.includes('Reading nook') && !text.includes(photo.toString('base64').slice(0, 200)), `a template keeps the window but none of its content: no teacher’s card, name, or photo (${one ? JSON.stringify(one.data) : 'no window'})`);
+      await eventually(async () => (await ftMine(p)).some(x => x.name === 'Reading nook'));
+      const tpl = await p.evaluate(() => window.__board21.buildExport('template')), one = tpl.instances.find(i => i.widgetId === 'first-then-board'), text = JSON.stringify(tpl.instances);
+      ok(!!one && one.data === null && !text.includes('mine-tpl1') && !text.includes('Reading nook') && !text.includes(photo.toString('base64').slice(0, 200)) && tpl.pinned.instances.some(e => e.name === 'Reading nook' && e.data.src === src), `a template keeps the window but none of its cards, and has the photo as it has all of Mine (${one ? JSON.stringify(one.data) : 'no window'})`);
     });
 
     // ---- 10. Layout, with an image card and twelve cards of long names, two of them in Recent: Recent, and My cards and
@@ -3266,6 +3267,48 @@ module.exports = T => {
       ok(!!f && f[0].src === src && f[0].name === 'Sensory room', `the smartboard shows the teacher’s card with its image (${f ? f[0].pic + ' ' + f[0].name : 'no window'})`);
     } finally { await D1.c.close(); await D2.c.close(); }
     ok(errs.length === 0, 'no page errors on the two devices' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  }],
+  ['First/Then Board: on a touch screen, a name waits for a tap, and typing goes in at once (New card, a card’s pencil, and an image’s name in the emoji picker)', async (browser) => {
+    const errors = [], { ctx, p, k } = await ftBoard(browser, errors, false, true);
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(BASE).origin });
+    const F = p.frameLocator(`.win[data-ikey="${k}"] iframe`), S = sel => p.locator('#emoji-sheet ' + sel);
+    const cards = () => p.evaluate(k => (window.__board21.state.data.get(k) || {}).mine || [], k);
+    const touch = async sel => { const at = await ftAt(p, k, sel); await p.touchscreen.tap(at.x, at.y); await p.waitForTimeout(500); };
+    // The name box: whether the keyboard is in it (on a touch screen, that brings the on-screen one), its outline, and its words.
+    const box = el => el.evaluate(e => { const cs = getComputedStyle(e); return { in: e.getRootNode().activeElement === e, ring: cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2 || cs.boxShadow.includes('2px'), name: e.value }; });
+    const card = () => box(F.locator('#card-name'));
+    const goat = await p.evaluate(s => window.__board21.images.add(s, 'Mr. Goat'), 'data:image/png;base64,' + (await drawPic(p, 80, 80, 'image/png')).toString('base64'));
+    await touch('.pen[data-pen="first"]'); await touch('.filter-tab-btn[data-cat="Mine"]');
+
+    // ---- New card: outlined, with no keyboard. Typing goes in the name from the first letter, and Enter saves.
+    await touch('#mine-new'); const a = await card();
+    await p.keyboard.type('Story time'); const b = await card(), pic = await eventually(async () => (await ftSheet(p, k)).pic === '📖');
+    await p.keyboard.press('Enter'); const saved = await eventually(async () => (await cards()).length === 1), first = (await cards())[0];
+    ok(!a.in && a.ring && b.name === 'Story time' && pic && saved && first.name === 'Story time' && first.emoji === '📖', `New card waits with its name outlined, and typing goes in from the first letter (${JSON.stringify([a, b, first])})`);
+
+    // ---- A card's pencil: the same, and the first letter takes the old name's place. After the picture, typing goes on
+    // where it was. A delete and pasted words go in too, and a space still presses the button that has the keyboard.
+    await touch('.mine-edit'); const c = await card();
+    await p.keyboard.type('Snack'); await touch('#card-pic'); await S('.b21ep-cell').first().waitFor({ timeout: 5000 }); await p.keyboard.press('Escape'); await S('.b21ep').waitFor({ state: 'detached' });
+    await p.keyboard.type(' time'); const d = await card();
+    await touch('#card-cancel'); await touch('.mine-edit');
+    await p.keyboard.press('Backspace'); const e = await card();
+    await touch('#card-cancel'); await touch('.mine-edit');
+    await p.evaluate(() => navigator.clipboard.writeText('Quiet reading')); await p.keyboard.press('Control+V'); await p.waitForTimeout(200); const f = await card();
+    await touch('#card-cancel'); await touch('.mine-edit'); await touch('#card-name'); const g = await card();
+    ok(!c.in && c.ring && c.name === 'Story time' && d.name.replace(/\s+/g, ' ') === 'Snack time' && e.name === '' && f.name === 'Quiet reading' && g.in && g.name === 'Story time', `a card's pencil waits too: a letter, a delete, or a paste goes in its name, and a tap on it brings the keyboard (${JSON.stringify([c, d, e, f, g])})`);
+
+    // ---- An image's name in the picker, from its pencil on Mine, the same way.
+    await touch('#card-pic'); await S('.b21ep-tab[data-tab="mine"]').tap(); await S('.b21ep-edit').tap();
+    const step = async () => { await S(`.b21ep-cell[data-ch="${goat}"]`).tap(); await S('.b21ep-step').waitFor(); await p.waitForTimeout(200); return box(S('.b21ep-name')); };
+    const h = await step();
+    await p.keyboard.type('Ms. Goat'); const i = await box(S('.b21ep-name')); await p.keyboard.press('Enter');
+    const named = await eventually(async () => (await ftMine(p))[0].name === 'Ms. Goat');
+    await step(); await p.evaluate(() => navigator.clipboard.writeText('Goat')); await p.keyboard.press('Control+V'); await p.waitForTimeout(200); const j = await box(S('.b21ep-name'));
+    await S('.b21ep-name').tap(); const l = await box(S('.b21ep-name'));
+    ok(!h.in && h.ring && h.name === 'Mr. Goat' && i.name === 'Ms. Goat' && named && j.name === 'Goat' && l.in, `an image’s name waits for a tap, and typing goes in at once (${JSON.stringify([h, i, named, j, l])})`);
+    ok(!errors.length, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
   }],
   ['First/Then Board: a card’s picture follows its name until the teacher picks one (an emoji, then an image by its name, a pick that stays, a card saved before, a paste and a drop with no Player, Escape, and the card sheet at every size in four languages and the pseudo language)', async (browser) => {
     const errors = [], { ctx, p, k } = await ftBoard(browser, errors);
