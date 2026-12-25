@@ -702,6 +702,33 @@ SCENES['w-todo-search'] = async () => {
   await shot(p, 'w-todo-search.jpg', padded(union(await rectOf(p, ik), await p.locator('#emoji-sheet').boundingBox()), 24));
   await ctx.close();
 };
+// ---- 4a. w-todo-images.jpg: the To Do card, and What's New. A To Do titled Class jobs with three items typed in, two of
+// them named for the teacher's own images (work/images.js), so those show by themselves. Then a tap on the goat: the picker
+// beside the window, on Mine.
+SCENES['w-todo-images'] = async () => {
+  const { ctx, p } = await newBoard();
+  await p.evaluate(async list => {
+    const I = window.__board21.images;
+    for (const [file, name, svg] of list) { const x = await I.prepare(new File([svg], file, { type: 'image/svg+xml' })); await I.add(x.src, name); }
+  }, require('./images.js'));
+  const ik = await addWin(p, 'todo'), f = frame(p, ik), sheet = p.locator('#emoji-sheet');
+  const rect = { x: 420, y: Math.round((1290 - TODO_R.h) / 2), w: TODO_R.w, h: TODO_R.h };
+  await setRect(p, ik, rect);
+  await wait(p, 800);
+  await choose(p, ik, 'Title', { exact: true });
+  await f.locator('#title').click(); await p.keyboard.type('Class jobs'); await wait(p, 300);
+  await f.locator('#add').click(); await wait(p, 300);
+  const names = ['Feed Mr. Goat', 'Water the class plant', 'Clean up'];
+  for (let i = 0; i < names.length; i++) { if (i) await p.keyboard.press('Enter'); await p.keyboard.type(names[i]); await wait(p, 900); }
+  await p.keyboard.press('Escape'); await wait(p, 600);
+  await setRect(p, ik, rect); await wait(p, 800);
+  log('  items', JSON.stringify(await f.locator('#list .row').evaluateAll(rs => rs.map(r => (r.querySelector('.emoji img') ? '(image)' : r.querySelector('.emoji').textContent) + ' ' + r.querySelector('.name').textContent))));
+  await f.locator('#list .row:nth-child(1) .emoji').click();
+  await sheet.waitFor(); await wait(p, 900);
+  await sheet.locator('.b21ep-clear').click(); await sheet.locator('.b21ep-tab[data-tab="mine"]').click(); await wait(p, 600);
+  await shot(p, 'w-todo-images.jpg', padded(union(await rectOf(p, ik), await sheet.boundingBox()), 24));
+  await ctx.close();
+};
 
 // ---- 4b. w-name-picker-groups.jpg: the guide's eight names in two groups, beside the wheel in the Picker's card.
 SCENES['w-name-picker-groups'] = async () => {

@@ -344,7 +344,7 @@
 .b21ep-cell { position: relative; min-width: var(--cell); height: var(--cell); padding: 0; border: 0; border-radius: 12px; background: none; display: grid; place-items: center; font-size: var(--glyph); line-height: 1; font-family: ${EMOJI_FONT}; cursor: pointer; }
 /* The emoji the widget has now: a soft fill and a dot. The keyboard's place: a strong ring. Enter in search: a dashed ring. */
 .b21ep-cell.on { background: var(--ep-accent-soft); }
-.b21ep-cell.on::after { content: ""; position: absolute; left: 50%; bottom: 4px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--ep-accent); }
+.b21ep-cell.on::after { content: ""; position: absolute; left: 50%; bottom: 1px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--ep-accent); }
 .b21ep-cell.hit { background: var(--ep-accent-soft); outline: 2px dashed var(--ep-accent); outline-offset: -4px; }
 .b21ep-cell:active { background: var(--ep-press); }
 @media (hover: hover) { .b21ep-cell:hover, .b21ep-tab:hover, .b21ep-clear:hover, .b21ep-pill:hover { background: var(--ep-hover); } }

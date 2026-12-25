@@ -82,11 +82,11 @@ history.
 it's up. A reload keeps it, so the board stays covered. A lock removes it, and so does any other start. This browser tab
 only. Never synced or exported, and not in Board history.
 
-The emoji picker keeps two things in `localStorage` too, shared by every widget, window, and 21Board app on this
-device. `21board-emoji-recent` holds the last 24 emoji picked, newest first, such as `["🌈","📚"]`. `21board-emoji-tone`
-holds the skin tone, from `0` for yellow to `5`. This device only. Never in a board, Board Sync, a file, or Board
-history. A widget saves the emoji itself in its own content, never its name. See
-[WIDGET-SDK.md, "Emoji"](WIDGET-SDK.md#emoji).
+The emoji picker keeps its Recent tab in `localStorage` too, shared by every widget, window, and 21Board app on this
+device. `21board-emoji-recent` holds the last 56 picks, newest first, such as `["🌈","img:078e7b016699294cb70daee5"]`. It
+drops an image that's no longer in Mine. This device only. Never in a board, Board Sync, a file, or Board history. *Erase
+everything* clears it. `21board-emoji-tone`, the skin tone earlier releases kept, is removed. A widget saves the pick
+itself in its own content, never its name. See [WIDGET-SDK.md, "Emoji"](WIDGET-SDK.md#emoji).
 
 ---
 
@@ -526,6 +526,10 @@ fingerprint the file gives (`vh.data`). Until it can be used, the page keeps its
 shows. A window new to this device waits, whole, for its picture. Settings says so after 10 minutes. One that isn't
 good is read again 30 seconds later, or once its size or date changes.
 
+A teacher's own images (*The teacher's own images*, below) are files here whatever their size: every one in Mine, and
+every one in a window's `b21pics`. An image in a window's settings stays in the device file, since an earlier release
+can't read one named there.
+
 `tidy`: a picture that no device file and no Board history copy in the folder names (Google Drive's own copies,
 `<fingerprint> (1).jpg`, never are) is deleted when its date is over 7 days old and this device has found it so on two
 looks at least an hour apart (`seen`; a note over 2 days old is taken afresh). So a copy made before a picture was
@@ -700,7 +704,8 @@ until then, so no window gives away a pick before its show ends.
 The Task Timer saves `{ totalMode, totalMinutes, tasks, activeIndex, secondsLeft, running, endsAt, alarm, undo }`, with
 `endedAt` and `startedOn` when they're set. An activity is `{ emoji, name, minutes, color }`, its name saved with its
 emoji in front, such as `📖 Reading`. Its emoji is any one the emoji picker gives, a keycap or a flag too. An older
-release shows ⭐ for those, or its card's picture. An activity left with no name is saved as its emoji alone. Its window
+release shows ⭐ for those, or its card's picture. With one of the teacher's own images, the name starts with 🖼, which an
+older release shows. An activity left with no name is saved as its emoji alone. Its window
 then shows Activity in its own language. All done is the last activity at 0 with no alarm. +1:00 gives an activity up to
 60 minutes more than its own, so `secondsLeft`, and a running `endsAt`, can reach that far. Its saved minutes never
 change.
@@ -736,7 +741,7 @@ the activity shows its saved name.
 
 To Do (`todo`, from 2026.12.01-45) saves `{ title, items }`. An item is `{ id, name, emoji, done }`, in the list's order,
 up to 60. `id` is the item's own, up to 24 letters, digits, `-`, or `_`, so a check made on one device lands on the same
-item on another. `name` is as typed, up to 120 characters, and `""` when empty. `emoji` is any one the emoji picker
+item on another. `name` is as typed, up to 120 characters, and `""` when empty. `emoji` is any pick the emoji picker
 gives, and `""` for none. `done` is `true` when checked. `title` is the title row's words, `""` for none. A new window
 starts empty and saves nothing until the teacher adds an item. A list saved in 2026.12.01-45 can hold its three samples,
 with the ids `s-unpack`, `s-morning`, and `s-cleanUp`. Its config is `{ title, numbers, emoji }`. `title` is the Title row, off unless it's saved `true`. `numbers` is the
@@ -1071,6 +1076,36 @@ gives that window the pin's content and deletes the pin. If that window has cont
 keep it, nothing changes. Rename writes `name` and drops `copyOf`. Typing in a copy pin's window drops `copyOf` too.
 There is no limit on pins.
 
+#### The teacher's own images
+
+An image a teacher adds in the emoji picker (from 2026.12.25-2) is a pin of a widget no one has, `my-image`:
+
+```js
+// pin:my-image:126778369
+{ widgetId: "my-image", n: 126778369, wid: "my-image@078e7b016699294cb70daee5", name: "Mr. Goat", rect: { … }, open: false, createdAt: 1794460416170 }
+// pdata:my-image:126778369
+{ src: "data:image/webp;base64,…" }          // 512 × 512 at most
+```
+
+The digits in its `wid` are the first 24 hex digits of the SHA-256 of its bytes, so two devices that add the same image
+have one. `name` is what the teacher called it, or 🖼️ for none. `createdAt` puts the newest first. `n` comes from the
+digits too. The content never changes, so two devices never clash over it, and the later name wins. A pick of it is
+`img:` and those digits.
+
+It merges, comes back, and is collected as any pin, and a full backup has it. It is never shown as one: not in the
+Widget Picker, *Pinned*, *Recently unpinned*, or a message. A change to one saves no Board history version, except that
+"Before erasing everything" keeps them all. A device on 2026.12.25-1 or earlier keeps every image, and lists each one in
+Settings › Pinned as *Widget not installed*.
+
+**`b21pics`.** A window's content, or its config, that holds a pick of an image anywhere also has the image itself, in a
+top-level field the SDK adds: `b21pics: { "078e7b016699294cb70daee5": "data:image/webp;base64,…" }`, each once, in the
+order of their digits. The SDK takes it off again before the widget sees the content. So a window keeps its images after
+one is deleted from Mine, and wherever its content goes. The schedule a To Do follows has it too. Board history keeps
+each image once, whatever its size, and leaves `b21pics` out when it measures how much a window holds. When Board Sync
+joins a Mini Browser's bookmarks from two devices, their images come along. An older release shows an emoji, or the
+pick's letters and digits, in its place, and drops `b21pics` when that window is changed there. The image comes back on
+a device with this release while it's still in Mine.
+
 ### `unpinned:<wid>:<at>` (this device only)
 
 *Recently unpinned*: `{ wid, widgetId, name, rect, language?, copyOf?, createdAt, at, data?, conf? }`, the pin as it
@@ -1344,11 +1379,12 @@ don't hold their photos. Exports, backups, and Board history work as before, wit
 
 **Pictures and PDFs in windows.** A device file, and a Board history copy in the folder, names each picture in a window's
 content in `Photos/` instead of holding it. A picture is a base64 `data:` URL in a top-level field of `data`, or one
-field down, such as a Player's `picture.src`, at least 32,768 and under 16e6 characters long. Its first bytes make it a PNG, JPEG, GIF, WebP, AVIF, or PDF. Its base64 is
-standard, so the picture read back is the same string. Board history keeps each picture of 32,768 characters or more
-once, too. The rule holds for every widget. Anything else stays in the file, a small icon too. A PDF counts as a
-picture here, as `<fingerprint>.pdf`. A device on 2026.11.18-15 or later, but older than 2026.12.07-5, can't read one: it skips that window and
-merges the rest, never taking the skip as a deletion, and its tidy never deletes a `.pdf`.
+field down, such as a Player's `picture.src`, at least 32,768 and under 16e6 characters long. In `b21pics`, and in one
+of the teacher's own images, it can be shorter. Its first bytes make it a PNG, JPEG, GIF, WebP, AVIF, or PDF. Its base64
+is standard, so the picture read back is the same string. Board history keeps each picture of 32,768 characters or more
+once, too. The rule holds for every widget. Anything else stays in the file, a small icon too. A PDF counts as a picture
+here, as `<fingerprint>.pdf`. A device on 2026.11.18-15 or later, but older than 2026.12.07-5, can't read one: it skips
+that window and merges the rest, never taking the skip as a deletion, and its tidy never deletes a `.pdf`.
 
 ```js
 "data": { "videoId": null, "videoUrl": "", "picture": { "src": { "b21photo": "3fa9c1d2e4b5a6f70123456789abcdef.gif" }, "w": 480, "h": 360, "name": "Volcano.gif", "bytes": 61234 }, "history": [] },

@@ -118,6 +118,7 @@ widget.
 | **Select a window** | Tap anywhere on it. It comes forward and gets an outline in the accent color, a stronger title bar tint, and resize handles. Tap the empty board to deselect. |
 | **Window menu** | Tap the widget's name ⌄ in the title bar for its own options, **Zoom to fill**, **Language** where the widget has it, **Pin…**, **Reset…**, and **Close**. 21Sketch and 21DocCam have no **Pin…**, and swap **Reset…** for **Refresh** and **Open in new tab**. Some choices keep the menu open, so you can pick another. Tap outside to close it. Double-tap the title bar to fill the board. Double-tap the middle of a full window's title bar to restore it. A tap that slides a little still counts as a tap. On a keyboard, Enter on the window's name opens the menu, the arrow keys move, Enter chooses, and Escape closes. Tab brings each window to the front. |
 | **Pinned widgets** | Tap the name ⌄, then **Pin…**, and name it. Pins show at the top of the Widget Picker. Tap one to open it on the page you're on, with everything in it. Every window of a pin shows the same, and closing one keeps what's inside. **Rename…** and **Unpin** are in its menu. **Edit** beside Pinned opens **Settings → Classroom → Pinned**, with both. Unpin keeps what's inside, in its window or under *Recently unpinned* for 30 days, with *Bring back*. |
+| **Emoji and your own images** | Tap the emoji beside an item, an activity, or a card to pick another. *Add image…* adds one of your own, and so does a paste or a drop while the picker is open. Name it, and a search finds it. An item with that name gets it by itself. *Mine* has your images, and *Recent* your last picks. Deleting an image changes no window that uses it. |
 | **Languages** | Every widget but the district apps comes in English, Spanish, Russian, and Ukrainian. Tap the window's name ⌄, then **Language**, and pick one. Only that window changes. **Settings → Classroom → Default widget language** sets the language new windows start in. Title bars and menus stay English. A window that switches starts again and keeps what it saved. Nothing goes online to translate. |
 | **Close a window** | Its content is kept. Open the widget again to pick up where you left off. Several of one widget come back in order: 1, 2, 3. A pinned window opens again from Pinned. |
 | **Export** | *Full backup* saves everything, closed windows too. *Blank template* saves the layout and widget settings with no content, so it's safe to share with colleagues. With several pages, choose *All pages*, *This page*, or *This page as a blank template*. You get a `.21board` file. In Chrome and Edge on computers and Chromebooks, you choose where it goes, such as Google Drive. *Back up now* in Settings and the backup reminders always save every page. *All pages* keeps every pin. A *Blank template* leaves pins and their names out. |
@@ -348,10 +349,11 @@ add `?nodev` to the end of 21Board's address. No test widget starts, and you can
 ## How your work is stored
 
 See **[docs/DATA-FORMAT.md](docs/DATA-FORMAT.md)**. In short, one IndexedDB object store holds small JSON records:
-the settings, the board, and for every widget window an instance record with its position, size, and whether it's
-open, plus its content and its config. Each window of a widget has its own instance number and data. Windows of a
-pin share the pin's. *Recently unpinned* stays on this device. It's never exported or synced. Other open
-copies of 21Board hear of every change and re-read only what changed.
+the settings, the board, and for every widget window an instance record with its position, size, and whether it's open,
+plus its content and its config. Each window of a widget has its own instance number and data. Windows of a pin share
+the pin's. *Recently unpinned* stays on this device. It's never exported or synced. An image added in the emoji picker
+is kept the way a pin is, 512 × 512 at most, and a window that uses one keeps its own copy. Other open copies of 21Board
+hear of every change and re-read only what changed.
 
 A Player keeps its picture, or a PDF up to 10 MB, in its content. A video file, or a bigger PDF, stays where it is on
 the device. The window saves only its name and size. A Google file's window saves its link, never the file.
@@ -589,12 +591,13 @@ copy written to the folder.
   device has it. Import opens it, with its pictures from Photos. No file ever has two writers, so Google Drive can't
   drop one of two saves made seconds apart. A laptop closed overnight still brings the evening's work to the
   smartboard in the morning.
-- **Photos:** one copy of each background photo and each picture or PDF in a window, named by its content. Device files
-  and Board history copies only name them. Each picture uploads once. A picture can arrive after the board. Until it
-  does, the page keeps its photo and the window keeps what it shows. A new window waits for its picture. A PDF over 10 MB
-  never goes to Photos. It stays on the device that opened it, and the others ask for the file. After 10
-  minutes, Settings says the picture is still arriving. Pictures no file names any more are deleted after about a
-  week. 21Board also reads a second `Photos (1)` or `Board history (1)` folder if Google Drive makes one.
+- **Photos:** one copy of each background photo, each picture or PDF in a window, and each image of your own from the
+  emoji picker, named by its content. Device files and Board history copies only name them. Each picture uploads once. A
+  picture can arrive after the board. Until it does, the page keeps its photo and the window keeps what it shows. A new
+  window waits for its picture. A PDF over 10 MB never goes to Photos. It stays on the device that opened it, and the
+  others ask for the file. After 10 minutes, Settings says the picture is still arriving. Pictures no file names any
+  more are deleted after about a week. 21Board also reads a second `Photos (1)` or `Board history (1)` folder if Google
+  Drive makes one.
 - **Board history:** copies of this device's own changes, about one an hour.
 - **About this folder.txt** explains what's in the folder.
 - A file that is half-delivered, mixes old and new bytes, or is older than one already merged is never merged. The

@@ -39,7 +39,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.25-2';
-  const BOARD_BUILD = '5cdc439f';
+  const BOARD_BUILD = '48401b64';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -2611,6 +2611,7 @@
     post(type, payload) {
       if (!this.connected && type !== 'init') return;
       const msg = Object.assign({ b21: SDK_PROTOCOL, type }, payload || {});
+      if ((type === 'data' || type === 'config') && msg[type]) msg[type] = MyImages.fill(this, msg[type]);
       if (LAB) LabBridge.log('out', this, msg);
       // (A sealed-off frame's origin is opaque: '*', which still reaches only this window's frame.)
       try { this.iframe.contentWindow.postMessage(msg, this.widget.sealed ? '*' : ORIGIN); } catch (e) { /* frame gone */ }
@@ -2646,7 +2647,7 @@
             sdkProtocol: SDK_PROTOCOL, boardVersion: BOARD_VERSION,
             widgetId: this.widget.id, widgetName: this.widget.name, widgetVersion: this.widget.version, instance: inst.n,
             // (a window that shows a pin: the pin's content and config, and its wid)
-            data: clone(winData(this.ikey)), config: clone(winConf(this.ikey)), pin: (this.inst.pin && Pins.byWid(this.inst.pin)) ? this.inst.pin : null,
+            data: MyImages.fill(this, clone(winData(this.ikey))), config: MyImages.fill(this, clone(winConf(this.ikey))), pin: (this.inst.pin && Pins.byWid(this.inst.pin)) ? this.inst.pin : null,
             theme, palette: paletteFor(theme), window: this.info(),
             // The window's language, exactly as its frame's name gave it (frameLang): never worked out again here. Its
             // locale for dates, where the widget has languages; else the device's, as before.
@@ -5471,6 +5472,18 @@
     },
     rename(id, name) { const p = this.pin(id), next = this.name(name); if (p && p.inst.name !== next) Pins.putInst(p.ik, Object.assign({}, p.inst, { name: next })); },
     remove(id) { const p = this.pin(id); if (p) Pins.takePin(p); },
+    // A window's content or settings, on its way to its widget, with every image it names. An older release drops b21pics
+    // when a window that has it is changed there, so an image that's still here is put back.
+    fill(win, value) {
+      if (!value || typeof value !== 'object' || Array.isArray(value) || win.widget.sealed || win.widget.external || !this.list().length) return value;
+      const own = value.b21pics && typeof value.b21pics === 'object' ? value.b21pics : {}, add = {};
+      const walk = v => {
+        if (typeof v === 'string') { const x = v.length === 28 && v.startsWith('img:') && !own[v.slice(4)] && this.byId(v); if (x) add[v.slice(4)] = x.src; }
+        else if (v && typeof v === 'object' && v !== own) Object.values(v).forEach(walk);
+      };
+      walk(value);
+      return Object.keys(add).length ? Object.assign({}, value, { b21pics: Object.assign({}, own, add) }) : value;
+    },
     // A name typed in one of 21Board's own widgets (the SDK's suggestEmoji): the image whose whole name is in it, or null.
     // Never for an uploaded file or a district app: neither learns that an image is here, nor its name.
     async named(win, text) {

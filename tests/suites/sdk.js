@@ -2683,6 +2683,12 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     await third.page.evaluate(j => window.__board21.applyImport(j, 'replace'), tpl);
     ok(!JSON.stringify(tpl).includes(bus) && await eventually(async () => await imgs(third.page, tot) > 0) && await third.page.evaluate(() => window.__board21.images.list().length) === 0, 'a template shows This or That’s image, and brings nothing into Mine');
     await third.ctx.close();
+    // ---- An older release changes the To Do, and drops the image it came with. Mine still has it, so it's put back.
+    await seedWin(page, todo, { title: '', items: [{ id: 'a', name: 'Bus', emoji: bus, done: false }] });
+    await page.reload(); await boardUp(page);
+    const back = await eventually(async () => await imgs(page, todo) === 1);
+    await page.frameLocator(`.win[data-ikey="${todo}"] iframe`).locator('#list .check').first().click();
+    ok(back && await eventually(() => page.evaluate(([ik, id]) => window.__board21.store.getAll().then(l => { const v = l.find(r => r.key === `data:1:${ik}`).value; return v.items[0].done && !!(v.b21pics || {})[id.slice(4)]; }), [todo, bus])), 'an image an older release dropped comes back from Mine, and the next save has it');
     // ---- A pin, and Board history: emptied, then Go back.
     await page.evaluate(ik => window.__board21.pins.pin(ik, 'Morning'), todo); await page.waitForTimeout(500);
     const pinned = await page.evaluate(() => { const p = window.__board21.pins.all(); return p.length === 1 && Object.keys(p[0].data.b21pics || {}).length; });
