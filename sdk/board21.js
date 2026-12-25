@@ -377,7 +377,7 @@
         es: 'Los emojis no se cargaron. Inténtalo más tarde.',
         ru: 'Эмодзи не загрузились. Попробуй позже.',
         uk: 'Емодзі не завантажилися. Спробуй пізніше.' },
-      'b21.emoji.tab.recent': { note: 'The emoji picker’s first tab: the emoji and images picked last. A word under a small picture, about 7 letters at most.',
+      'b21.emoji.tab.recent': { note: 'The emoji picker’s first tab: the emoji and images picked last. A word under a small picture, about 10 letters at most.',
         en: 'Recent',
         es: 'Recientes',
         ru: 'Недавние',
