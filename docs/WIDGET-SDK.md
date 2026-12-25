@@ -345,7 +345,7 @@ A pick is a short string: an emoji, or one of the teacher's own images. Save it,
 
 | Call | Description |
 | --- | --- |
-| `Board21.pickEmoji(options)` | Opens the picker. `options.value`: the emoji you have now, marked in the picker. `options.title`: its name for screen readers, in the window's language. `options.search`: words to start the search with, such as the name the teacher typed. Resolves with the pick, or `null` when it's closed. The keyboard goes back to your button. On a locked board it gives `null`. |
+| `Board21.pickEmoji(options)` | Opens the picker. `options.value`: the emoji you have now, marked in the picker. `options.title`: its name for screen readers, in the window's language. `options.search`: words to start the search with, such as the name the teacher typed. `options.file`: an image to add, such as one pasted on your button. The picker opens on its name. Only in 21Board's own widgets. Resolves with the pick, or `null` when it's closed. The keyboard goes back to your button. On a locked board it gives `null`. |
 | `Board21.drawEmoji(el, value)` | Shows a pick in `el`: the emoji as text, or the image, as big as the emoji would be and in its own shape. Size it with the font size. An image that isn't here shows 🖼️. |
 | `Board21.isEmoji(value)` | Whether `value` is a pick. Check saved content with it, since it can come from a file. |
 | `Board21.emojiText(value)` | A pick as text, for a label or the title bar. `''` for an image. |
@@ -366,7 +366,8 @@ A pick is a short string: an emoji, or one of the teacher's own images. Save it,
   window, and a widget on its own have no Mine, but show the images already in their content.
 - **An image goes with your content.** A pick is `'img:'` and 24 digits that name its bytes. When you save content or
   config with one anywhere in it, the SDK saves the image too, in a field of its own, `b21pics`. It takes the field off
-  before you see the content again. So an export, a template, a pin, and Board Sync keep every image your window shows.
+  before you see the content again. So a backup, a pin, and Board Sync keep every image your window shows. A template
+  never has one, since it may show the class: ✨ takes its place in your config.
   Save an object, not a list: only an object can carry them.
 - **Your file gets only the pick.** A widget uploaded in Developer mode never learns which images a teacher has, or
   their names.
@@ -620,8 +621,7 @@ card's word. The words Sheet lists them in a tab of their own, `cards`.
 ### Pictures from a file
 
 The Player's picture code is one file every widget can share: `widgets/pictures.js`. The Player shows pictures with it,
-First/Then makes its teachers' photos with it, and the board makes the emoji picker's own images with it. Load it after
-the SDK, with a relative path:
+and the board makes the emoji picker's own images with it. Load it after the SDK, with a relative path:
 
 ```html
 <script src="../pictures.js"></script>

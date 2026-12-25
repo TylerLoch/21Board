@@ -1,7 +1,6 @@
 // Pictures from a file: what a file is, by its bytes, and a picture made ready to save. The Player shows pictures with
-// it (widgets/youtube-player), and First/Then makes its teachers' photos with it (widgets/first-then-board). The board
-// makes the emoji picker's own images with it, and loads it when the first one is added (board.js, MyImages). Any widget
-// may load it, after the SDK, with a relative path: a script tag with src="../pictures.js". It adds BOARD21_PICTURES:
+// it (widgets/youtube-player). The board makes the emoji picker's own images with it, and loads it when the first one is
+// added (board.js, MyImages). Any widget may load it, after the SDK, with a relative path: a script tag with src="../pictures.js". It adds BOARD21_PICTURES:
 //   prepare(file, { side, still, quality })   a File or Blob made ready to save: a promise of { src, w, h, bytes }, src
 //                                    a data: URL. It fails with an Error whose why says what is wrong (see prepare).
 //                                    Each widget says it in its own words.
@@ -18,8 +17,8 @@
 // Board history keeps each picture once
 // (board.js, BoardHistory.pack), and so does Board Sync's Photos folder (Merge.picType).
 // (board.js's LINK_PIC_PIXELS and LINK_PIC_ANIM are MAX_PIXELS and MAX_ANIM, for Board Sync's pictures in Photos.
-// Change both. The Player's messages pic.big, pic.anim, and pic.svgBig, and First/Then's pic.big, name MAX_FILE,
-// MAX_ANIM, and MAX_SVG in MB, in all four languages: change them too.)
+// Change both. The Player's messages pic.big, pic.anim, and pic.svgBig, and the emoji picker's b21.emoji.why.big, name
+// MAX_FILE, MAX_ANIM, and MAX_SVG in MB, in all four languages: change them too.)
 var BOARD21_PICTURES = (() => {
   'use strict';
   const MAX_FILE = 25 * 1048576, MAX_PIXELS = 50e6, MAX_ANIM = 5 * 1048576, MAX_SVG = 5 * 1048576;   // turned away above these
@@ -118,9 +117,9 @@ var BOARD21_PICTURES = (() => {
 
   // ---- a file, made ready to save: { src, w, h, bytes }, or an error whose why says what is wrong: 'big', 'heic',
   // 'type', 'pixels', 'anim', 'svgBig', 'svgBroken', or 'broken'. o.side: the most on the long side, for a picture drawn
-  // again (2560 px). o.still: always drawn again, as a still, at o.side at most and never larger (First/Then's photos,
-  // and the emoji picker's images): an animation keeps its first frame. o.quality: the WebP's, or the JPEG's where WebP
-  // can't be made, in place of redraw's own.
+  // again (2560 px). o.still: always drawn again, as a still, at o.side at most and never larger (the emoji picker's
+  // images): an animation keeps its first frame. o.quality: the WebP's, or the JPEG's where WebP can't be made, in place
+  // of redraw's own.
   async function prepare(file, o) {
     o = o || {};
     const side = o.side || DRAW_SIDE, still = !!o.still, quality = o.quality > 0 && o.quality <= 1 ? o.quality : 0;

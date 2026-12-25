@@ -134,6 +134,9 @@ itself in its own content, never its name. See [WIDGET-SDK.md, "Emoji"](WIDGET-S
   boards: [1, 3, 2],       // the pages in order (board ids)
   deletedBoards: [],       // pages deleted while their Undo is offered
   deletedAt: {},           // when each of those was deleted (ms), e.g. { "2": 1794460416170 }
+  deletedImages: [],       // from 2026.12.25-3: the last 200 of the teacher's own images deleted from Mine, such as
+                           //   "img:078e7b016699294cb70daee5". An old First/Then photo never brings one back. Missing
+                           //   until there is one
   lastBoard: 3             // the highest page id used so far (never used again)
 }
 ```
@@ -148,7 +151,7 @@ file without `widgetLanguage` leaves the default widget language as it is. Its
 Undo puts back the values it replaced, again as a choice made here, so that syncs too. *Open an old board* on a new
 board's welcome takes them the same way, with no Undo. A default widget language chosen while the welcome showed is
 then chosen again. The other ways to import, and going back in Board history, never change them. `locked`, `awake`,
-`clock`, `shade`, `shadeColor`, `shadeRelease`, and `welcome` belong to this device. They are never in exports, Board
+`clock`, `shade`, `shadeColor`, `shadeRelease`, `welcome`, and `deletedImages` belong to this device. They are never in exports, Board
 history, or the Google Drive folder, and an import leaves them as they are.
 
 `shade`, `shadeColor`, and `shadeRelease` are new in 2026.12.13-1. Any other value reads as the default. An older
@@ -420,6 +423,13 @@ its device's next change, which is no clash with that device's own older value; 
 Two versions can each include a later change by the other's device. A note cleared on one device shows the other
 device's older text, while that device keeps its newer text as a copy. By that rule neither would be left, so the
 note is cleared, at both vectors, and the newer text stays in its copy. Any other part takes the later.
+
+First/Then's old photos, moved by the board (from 2026.12.25-3), are no change of anyone's. The version keeps the device
+and time it had, and its vector counts the move under `moved`, such as `{ "ab12cd34ef56": 1794460416170, "moved": 1 }`. So
+two devices that move the same content make the same version. Any change made without seeing the move replaces it, and
+its old photos are moved again. An image the move put in Mine has `moved` as its device, and a deletion of that image
+always covers it. If the ledger's fingerprint isn't the content that was moved (`mv`), someone changed it too, and it's an
+ordinary change.
 A deletion covers a version the same way (its device's change at that counter, or a later one, was seen). Its
 cover also holds the deleting device's own counter at the deletion, so it covers every earlier change that device
 made: its own older version of the page or window, still in another device's file after the page came back with
@@ -482,20 +492,23 @@ it since the last round goes in the file with no version.
 A device file is merged only if:
 
 - it parses;
-- `sync.v` is 1, 2, 3, or 4. A newer one shows *Update 21Board*. From 2026.11.18-15 every device file is 2, since it may
+- `sync.v` is 1, 2, 3, 4, or 5. A newer one shows *Update 21Board*. From 2026.11.18-15 every device file is 2, since it may
   name pictures in `Photos/`. An earlier release merges only 1, so it shows *Update 21Board*, merges nothing from
   such a file, and never tidies `Photos/` meanwhile. 21Board still reads files from earlier releases, pictures and
   all. From 2026.11.29-5 a file is 3 once the board has had a pin in that folder, and stays 3 there. Otherwise it is
   2, byte for byte the file 2026.11.29-4 writes. `pinned` and the `pin` and `name` parts are read only from 3 on.
   From 2026.12.25-2 a file is 4 while it has one of the teacher's own images: in Mine, in a window's or a pin's
-  `b21pics`, or deleted from Mine. It's read as a 3 is. An earlier release drops an image from This or That or Task
-  Timer when that window changes there, so it must not merge such a file. A device on 2026.11.29-4 or earlier shows
-  **Update 21Board** once the board in the folder has a pin, and one on 2026.12.25-1 or earlier once it has one of the
-  teacher's own images. Until it updates, it takes nothing from the newer devices: not the pins, and not their pages or
-  windows. Its own changes still reach them, since they merge its file as before. What it types in a window pinned
-  elsewhere shows there as a copy beside it. It removes nothing it can't read: no tidying of `Photos/`, no tombstone
-  collected, no file deleted. So nothing is lost, and it takes everything once it updates. A device file is no backup
-  of pins or images for an older release: it can't read a 3 or a 4 file at all;
+  `b21pics`, or deleted from Mine. It's read as a 3 is. An earlier release drops an image from This or That, Task
+  Timer, or First/Then's My cards when that window changes there, so it must not merge such a file. From 2026.12.25-3 a
+  file is 5 while a version in it has a move (`moved`, see "Comparing versions", above). It's read as a 3 is too.
+  2026.12.25-2 would take the move for a device's change, and a change of its own for a clash. A device on 2026.11.29-4
+  or earlier shows **Update 21Board** once the board in the folder has a pin, one on 2026.12.25-1 or earlier once it has
+  one of the teacher's own images, and one on 2026.12.25-2 once a First/Then photo has moved. Until it updates, it takes
+  nothing from the newer devices: not the pins, and not their pages or windows. Its own changes still reach them, since
+  they merge its file as before. What it types in a window pinned elsewhere shows there as a copy beside it. It removes
+  nothing it can't read: no tidying of `Photos/`, no tombstone collected, no file deleted. So nothing is lost, and it
+  takes everything once it updates. A device file is no backup of pins or images for an older release: it can't read a 3,
+  a 4, or a 5 file at all;
 - its parts have the expected shapes (a malformed page or window is skipped, never taken for a deletion);
 - its checksum matches (a file cut short, or mixing old and new bytes, can still parse);
 - its `seq` isn't older than the one merged from that device.
@@ -664,19 +677,33 @@ with its own date. A window saved by an earlier release also has `sound`, `theme
 ignores `day`, `recent`, `pairs`, `daily`, and `pencils`, and drops them when it saves. So a window an older release
 saved loses its pairs and shows the three starting pairs.
 
-A First/Then window with a teacher's own cards (My cards, from 2026.12.01-33) also saves `mine` and a photo field for
-each photo. `mine` is up to 12 cards in the order made, each `{ key, name }`, with `emoji` when its picture is one.
-`key` is `mine-` and 4 to 24 lowercase letters or digits, never shown. `name` is the name as typed, 40 letters at most,
-or `""` for none. A photo is its own top-level field, `"pic:<key>"`, a `data:` URL of a WebP 512 × 512 at most. Where
-the browser can't make WebP, it's a JPEG, or a PNG when it's see-through. A photo of 32,768 characters or more goes to
-Board Sync's `Photos/` and is kept once in Board history. A smaller one stays in the content. A teacher's card is its
-key in `undo`, `recent`, and `pairs`, and on the face `{ id: key, label: name, icon: emoji, category: "Mine" }`, its
-`label` `"Picture"` when it has no name. A window with no cards of its own saves neither. Neither is kept in a template
-or a pin. Pin… says so, and first keeps a Board history version with them (`reason: "pin"`). Pinned, the window saves
-its content again without them, and Classwork and Free choice take their places. Anything else is dropped: cards past
-12, a key of another form, a name that isn't text, and a photo that isn't a PNG, JPEG, GIF, WebP, or AVIF `data:` URL of
-4 MB or less. An older release shows a teacher's card as Classwork on First and Free choice on Then, and drops `mine`
-and the photos when it saves. Board history brings them back.
+A First/Then window with a teacher's own cards (My cards, from 2026.12.01-33) also saves `mine`, up to 12 cards in the
+order made, each `{ key, name, emoji, picked }`. `key` is `mine-` and 4 to 24 lowercase letters or digits, never shown.
+`name` is the name as typed, 40 letters at most, or `""` for none. `emoji` is the card's picture: an emoji, or one of the
+teacher's own images, such as `img:078e7b016699294cb70daee5`, whose bytes are in `b21pics` (*The teacher's own images*,
+below). `picked` is `true` when the teacher picked the picture, and `false` when it came from the name and follows it. A
+card saved before 2026.12.25-3 has none, and counts as picked. A teacher's card is its key in `undo`, `recent`, and
+`pairs`, and on the face `{ id: key, label: name, icon: emoji, category: "Mine" }`, its `label` `"Picture"` when it has no
+name. A window with no cards of its own saves no `mine`. A template or a pin never keeps it. Pin… says so, and first keeps
+a Board history version with them (`reason: "pin"`). Pinned, the window saves its content again without them, and Classwork
+and Free choice take their places. Anything else is dropped: cards past 12, a key of another form, and a name that isn't
+text. An older release shows a teacher's card as Classwork on First and Free choice on Then, and drops `mine` when it
+saves. Board history brings the cards back.
+
+**Photos from before 2026.12.25-3.** A card's photo was a field of its own, `"pic:<key>"`, a `data:` URL of a WebP
+512 × 512 at most, and the card had no `emoji`. Where the browser couldn't make WebP, it was a JPEG, or a PNG when it was
+see-through. When a window with one opens, or gets such content from Board history, an import, or a device on an older
+release, the board moves it:
+
+- The card's `emoji` becomes the photo's `img:` string, with `picked: true`. Its bytes go in `b21pics` as they are, and
+  the old field goes. So every device makes the same content.
+- The photo goes in Mine with the card's name. One in Mine already keeps its name there. One deleted from Mine stays
+  deleted (`settings.deletedImages`).
+- It's no change of anyone's: no Undo step, and no clash. The record says so (`mv`), and so does its version in Board
+  Sync ("Comparing versions", above).
+- The images are saved first. With no room for one, the window's photos stay in their fields and show. The next open
+  tries again. In the dev window, nothing moves.
+- One that isn't a PNG, JPEG, GIF, WebP, or AVIF `data:` URL of 4 MB or less is dropped.
 
 A First/Then window where the student chooses Then (Choices, from 2026.12.01-35) also saves `choices` and `chosen`.
 `choices` is 2 or 3 card ids in the order the teacher ticked them, a teacher's own cards too. `chosen` is `true` once
@@ -850,9 +877,10 @@ Edit opened with. Steps from 2026.12.08-6 have none. A step with no known `pair`
 `{ idea, question, a, b, pair, paused, showVotes, showPercent, sound }`.
 `idea`, `question`, `a`, and `b` are a copy of the setup, for templates, which carry config only. A window shows them
 until its content has a setup, as one made from a template does at first. Whenever the copy differs from the content's,
-the window saves it again at its next change. `idea` is the key of the ready-made pair the words come from, such as
-`pets` or `truefalse`. `question` is `null` for the idea's question in the window's language, `""` for none, or the question
-as typed, 120 characters at most. `a` and `b` are each card's `{ word, emoji, picked }`. `word` is `null` for the idea's
+the window saves it again at its next change. The copy never has one of the teacher's own images. It has the idea's
+emoji, or ✨ for a typed word. `idea` is the key of the ready-made pair the words come from, such as `pets` or
+`truefalse`. `question` is `null` for the idea's question in the window's language, `""` for none, or the question as
+typed, 120 characters at most. `a` and `b` are each card's `{ word, emoji, picked }`. `word` is `null` for the idea's
 word, `""` for none, which shows This or That, or the word as typed, 40 characters at most. `emoji` is `null` for the
 idea's. `picked: true` means the teacher chose the emoji, so a typed word no longer suggests one. `pair` is `"bo"`,
 `"pg"`, `"pt"`, or `"rb"`, for Blue and orange, Purple and green, Pink and teal, and Red and blue. `showVotes` and
@@ -1107,9 +1135,10 @@ each image once, whatever its size, and leaves `b21pics` out when it measures ho
 joins a Mini Browser's bookmarks from two devices, their images come along.
 
 An older release that opens such content from a file shows an emoji, or the pick's letters and digits, in its place. It
-drops `b21pics` when that window is changed there. In This or That and Task Timer it drops the pick too. A window that
-kept the pick shows the image again on this release, while it's still in Mine. Deleting it from Mine saves it with each
-such window first, on every page.
+drops `b21pics` when that window is changed there. In This or That, Task Timer, and First/Then's My cards it drops the
+pick too. A tab still on 2026.12.25-1 beside one on this release does the same. A First/Then photo it drops stays in
+Mine. A window that kept the pick shows the image again on this release, while it's still in Mine. Deleting it from Mine
+saves it with each such window first, on every page.
 
 ### `unpinned:<wid>:<at>` (this device only)
 
@@ -1273,6 +1302,7 @@ at the board finds both and keeps both. Each record a tab writes also says what 
 | `base` | the record's `rev` this tab knew when the change was queued (the earliest, when several coalesce). Missing: written around the queue (Import, a deleted page's purge), not tracked. Within 1.5 s of showing a merged write of a record it already had (timed on a clock that never goes back), a widget's save gets the revision before the merge; a tab that didn't show one (it had a change waiting) gives every save of that record that revision until it shows a merged write of it. Either way the save counts as made without the merge. A record made again after this tab saw it deleted (a Reset, then typing) is based on the revision deleted, not on "absent", which would look like a save made without a merge. A record a merge deleted is based on the revision before that too when it is made again: its Undo (`u`), and any change made more than 10 seconds after the merge (Board history's Put back, say), count as made after seeing the deletion. |
 | `m` | `1`: written by a Board Sync merge, never by a tab's own change. |
 | `u` | `1`: written by the Undo of a merge, so that other devices can say "The laptop undid …". |
+| `mv` | From 2026.12.25-3: written by the board as it moved First/Then's old photos, not by a change of anyone's. On a window's `data:`, the fingerprint of the content it moved. The record keeps the `base`, `u`, and `updatedAt` of the one it stands in for. On an image it put in Mine, `1`. |
 
 `settings` is written as a **patch**: only the keys a change gave are put over the stored record, inside the
 transaction (and the keys an older 21Board used, `devWidgets`, `awakeFrom`, and `awakeTo`, are dropped), and
@@ -1359,7 +1389,7 @@ on Chrome) reads it.
 | --- | --- | --- |
 | Open windows | ✅ | ✅ |
 | Closed windows | ✅ | ❌ |
-| `config` | ✅ | ✅ |
+| `config` | ✅ | ✅, with ✨ for each of the teacher's own images (one may show the class) |
 | `data` (content) | ✅ | ❌ always `null` |
 | `media.background` (photo) | ✅ | ❌ (a template is for sharing; a photo may show the class) |
 
@@ -1398,8 +1428,9 @@ that window and merges the rest, never taking the skip as a deletion, and its ti
 ```
 
 `b21photo` is the picture's file in `Photos/`, the object's only key. A device file or history copy that names one
-is `formatVersion: 2`. One that names none stays 1, as every export is. Every device file's `sync.v` is 2, 3, or 4. In a
-device file, a name counts only as a plain fingerprint with `vh.data` beside it. Otherwise the window is skipped.
+is `formatVersion: 2`. One that names none stays 1, as every export is. Every device file's `sync.v` is 2, 3, 4,
+or 5. In a device file, a name counts only as a plain fingerprint with `vh.data` beside it. Otherwise the window is
+skipped.
 Opened with Import, or with *Go back* in Board history, each picture comes from this device if it has it, or from
 `Photos/`. One that can't be read in time leaves its field empty (`null`), and 21Board says so. An earlier release
 refuses such a file ("made by a newer version of 21Board"). An export always holds its pictures.
