@@ -606,8 +606,9 @@ copy written to the folder.
   nothing from that file until it updates. A folder holding only such a file doesn't get this device's board
   meanwhile, so two boards are never combined. A device on 2026.11.18-14 or earlier shows **Update 21Board** once a
   device in the folder has 2026.11.18-15. A device on 2026.11.29-4 or earlier shows **Update 21Board** once the board
-  in the folder has a pin. Until it updates, it takes nothing from the newer devices. Its own changes still reach
-  them. What it types in a window pinned elsewhere shows there as a copy beside it.
+  in the folder has a pin. A device on 2026.12.25-1 or earlier shows it once the board has one of your own images.
+  Until it updates, it takes nothing from the newer devices. Its own changes still reach them. What it types in a
+  window pinned elsewhere shows there as a copy beside it.
 
 **Unlink**, in Settings → Board Sync, writes this device's file once more to say it left, then stops. The board
 stays here, and linking the same folder again carries on. The other devices delete an unlinked device's file two
