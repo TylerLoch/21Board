@@ -650,16 +650,30 @@ module.exports = T => {
     ok(c.idea === 'pets' && c.question === 'Which is better?' && c.a.word === null && c.pair === 'pt' && c.paused === true && c.showPercent === true && c.sound === false && c.showVotes === true && s.a === 3 && s.b === 2
       && s.setup.idea === 'pets' && s.setup.question === 'Which is better?' && s.setup.a.word === null,
       `it saves keys, not words: the counts with their setup as its content; the setup again and the switches as its config (${JSON.stringify(c)}; ${JSON.stringify(s)})`);
-    // A template carries config only: its window keeps the question, the words, the emoji, and the switches, at 0 votes.
-    const tpl = await page.evaluate(() => window.__board21.buildExport('template')), ti = tpl.instances.find(i => i.widgetId === 'this-or-that');
-    ok(!!ti && ti.data === null && !JSON.stringify(tpl).includes('"undo"'), `a template has no votes (${JSON.stringify(ti)})`);
-    await page.evaluate(f => window.__board21.applyImport(f, 'add'), tpl);
+    // A template keeps the ready-made pair, the colors, and the switches. What the teacher typed or picked stays here: the
+    // question, the words, the emoji, and the votes.
+    const tplOf = async () => { const tpl = await page.evaluate(() => window.__board21.buildExport('template')); return { tpl, text: JSON.stringify(tpl), i: tpl.instances.find(i => i.widgetId === 'this-or-that') }; };
+    const T1 = await tplOf(), left = i => ['question', 'a', 'b'].filter(k => k in (i && i.config || {})).join();
+    ok(!!T1.i && T1.i.data === null && !T1.text.includes('Which is better') && left(T1.i) === '' && T1.i.config.idea === 'pets' && T1.i.config.pair === 'pt' && T1.i.config.paused === true && T1.i.config.sound === false,
+      `a template leaves out the votes and the typed question, and keeps the colors and the switches (${JSON.stringify(T1.i)})`);
+    await page.evaluate(f => window.__board21.applyImport(f, 'add'), T1.tpl);
     await must(connected(page, 'this-or-that:2'), 'the template’s window connecting');
     await page.waitForTimeout(500);
     const t2 = await look(page, 'this-or-that:2');
-    ok(t2.q === 'Which is better?' && t2.names.join() === 'Dogs,Cats' && t2.faces.join() === '🐶,🐱' && t2.counts.join() === '0,0' && t2.title === 'Paused',
-      `its window shows the question, the words, and the emoji, paused, at 0 votes (${t2.q}; ${t2.names}; ${t2.faces}; ${t2.counts}; ${t2.title})`);
+    ok(t2.q === 'Which pet is best?' && t2.names.join() === 'Dogs,Cats' && t2.faces.join() === '🐶,🐱' && t2.counts.join() === '0,0' && t2.title === 'Paused' && t2.pair === 'pt',
+      `its window shows the ready-made question, words, and emoji, in the same colors, paused, at 0 votes (${t2.q}; ${t2.names}; ${t2.faces}; ${t2.counts}; ${t2.title}; ${t2.pair})`);
+    ok((await saved(page)).setup.question === 'Which is better?' && (await look(page)).q === 'Which is better?' && (await page.evaluate(() => window.__board21.buildExport('full'))).instances.some(i => i.config && i.config.question === 'Which is better?'),
+      'the board’s own window and a full backup keep the typed question');
     await page.evaluate(() => window.__board21.closeWin('this-or-that:2')); await page.waitForTimeout(300);
+    // True or false with a question, words, and an emoji of the teacher's own, in a pinned window too.
+    const MINE = { idea: 'truefalse', question: 'Is Mr. Goat asleep?', a: { word: 'Snoring', emoji: '😴', picked: true }, b: { word: 'Awake', emoji: '🐐', picked: true } };
+    await page.evaluate(async m => { const B = window.__board21, wid = (await B.pins.make([{ widgetId: 'this-or-that', name: 'Goat vote', data: { a: 1, b: 2, setup: m, undo: [] }, config: Object.assign({ pair: 'rb', sound: false }, m) }]))[0]; await B.pins.open(wid); }, MINE);
+    const pk = await page.evaluate(() => { for (const [k, i] of window.__board21.state.insts) if (i.widgetId === 'this-or-that' && i.pin && i.open) return k; return null; });
+    await must(pk && connected(page, pk), 'the pinned window opening');
+    const T2 = await tplOf(), pi = T2.tpl.instances.find(i => i.config && i.config.idea === 'truefalse');
+    ok(!!pi && pi.data === null && left(pi) === '' && pi.config.pair === 'rb' && !/Goat|Snoring|Awake|😴/u.test(T2.text),
+      `a template of a pinned window keeps True or false and its colors, with none of the teacher’s own words or emoji (${JSON.stringify(pi)})`);
+    await page.evaluate(k => window.__board21.closeWin(k), pk); await page.waitForTimeout(300);
     // An idea's words follow the window's language until they are edited.
     const ES = wordsOf('this-or-that', 'es');
     await choose(page, 'Pause voting', K);
@@ -741,11 +755,11 @@ module.exports = T => {
     const copies = [(await copiesOf(A.p)).length, (await copiesOf(B.p)).length];
     ok(a.join(' + ') === [BOARD, LAPTOP].sort().join(' + ') && b.join() === a.join() && copies.join() === '1,1',
       `then both devices keep both, one in a copy: the smartboard's Dogs 3 and Cats 3, and the laptop's Yes 0 and No 0, each under its own words (laptop: ${a.join(' + ')}; smartboard: ${b.join(' + ')}; copies ${copies})`);
-    // A vote in each window on the laptop: each window's config, which a template carries, has the setup it shows again.
+    // A vote in each window on the laptop: each window's config has the setup it shows again.
     const wins = (await winList(A.p)).filter(w => w.widgetId === 'this-or-that' && w.open).map(w => w.ikey), same = [];
     for (const k of wins) await tap(A.p, 'b', k);
     for (const k of wins) { const c = await conf(A.p, k), s = await saved(A.p, k); same.push(!!c && !!s && JSON.stringify({ idea: c.idea, question: c.question, a: c.a, b: c.b }) === JSON.stringify(s.setup) ? 'same' : `${JSON.stringify(c)} / ${JSON.stringify(s)}`); }
-    ok(same.join() === 'same,same', `after a vote in each window, each window's config keeps the setup it shows, for a template (${same.join(' | ')})`);
+    ok(same.join() === 'same,same', `after a vote in each window, each window's config keeps a copy of the setup it shows (${same.join(' | ')})`);
     // A visit to Edit that only picks colors is a change too, since Undo keeps it: with a vote on the smartboard at
     // once, both devices keep both again, in a third window.
     await exchange(A, B); await A.p.waitForTimeout(1500);

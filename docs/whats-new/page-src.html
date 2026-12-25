@@ -159,7 +159,7 @@ section.block { padding-block: 56px 8px; display: grid; gap: 26px; scroll-margin
 /* And a few more: short notes, three across, or two by two when there are four */
 .minis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
 .minis > .mini:only-child { grid-column: 1 / -1; }
-@media (min-width: 1001px) { .minis:has(> .mini:nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1001px) { .minis:has(> .mini:is(:nth-child(2), :nth-child(4)):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* Five or eight: rows of three, and the last two wider */
 @media (min-width: 1001px) {
   .minis:has(> .mini:nth-child(3n+5):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -279,8 +279,9 @@ footer.end b { color: var(--ink); font-weight: 700; }
 </section>
 
 <section class="block" id="more-2">
-  <header><h2>And one more</h2></header>
+  <header><h2>And two more</h2></header>
   <div class="minis">
+    <div class="mini"><h3>Templates start fresh</h3><p>A <b>Blank template</b> now leaves out your question and words in This or That.</p></div>
     <div class="mini"><h3>Better translations</h3><p>In Spanish, the Calendar’s countdown now reads <b>faltan 3 días</b>. Weather warns of <b>Возможная непогода</b> in Russian and <b>Можлива негода</b> in Ukrainian. Many other widgets got small fixes too.</p></div>
   </div>
 </section>

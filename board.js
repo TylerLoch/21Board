@@ -38,8 +38,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.25-5';
-  const BOARD_BUILD = 'ed4fbe06';
+  const BOARD_VERSION = '2026.12.25-6';
+  const BOARD_BUILD = '4f0cc0d1';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -599,6 +599,7 @@
       // Board Sync: content changed on two devices at once keeps the later (a Timer's, Chance's, Traffic light's content is
       // only a setting); otherwise both are kept, the other as a labelled copy (section 13d).
       clash: a.clash === 'later' ? 'later' : null,
+      typed: Array.isArray(a.typed) ? a.typed.filter(k => typeof k === 'string') : [],   // its settings that hold the teacher's own words: a template leaves them out (blankConf)
       // A district app from its own site (registry only: a test widget never is). Its address comes from the
       // registry and nowhere else. It has no SDK: the board sends it nothing and takes nothing from it.
       external: a.external === true && !extra.dev && /^https:\/\//i.test(a.entry),
@@ -8485,7 +8486,7 @@
   //   { format: "21board", formatVersion: 1, kind: "full" | "template", ... }
   // (formatVersion 2: a Board Sync device file or folder copy that names pictures in Photos, section 13b. An export is 1.)
   // "full" keeps everything (including closed windows and their content);
-  // "template" keeps the open windows' layout and config but no content.
+  // "template" keeps the open windows' layout and config but no content, nor any words typed into a config (blankConf).
   // =====================================================================
   async function exportFlow() {
     const n = Pages.ids().length;
@@ -8510,6 +8511,15 @@
     if (kind) await doExport(kind);
   }
 
+  // A window's config as a template has it: without what the teacher typed there (the registry's typed), such as This or
+  // That's question and words, and without the images only that named (b21pics).
+  function blankConf(widgetId, conf) {
+    const typed = (getWidget(widgetId) || {}).typed || [];
+    if (!typed.length || !conf || typeof conf !== 'object' || Array.isArray(conf)) return conf;
+    const { b21pics, ...rest } = Object.fromEntries(Object.entries(conf).filter(([k]) => !typed.includes(k)));
+    const text = JSON.stringify(rest), pics = Object.entries(b21pics && typeof b21pics === 'object' ? b21pics : {}).filter(([id]) => text.includes('img:' + id));
+    return Object.assign(rest, pics.length ? { b21pics: Object.fromEntries(pics) } : {});
+  }
   // The page shown (b: another page, from its stored records). Throws if the page shown changed meanwhile.
   async function buildExport(kind, b = S.boardId, opts = {}) {
     const gen = Pages.gen, read = await readForExport();
@@ -8589,12 +8599,13 @@
       const own = !!pin && opts.history && ((parts.data !== undefined && parts.data !== null) || (parts.conf !== undefined && parts.conf !== null));
       const usePin = !!pin && !own, lang = usePin ? pin.inst.language : inst.language;
       if (pin && kind === 'full') shownPins.add(pin.inst.wid);
+      const conf = usePin ? pin.conf : parts.conf === undefined ? null : parts.conf;
       instances.push(Object.assign({
         widgetId, instance: +nStr, open: inst.open, maximized: inst.maximized, z: inst.z,
         rect: inst.rect, createdAt: kind === 'full' && inst.createdAt ? inst.createdAt : undefined,   // which window is which (Board history)
         wid: kind === 'full' && inst.wid ? inst.wid : undefined   // (and on every device: Board Sync)
       }, kind === 'full' && inst.copyOf ? { copyOf: inst.copyOf } : {}, lang ? { language: lang } : {}, kind === 'full' && usePin ? { pin: pin.inst.wid } : {}, {   // (its language, as its config: a template keeps it)
-        config: usePin ? pin.conf : parts.conf === undefined ? null : parts.conf,
+        config: kind === 'template' ? blankConf(widgetId, conf) : conf,
         data: kind !== 'full' ? null : usePin ? pin.data : parts.data !== undefined ? parts.data : null
       }));
     }

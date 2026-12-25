@@ -357,7 +357,7 @@ A pick is a short string: an emoji, or one of the teacher's own images. Save it,
   widget on its own, or an older board without `context.emojiSheet`, the SDK draws the same picker in your page, with
   48 px targets on that screen. It fills a small page.
 - **What it has.** Recent, with the picks of every widget, newest first. Mine, with the teacher's own images. School,
-  with class pictures and our own names for them. Then Faces, Nature, Food, Places, Play, Objects, and Symbols. It opens
+  with class pictures and our own names for them. Then Faces, Nature, Food, Places, Play, Objects, and Signs. It opens
   on Recent once something was picked, else on School. Search works in all four languages and on parts of words. Every
   emoji is the yellow one. Each device shows its own emoji, and one it can't draw stays hidden. The rude hand,
   cigarettes, alcohol, the 18+ sign, a slot machine, and a biting lip are left out.
@@ -413,7 +413,8 @@ Each window (instance) has two separate saved values:
 
 Templates are how teachers share layouts, so **anything that could identify a student must be
 content, never config.** The Picker keeps its list in content for this reason. The Calendar keeps marks and
-imported dates in content for the same reason.
+imported dates in content for the same reason. A built-in widget that also keeps typed words in its config names those
+keys in `typed` in `widgets/registry.js`, and a template leaves them out.
 
 ---
 

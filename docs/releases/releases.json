@@ -243,5 +243,6 @@
 {"v": "2026.12.25-2", "s": "the emoji picker takes your own images, finds them by name, and keeps the ones you used last", "k": "new"},
 {"v": "2026.12.25-3", "s": "a card you make in First/Then Board gets its picture from its name, and its photos are now with your own images in the emoji picker", "k": "better"},
 {"v": "2026.12.25-4", "s": "every board you export has your own images, and on a touch board a card’s name waits for a tap", "k": "better"},
-{"v": "2026.12.25-5", "s": "the emoji picker is now the Symbol Picker, where you pick an emoji or a picture of your own", "k": "better"}
+{"v": "2026.12.25-5", "s": "the emoji picker is now the Symbol Picker, where you pick an emoji or a picture of your own", "k": "better"},
+{"v": "2026.12.25-6", "s": "a Blank template leaves out your question and words in This or That, and the Symbol Picker’s last tab is Signs", "k": "better"}
 ]

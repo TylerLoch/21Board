@@ -875,16 +875,17 @@ too, since Undo keeps it. Content saved without `setup` shows the config's. `und
 first: `{ a, b }` for a vote or Start over, and `{ a, b, setup, pair }` for a whole visit to Edit. `pair` is the colors
 Edit opened with. Steps from 2026.12.08-6 have none. A step with no known `pair` leaves the colors alone. Its config is
 `{ idea, question, a, b, pair, paused, showVotes, showPercent, sound }`.
-`idea`, `question`, `a`, and `b` are a copy of the setup, for templates, which carry config only. A window shows them
-until its content has a setup, as one made from a template does at first. Whenever the copy differs from the content's,
-the window saves it again at its next change. `idea` is the key of the ready-made pair the words come from, such as
-`pets` or `truefalse`. `question` is `null` for the idea's question in the window's language, `""` for none, or the question
-as typed, 120 characters at most. `a` and `b` are each card's `{ word, emoji, picked }`. `word` is `null` for the idea's
-word, `""` for none, which shows This or That, or the word as typed, 40 characters at most. `emoji` is `null` for the
-idea's. `picked: true` means the teacher chose the emoji, so a typed word no longer suggests one. `pair` is `"bo"`,
-`"pg"`, `"pt"`, or `"rb"`, for Blue and orange, Purple and green, Pink and teal, and Red and blue. `showVotes` and
-`sound` are on unless they're `false`. `paused` and `showPercent` are on only when `true`. Anything else reads as the
-first idea, the first pair, and 0 votes.
+`idea`, `question`, `a`, and `b` are a copy of the setup. A window shows them until its content has a setup. A template
+keeps `idea` and leaves out `question`, `a`, and `b`, with their images, so its window opens on the ready-made pair. A
+template from before 2026.12.25-6 has all four. Whenever the copy differs from the content's, the window saves it again
+at its next change. `idea` is the key of the ready-made pair the words come from, such as `pets` or `truefalse`.
+`question` is `null` for the idea's question in the window's language, `""` for none, or the question as typed, 120
+characters at most. `a` and `b` are each card's `{ word, emoji, picked }`. `word` is `null` for the idea's word, `""`
+for none, which shows This or That, or the word as typed, 40 characters at most. `emoji` is `null` for the idea's.
+`picked: true` means the teacher chose the emoji, so a typed word no longer suggests one. `pair` is `"bo"`, `"pg"`,
+`"pt"`, or `"rb"`, for Blue and orange, Purple and green, Pink and teal, and Red and blue. `showVotes` and `sound` are
+on unless they're `false`. `paused` and `showPercent` are on only when `true`. Anything else reads as the first idea,
+the first pair, and 0 votes.
 
 Chance (`dice`) was Dice until 2026.12.12-5, and keeps its id. Its config is `{ mode, count, showTotal, coinCount,
 d20Count, showCounts, sound }`. `mode` is `"dice"`, `"coin"`, or `"d20"`, and a missing or unknown one is Dice. `count`
@@ -1388,7 +1389,7 @@ on Chrome) reads it.
 | --- | --- | --- |
 | Open windows | ✅ | ✅ |
 | Closed windows | ✅ | ❌ |
-| `config` | ✅ | ✅ |
+| `config` | ✅ | ✅ without the teacher's own words (`typed` in `widgets/registry.js`) |
 | `data` (content) | ✅ | ❌ always `null` |
 | `media.background` (photo) | ✅ | ❌ (a template is for sharing; a photo may show the class) |
 | The teacher's own images (`pinned`) | ✅ | ✅ |

@@ -2466,6 +2466,8 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     ok(beside.join() === 'Close', `only Close is beside the search box, no skin color (${beside.join(', ')})`);
     const says = await S('.b21ep-search input').getAttribute('placeholder');
     ok(says === 'Search symbols', `the Symbol Picker’s search box says so (${says})`);
+    const signs = (await S('.b21ep-tab[data-tab="symbols"]').innerText()).trim();
+    ok(signs === 'Signs', `the last tab, hearts, arrows, and flags, is Signs, so Search symbols names no one tab (${signs})`);
     await tab('mine');
     const empty = (await S('.b21ep-body').innerText()).replace(/\s+/g, ' ').trim();
     ok(/^Add image…/.test(empty) && empty.includes('Add your own images here.') && await S('.b21ep-foot .b21ep-add').isVisible(), `Mine starts with Add image… and one line, and Add image… is at the end of the bottom row too (${empty})`);
@@ -2720,12 +2722,14 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     await take(full, 'add'); await other.page.waitForTimeout(500);
     ok(await mine() === `${plant} ,${bus} Bus`, 'opened again, Mine still has each one once');
     await other.ctx.close();
-    // ---- A template has every image in Mine, with its name, and This or That shows its own. To Do's items, and any pin,
-    // stay out of it. Opened again, Mine has each one once.
+    // ---- A template has every image in Mine, with its name. To Do's items, any pin, and This or That's own words and
+    // image stay out of it, the image's bytes too: its window opens on the ready-made pair. Opened again, Mine has each
+    // one once.
     const third = await mineBoard(browser, errors), takes = async mode => { await third.page.evaluate(([j, m]) => window.__board21.applyImport(j, m), [tpl, mode]); };
     const its = () => third.page.evaluate(() => [window.__board21.images.list().map(x => x.id + ' ' + x.name).join(), window.__board21.pins.shown().length, [...window.__board21.state.data.values()].filter(Boolean).length]);
-    await takes('replace'); const shown = await eventually(async () => await imgs(third.page, tot) > 0), t1 = await its(); await takes('add'); const t2 = await its();
-    ok(((tpl.pinned || {}).instances || []).every(e => e.widgetId === 'my-image') && shown && JSON.stringify(t1) === JSON.stringify([`${plant} ,${bus} Bus`, 0, 0]) && t2[0] === t1[0], `a template shows This or That’s image, and brings every image in Mine with its name, once (${JSON.stringify([t1, t2])})`);
+    await takes('replace'); const plain = await eventually(async () => await frameNamed(third.page, tot).evaluate(() => document.querySelector('#face .face').textContent) === '🐶' && await imgs(third.page, tot) === 0), t1 = await its(); await takes('add'); const t2 = await its();
+    ok(!/b21pics|img:/.test(JSON.stringify(tpl.instances)), `a template’s windows carry no image: This or That’s stays out, its bytes too (${JSON.stringify(tpl.instances).slice(0, 400)})`);
+    ok(((tpl.pinned || {}).instances || []).every(e => e.widgetId === 'my-image') && plain && JSON.stringify(t1) === JSON.stringify([`${plant} ,${bus} Bus`, 0, 0]) && t2[0] === t1[0], `a template opens This or That on its ready-made pair, and brings every image in Mine with its name, once (${JSON.stringify([t1, t2])})`);
     // This page, of a board with two: the same, with the window's content.
     await page.evaluate(() => window.__board21.pages.add()); await page.evaluate(() => window.__board21.pages.go(1)); await page.waitForTimeout(500);
     await page.click('.picker-btn.right'); await page.click('[data-ctl="export"]'); await page.waitForTimeout(200);

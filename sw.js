@@ -12,23 +12,23 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.25-5';
+const VERSION = '2026.12.25-6';
 // Written by tools/release.js --urgent, never by hand: a device on a release older than this one installs this copy at
 // the first quiet moment (board.js, section 15). '' for none. A normal stamp keeps it.
 const URGENT_BELOW = '';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'ed4fbe06';
+const BUILD = '4f0cc0d1';
 const FILES = {
-  './': '4f8ba6f33864d8d0',
-  'index.html': '4f8ba6f33864d8d0',
-  'board.js': '14b8a47db8c051b1',
-  'board-words.js': '7728495d4b8c90c2',
-  'sdk/board21.js': '1e11787222d37e4a',
+  './': '15c6abfd82154000',
+  'index.html': '15c6abfd82154000',
+  'board.js': 'cd5929d64c0a295b',
+  'board-words.js': '96ee113bb7f7bb60',
+  'sdk/board21.js': '9b751debf9bf898f',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '6387df382fe6ae0c',
   'sdk/lab.html': '0f64e592aad54c02',
-  'widgets/registry.js': '9038cd9df3245ef6',
+  'widgets/registry.js': '25e2f68cfdfaa1df',
   'widgets/cards.js': 'a066798208563b2b',
   'widgets/ccsd21.js': '76d68de35734d70a',
   'widgets/pictures.js': 'f742e8d7a30e637e',
@@ -42,7 +42,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '067fd2063fc080f8',
+  'sdk/app.js': '3f64ce04e533163d',
   'sdk/app-words.js': 'a686b76ad83ef2dd',
   'sdk/emoji/picker.js': '2317dbad9f869deb',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -108,7 +108,7 @@ const FILES = {
   'widgets/first-then-board/words.js': 'df47727f1d4ed9c7',
   'widgets/zones-check-in/index.html': '9d02794a934f5082',
   'widgets/zones-check-in/words.js': 'd97cb0707023a983',
-  'widgets/this-or-that/index.html': '008301fa4bbce46e',
+  'widgets/this-or-that/index.html': 'e524a5c259170348',
   'widgets/this-or-that/words.js': 'c125b578f9cc1d10',
   'widgets/dice/index.html': 'b61510ae3fcc1fe1',
   'widgets/dice/words.js': '367d741f10d7c62a',

@@ -51,6 +51,8 @@
  *                first one in the left half where three don't fit across.
  *   clash        'later' = when two devices change the same window at once, Board Sync keeps the later change.
  *                Use it when the content is only a setting, such as a timer's time. Otherwise both are kept, one as a copy.
+ *   typed        Optional. The config keys that hold the teacher's own words, such as a question. A Blank template
+ *                leaves them out. Better: keep typed words in the content, which a template never has.
  *   external     true = one of the district's own apps, loaded from its own site. `entry` is its https address
  *                and `files` is empty. The app keeps its own work, and its own offline copy once it has one.
  *                21Board saves only where its window is. No SDK. See README, "District apps".
@@ -213,6 +215,7 @@ self.BOARD21_WIDGETS = [
     color: '#c2410c',
     icon: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 4v16"/><path d="M5.6 15.5l1.9-6.5 1.9 6.5"/><path d="M6.3 13.3h2.4"/><path d="M14.8 9h1.9a1.6 1.6 0 0 1 0 3.2h-1.9zM14.8 12.2h2.2a1.65 1.65 0 0 1 0 3.3h-2.2z"/></svg>',
     window: { width: 540, height: 360, minWidth: 280, minHeight: 200 }, // Edit and Ideas grow the window while open (setMinSize)
+    typed: ['question', 'a', 'b'],   // a template keeps the ready-made pair and the colors, not the teacher's question, words, and emoji
     permissions: []
   },
   {
