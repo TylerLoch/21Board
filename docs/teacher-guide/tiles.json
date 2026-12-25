@@ -107,7 +107,7 @@
  {
   "id": "mini-browser",
   "name": "Mini Browser",
-  "color": "#0f766e",
+  "color": "#06b6d4",
   "icon": "<svg viewBox=\"0 0 24 24\"><rect x=\"2.25\" y=\"3.75\" width=\"19.5\" height=\"16.5\" rx=\"3.5\"/><rect x=\"5.25\" y=\"6.75\" width=\"13.5\" height=\"6\" rx=\"3\"/></svg>",
   "description": "Open a website and keep your bookmarks."
  },
