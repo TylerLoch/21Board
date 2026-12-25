@@ -2508,8 +2508,15 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     await shut(); await page.mouse.click(1100, 700); await page.keyboard.press('Control+V');
     ok(await eventually(async () => await wins() === before + 1), 'with no picker open, a pasted image opens a Player, as before');
 
+    // ---- A second image pasted while one is being named takes its place. The name typed stays, though the second is slow.
+    await open(4); await page.keyboard.press('Control+V'); await step.waitFor({ timeout: 8000 }); await name.fill('Kept');
+    await page.evaluate(() => { const I = window.__board21.images, was = I.prepare; I.prepare = async f => { await new Promise(r => { window.__opened = r; }); I.prepare = was; return I.prepare(f); }; });
+    await page.keyboard.press('Control+V'); await S('.b21ep-note').waitFor({ timeout: 5000 }); const wait = (await S('.b21ep-note').innerText()).trim();
+    await page.evaluate(() => window.__opened()); await step.waitFor({ timeout: 8000 });
+    ok(wait === 'Opening…' && await name.inputValue() === 'Kept', `a second image takes the first one’s place and keeps the name typed (${wait} ${await name.inputValue()})`);
+    await S('.b21ep-no').click();
+
     // ---- A drop does the same, and a file it can't use says so and leaves the picker open.
-    await open(4);
     const drop = f => page.evaluate(([b64, name, type]) => {
       const dt = new DataTransfer(); dt.items.add(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], name, { type }));
       const at = document.getElementById('emoji-sheet').shadowRoot.querySelector('.b21ep-body');

@@ -671,12 +671,12 @@
     async function takeFiles(list) {
       const all = Array.from(list || []), f = all.find(x => /^image\//i.test(x.type || '')) || all[0];
       if (!f || !mine || P.closed) return;
-      const n = ++P.busy, wait = setTimeout(() => { if (n === P.busy && !P.closed) { leaveStep(false); say(t('wait')); } }, 300);
-      let out = null, why = '';
+      let out = null, why = '', typed = '';   // (typed: the name typed for the image this one takes the place of)
+      const n = ++P.busy, wait = setTimeout(() => { if (n === P.busy && !P.closed) { if (P.step && P.step.src) typed = nameBox.value; leaveStep(false); say(t('wait')); } }, 300);
       try { out = await mine.prepare(f); } catch (e) { why = (e && e.why) || 'broken'; }
       clearTimeout(wait);
       if (n !== P.busy || P.closed) return;
-      if (out) { say(''); nameImage({ src: out.src, id: out.id, file: f.name }); return; }
+      if (out) { say(''); nameImage({ src: out.src, id: out.id, file: f.name, typed }); return; }
       leaveStep(false);
       say(t('why.' + (['type', 'heic', 'big', 'pixels'].includes(why) ? why : 'broken')));
     }
@@ -689,12 +689,12 @@
       if (!parts.every(x => /^\p{L}[\p{L}\p{M}'’]*$/u.test(x) || /^\d{1,2}$/.test(x)) || !parts.some(x => /\p{L}{2}/u.test(x))) return '';
       return cap(w);
     }
-    // The name step, in place of the grid. x: { id } an image of Mine's, or { src, id, file } a new one (its id when Mine
-    // has it already, so it isn't added twice: its own name shows).
+    // The name step, in place of the grid. x: { id } an image of Mine's, or { src, id, file, typed } a new one (when Mine
+    // has its id already, it isn't added twice: its own name shows).
     function nameImage(x) {
       const have = x.id ? imageAt(x.id) : null, fresh = !!x.src;
       if (!fresh && !have) return;
-      const words = fresh && P.step && P.step.src ? nameBox.value : (have && have.name) || (fresh ? given || fileWords(x.file) : '');
+      const words = fresh && P.step && P.step.src ? nameBox.value : x.typed || (have && have.name) || (fresh ? given || fileWords(x.file) : '');
       P.step = x;
       hide();
       pic.replaceChildren(h('img', { alt: '', draggable: 'false', src: fresh ? x.src : have.src }));
@@ -764,7 +764,9 @@
       if (to) setCur(to, true);
     }
     const showing = els => els.filter(b => b && b.getClientRects().length && !b.disabled);
-    const focusables = () => (P.step ? showing([nameBox, delBtn, noBtn, sureBtn, yesBtn]) : showing([input, clear, closeBtn, tabsEl.children[P.tab], cur, body.querySelector('.b21ep-edit'), addBtn]));
+    // (in the picker's order: on Mine, Edit is before the images)
+    const focusables = () => showing(P.step ? [nameBox, delBtn, noBtn, sureBtn, yesBtn] : [input, clear, closeBtn, tabsEl.children[P.tab], cur, body.querySelector('.b21ep-edit'), addBtn])
+      .sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1));
     root.addEventListener('keydown', e => {
       e.stopPropagation();   // (the board's own keys, and the SDK's Escape, never act while it's open)
       if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) keys(true);
