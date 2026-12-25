@@ -81,6 +81,10 @@ No script runs in every website. In a website window, the scripts keep new-tab l
 for Zoom, and take service workers off. They tell the window the page's title, that someone tapped it, and whether a
 sign-in page turned it away. They read nothing else.
 
+One small script comes before the page, to take service workers off in time. Chrome picks its websites by name, so it
+loads in other tabs of a website that's open in Mini Browser too. It does nothing there. With no Mini Browser open, it
+loads nowhere.
+
 ### When it helps
 
 A website is helped only when all three are true:
@@ -92,8 +96,8 @@ A website is helped only when all three are true:
 So a frame inside a website is never helped. Nor is a website in another tab, or one in 21Board while 21Board shows
 inside another page.
 
-The rules go by 21Board's address, so they cover every window that shows a website, such as a Player. The scripts run
-only in Mini Browser.
+The rules go by 21Board's address, so they cover every window that shows a website, such as a Player. The other
+scripts run only in Mini Browser.
 
 **The never list:** `ccsd21.org` and 21Board's own host, account and admin pages at Google and Microsoft, Google
 Password Manager, My Activity, Takeout, Google Pay, Gmail, Outlook, and the Chrome Web Store. Also any address with

@@ -27,7 +27,8 @@ self.B21SitePage = function (signin) {
     return standIn();
   };
   // A website's service worker answers with the website's own headers, past every rule. So a website that refuses would
-  // open once, and never again. Kept off, each page comes from the website (frame.js takes off one that's there).
+  // open once, and never again. Kept off, each page comes from the website. early.js does this before the page comes, and
+  // frame.js takes off one that's there.
   const sw = window.ServiceWorkerContainer && ServiceWorkerContainer.prototype;
   if (sw) sw.register = function register() { return Promise.reject(new DOMException('Service workers are off here.', 'SecurityError')); };
 };

@@ -36,9 +36,10 @@ module.exports = T => {
     if (h === 'launchpad.classlink.com') return send(page('ClassLink', '', 0), no);
     if (h === 'mail.google.com' || h === 'static.ccsd21.org') return send(page('Mail'), no);
     if (h === 'csp.example') return send(page('CSP ' + p), { 'Content-Security-Policy': "default-src 'unsafe-inline'; frame-ancestors 'self'" });
-    if (h === 'worker.example') {   // (a service worker that passes on what the website sends, refusal and all)
+    if (h === 'moved.example') return go('https://www.moved.example/');
+    if (h === 'worker.example' || h === 'www.moved.example') {   // (a service worker that passes on what the website sends, refusal and all. The page asks for it at once.)
       if (p === '/sw.js') return send("oninstall = () => skipWaiting(); onactivate = e => e.waitUntil(clients.claim()); onfetch = e => e.respondWith(fetch(e.request));", { 'Content-Type': 'text/javascript' });
-      return send(page('Worker', `<script>addEventListener('load', () => navigator.serviceWorker.register('/sw.js').then(() => 'on', () => 'off').then(t => { document.title = 'Worker ' + t; }))</script>`), no);
+      return send(page('Worker', `<script>navigator.serviceWorker.register('/sw.js').then(() => 'on', () => 'off').then(t => { document.title = 'Worker ' + t; })</script>`), no);
     }
     if (h === 'refuse.example') {
       if (p === '/far') return go('https://mail.google.com/box');
@@ -134,8 +135,15 @@ module.exports = T => {
     // One that saves itself with a service worker, which would bring the refusal back.
     await type(p, 'worker.example/'); await must(eventually(async () => /^Worker o/.test(await titleOf(p))), 'its service worker');
     await type(p, 'plain.example/'); await must(shows(p, 'plain /'), 'a plain website'); await type(p, 'worker.example/'); ok(await shows(p, 'Worker'), 'a website with a service worker opens the second time too');
+    await type(p, 'moved.example/'); await must(eventually(async () => /^Worker o/.test(await titleOf(p))), 'the website it moved to');
+    const workers = () => d.asked.filter(a => /\/sw\.js$/.test(a)).length; ok(!workers(), `its service worker is never asked for, nor one a redirect leads to (${workers()})`);
+    // The same website in a tab keeps its own. The script that turns it off loads there too, and leaves no trace.
+    const o = await d.c.newPage(), early = async () => (await d.sw()).evaluate(() => chrome.scripting.getRegisteredContentScripts().then(all => all.map(s => s.matches[0]).sort().join(' ')));
+    await o.goto('https://worker.example/'); ok(await eventually(() => o.evaluate(() => document.title === 'Worker on' && !('B21' in window))), 'the same website in a tab keeps its service worker'); await o.close();
     const got = await leaks(d);
     ok(!got.length, `nothing else is helped (${got.join(', ')})`);
+    const had = await early(); await p.evaluate(() => Promise.all(Array.from(window.__board21.state.wins.keys(), k => window.__board21.closeWin(k))));   // (the last try above opened a second one)
+    ok(/worker\.example/.test(had) && await eventually(async () => await early() === ''), `with no Mini Browser open, that script loads nowhere (${had})`);
   }),
 
   // The same tries, with the rules loosened: each one then opens, so the check above would say so.
