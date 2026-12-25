@@ -298,10 +298,10 @@ module.exports = T => {
       await p.evaluate(k => window.__board21.setRect(k, { x: 20, y: 20, w: 1040, h: 740 }), K);
     }
     ok(!bad.length, `the message fits, with its line (${bad.join(' | ')})`);
-    // In a narrow window the address keeps its end, which says whose website it is.
+    // A name too long for the box keeps its end, which says whose website it is. (Under 520 wide, the box is a round button.)
     await type(p, 'accounts.google.com.kids-prizes.example/in'); await must(addrIs(p, 'accounts.google.com.kids-prizes.example/in'), 'a look-alike');
     const cut = [];
-    for (const w of [320, 480, 1040]) {
+    for (const w of [520, 640, 1040]) {
       await p.evaluate(([k, w]) => window.__board21.setRect(k, { x: 20, y: 20, w, h: 600 }), [K, w]); await p.waitForTimeout(250);
       const got = await inner(p).locator('#shown').evaluate(x => { const n = document.createTreeWalker(x, NodeFilter.SHOW_TEXT).nextNode(), r = document.createRange(), b = x.getBoundingClientRect(), i = n.data.lastIndexOf('.'); r.setStart(n, i); r.setEnd(n, n.data.length); const q = r.getBoundingClientRect(); return [Math.round(q.left - b.left), Math.round(b.right - q.right)]; });
       if (Math.min(...got) < 0) cut.push(`${w}: ${got}`);

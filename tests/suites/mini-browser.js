@@ -402,6 +402,44 @@ module.exports = T => {
     await A.p.context().close(); await B.p.context().close();
   }],
 
+  ['Mini Browser: in a small window the address box gives way first, to a round URL button', async browser => {
+    const { ctx, page, errors } = await start(browser, { viewport: { width: 1600, height: 1000 } });
+    // The buttons that show, left to right, and the address box: its width, and the word in it once it's round.
+    const row = () => inner(page).locator('#main').evaluate(m => {
+      const seen = e => e.getBoundingClientRect().width > 0, a = m.querySelector('#shown'), r = a.getBoundingClientRect(), word = getComputedStyle(a, '::after').content;
+      return { ids: [...m.querySelectorAll('#main > *')].filter(seen).map(e => e.id).join(' '), box: Math.round(m.querySelector('#addr').getBoundingClientRect().width), round: r.width === r.height && r.width >= 44 && word === '"URL"' };
+    });
+    const ALL = 'back fwd re addr zoom crop ribbon', bad = [];
+    for (const [w, h] of [[320, 260], [400, 300], [519, 360], [520, 360], [1040, 700]]) {
+      await sizeTo(page, w, h); const r = await row();
+      if (!r.ids.endsWith('addr zoom crop ribbon') || r.box < 150 || r.round) bad.push(`${w}: ${JSON.stringify(r)}`);
+    }
+    ok(!bad.length, `with no website open, the box stays, beside Zoom, Crop, and Bookmarks (${bad.join(' | ')})`);
+    await type(page, 'planets.example'); await must(shows(page, '/'), 'the website opening');
+    for (const [w, h] of [[320, 260], [360, 280], [400, 300], [519, 360], [520, 360], [1040, 700]]) {
+      await sizeTo(page, w, h); const r = await row();
+      if (r.ids !== ALL || r.round !== (w < 520) || (w >= 520 && r.box < 190)) bad.push(`${w}: ${JSON.stringify(r)}`);
+    }
+    ok(!bad.length, `with one open, the box turns round and every other button stays (${bad.join(' | ')})`);
+    await page.evaluate(() => window.__board21.setBoardScale(2)); await sizeTo(page, 1040, 700); const big = await row();
+    ok(big.ids === ALL, `and in the usual window at Size 200% (${big.ids})`);
+    await page.evaluate(() => window.__board21.setBoardScale(1)); await sizeTo(page, 320, 260);
+    await inner(page).locator('#zoom').click(); const z = await inner(page).locator('#zrow').isVisible(); await inner(page).locator('#zdone').click();
+    await inner(page).locator('#crop').click(); const c = await inner(page).locator('#crow').isVisible(); await inner(page).locator('#cdone').click();
+    ok(z && c, `Zoom and Crop work in the smallest window (${[z, c]})`);
+    // A tap on URL opens the box across the toolbar.
+    await inner(page).locator('#shown').click(); const typing = await row(), text = await inner(page).locator('#typed').inputValue();
+    ok(typing.ids === 'addr' && typing.box > 290 && text === 'https://planets.example/', `a tap on URL opens the whole box to type in (${JSON.stringify(typing)}, ${text})`);
+    await inner(page).locator('#typed').press('Escape'); ok((await row()).ids === ALL, 'Escape puts the buttons back');
+    await type(page, 'maps.example/m'); ok(await shows(page, '/m') && (await row()).ids === ALL, 'and an address typed there opens');
+    await lockBoard(page); ok(await eventually(() => inner(page).locator('#shown').isDisabled()), 'a locked board greys it'); await unlockBoard(page);
+    await sizeTo(page, 900, 600, 100, 100); await inner(page).locator('#crop').click(); await pull(page, 'se', -800, -560); await inner(page).locator('#cdone').click(); await page.waitForTimeout(200);
+    const least = [(await win(page)).w, (await row()).ids];
+    ok(least[0] < 232 && least[1] === 'back zoom crop ribbon', `the least a crop leaves still has Zoom, Crop, and Bookmarks (${least})`);
+    ok(!errors.length, `no page errors (${errors.join(' | ')})`);
+    await ctx.close();
+  }],
+
   ['Mini Browser: nothing cut off or overlapping, small, medium, and filling the board, in every language', async browser => {
     const marks = ['Planet Pages', 'Fraction Kitchen', 'National Geographic Kids', 'Україна в цифрах', 'Maps', 'A', 'Music Lab'].map((name, i) => ({ id: 'b' + i, url: `https://s${i}.example/`, name, emoji: '🪐' }));
     const { ctx, page, errors } = await start(browser, { viewport: { width: 1600, height: 1000 }, data: { bookmarks: marks, url: '', view: null } });
