@@ -299,7 +299,7 @@ self.BOARD21_WIDGETS = [
     entry: 'widgets/mini-browser/index.html',
     files: ['widgets/mini-browser/index.html', 'widgets/mini-browser/words.js', 'widgets/mini-browser/engine.js', 'widgets/mini-browser/sites.js', 'widgets/mini-browser/helper.js', 'widgets/youtube-player/video-links.js'],
     languages: ['en', 'es', 'ru', 'uk'],
-    color: '#0f766e',
+    color: '#06b6d4',
     icon: '<svg viewBox="0 0 24 24"><rect x="2.25" y="3.75" width="19.5" height="16.5" rx="3.5"/><rect x="5.25" y="6.75" width="13.5" height="6" rx="3"/></svg>',
     window: { width: 1040, height: 700, minWidth: 200, minHeight: 120 },
     clash: 'later',   // a website opened on two devices is no clash worth a copy: the later change wins, with the bookmarks of both (Merge.joinMarks), and Board history keeps the other

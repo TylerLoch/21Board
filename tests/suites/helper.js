@@ -60,6 +60,8 @@ module.exports = T => {
   };
 
   // ---- A board with a Mini Browser, and what its windows show
+  // A tap that can close its own window. The window may be gone before Playwright says the tap is done.
+  const tap = (q, sel) => q.click(sel).catch(e => { if (!q.isClosed()) throw e; });
   const inner = (p, k = K) => p.frameLocator(`.win[data-ikey="${k}"] iframe`);
   const widget = (p, k = K) => p.evaluateHandle(k => document.querySelector(`.win[data-ikey="${k}"] iframe`), k).then(h => h.asElement().contentFrame());
   const web = async (p, k = K) => (await widget(p, k)).childFrames()[0] || null;
@@ -186,17 +188,19 @@ module.exports = T => {
     ok(file && await heading(await web(p)) === 'plain /two', 'a download downloads, and the page stays');
     await type(p, 'plain.example/file.zip'); ok(await eventually(async () => { s = await look(p); return s.addr === 'plain.example/two' && !s.busy; }) && await saved(p) === 'https://plain.example/x', `an address that’s a download leaves the page, its address, and what’s saved (${JSON.stringify([s.addr, s.busy, await saved(p)])})`);
     ok(await (await web(p)).evaluate(() => !document.getElementById('mail').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))), 'a mail link is stopped, so the page stays');
-    // Before the Helper's script, and past it: a window opened anyway closes, and opens here.
-    await (await web(p)).evaluate(() => { const f = document.createElement('iframe'); document.body.append(f); setTimeout(() => f.contentWindow.open('https://plain.example/slipped'), 50); });   // (after this answers: the page goes)
-    ok(await shows(p, 'plain /slipped') && await eventually(async () => !tabs(d).length), `a pop-up that gets around the script opens here too (${tabs(d)})`);
     // Still refused: it says so, and Back works.
     await click('#never'); s = null; ok(await eventually(async () => { s = await look(p); return s.wont === 'mail.google.com won’t open here.'; }) && s.tab && !s.tryIt && !s.sign && s.addr === 'mail.google.com/box' && await saved(p) === 'https://plain.example/x', `a page that still refuses says so, with a new tab (${JSON.stringify(s)})`);
-    await inner(p).locator('#back').click(); ok(await shows(p, 'plain /slipped') && !(await look(p)).wont, 'and Back leaves it');
+    await inner(p).locator('#back').click(); ok(await shows(p, 'plain /two') && !(await look(p)).wont, 'and Back leaves it');
     const n = d.asked.length; await type(p, 'refuse.example/loop'); ok(await eventually(async () => (await look(p)).wont === 'refuse.example won’t open here.', 20000) && d.asked.length - n < 40, `a website that sends itself round and round is stopped (${d.asked.length - n} requests)`);
     // Locked: the links work the same, and nothing can be typed or kept.
     await type(p, 'plain.example/x'); await must(shows(p, 'plain /x'), 'a plain website'); await lockBoard(p);
     await click('#blank'); s = await look(p); ok(await shows(p, 'plain /blank') && !s.star && !tabs(d).length && await addrIs(p, 'plain.example/blank'), 'locked, a new-tab link still opens in the window, and the address follows');
     await unlockBoard(p);
+    // Before the Helper's script, and past it: a window opened anyway closes, and opens here. Last, and by its address and
+    // the request: Playwright now and then leaves the website's process paused when a new window closes this soon.
+    await type(p, 'plain.example/x'); await must(shows(p, 'plain /x'), 'a plain website'); const before = d.asked.length;
+    await (await web(p)).evaluate(() => { const f = document.createElement('iframe'); document.body.append(f); setTimeout(() => f.contentWindow.open('https://plain.example/slipped'), 50); });   // (after this answers: the page goes)
+    ok(await addrIs(p, 'plain.example/slipped') && d.asked.slice(before).includes('GET https://plain.example/slipped') && await eventually(async () => !tabs(d).length), `a pop-up that gets around the script opens here too (${tabs(d)})`);
   }),
 
   suite('21Board Helper: two windows at once, and a drag in Zoom that scrolls the website', async d => {
@@ -240,22 +244,22 @@ module.exports = T => {
     await board(d); await kids(); const pages0 = d.c.pages().length;
     // A pop-up, a blank one sent on, and a blank one sent on through the website's own address.
     for (const [what, b] of [['a pop-up', '#g'], ['a blank pop-up sent on', '#gb'], ['a blank one sent on by the website’s own page', '#go']]) {
-      await kids(); await click(b); const q = await pop(/google/), box = await boxOf(q); await q.click('#yes');
+      await kids(); await click(b); const q = await pop(/google/), box = await boxOf(q); await tap(q, '#yes');
       ok(await heard('signed in') && await closed() && box.join() === 'popup,normal', `${what} to a sign-in opens a small window, and the website hears back from it (${box})`);
     }
-    await kids(); await click('#g'); let q = await pop(/google/); await q.click('#cb'); await must(eventually(async () => await q.title() === 'Callback'), 'the website’s own page after the sign-in'); await q.click('#tell');
+    await kids(); await click('#g'); let q = await pop(/google/); await q.click('#cb'); await must(eventually(async () => await q.title() === 'Callback'), 'the website’s own page after the sign-in'); await tap(q, '#tell');
     ok(await heard('came back') && await closed(), 'a sign-in that comes back to the website’s own page works too');
     // Straight back, with no page of the sign-in's own: to the website, and to the school's login first.
     const go = async (blank, to) => (await web(p)).evaluate(([blank, u]) => { w = open(blank ? '' : u, 'signin', 'width=480,height=600'); if (blank) w.location = u; }, [blank, 'https://accounts.google.com/back?to=' + encodeURIComponent(to)]);
-    await kids(); await go(false, 'https://kids.example/callback'); q = await pop(/callback/); await q.click('#tell'); ok(await heard('came back') && await closed(), 'a sign-in that knows the teacher goes straight back, and the website hears');
-    await kids(); await go(true, 'https://sso.example.org/in'); q = await pop(/sso/); await q.waitForTimeout(300); await q.reload(); await q.click('#in'); await must(eventually(async () => await q.title() === 'Callback'), 'the website’s own page after the school’s login'); await q.click('#tell'); ok(await heard('came back') && await closed(), 'and so does one that goes by the school’s own login page');
+    await kids(); await go(false, 'https://kids.example/callback'); q = await pop(/callback/); await tap(q, '#tell'); ok(await heard('came back') && await closed(), 'a sign-in that knows the teacher goes straight back, and the website hears');
+    await kids(); await go(true, 'https://sso.example.org/in'); q = await pop(/sso/); await q.waitForTimeout(300); await q.reload(); await q.click('#in'); await must(eventually(async () => await q.title() === 'Callback'), 'the website’s own page after the school’s login'); await tap(q, '#tell'); ok(await heard('came back') && await closed(), 'and so does one that goes by the school’s own login page');
     await kids(); await click('#g'); q = await pop(/google/); await p.waitForTimeout(300); await q.click('#next'); ok(await eventually(async () => await q.title() === 'School login'), 'a school’s login that moves on by itself stays too'); await q.close();
     // What a website could try. Each closes at once, and what it asked for opens in the window.
     const nothing = async (what, shown) => ok(await shows(p, shown) && await closed(), `${what}: closed, and it opens in the window (${await heading(await web(p))}, ${tabs(d)})`);
     await kids(); await click('#game'); await nothing('a blank pop-up sent to a game', 'kids /game');
     await kids(); await click('#g'); await pop(/google/); await (await web(p)).evaluate(() => { w.location = '/game'; }); await nothing('a sign-in window the website sends to a game', 'kids /game');
     await type(p, 'kids.example/boxed'); await must(shows(p, 'Boxed'), 'the website'); await must(eventually(async () => await titleOf(p) === 'Boxed'), 'the Helper’s script in it'); await click('#g'); await pop(/google/); await p.waitForTimeout(300); await (await web(p)).evaluate(() => { w.location = 'https://kids.example/game'; }); await nothing('one sent there by a page with no origin of its own', 'kids /game');
-    await kids(); await click('#g'); q = await pop(/google/); await q.click('#cb'); await must(eventually(async () => await q.title() === 'Callback'), 'the website’s own page after the sign-in'); await q.click('#on'); await nothing('the website’s own page in it, going on to a game', 'kids /game');
+    await kids(); await click('#g'); q = await pop(/google/); await q.click('#cb'); await must(eventually(async () => await q.title() === 'Callback'), 'the website’s own page after the sign-in'); await tap(q, '#on'); await nothing('the website’s own page in it, going on to a game', 'kids /game');
     await kids(); await click('#g'); q = await pop(/google/); await q.click('#help'); ok(await eventually(async () => d.c.pages().length === pages0 + 1) && !q.isClosed(), 'a sign-in window opens no tab'); await q.close();
     await kids(); await click('#g'); await pop(/google/); await (await web(p)).evaluate(() => { w.location = 'about:blank'; }); ok(await closed(), 'a sign-in window sent back to a blank page closes');
     await kids(); await click('#g'); await pop(/google/); await type(p, 'plain.example/'); ok(await closed(), 'it closes when its website goes');
@@ -298,10 +302,10 @@ module.exports = T => {
       await p.evaluate(k => window.__board21.setRect(k, { x: 20, y: 20, w: 1040, h: 740 }), K);
     }
     ok(!bad.length, `the message fits, with its line (${bad.join(' | ')})`);
-    // In a narrow window the address keeps its end, which says whose website it is.
+    // A name too long for the box keeps its end, which says whose website it is. (Under 520 wide, the box is a round button.)
     await type(p, 'accounts.google.com.kids-prizes.example/in'); await must(addrIs(p, 'accounts.google.com.kids-prizes.example/in'), 'a look-alike');
     const cut = [];
-    for (const w of [320, 480, 1040]) {
+    for (const w of [520, 640, 1040]) {
       await p.evaluate(([k, w]) => window.__board21.setRect(k, { x: 20, y: 20, w, h: 600 }), [K, w]); await p.waitForTimeout(250);
       const got = await inner(p).locator('#shown').evaluate(x => { const n = document.createTreeWalker(x, NodeFilter.SHOW_TEXT).nextNode(), r = document.createRange(), b = x.getBoundingClientRect(), i = n.data.lastIndexOf('.'); r.setStart(n, i); r.setEnd(n, n.data.length); const q = r.getBoundingClientRect(); return [Math.round(q.left - b.left), Math.round(b.right - q.right)]; });
       if (Math.min(...got) < 0) cut.push(`${w}: ${got}`);

@@ -14,8 +14,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mini Browser</title>
 <style>
-  :root { --bar: 56px; --low: 0px; --m-a: #ccfbf1; --m-l: #0f766e; --m-k: #f9b4c4; --m-e: #134e4a; --m-w: #ffffff; }
-  :root[data-b21-theme="dark"] { --m-a: #54b3a6; --m-l: #9adbce; --m-k: #ee9fb3; --m-e: #072d29; --m-w: #1d5a52; }
+  :root { --bar: 56px; --low: 0px; --m-a: #cffafe; --m-l: #0e7490; --m-k: #f9b4c4; --m-e: #164e63; --m-w: #ffffff; }
+  :root[data-b21-theme="dark"] { --m-a: #4fb0c6; --m-l: #9bd9e8; --m-k: #ee9fb3; --m-e: #082f3a; --m-w: #1b5668; }
   html, body { margin: 0; height: 100%; }
   body { position: relative; background: var(--b21-bg); color: var(--b21-text); font: 17px/1.35 var(--b21-font); overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
   [hidden] { display: none !important; }
@@ -62,14 +62,32 @@
   #pc { flex: none; min-width: 66px; height: 44px; font-weight: 650; font-variant-numeric: tabular-nums; text-align: center; border-radius: 12px; }
   .grow { flex: 1 1 auto; min-width: 0; }
   #hint { flex: 1 1 auto; min-width: 0; padding-left: 10px; font-weight: 650; line-height: 1.15; }
-  /* What gives way in a narrow window, first to last. Each is in the menu too. */
-  @media (max-width: 639px) { .empty #back, .empty #fwd, .empty #re, .empty #zoom, .empty #crop { display: none; } }   /* With nothing open, they do nothing, and the box's words need the room. */
-  @media (max-width: 559px) { #zoom, #crop { display: none; } }
+  /* What gives way in a narrow window, first to last: the address, which turns into a round button, then the star, then
+     Refresh. (The star and Refresh are in the menu too.) A tap on the round button opens the whole box to type in. With no
+     website open, the box stays, and Back, Forward, and Refresh go, since they'd do nothing. */
+  @media (max-width: 639px) { .empty #back, .empty #fwd, .empty #re { display: none; } }
+  @media (max-width: 519px) {
+    .typing > .ib { display: none; }
+    .round #addr { flex: none; height: 48px; gap: 2px; margin: 0 auto 0 2px; border-radius: 0; background: none; overflow: visible; }
+    .round #fav, .round #shown > * { display: none; }
+    .round #shown { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--b21-surface-2); color: var(--b21-text); }
+    .round #shown::after { content: attr(data-round); font-size: 14px; font-weight: 700; }
+    .round #shown:disabled { opacity: .4; }
+  }
   @media (max-width: 479px) { .row #zreset { display: none; } }
-  @media (max-width: 419px) { #re { display: none; } }
-  @media (max-width: 379px) { #star { display: none; } #hint { visibility: hidden; } #zrow .grow { display: none; } #zrow .pill, #crow .pill { padding: 0 11px; } #pc { min-width: 56px; } }
-  @media (max-width: 319px) { #fwd, #sl { display: none; } #zrow, #crow { justify-content: space-between; } #zrow .pill { margin: 0; } }
-  @media (max-width: 259px) { #back, #pc, #hint { display: none; } #zrow .pill, #crow .pill { margin: 0; padding: 0 9px; font-size: 15px; } }
+  @media (max-width: 409px) { .round #star { display: none; } }
+  @media (max-width: 379px) { #hint { visibility: hidden; } #zrow .grow { display: none; } #zrow .pill, #crow .pill { padding: 0 11px; } #pc { min-width: 56px; } }
+  @media (max-width: 359px) {
+    .ib { width: 44px; height: 44px; }
+    #main { gap: 0; }
+    .round #addr { margin-left: 0; }
+    .empty #shown { padding: 0 10px; font-size: 16px; line-height: 1.1; white-space: normal; }
+  }
+  /* Under 320, only a cropped website is that small. */
+  @media (max-width: 319px) { #re, #sl { display: none; } #zrow, #crow { justify-content: space-between; } #zrow .pill { margin: 0; } }
+  @media (max-width: 275px) { #fwd { display: none; } }
+  @media (max-width: 259px) { #pc, #hint { display: none; } #zrow .pill, #crow .pill { margin: 0; padding: 0 9px; font-size: 15px; } }
+  @media (max-width: 231px) { .round #addr { display: none; } #back { margin-right: auto; } }
 
   /* The website: the box is where it shows, and hold keeps it still while Crop's edges move. */
   #body { position: absolute; inset: var(--top, 0px) 0 0; overflow: hidden; }
@@ -582,7 +600,8 @@
     const site = screen === 'site', now = siteNow(), moved = site && !now, m = now ? markNow() : screen === 'start' ? null : markOf(url);
     $('bar').hidden = !config.bar && !mode;
     $('main').hidden = !!mode; $('zrow').hidden = mode !== 'zoom'; $('crow').hidden = mode !== 'crop';
-    $('main').classList.toggle('empty', !url && screen === 'start');
+    const typing = !$('typed').hidden, empty = !url && screen === 'start';
+    $('main').classList.toggle('empty', empty); $('main').classList.toggle('typing', typing); $('main').classList.toggle('round', !typing && !empty);   // (round: only once the window is narrow)
     $('back').disabled = !canBack(); $('fwd').disabled = !canFwd(); $('re').disabled = !url;
     $('zoom').disabled = !site; $('zoom').classList.toggle('on', kind === 'zoom');
     $('crop').disabled = !site || locked; $('crop').classList.toggle('on', kind === 'crop');
@@ -593,7 +612,7 @@
     shown.replaceChildren(); shown.classList.toggle('real', !!helper.now());
     if (a) { const b = document.createElement('b'), rest = document.createElement('span'); b.textContent = a[0]; rest.textContent = tidyPath(a[1]); shown.append(b, rest); shown.setAttribute('aria-label', t('bar.address') + ': ' + a[0] + a[1]); }
     else { shown.textContent = t('bar.address'); shown.removeAttribute('aria-label'); }
-    shown.disabled = locked; $('addr').classList.toggle('moved', moved);
+    shown.disabled = locked; shown.dataset.round = t('bar.url'); $('addr').classList.toggle('moved', moved);
     const star = $('star');
     star.hidden = locked || !url || moved || !$('typed').hidden;
     star.classList.toggle('on', !!m); star.title = t(m ? 'bar.star.edit' : 'bar.star.add'); star.setAttribute('aria-label', star.title);
