@@ -1,5 +1,5 @@
 /*
- * 21Board's emoji picker: one picker for every widget (docs/WIDGET-SDK.md, "Emoji").
+ * 21Board's Symbol Picker: one picker for every widget (docs/WIDGET-SDK.md, "Emoji").
  *
  * Widgets never load this file. They call Board21.pickEmoji(), and the host loads it the first time a picker opens:
  *   - inside 21Board, board.js draws it as a sheet beside the window, at the size of the board's menus;

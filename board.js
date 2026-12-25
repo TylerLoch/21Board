@@ -38,8 +38,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.25-4';
-  const BOARD_BUILD = 'cd227429';
+  const BOARD_VERSION = '2026.12.25-5';
+  const BOARD_BUILD = 'ed4fbe06';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -5318,7 +5318,7 @@
   }
 
   // =====================================================================
-  // 11a. The emoji sheet: one emoji picker for the whole board
+  // 11a. The emoji sheet: one Symbol Picker for the whole board
   // ---------------------------------------------------------------------
   // A widget's Board21.pickEmoji() asks for it (the SDK's 'emoji' message). The board draws sdk/emoji/picker.js's picker
   // beside the window, on its right, else its left, else over it, at the size of its menus (--ui): a small window never
@@ -5433,7 +5433,7 @@
   };
 
   // ---------------------------------------------------------------------
-  // The teacher's own images, in the emoji picker (its Mine tab, Add image…, and its search). Each is a WebP of 512 × 512
+  // The teacher's own images, in the Symbol Picker (its Mine tab, Add image…, and its search). Each is a WebP of 512 × 512
   // at most, and its id is 'img:' and the first 24 hex digits of the SHA-256 of its bytes, so the same image has the same
   // id on every device. One is kept as a pin of a widget no one has, my-image (Merge.IMAGES), on no page: its name is the
   // pin's, 🖼️ for none, its content is { src }, and its wid is my-image@<those 24 digits>. So Board Sync merges, brings
@@ -7542,7 +7542,7 @@
   const ABOUT_FONTS = [['Inter', { row: 'about.credit.inter' }, OFL],
     ['Excalifont', { row: 'about.credit.excalifont' }, OFL], ['Crayon Libre', { row: 'about.credit.crayonLibre' }, 'CC0 1.0'],
     [{ row: 'about.credit.weatherData' }, { row: 'about.credit.openMeteo' }, 'CC BY 4.0'], [{ row: 'about.credit.weatherData' }, { row: 'about.credit.nws' }, { row: 'about.credit.publicDomain' }],
-    [{ row: 'about.credit.emojiData' }, { row: 'about.credit.emojibase' }, 'MIT'], [{ row: 'about.credit.emojiNames' }, { row: 'about.credit.cldr' }, 'Unicode License v3']];   // (the fonts, the Weather widget's two sources, then the emoji picker's data: sdk/emoji/LICENSE.txt)
+    [{ row: 'about.credit.emojiData' }, { row: 'about.credit.emojibase' }, 'MIT'], [{ row: 'about.credit.emojiNames' }, { row: 'about.credit.cldr' }, 'Unicode License v3']];   // (the fonts, the Weather widget's two sources, then the Symbol Picker's data: sdk/emoji/LICENSE.txt)
   // #endregion
   const aboutText = x => (typeof x === 'string' ? x : ui.html(x.row));
   function aboutSettings(note) {
@@ -8436,7 +8436,7 @@
           // (Board Sync: this device's file says it was erased, and no round in another tab writes between that and the clear.)
           const clear = () => Store.tx('readwrite', s => { s.clear(); });
           if (!temp && Link.dir) await Link.locked(async () => { await Link.farewell(true); await clear(); }); else await clear();
-          try { localStorage.removeItem('21board-emoji-recent'); } catch (e) { /* blocked */ }   // (the emoji picker's Recent)
+          try { localStorage.removeItem('21board-emoji-recent'); } catch (e) { /* blocked */ }   // (the Symbol Picker's Recent)
           // (The other pages are gone, and their ids may be used again: their versions go too, also those of pages
           // deleted with their Undo still offered. See Pages.)
           if (!temp) for (const b of new Set(others.concat(Array.from(Pages.gone())))) if (b !== S.boardId) await BoardHistory.purgeBoard(b);
@@ -13031,7 +13031,7 @@
     // in the file has a move, see MOVE; 4 while the file has one of the teacher's own images, see encode; 3 once a board
     // in the folder has had a pin; 2, byte for byte as 2026.11.29-4, before).
     const PIN_UID = 'pinned-widgets', PIN_B = 0, PIN_N = 1000, SYNC_V = 5;
-    // The teacher's own images in the emoji picker (board.js, MyImages) are pins of a widget no one has. They merge as any
+    // The teacher's own images in the Symbol Picker (board.js, MyImages) are pins of a widget no one has. They merge as any
     // pin does. A change to one is no risk, is never said, and never saves a Board history version: a window that uses an
     // image has its own copy.
     const IMAGES = 'my-image', isImage = wid => typeof wid === 'string' && wid.startsWith(IMAGES + '@');
@@ -16045,7 +16045,7 @@
   // there imports, as on the board), except from a widget uploaded in Developer mode. An empty Player takes one picture
   // pasted while it is selected (its title bar tapped), or dropped on its title bar, itself, as it does one pasted or
   // dropped inside it. A paste in the board's own text fields, or while a dialog is open, is theirs. Not while the board
-  // is locked (section 12b): it says so, as it does for a window moved. While the emoji picker is open, a picture pasted
+  // is locked (section 12b): it says so, as it does for a window moved. While the Symbol Picker is open, a picture pasted
   // is one of the teacher's own images (MyImages, section 11a), and no Player opens.
   // A video or Google Slides link pasted or dropped on the board opens in a new Player (widgets/youtube-player) the same
   // way, as if pasted into it: text that is one link (no other words) to a YouTube, Google Drive or Vimeo video, or a
@@ -16128,7 +16128,7 @@
         const t = e.target;
         if (e.defaultPrevented || $('#modal.open') || SetupUI.on || Shade.blocks() || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return;   // (the screen shade, section 12b: nothing, without a word)
         const dt = e.clipboardData, into = S.focused && S.wins.get(S.focused);
-        if (EmojiSheet.take(dt && dt.files)) { e.preventDefault(); return; }   // (the emoji picker is open: its image, section 11a)
+        if (EmojiSheet.take(dt && dt.files)) { e.preventDefault(); return; }   // (the Symbol Picker is open: its image, section 11a)
         if (this.open(dt && dt.files, 'paste', null, into) || (dt && this.openLink(dt.getData('text/plain'), 'paste', null, into))) { e.preventDefault(); return; }
         // Other text, with a window selected: that window's, as if pasted into it (the SDK's 'paste'). To Do makes an item of
         // each line.

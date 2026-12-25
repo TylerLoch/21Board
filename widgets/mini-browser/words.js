@@ -205,7 +205,7 @@ Board21.words({
       es: 'Pegar',
       ru: 'Вставить',
       uk: 'Вставити' },
-    'sheet.emoji': { note: 'Screen reader name and tooltip of the picture beside the name box. It opens the emoji picker. The Task Timer’s words.', to: 'teacher',
+    'sheet.emoji': { note: 'Screen reader name and tooltip of the picture beside the name box. It opens the Symbol Picker. The Task Timer’s words.', to: 'teacher',
       en: 'Choose emoji',
       es: 'Elegir emoji',
       ru: 'Выбрать эмодзи',

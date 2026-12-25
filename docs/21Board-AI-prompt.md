@@ -227,7 +227,7 @@ your content. Keep your buttons out of them.
 - `Board21.window.requestAttention()`: pulses the title bar, e.g. when a timer ends.
 - `Board21.toast(Board21.ui('copied'))`: a short message at the bottom of the board. Use rarely.
 - `const emoji = await Board21.pickEmoji({ value: item.emoji, title: Board21.t('emoji'), search: item.name })`: 21Board's
-  emoji picker, from your own button. Pass the item's name as `search` when it has one, so emoji like it show first. It
+  Symbol Picker, from your own button. Pass the item's name as `search` when it has one, so emoji like it show first. It
   resolves with the emoji, or one of the teacher's own images as a short string, or `null` when closed. Save it as it is,
   show it with `Board21.drawEmoji(el, emoji)`, and check saved ones with `Board21.isEmoji(value)`. Never build an emoji list of
   your own. `await Board21.suggestEmoji(name)` gives the emoji for a typed name, or `null`.

@@ -36,7 +36,7 @@ Board21.words({
       es: 'Título',
       ru: 'Заголовок',
       uk: 'Заголовок' },
-    emoji: { note: 'Screen reader name and tooltip of an item’s emoji button, and the emoji picker’s name for screen readers. It opens the emoji picker. The Task Timer’s words.', to: 'teacher',
+    emoji: { note: 'Screen reader name and tooltip of an item’s emoji button, and the Symbol Picker’s name for screen readers. It opens the Symbol Picker. The Task Timer’s words.', to: 'teacher',
       en: 'Choose emoji',
       es: 'Elegir emoji',
       ru: 'Выбрать эмодзи',

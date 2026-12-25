@@ -3348,7 +3348,7 @@ self.BOARD21_WORDS = {
       es: 'Dominio público',
       ru: 'Общественное достояние',
       uk: 'Суспільне надбання' },
-    'about.credit.emojiData': { note: 'In bold in the credits in Settings › About. It says where the emoji picker’s emoji come from.',
+    'about.credit.emojiData': { note: 'In bold in the credits in Settings › About. It says where the Symbol Picker’s emoji come from.',
       en: 'Emoji data',
       es: 'Datos de emojis',
       ru: 'Данные эмодзи',
@@ -3358,7 +3358,7 @@ self.BOARD21_WORDS = {
       es: 'de emojibase-data',
       ru: 'от emojibase-data',
       uk: 'від emojibase-data' },
-    'about.credit.emojiNames': { note: 'In bold in the credits in Settings › About. It says where the emoji picker’s names for emoji come from.',
+    'about.credit.emojiNames': { note: 'In bold in the credits in Settings › About. It says where the Symbol Picker’s names for emoji come from.',
       en: 'Emoji names',
       es: 'Nombres de emojis',
       ru: 'Названия эмодзи',
@@ -3784,11 +3784,11 @@ self.BOARD21_WORDS = {
       es: 'Plantilla en blanco',
       ru: 'Пустой шаблон',
       uk: 'Порожній шаблон' },
-    'export.templateHint': { note: 'Small line under the blank template choices in the Export dialog. “Your images” are the teacher’s own, in the emoji picker’s Mine tab.',
-      en: 'Window layout, widget settings, and your images, without content',
-      es: 'Distribución de ventanas, configuración de widgets y tus imágenes, sin contenido',
-      ru: 'Расположение окон, настройки виджетов и ваши картинки, без содержимого',
-      uk: 'Розташування вікон, налаштування віджетів і ваші картинки, без вмісту' },
+    'export.templateHint': { note: 'Small line under the blank template choices in the Export dialog. The Symbol Picker’s pictures are the ones the teacher added to it.',
+      en: 'Window layout, widget settings, and your Symbol Picker pictures, without content',
+      es: 'Distribución de ventanas, configuración de widgets y tus imágenes de la Galería de símbolos, sin contenido',
+      ru: 'Расположение окон, настройки виджетов и ваши картинки из Галереи символов, без содержимого',
+      uk: 'Розташування вікон, налаштування віджетів і ваші картинки з Галереї символів, без вмісту' },
     'export.title': { note: 'Title of the Export dialog on a board with more than one page.',
       en: 'Export',
       es: 'Exportar',
@@ -5621,4 +5621,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.', 'history.line.tot.']
 };
-self.BOARD21_WORDS_BUILD = 'cd227429';
+self.BOARD21_WORDS_BUILD = 'ed4fbe06';

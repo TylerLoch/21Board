@@ -12,26 +12,26 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.25-4';
+const VERSION = '2026.12.25-5';
 // Written by tools/release.js --urgent, never by hand: a device on a release older than this one installs this copy at
 // the first quiet moment (board.js, section 15). '' for none. A normal stamp keeps it.
 const URGENT_BELOW = '';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'cd227429';
+const BUILD = 'ed4fbe06';
 const FILES = {
-  './': '346c4e1b1a3de28d',
-  'index.html': '346c4e1b1a3de28d',
-  'board.js': '8432f3374b5ab462',
-  'board-words.js': '37af2d4e23dd59f2',
-  'sdk/board21.js': '7eeb62afd0e8646d',
+  './': '4f8ba6f33864d8d0',
+  'index.html': '4f8ba6f33864d8d0',
+  'board.js': '14b8a47db8c051b1',
+  'board-words.js': '7728495d4b8c90c2',
+  'sdk/board21.js': '1e11787222d37e4a',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '6387df382fe6ae0c',
   'sdk/lab.html': '0f64e592aad54c02',
   'widgets/registry.js': '9038cd9df3245ef6',
   'widgets/cards.js': 'a066798208563b2b',
   'widgets/ccsd21.js': '76d68de35734d70a',
-  'widgets/pictures.js': 'cbf90a0412741f1e',
+  'widgets/pictures.js': 'f742e8d7a30e637e',
   'manifest.webmanifest': '31bc5d66238072ca',
   'icons/icon-192.png': '03358970ec7a0961',
   'icons/icon-512.png': '9dc3eedc618872bc',
@@ -42,16 +42,16 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '3e97179dcae94277',
+  'sdk/app.js': '067fd2063fc080f8',
   'sdk/app-words.js': 'a686b76ad83ef2dd',
-  'sdk/emoji/picker.js': '2a332ad01084210f',
+  'sdk/emoji/picker.js': '2317dbad9f869deb',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
   'sdk/emoji/school.json': 'e1a887d1897933bb',
   'sdk/emoji/words-en.json': '4522c2ed73e74b6b',
   'sdk/emoji/words-es.json': '5524f1192cec0921',
   'sdk/emoji/words-ru.json': 'a86cc23cc80af3b5',
   'sdk/emoji/words-uk.json': 'd5f39503e36aa0ad',
-  'sdk/emoji/LICENSE.txt': '17d2c0aac30505d4',
+  'sdk/emoji/LICENSE.txt': '87f7126cca39a083',
   'sdk/pdf.mjs': 'aff05333e11116e8',
   'sdk/pdfjs/pdf.min.mjs': '3a88402882cfa3e7',
   'sdk/pdfjs/pdf.worker.min.mjs': '1e64c8240e54735e',
@@ -73,8 +73,8 @@ const FILES = {
   'widgets/timer/words.js': 'eac14aa24ea7e82e',
   'widgets/stopwatch/index.html': '5b45def743b46bb1',
   'widgets/stopwatch/words.js': '74b621582fffb52e',
-  'widgets/task-timer/index.html': 'f84c00bb410469a2',
-  'widgets/task-timer/words.js': 'f74f939c1f5585f8',
+  'widgets/task-timer/index.html': '48b1a7c225029bec',
+  'widgets/task-timer/words.js': '72ffd03e052b8958',
   'widgets/calendar/index.html': 'b4fa015f830b984c',
   'widgets/calendar/words.js': '219e0864ff0f892e',
   'widgets/calendar/cal-core.js': 'a4294a005c7669ae',
@@ -89,7 +89,7 @@ const FILES = {
   'widgets/notes/fonts/Excalifont-Regular.woff2': 'ee41ec4c06bfa072',
   'widgets/notes/fonts/Excalifont-OFL.txt': '862c615026e6b939',
   'widgets/todo/index.html': '262afe95d72912ad',
-  'widgets/todo/words.js': 'aec757e472526e19',
+  'widgets/todo/words.js': '5af45deb5e9f839a',
   'widgets/name-picker/index.html': '4d8e7e5e1977dab9',
   'widgets/name-picker/style-bigname.js': '5086b3551d76937d',
   'widgets/name-picker/style-wheel.js': 'e28738b80f08c47e',
@@ -104,12 +104,12 @@ const FILES = {
   'widgets/name-picker/style-groups.js': '197797693e456b00',
   'widgets/name-picker/style-bracket.js': '40cf689a8dbbfdf2',
   'widgets/name-picker/words.js': 'fba3d4c0cbce8e57',
-  'widgets/first-then-board/index.html': '1cafd77dd35a2efa',
-  'widgets/first-then-board/words.js': 'b4930fe8e271d805',
+  'widgets/first-then-board/index.html': '32140c93cc6cc838',
+  'widgets/first-then-board/words.js': 'df47727f1d4ed9c7',
   'widgets/zones-check-in/index.html': '9d02794a934f5082',
   'widgets/zones-check-in/words.js': 'd97cb0707023a983',
   'widgets/this-or-that/index.html': '008301fa4bbce46e',
-  'widgets/this-or-that/words.js': 'dcea76890720683c',
+  'widgets/this-or-that/words.js': 'c125b578f9cc1d10',
   'widgets/dice/index.html': 'b61510ae3fcc1fe1',
   'widgets/dice/words.js': '367d741f10d7c62a',
   'widgets/dice/penny.js': '4446a62602d10149',
@@ -120,12 +120,12 @@ const FILES = {
   'widgets/traffic-light/words.js': '86ef73af80d70a46',
   'widgets/noise-meter/index.html': '41a5c5bdb155f0b7',
   'widgets/noise-meter/words.js': 'd1485063d6bc9e4f',
-  'widgets/youtube-player/index.html': '6d7f2ecb60c5a613',
+  'widgets/youtube-player/index.html': '181809361e7e0179',
   'widgets/youtube-player/video-links.js': 'eb5822fd863afea5',
   'widgets/youtube-player/words.js': '9410e1fdbfa8da0e',
   'widgets/mini-browser/index.html': '962611a89272063b',
-  'widgets/mini-browser/words.js': 'ba99271403cf1c4a',
-  'widgets/mini-browser/engine.js': '16a005a8758c346d',
+  'widgets/mini-browser/words.js': '5a469622eaded237',
+  'widgets/mini-browser/engine.js': '090550c065d573ae',
   'widgets/mini-browser/sites.js': '02e877a582b53f4f',
   'widgets/mini-browser/helper.js': 'e3bef379cd725c8c',
   'widgets/calculator/index.html': 'd3396d4da6be4e1f',
@@ -182,7 +182,7 @@ const SHELL_FILES = [
   'widgets/registry.js',
   'widgets/cards.js',          // the picture cards the Task Timer, First/Then, and To Do share (any widget may load them)
   'widgets/ccsd21.js',         // the school years the Calendar and Weather share (any widget may load them)
-  'widgets/pictures.js',       // the picture code the Player and the emoji picker share (any widget may load it)
+  'widgets/pictures.js',       // the picture code the Player and the Symbol Picker share (any widget may load it)
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',
@@ -198,7 +198,7 @@ const SHELL_FILES = [
   // 21Board apps: the host that runs a widget in a window of its own, and its words
   'sdk/app.js',
   'sdk/app-words.js',
-  // The emoji picker (Board21.pickEmoji): its code, its data, and the data's licenses, loaded when it first opens
+  // The Symbol Picker (Board21.pickEmoji): its code, its data, and the data's licenses, loaded when it first opens
   'sdk/emoji/picker.js',
   'sdk/emoji/emoji.json',
   'sdk/emoji/school.json',

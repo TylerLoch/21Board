@@ -257,46 +257,46 @@
         es: 'Ahora',
         ru: 'Сейчас',
         uk: 'Зараз' },
-      'b21.emoji.title': { note: 'The emoji picker’s name for screen readers, when the widget gives none. It never shows.',
-        en: 'Choose emoji',
-        es: 'Elegir emoji',
-        ru: 'Выбрать эмодзи',
-        uk: 'Вибрати емодзі' },
-      'b21.emoji.search': { note: 'The emoji picker’s search box: its gray words and its name for screen readers.',
-        en: 'Search emoji',
-        es: 'Buscar emoji',
-        ru: 'Поиск эмодзи',
-        uk: 'Пошук емодзі' },
-      'b21.emoji.clear': { note: 'The ✕ inside the emoji picker’s search box. Screen readers and a mouse’s tooltip only.',
+      'b21.emoji.title': { note: 'The Symbol Picker’s name for screen readers, when the widget gives none. It never shows. Like the Widget Picker’s name.',
+        en: 'Symbol Picker',
+        es: 'Galería de símbolos',
+        ru: 'Галерея символов',
+        uk: 'Галерея символів' },
+      'b21.emoji.search': { note: 'The Symbol Picker’s search box: its gray words and its name for screen readers.',
+        en: 'Search symbols',
+        es: 'Buscar símbolos',
+        ru: 'Поиск символов',
+        uk: 'Пошук символів' },
+      'b21.emoji.clear': { note: 'The ✕ inside the Symbol Picker’s search box. Screen readers and a mouse’s tooltip only.',
         en: 'Clear search',
         es: 'Borrar búsqueda',
         ru: 'Очистить поиск',
         uk: 'Очистити пошук' },
-      'b21.emoji.close': { note: 'The ✕ that closes the emoji picker. Screen readers and a mouse’s tooltip only.',
+      'b21.emoji.close': { note: 'The ✕ that closes the Symbol Picker. Screen readers and a mouse’s tooltip only.',
         en: 'Close',
         es: 'Cerrar',
         ru: 'Закрыть',
         uk: 'Закрити' },
-      'b21.emoji.image': { note: 'What a screen reader calls one of the teacher’s own images with no name, in the emoji picker.', to: 'teacher',
+      'b21.emoji.image': { note: 'What a screen reader calls one of the teacher’s own images with no name, in the Symbol Picker.', to: 'teacher',
         en: 'Image',
         es: 'Imagen',
         ru: 'Картинка',
         uk: 'Картинка' },
-      'b21.emoji.add': { note: 'A button in the emoji picker. It opens the device’s files, to add an image of the teacher’s own. The first thing on the Mine tab, and at the end of the picker’s bottom row.', max: 20, to: 'teacher',
+      'b21.emoji.add': { note: 'A button in the Symbol Picker. It opens the device’s files, to add an image of the teacher’s own. The first thing on the Mine tab, and at the end of the picker’s bottom row.', max: 20, to: 'teacher',
         en: 'Add image…',
         es: 'Agregar imagen…',
         ru: 'Добавить картинку…',
         uk: 'Додати картинку…' },
-      'b21.emoji.empty': { note: 'The Mine tab of the emoji picker before the teacher adds an image.', to: 'teacher',
+      'b21.emoji.empty': { note: 'The Mine tab of the Symbol Picker before the teacher adds an image.', to: 'teacher',
         en: 'Add your own images here.',
         es: 'Agrega aquí tus propias imágenes.',
         ru: 'Добавьте сюда свои картинки.',
         uk: 'Додайте сюди свої картинки.' },
-      'b21.emoji.noRecent': { note: 'The Recent tab of the emoji picker before anything is picked.',
-        en: 'Emoji you pick show up here.',
-        es: 'Aquí aparecen los emojis que eliges.',
-        ru: 'Здесь будут выбранные эмодзи.',
-        uk: 'Тут будуть вибрані емодзі.' },
+      'b21.emoji.noRecent': { note: 'The Recent tab of the Symbol Picker before anything is picked.',
+        en: 'Symbols you pick show up here.',
+        es: 'Aquí aparecen los símbolos que eliges.',
+        ru: 'Здесь будут выбранные символы.',
+        uk: 'Тут будуть вибрані символи.' },
       'b21.emoji.name': { note: 'Gray words in the empty name box under a new image, and the box’s screen reader name. A search finds the image by it.', to: 'teacher',
         en: 'Image name',
         es: 'Nombre de la imagen',
@@ -327,12 +327,12 @@
         es: '¿Eliminar esta imagen?',
         ru: 'Удалить эту картинку?',
         uk: 'Видалити цю картинку?' },
-      'b21.emoji.wait': { note: 'Shown in the emoji picker while a big image opens. The same words as the Player’s.', to: 'teacher',
+      'b21.emoji.wait': { note: 'Shown in the Symbol Picker while a big image opens. The same words as the Player’s.', to: 'teacher',
         en: 'Opening…',
         es: 'Abriendo…',
         ru: 'Открывается…',
         uk: 'Відкривається…' },
-      'b21.emoji.why.type': { note: 'The emoji picker’s message when the file isn’t an image. Keep the file kinds as they are.', to: 'teacher',
+      'b21.emoji.why.type': { note: 'The Symbol Picker’s message when the file isn’t an image. Keep the file kinds as they are.', to: 'teacher',
         en: 'Can’t show that file. Choose a PNG, JPEG, GIF, WebP, AVIF, or SVG.',
         es: 'No se puede mostrar ese archivo. Elige un PNG, JPEG, GIF, WebP, AVIF o SVG.',
         ru: 'Не удаётся показать этот файл. Выберите PNG, JPEG, GIF, WebP, AVIF или SVG.',
@@ -362,11 +362,11 @@
         es: 'Resultados',
         ru: 'Результаты поиска',
         uk: 'Результати пошуку' },
-      'b21.emoji.found': { note: 'Screen readers, after each search: how many emoji it found. It never shows.',
-        en: { one: '{n} emoji', other: '{n} emoji' },
-        es: { one: '{n} emoji', other: '{n} emojis' },
-        ru: { one: '{n} эмодзи', few: '{n} эмодзи', many: '{n} эмодзи', other: '{n} эмодзи' },
-        uk: { one: '{n} емодзі', few: '{n} емодзі', many: '{n} емодзі', other: '{n} емодзі' } },
+      'b21.emoji.found': { note: 'Screen readers, after each search: how many emoji and images it found. It never shows. Russian and Ukrainian say Found, since символ is also a typed letter.',
+        en: { one: '{n} symbol', other: '{n} symbols' },
+        es: { one: '{n} símbolo', other: '{n} símbolos' },
+        ru: { one: 'Найдено: {n}', few: 'Найдено: {n}', many: 'Найдено: {n}', other: 'Найдено: {n}' },
+        uk: { one: 'Знайдено: {n}', few: 'Знайдено: {n}', many: 'Знайдено: {n}', other: 'Знайдено: {n}' } },
       'b21.emoji.none': { note: 'When a search finds no emoji. A student may read it.',
         en: 'No matches. Try another word.',
         es: 'Sin resultados. Prueba con otra palabra.',
@@ -377,7 +377,7 @@
         es: 'Los emojis no se cargaron. Inténtalo más tarde.',
         ru: 'Эмодзи не загрузились. Попробуй позже.',
         uk: 'Емодзі не завантажилися. Спробуй пізніше.' },
-      'b21.emoji.tab.recent': { note: 'The emoji picker’s first tab: the emoji and images picked last. A word under a small picture, about 10 letters at most.',
+      'b21.emoji.tab.recent': { note: 'The Symbol Picker’s first tab: the emoji and images picked last. A word under a small picture, about 10 letters at most.',
         en: 'Recent',
         es: 'Recientes',
         ru: 'Недавние',
@@ -1267,7 +1267,7 @@
     if (one.getAttribute('src') !== src) one.src = src;
   }
 
-  // ---------------------------------------------------------- the emoji picker
+  // ---------------------------------------------------------- the Symbol Picker
   // Board21.pickEmoji() and Board21.suggestEmoji(): one picker for every widget (docs/WIDGET-SDK.md, "Emoji"). Its code
   // and data are sdk/emoji/, loaded the first time a picker opens or a name is matched. Inside 21Board the board draws
   // it as a sheet beside the window (init context.emojiSheet), and this asks it to. Anywhere else, and with an older
@@ -1289,7 +1289,7 @@
     if (window.Board21Emoji) return Promise.resolve(window.Board21Emoji);
     if (emojiScript) return emojiScript;
     emojiScript = new Promise(function (resolve, reject) {
-      if (!emojiBase) { reject(new Error('21Board: the emoji picker is next to sdk/board21.js, in sdk/emoji/.')); return; }
+      if (!emojiBase) { reject(new Error('21Board: the Symbol Picker is next to sdk/board21.js, in sdk/emoji/.')); return; }
       var s = document.createElement('script');
       s.charset = 'utf-8';
       s.src = emojiBase + 'picker.js';
@@ -1536,7 +1536,7 @@
     followTasks: function () { return readyPromise.then(function () { post('followTasks'); }); },
 
     // ---- Emoji (docs/WIDGET-SDK.md, "Emoji").
-    /** Opens the emoji picker. options: { value: the emoji it has now, title: the picker's name for screen readers,
+    /** Opens the Symbol Picker. options: { value: the emoji it has now, title: the picker's name for screen readers,
      *  search: words to start the search with, such as the name the teacher typed, file: an image to add, such as one
      *  pasted on your button (21Board's own widgets only) }. Resolves with the emoji picked, or one of the teacher's own
      *  images as a short string ('img:…'), or null when it's closed. Save it, and show it with drawEmoji(). The keyboard

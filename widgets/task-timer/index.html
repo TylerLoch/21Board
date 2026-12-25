@@ -501,7 +501,7 @@
       flex-shrink: 0;
     }
 
-    /* An activity's picture: tap it for the emoji picker. */
+    /* An activity's picture: tap it for the Symbol Picker. */
     .btn-emoji-picker {
       width: 48px;
       height: 48px;
@@ -680,7 +680,7 @@
     const TASK_COLORS = ['#4f8ef7', '#14b8a6', '#a78bfa', '#34d399', '#38bdf8', '#f472b6'];
     const COLOR_WORDS = ['color.blue', 'color.teal', 'color.purple', 'color.green', 'color.lightBlue', 'color.pink'];   // (their names, in order)
     const whole = (v, lo, hi, or) => Number.isInteger(v) && v >= lo && v <= hi ? v : or;
-    // An activity's picture is a pick from the emoji picker: an emoji, or one of the teacher's own images. A saved name
+    // An activity's picture is a pick from the Symbol Picker: an emoji, or one of the teacher's own images. A saved name
     // starts with it, or with 🖼 for an image, which an older release shows. (board.js has a copy of OWN: OWN_PIC.)
     const OWN = '\u{1F5BC}', leadOf = e => (e && !Board21.emojiText(e) ? OWN : e);
     const isEmoji = v => Board21.isEmoji(v);
@@ -2838,7 +2838,7 @@
 
     // ---- The sheet: Type a name first, then the class activities. Tap several, each showing its turn, then Done adds
     // them in that order, each with its picture and minutes. Type a name adds them too, then a row of its own, its name box
-    // ready: its emoji follows its name, and Enter there opens the emoji picker.
+    // ready: its emoji follows its name, and Enter there opens the Symbol Picker.
     let chosen = [];
     function openSheet() {
       chosen = [];
@@ -2992,7 +2992,7 @@
       persistState(edited(before));
     }
 
-    // ---- An activity's emoji, from the emoji picker the board draws beside the window (Board21.pickEmoji): its picture
+    // ---- An activity's emoji, from the Symbol Picker the board draws beside the window (Board21.pickEmoji): its picture
     // tapped, Enter or a tap away in Type a name's row, or Done asking. Its search starts with the activity's name, when
     // the name has words. A pick saves at once, and a card's row keeps its card. Closed with none (✕, Escape, or a tap
     // outside), nothing changes. close: Done asked, so the editor closes next, whatever the answer. Asked again before an

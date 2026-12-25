@@ -479,7 +479,7 @@
 
       // My cards: a teacher's own cards, up to 12 a window, in the order made. Each is { key, name, emoji, picked }: its key
       // ('mine-' and 8 letters or digits, never shown), its name as typed (it may be ''), its picture, an emoji or one of
-      // the teacher's own images from the emoji picker, and whether the teacher picked it. One not picked follows the name.
+      // the teacher's own images from the Symbol Picker, and whether the teacher picked it. One not picked follows the name.
       // They are saved in the content (save), never in a pin: pinned, the window saves its content again without them, and
       // shows none.
       // pics: a card's photo from before 2026.12.25-3, by its key, a data: URL. The board moves each to an image of the
@@ -1348,7 +1348,7 @@
       // ---- A teacher's card: New card, in Recent, My cards, or All, or a tile's pencil in My cards. Over the picker, which
       // can't be reached while it's open: one big picture, and the name, where typing goes. The picture follows
       // the name as it's typed, as in This or That's Edit: one of the teacher's own images with that name, else an emoji,
-      // 0.4 s after typing stops, else ✨. A tap on it opens the emoji picker, its search started with the name, and what's
+      // 0.4 s after typing stops, else ✨. A tap on it opens the Symbol Picker, its search started with the name, and what's
       // picked there stays. An image pasted or dropped on the card goes to the picker, where it gets its name. Done waits
       // for a name or a picked picture, and saves the card. Delete card asks first, then takes the card out of My cards,
       // Recent, the pairs, the choices, and Undo, and Classwork (First) or Free choice (Then) takes its place on the face.
@@ -1416,7 +1416,7 @@
         if (!typedName()) suggest(); else if (!draft.picked) nameT = setTimeout(suggest, 400);
         drawDraft();
       });
-      // The emoji picker, from a tap on the picture, or with an image pasted or dropped on the card (file), to name first.
+      // The Symbol Picker, from a tap on the picture, or with an image pasted or dropped on the card (file), to name first.
       async function pickPicture(file) {
         const d = draft;
         if (!d) return;
@@ -1491,7 +1491,7 @@
       tap($('card-ask-cancel'), () => { cardAsk.hidden = true; cardDel.focus(); });
       tap($('card-ask-delete'), () => deleteCard());
       cardName.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); finishSheet(); } });
-      // An image pasted or dropped while the sheet is open goes to the emoji picker, and no Player opens behind the card. In
+      // An image pasted or dropped while the sheet is open goes to the Symbol Picker, and no Player opens behind the card. In
       // the name box, words are words, also when copied with a picture of them, as a spreadsheet copies.
       const imageIn = dt => { const all = Array.from((dt && dt.files) || []); return all.find(f => /^image\//i.test(f.type)) || all[0]; };
       document.addEventListener('paste', e => {

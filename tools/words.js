@@ -7,7 +7,7 @@
  *                                             Common words, and rewrites each file's list of the common words it uses
  *   node tools/words.js --list <id>           every row of one table (common: the common words)
  *   node tools/words.js --glossary <id>       each row beside the docs/GLOSSARY.md entries its English uses
- *   node tools/words.js --sheet <id>          one Sheet tab as TSV (emoji-school: the emoji picker's School words)
+ *   node tools/words.js --sheet <id>          one Sheet tab as TSV (emoji-school: the Symbol Picker's School words)
  *   node tools/words.js --sheet board --area <area>   one area of the board's words, such as sync
  *   node tools/words.js --apply <file.tsv>    brings Sheet edits back into the files, then checks
  *   node tools/words.js --left                how many words board.js still has to move, by section
@@ -23,7 +23,7 @@
  * below). Until they're all there, tools/words-left.json lists the words still written in board.js, and a new one is a
  * problem (see "The ratchet" below). A widget with a table lists its languages in the registry (the starter, in its
  * manifest). The rules: docs/WIDGET-SDK.md, "Languages", and docs/TRANSLATING.md.
- * The emoji picker's School words (tools/emoji-school.js) aren't a table, so the count leaves them out. They're checked
+ * The Symbol Picker's School words (tools/emoji-school.js) aren't a table, so the count leaves them out. They're checked
  * too, and they get a Sheet tab, id emoji-school: a line for each picture's class words and each name. --apply puts
  * edits back in that file, keeps its layout, and rebuilds sdk/emoji/school.json.
  * It reads the SDK's own "// #region Words" (as tests/words.js does), so the two never disagree.
@@ -929,7 +929,7 @@ function check(opts = {}) {
   problems.push(...schoolProblems(r, LANGS, NAME));
   return { tables: list, rows: list.reduce((a, x) => a + x.rows, 0), problems };
 }
-// The emoji picker's School tab (tools/emoji-school.js): each picture's class words and its name, in all four languages,
+// The Symbol Picker's School tab (tools/emoji-school.js): each picture's class words and its name, in all four languages,
 // with the same letter and word rules as a table. And sdk/emoji/ as tools/emoji.js --check sees it.
 const SCHOOL = 'tools/emoji-school.js', SCHOOL_ID = 'emoji-school', SCHOOL_JSON = 'sdk/emoji/school.json';
 const runSchool = text => { const m = { exports: {} }; vm.runInNewContext(text, { module: m, exports: m.exports }, { filename: SCHOOL }); return m.exports; };
