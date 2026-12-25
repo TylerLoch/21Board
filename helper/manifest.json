@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "21Board Helper",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Websites that refuse a window open in 21Board.",
   "minimum_chrome_version": "141",
   "update_url": "https://boardapp.ccsd21.org/helper/update.xml",

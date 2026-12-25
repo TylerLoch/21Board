@@ -9,7 +9,7 @@ const settle = (ms = 10) => new Promise(r => setTimeout(r, ms));
 
 // Chrome as the background page sees it: frames by tab (id, parent, url, doc), and what it was asked to do.
 function world({ frames = {}, managed = {}, dynamic = [], tabs = {} } = {}) {
-  const on = {}, did = { sent: [], closed: [], injected: [], rules: [], made: [], windows: [] };
+  const on = {}, did = { sent: [], closed: [], injected: [], rules: [], made: [], windows: [], early: new Map() };
   const event = name => ({ addListener: f => { (on[name] = on[name] || []).push(f); } });
   const frame = (tab, f) => f && { frameId: f[0], parentFrameId: f[1], url: f[2], documentId: f[3], parentDocumentId: ((frames[tab] || []).find(p => p[0] === f[1]) || [])[3], errorOccurred: !!f[4] };
   const all = tab => (frames[tab] || []).map(f => frame(tab, f)), session = new Map();
@@ -20,7 +20,7 @@ function world({ frames = {}, managed = {}, dynamic = [], tabs = {} } = {}) {
       ...['onBeforeNavigate', 'onCommitted', 'onHistoryStateUpdated', 'onReferenceFragmentUpdated', 'onErrorOccurred', 'onCreatedNavigationTarget'].map(n => ({ [n]: event(n) }))),
     declarativeNetRequest: { getDynamicRules: async () => dynamic, updateDynamicRules: async o => { did.rules.push(o); dynamic = o.addRules; }, getSessionRules: async () => Array.from(session.values()),
       updateSessionRules: async o => { for (const id of o.removeRuleIds || []) session.delete(id); for (const r of o.addRules || []) session.set(r.id, r); } },
-    scripting: { executeScript: async o => { did.injected.push(o); } },
+    scripting: { executeScript: async o => { did.injected.push(o); }, registerContentScripts: async l => { for (const s of l) { if (did.early.has(s.id)) throw new Error('Duplicate script ID'); did.early.set(s.id, s); } }, unregisterContentScripts: async () => { did.early.clear(); } },
     tabs: { query: async () => [], get: async id => { if (id in tabs) return { id, windowId: 100 + id }; throw new Error('no tab'); }, remove: async id => { did.closed.push(id); delete tabs[id]; emit('tabRemoved', id); }, sendMessage: async (tab, m, to) => { did.sent.push([tab, to.documentId, m]); }, onRemoved: event('tabRemoved') },
     windows: { get: async () => ({ type: 'popup' }), update: async (id, o) => { did.windows.push([id, o.state]); }, create: async o => { did.made.push(o); tabs[900] = 1; return { tabs: [{ id: 900 }] }; } }
   };
@@ -147,4 +147,21 @@ test('the page and the Helper’s script in it hear only their own window', asyn
   // An address the two rules refuse never opens or shows, whatever says it.
   p.say({ b21helper: 1, to: 'page', op: 'open', url: 'javascript:1' }); p.say({ b21helper: 1, to: 'page', op: 'open', url: 'https://board.example/' }); assert.deepEqual(saw, []);
   p.say(at('https://board.example:8443/')); assert.deepEqual(saw, ['out own']);
+});
+
+test('service workers are off before a website’s page comes, by its name, only while a Mini Browser is open', async () => {
+  const w = await start({ managed: { neverSites: ['never.example'] } }), names = () => Array.from(w.did.early.values(), s => s.matches.join()).sort().join(' ');
+  assert.equal(names(), 'https://*.kids.example/*');   // (the one that was open already)
+  for (const url of ['https://www.maps.example/a', 'https://maps.example/b', 'https://sub.never.example/', 'https://mail.google.com/', 'https://shop.example/checkout']) await w.emit('onBeforeNavigate', nav({ url }));
+  await w.emit('onBeforeNavigate', nav({ url: 'https://other.example/', parentDocumentId: 'another page' }));
+  assert.equal(names(), 'https://*.kids.example/* https://*.maps.example/*');
+  for (const s of w.did.early.values()) assert.deepEqual([s.js, s.world, s.runAt, s.allFrames, s.persistAcrossSessions], [['origin.js', 'sites/early.js'], 'MAIN', 'document_start', true, false]);
+  await w.ask({ b21: 'sites', op: 'bye' }, mini()); await settle();
+  assert.equal(names(), '');
+});
+
+test('early.js turns register() off only in a website window, and leaves nothing behind', () => {
+  const code = ['origin.js', 'sites/early.js'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n'), us = 'https://boardapp.ccsd21.org';
+  const off = up => { const register = () => {}, C = function () {}; C.prototype.register = register; const g = { ServiceWorkerContainer: C, location: { ancestorOrigins: up }, DOMException, Promise }; g.self = g; vm.runInNewContext(code, g); assert.ok(!('B21' in g)); return C.prototype.register !== register; };
+  assert.deepEqual([[us, us], [], [us], ['https://evil.example', us], [us, 'https://evil.example'], [us, us, us]].map(off), [true, false, false, false, false, false]);
 });

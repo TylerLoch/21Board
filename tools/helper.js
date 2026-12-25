@@ -28,7 +28,7 @@ const Rules = require('../helper/sites/rules.js');
 const PARTS = [{
   name: 'sites',
   about: 'Websites that refuse a window open in 21Board.',
-  files: ['sites/rules.js', 'sites/background.js', 'sites/page.js', 'sites/frame.js', 'sites/widget.js'],
+  files: ['sites/rules.js', 'sites/background.js', 'sites/early.js', 'sites/page.js', 'sites/frame.js', 'sites/widget.js'],
   permissions: ['declarativeNetRequestWithHostAccess', 'scripting', 'storage', 'webNavigation'],
   scripts: c => [{ matches: [`${c.origin}${c.base}widgets/mini-browser/*`], js: ['origin.js', 'sites/widget.js'], run_at: 'document_start', all_frames: true }],
   rules: c => Rules.make(c).built(),

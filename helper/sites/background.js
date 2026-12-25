@@ -25,6 +25,7 @@
       if (JSON.stringify(R.settingsIn(rules)) !== JSON.stringify(next)) await dnr.updateDynamicRules({ removeRuleIds: rules.map(r => r.id), addRules: R.added(next) });
       set = next;
       if (JSON.stringify(set) !== had) for (const p of pages.values()) tell(p, state());
+      if (!set.on) rest();
     }
     // Chrome can hold this read back until its policy loads. The rules from last time stand until then.
     const settings = () => quiet(chrome.storage.managed.get(null)).then(v => apply(v || {}));
@@ -70,12 +71,28 @@
       }
       const left = (await dnr.getSessionRules()).map(r => r.id).filter(id => !wins.has(id) && !wins.has(Rules.other(id)));
       if (left.length) await dnr.updateSessionRules({ removeRuleIds: left });
+      rest();
     }
     const ready = (async () => {
       set = R.settingsIn(await dnr.getDynamicRules());
       await Promise.race([settings(), new Promise(r => later(r, SETTINGS_MS))]);
       await find();
     })().catch(() => {});
+
+    // ---- Service workers, off before the page comes (early.js). page.js does it a moment after, and on a slow device a
+    // website can win that moment. Its service worker then brings the refusal back, and no script gets in to take it off.
+    // Chrome goes by a website's name, not its window. So the script loads in that website's other tabs, and does nothing there.
+    const EARLY = new Set();
+    let turn = Promise.resolve();
+    function early(url) {
+      const h = bare(hostOf(url));
+      if (!h || EARLY.has(h) || !set.on || R.never(url, set.never)) return;
+      EARLY.add(h);
+      const s = { id: 'early ' + h, matches: [(one.test ? '*' : 'https') + '://*.' + h + '/*'], js: ['origin.js', 'sites/early.js'], world: 'MAIN', runAt: 'document_start', allFrames: true, persistAcrossSessions: false };
+      turn = turn.then(() => chrome.scripting.registerContentScripts([s])).catch(() => {});   // (there already, from before the Helper slept: Chrome keeps that one)
+    }
+    // With no Mini Browser open, it loads nowhere.
+    function rest() { if (pages.size && set.on) return; EARLY.clear(); turn = turn.then(() => chrome.scripting.unregisterContentScripts()).catch(() => {}); }
 
     // ---- Where each website is
     function at(p, d, o = {}) {
@@ -84,6 +101,7 @@
       p.site = { frame: d.frameId, doc: d.documentId, url: d.url, tapped: R.never(d.url, set.never) };   // (no script there to hear a tap)
       tell(p, { op: 'at', url: d.url, step: d.transitionType === 'manual_subframe', same: false, late: !!o.late, tapped: !was || was.tapped, signin: R.signin(d.url) });
       if (!set.on || R.never(d.url, set.never)) return;
+      early(d.url);   // (a redirect led here, or it opened before the Helper came)
       const target = { tabId: p.tab, documentIds: [d.documentId] };
       quiet(chrome.scripting.executeScript({ target, world: 'MAIN', injectImmediately: true, func: PAGE, args: [popups(p) ? Rules.SIGNIN : []] }));
       quiet(chrome.scripting.executeScript({ target, injectImmediately: true, files: ['sites/frame.js'] }));
@@ -94,7 +112,7 @@
       p.site.url = d.url;
       tell(p, { op: 'at', url: d.url, step: d.transitionType === 'manual_subframe', same: true, late: false, tapped: p.site.tapped, signin: R.signin(d.url) });
     }
-    nav.onBeforeNavigate.addListener(async d => { await ready; if (d.frameId === 0) return winGoes(d); const p = under(d); if (p) tell(p, { op: 'going', url: d.url }); });
+    nav.onBeforeNavigate.addListener(async d => { await ready; if (d.frameId === 0) return winGoes(d); const p = under(d); if (p) { early(d.url); tell(p, { op: 'going', url: d.url }); } });
     nav.onCommitted.addListener(async d => {
       await ready;
       if (d.frameId === 0) { for (const p of Array.from(pages.values())) if (p.tab === d.tabId) forget(p); return winAt(d); }
@@ -205,7 +223,7 @@
       const p = pages.get(w.page);
       if (p) { share(p); if (w.kind === 'small') tell(p, { op: 'closed' }); }
     });
-    function forget(p) { pages.delete(p.doc); for (const w of wins.values()) if (w.page === p.doc && w.kind === 'signin') shut(w); }
+    function forget(p) { pages.delete(p.doc); for (const w of wins.values()) if (w.page === p.doc && w.kind === 'signin') shut(w); rest(); }
     // The website itself, in a small window, to sign in. One for each Mini Browser window.
     async function small(p, url) {
       if (!popups(p) || !p.seen.has(bare(hostOf(url))) || Rules.under(hostOf(url), one.host)) return;
