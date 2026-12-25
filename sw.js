@@ -12,18 +12,18 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.25-3';
+const VERSION = '2026.12.25-4';
 // Written by tools/release.js --urgent, never by hand: a device on a release older than this one installs this copy at
 // the first quiet moment (board.js, section 15). '' for none. A normal stamp keeps it.
 const URGENT_BELOW = '';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'c76b7f9f';
+const BUILD = 'cd227429';
 const FILES = {
-  './': '9bb95d7fb7eaf195',
-  'index.html': '9bb95d7fb7eaf195',
-  'board.js': 'a781d47e27761c8d',
-  'board-words.js': '79564986a6eac447',
+  './': '346c4e1b1a3de28d',
+  'index.html': '346c4e1b1a3de28d',
+  'board.js': '8432f3374b5ab462',
+  'board-words.js': '37af2d4e23dd59f2',
   'sdk/board21.js': '7eeb62afd0e8646d',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '6387df382fe6ae0c',
@@ -42,9 +42,9 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '4fefa88d40c4c3fd',
+  'sdk/app.js': '3e97179dcae94277',
   'sdk/app-words.js': 'a686b76ad83ef2dd',
-  'sdk/emoji/picker.js': '172b4e23025fa3c1',
+  'sdk/emoji/picker.js': '2a332ad01084210f',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
   'sdk/emoji/school.json': 'e1a887d1897933bb',
   'sdk/emoji/words-en.json': '4522c2ed73e74b6b',
@@ -104,11 +104,11 @@ const FILES = {
   'widgets/name-picker/style-groups.js': '197797693e456b00',
   'widgets/name-picker/style-bracket.js': '40cf689a8dbbfdf2',
   'widgets/name-picker/words.js': 'fba3d4c0cbce8e57',
-  'widgets/first-then-board/index.html': '5050969ea3444ae1',
+  'widgets/first-then-board/index.html': '1cafd77dd35a2efa',
   'widgets/first-then-board/words.js': 'b4930fe8e271d805',
   'widgets/zones-check-in/index.html': '9d02794a934f5082',
   'widgets/zones-check-in/words.js': 'd97cb0707023a983',
-  'widgets/this-or-that/index.html': '6ce35e6a1344b376',
+  'widgets/this-or-that/index.html': '008301fa4bbce46e',
   'widgets/this-or-that/words.js': 'dcea76890720683c',
   'widgets/dice/index.html': 'b61510ae3fcc1fe1',
   'widgets/dice/words.js': '367d741f10d7c62a',

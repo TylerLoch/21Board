@@ -2704,7 +2704,6 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     const pickIn = async (ik, btn, id) => { await page.frameLocator(`.win[data-ikey="${ik}"] iframe`).locator(btn).first().click(); await page.locator('#emoji-sheet .b21ep-tab[data-tab="mine"]').click(); await page.locator(`#emoji-sheet .b21ep-cell[data-ch="${id}"]`).click(); await page.waitForTimeout(300); };
     await seedWin(page, todo, { title: '', items: [{ id: 'a', name: 'Bus', emoji: '', done: false }] }); await pickIn(todo, '#list .emoji', bus);
     await page.click(`.win[data-ikey="${tot}"] .win-label`); await page.click('#menu [data-id="edit"]'); await page.waitForTimeout(600); await pickIn(tot, '#edit .card[data-side="a"] .emo', plant);
-    await page.frameLocator(`.win[data-ikey="${tot}"] iframe`).locator('#edit .card[data-side="b"] .word').fill('Our bus'); await pickIn(tot, '#edit .card[data-side="b"] .emo', bus);
     await page.waitForTimeout(600);
     const revs = () => page.evaluate(() => window.__board21.store.getAll().then(l => l.filter(r => /^(data|conf|pin|pdata)/.test(r.key)).map(r => r.rev).join()));
     const r0 = await revs(); await page.waitForTimeout(2500);   // (long enough for a save in a loop to show)
@@ -2719,16 +2718,17 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     await take(full, 'add'); await other.page.waitForTimeout(500);
     ok(await mine() === `${plant} ,${bus} Bus`, 'opened again, Mine still has each one once');
     await other.ctx.close();
-    // ---- A template is for sharing, and an image may show the class: it has none. Each card shows an emoji in its place.
-    // The same for settings that hold one, as an uploaded widget's or 2026.12.25-2's can.
-    const third = await mineBoard(browser, errors), conf = tpl.instances.find(i => i.widgetId === 'this-or-that').config;
-    await third.page.evaluate(j => window.__board21.applyImport(j, 'replace'), tpl);
-    const shows = async () => (await eventually(async () => !!frameNamed(third.page, tot))) && frameNamed(third.page, tot).evaluate(() => [...document.querySelectorAll('.card')].filter(c => c.getClientRects().length).map(c => c.textContent)).catch(() => []);
-    ok(!/img:|data:image/.test(JSON.stringify(tpl)) && conf.a.emoji === null && conf.b.word === 'Our bus' && conf.b.picked === false && await eventually(async () => { const c = await shows(); return c.length === 2 && c[0].includes('🐶') && c[1].includes('✨') && c[1].includes('Our bus'); }) && await imgs(third.page, tot) === 0,
-      `a template has none of the images: the idea’s emoji or ✨ takes each one’s place (${JSON.stringify([conf.a, conf.b, await shows()])})`);
-    await page.evaluate(([ik, id]) => { const B = window.__board21; return B.writer.put(`conf:${B.state.boardId}:${ik}`, 'conf', { a: { word: 'Our bus', emoji: id, picked: true }, list: [id], b21pics: { [id.slice(4)]: B.images.byId(id).src } }); }, [tot, bus]);
-    const old = (await page.evaluate(() => window.__board21.buildExport('template'))).instances.find(i => i.widgetId === 'this-or-that').config;
-    ok(JSON.stringify(old) === JSON.stringify({ a: { word: 'Our bus', emoji: '✨', picked: true }, list: ['✨'] }), `nor does one made from settings that hold an image (${JSON.stringify(old).slice(0, 160)})`);
+    // ---- A template has every image in Mine, with its name, and This or That shows its own. To Do's items, and any pin,
+    // stay out of it. Opened again, Mine has each one once.
+    const third = await mineBoard(browser, errors), takes = async mode => { await third.page.evaluate(([j, m]) => window.__board21.applyImport(j, m), [tpl, mode]); };
+    const its = () => third.page.evaluate(() => [window.__board21.images.list().map(x => x.id + ' ' + x.name).join(), window.__board21.pins.shown().length, [...window.__board21.state.data.values()].filter(Boolean).length]);
+    await takes('replace'); const shown = await eventually(async () => await imgs(third.page, tot) > 0), t1 = await its(); await takes('add'); const t2 = await its();
+    ok(((tpl.pinned || {}).instances || []).every(e => e.widgetId === 'my-image') && shown && JSON.stringify(t1) === JSON.stringify([`${plant} ,${bus} Bus`, 0, 0]) && t2[0] === t1[0], `a template shows This or That’s image, and brings every image in Mine with its name, once (${JSON.stringify([t1, t2])})`);
+    // This page, of a board with two: the same, with the window's content.
+    await page.evaluate(() => window.__board21.pages.add()); await page.evaluate(() => window.__board21.pages.go(1)); await page.waitForTimeout(500);
+    await page.click('.picker-btn.right'); await page.click('[data-ctl="export"]'); await page.waitForTimeout(200);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#modal .btn[data-i="1"]')]), one = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+    ok(one.kind === 'full' && !one.pages && ((one.pinned || {}).instances || []).map(e => e.wid.slice(9)).sort().join() === [bus, plant].map(x => x.slice(4)).sort().join(), `an export of one page has them too (${JSON.stringify((one.pinned || {}).instances || []).slice(0, 200)})`);
     await third.ctx.close();
     // ---- An older release changes the To Do, and drops the image it came with. Mine still has it, so it's put back.
     await seedWin(page, todo, { title: '', items: [{ id: 'a', name: 'Bus', emoji: bus, done: false }] });

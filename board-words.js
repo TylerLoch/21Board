@@ -3784,11 +3784,11 @@ self.BOARD21_WORDS = {
       es: 'Plantilla en blanco',
       ru: 'Пустой шаблон',
       uk: 'Порожній шаблон' },
-    'export.templateHint': { note: 'Small line under the blank template choices in the Export dialog.',
-      en: 'Window layout and widget settings, without content',
-      es: 'Distribución de ventanas y configuración de widgets, sin contenido',
-      ru: 'Расположение окон и настройки виджетов, без содержимого',
-      uk: 'Розташування вікон і налаштування віджетів, без вмісту' },
+    'export.templateHint': { note: 'Small line under the blank template choices in the Export dialog. “Your images” are the teacher’s own, in the emoji picker’s Mine tab.',
+      en: 'Window layout, widget settings, and your images, without content',
+      es: 'Distribución de ventanas, configuración de widgets y tus imágenes, sin contenido',
+      ru: 'Расположение окон, настройки виджетов и ваши картинки, без содержимого',
+      uk: 'Розташування вікон, налаштування віджетів і ваші картинки, без вмісту' },
     'export.title': { note: 'Title of the Export dialog on a board with more than one page.',
       en: 'Export',
       es: 'Exportar',
@@ -5621,4 +5621,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.', 'history.line.tot.']
 };
-self.BOARD21_WORDS_BUILD = 'c76b7f9f';
+self.BOARD21_WORDS_BUILD = 'cd227429';

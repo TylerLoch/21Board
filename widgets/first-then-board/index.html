@@ -328,6 +328,7 @@
     #card-sheet { position: absolute; inset: 0; z-index: 120; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
                   padding: calc(8px + var(--clear-top, 0px)) 8px calc(8px + var(--clear-bottom, 0px)); background: rgba(15, 23, 42, .55); }
     #card-sheet[hidden], #card-ask[hidden] { display: none; }
+    #card-sheet:focus { outline: none; }   /* (the keyboard starts here on a touch screen, see openSheet) */
     #card-sheet *, #card-sheet *::before { box-sizing: border-box; }
     .card-box { --pic: clamp(260px, 44vmin, 460px); position: relative; width: min(max(460px, calc(var(--pic) + 28px)), 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 14px; padding: 14px;
                 border-radius: 18px; background: var(--b21-surface, #ffffff); color: var(--b21-text, #1f2937); box-shadow: 0 10px 28px rgb(0 0 0 / .28); }
@@ -340,7 +341,7 @@
     .card-btn:disabled { opacity: .45; cursor: default; }
     .card-btn.danger { background: transparent; border-color: currentColor; color: #b91c1c; }
     [data-b21-theme="dark"] .card-btn.danger { color: #fca5a5; }
-    :is(.card-btn, #card-pic, #card-name, #card-ask button):focus-visible { outline: 3px solid var(--b21-text, #111); outline-offset: 2px; }
+    :is(.card-btn, #card-pic, #card-name, #card-ask button):focus-visible, #card-name.held { outline: 3px solid var(--b21-text, #111); outline-offset: 2px; }
     #card-pic { position: relative; flex: 0 1 var(--pic); min-height: 96px; aspect-ratio: 1; align-self: center; max-width: 100%; margin: 0; padding: 0; display: grid; place-items: center; container-type: size;
                 border-radius: 18px; border: 2px solid var(--b21-border, #cbd5e1); background: var(--b21-bg, #f8fafc); color: inherit; font: inherit; cursor: pointer; }
     #card-pic.empty { border: 2px dashed color-mix(in srgb, var(--b21-text, #1f2937) 38%, transparent); }   /* (nothing typed or picked: a faded ✨ holds the place) */
@@ -425,7 +426,7 @@
       <div class="aac-grid" id="aac-grid"></div>
     </div>
     <!-- A teacher's own card: New card, or a tile's pencil. Filled when it opens. -->
-    <div id="card-sheet" role="dialog" aria-modal="true" aria-labelledby="card-title" hidden>
+    <div id="card-sheet" role="dialog" aria-modal="true" aria-labelledby="card-title" tabindex="-1" hidden>
       <div class="card-box">
         <div class="card-head">
           <h2 id="card-title" data-t="mine.new">New card</h2>
@@ -1345,7 +1346,7 @@
       }
 
       // ---- A teacher's card: New card, in Recent, My cards, or All, or a tile's pencil in My cards. Over the picker, which
-      // can't be reached while it's open: one big picture, and the name, where the keyboard starts. The picture follows
+      // can't be reached while it's open: one big picture, and the name, where typing goes. The picture follows
       // the name as it's typed, as in This or That's Edit: one of the teacher's own images with that name, else an emoji,
       // 0.4 s after typing stops, else ✨. A tap on it opens the emoji picker, its search started with the name, and what's
       // picked there stays. An image pasted or dropped on the card goes to the picker, where it gets its name. Done waits
@@ -1377,10 +1378,19 @@
         cardAsk.hidden = true; mineFull.hidden = true;
         sheet.hidden = false; pickerBox.inert = true;
         drawDraft();
-        cardName.focus(); cardName.select();
+        // No keyboard pops up by itself on a touch screen: the name is outlined, and a tap on it brings the keyboard. What's
+        // typed on a real one goes in at once (sheetKeys).
+        if (finger) { cardName.classList.add('held'); sheet.focus({ preventScroll: true }); } else { cardName.focus(); cardName.select(); }
         Board21.suggestEmoji('');   // (loads the emoji now, so the first name's picture comes at once)
         suggest();
       }
+      // Typing starts in the name, over all of it when the card has just opened. put: words pasted elsewhere on the card.
+      const toName = () => { const all = cardName.classList.contains('held'); cardName.focus({ preventScroll: true }); if (all) cardName.select(); };
+      function put(words) { toName(); cardName.setRangeText(words, cardName.selectionStart, cardName.selectionEnd, 'end'); cardName.value = cardName.value.slice(0, 40); cardName.dispatchEvent(new Event('input')); }
+      cardName.addEventListener('focus', () => cardName.classList.remove('held'));
+      let finger = false;   // the last press was a finger's or a pen's
+      document.addEventListener('pointerdown', e => { finger = e.pointerType !== 'mouse'; }, true);
+      document.addEventListener('keydown', () => { finger = false; }, true);
       function drawDraft() {
         const e = cardPic.querySelector('.e'), src = draft.src || Board21.emojiImage(draft.emoji), name = typedName();
         if (!src) Board21.drawEmoji(e, draft.emoji || NO_MATCH);
@@ -1420,7 +1430,7 @@
       function closeSheet(focus) {
         if (sheet.hidden) return;
         const had = sheet.contains(document.activeElement), key = editKey;
-        sheet.hidden = true; cardAsk.hidden = true; pickerBox.inert = false;
+        sheet.hidden = true; cardAsk.hidden = true; pickerBox.inert = false; cardName.classList.remove('held');
         clearTimeout(nameT); finishing = false; editKey = null; draft = null;
         if (focus === false || !had) return;
         const back = (key && aacGrid.querySelector(`.mine-edit[data-key="${key}"]`)) || $('mine-new');
@@ -1486,10 +1496,11 @@
       const imageIn = dt => { const all = Array.from((dt && dt.files) || []); return all.find(f => /^image\//i.test(f.type)) || all[0]; };
       document.addEventListener('paste', e => {
         if (sheet.hidden || e.defaultPrevented) return;
-        const f = imageIn(e.clipboardData);
-        if (e.target === cardName && (!f || e.clipboardData.getData('text/plain').trim())) return;
+        const f = imageIn(e.clipboardData), words = e.clipboardData.getData('text/plain').replace(/\s+/g, ' ').trim(), name = e.target === cardName;
+        if (name && (!f || words)) return;
         e.preventDefault();
-        if (f && cardAsk.hidden) pickPicture(f);
+        if (!cardAsk.hidden) return;
+        if (f && !(words && cardName.classList.contains('held'))) pickPicture(f); else if (words) put(words);
       });
       document.addEventListener('drop', e => {
         const f = !sheet.hidden && !e.defaultPrevented && imageIn(e.dataTransfer);
@@ -1497,11 +1508,18 @@
         e.preventDefault();
         if (cardAsk.hidden) pickPicture(f);
       });
-      // Tab stays in the sheet, or in its question, and Escape closes the question, then the sheet.
+      // Tab stays in the sheet, or in its question, and Escape closes the question, then the sheet. Typing goes in the name
+      // wherever the keyboard is: a letter or a delete, and Enter for Done. A button that has it keeps Enter and a space.
       function sheetKeys(e) {
         const asking = !cardAsk.hidden;
         if (e.key === 'Escape') { e.preventDefault(); if (asking) { cardAsk.hidden = true; cardDel.focus(); } else closeSheet(true); return; }
-        if (e.key !== 'Tab') return;
+        if (e.key !== 'Tab') {
+          const at = document.activeElement, button = !!at && at.matches('#card-sheet button');
+          if (asking || at === cardName || ((e.ctrlKey || e.metaKey || e.altKey) && !e.getModifierState('AltGraph'))) return;
+          if (e.key === 'Enter') { if (!button) { e.preventDefault(); finishSheet(); } }
+          else if ((e.key.length === 1 && !(button && e.key === ' ')) || ['Backspace', 'Delete', 'Dead', 'Process'].includes(e.key)) toName();   // (the key itself goes in then)
+          return;
+        }
         const stops = [...(asking ? cardAsk : sheetBox).querySelectorAll('button, input')].filter(b => !b.disabled && b.getClientRects().length && (asking || !cardAsk.contains(b)));
         if (!stops.length) return;
         const first = stops[0], last = stops[stops.length - 1], at = document.activeElement, inside = stops.includes(at);

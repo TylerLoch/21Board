@@ -388,7 +388,7 @@
 .b21ep-pic { flex: 1 1 auto; min-height: 0; display: grid; place-items: center; }
 .b21ep-pic img { display: block; max-width: 100%; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
 .b21ep-name { flex: none; width: 100%; height: var(--bar); margin: 0; padding: 0 18px; border: 0; border-radius: 14px; background: var(--ep-field); box-shadow: inset 0 0 0 1px var(--ep-border); color: var(--ep-text); font: inherit; font-size: 20px; font-weight: 600; text-align: center; outline: none; -webkit-appearance: none; appearance: none; user-select: text; -webkit-user-select: text; }
-.b21ep-name:focus { box-shadow: inset 0 0 0 2px var(--ep-accent); }
+.b21ep-name:focus, .b21ep-name.held { box-shadow: inset 0 0 0 2px var(--ep-accent); }
 .b21ep-name::placeholder { color: var(--ep-muted); opacity: 1; font-weight: 400; }
 .b21ep-act { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .b21ep-act .b21ep-del { margin-right: auto; }
@@ -497,7 +497,8 @@
     // The keyboard's ring shows after keys, the open's or one in it, and not after a mouse, a finger, or a pen.
     const keys = on => { root.classList.toggle('b21ep-keys', on); root.classList.toggle('b21ep-pointer', !on); };
     keys(o.keyboard === true);
-    root.addEventListener('pointerdown', () => keys(false), true);
+    let finger = false;   // the last press was a finger's or a pen's (see nameImage)
+    root.addEventListener('pointerdown', e => { finger = e.pointerType !== 'mouse'; keys(false); }, true);
     const where = o.mount.getRootNode ? o.mount.getRootNode() : document;
     if (!where.querySelector || !where.querySelector('style[data-b21ep]')) {
       const st = h('style', { 'data-b21ep': '' }); st.textContent = CSS;
@@ -647,7 +648,13 @@
     // sees any of it. (A picker with no Mine leaves files to the page.)
     root.addEventListener('paste', e => {
       const dt = e.clipboardData, box = e.composedPath()[0];
-      if (box === nameBox && dt && dt.getData('text/plain').trim()) { e.stopPropagation(); return; }
+      const words = P.step && !step.classList.contains('b21ep-asking') && dt ? dt.getData('text/plain').replace(/\s+/g, ' ').trim() : '';
+      if (box === nameBox && words) { e.stopPropagation(); return; }
+      if (words && (!dt.files.length || nameBox.classList.contains('held'))) {
+        e.preventDefault(); e.stopPropagation(); toName();
+        nameBox.setRangeText(words, nameBox.selectionStart, nameBox.selectionEnd, 'end'); nameBox.value = nameBox.value.slice(0, NAME_MAX);
+        return;
+      }
       if (mine && dt && dt.files.length) { e.preventDefault(); e.stopPropagation(); takeFiles(dt.files); return; }
       if (box === input || box === nameBox) { e.stopPropagation(); return; }
       const text = P.ready && !P.step && dt && !dt.files.length ? String(dt.getData('text/plain') || '').replace(/\s+/g, ' ').trim().slice(0, 80) : '';
@@ -710,8 +717,13 @@
       step.setAttribute('aria-label', fresh ? t('add') : t('change', null, nameOf(x.id)));
       delBtn.hidden = fresh; noBtn.hidden = !fresh; asking(false);
       step.hidden = false; root.classList.add('b21ep-naming');
-      fit(); nameBox.focus(); nameBox.select();
+      fit();
+      // No keyboard pops up by itself on a touch screen: the name is outlined, and a tap on it brings the keyboard. What's
+      // typed or pasted on a real one goes in at once.
+      if (finger) { nameBox.classList.add('held'); root.focus({ preventScroll: true }); } else { nameBox.focus(); nameBox.select(); }
     }
+    const toName = () => { const all = nameBox.classList.contains('held'); nameBox.focus({ preventScroll: true }); if (all) nameBox.select(); };
+    nameBox.addEventListener('focus', () => nameBox.classList.remove('held'));
     function asking(on) {
       const x = P.step;
       step.classList.toggle('b21ep-asking', on); askQ.hidden = sureBtn.hidden = !on;
@@ -721,7 +733,7 @@
     function leaveStep(focus = true) {
       if (!P.step) return;
       const x = P.step;
-      P.step = null; step.hidden = true; root.classList.remove('b21ep-naming');
+      P.step = null; step.hidden = true; nameBox.classList.remove('held'); root.classList.remove('b21ep-naming');
       images = mine.list();
       fit(); draw();
       if (focus) setCur((x.src ? null : $$('.b21ep-cell[data-ch]').find(c => c.dataset.ch === x.id)) || cur, true);
@@ -776,6 +788,7 @@
       .sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1));
     root.addEventListener('keydown', e => {
       e.stopPropagation();   // (the board's own keys, and the SDK's Escape, never act while it's open)
+      finger = false;
       if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) keys(true);
       const tg = e.composedPath ? e.composedPath()[0] : e.target;
       // Escape: the question, then an image's name, then Edit, then a search with words typed in it, then the picker. The
@@ -791,7 +804,14 @@
         else if (!e.shiftKey && (i === f.length - 1 || i < 0)) { e.preventDefault(); f[0].focus(); }
         return;
       }
-      if (P.step) { if (tg === nameBox && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); finishStep(); } return; }
+      // In the name step, typing goes in the name wherever the keyboard is. A button that has it keeps Enter and a space.
+      if (P.step) {
+        const button = !!tg && !!tg.matches && tg.matches('button');
+        if (e.key === 'Enter') { if (!button && !e.isComposing && !step.classList.contains('b21ep-asking')) { e.preventDefault(); finishStep(); } return; }
+        if (tg === nameBox || step.classList.contains('b21ep-asking') || ((e.ctrlKey || e.metaKey || e.altKey) && !e.getModifierState('AltGraph'))) return;
+        if ((e.key.length === 1 && !(button && e.key === ' ')) || ['Backspace', 'Delete', 'Dead', 'Process'].includes(e.key)) toName();   // (the key itself goes in then)
+        return;
+      }
       if (tg === input) {
         if (P.given && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) P.given = false;   // (editing the words)
         if (e.key === 'ArrowDown') { e.preventDefault(); if (cur) setCur(cur, true); }

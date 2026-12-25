@@ -38,8 +38,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.25-3';
-  const BOARD_BUILD = 'c76b7f9f';
+  const BOARD_VERSION = '2026.12.25-4';
+  const BOARD_BUILD = 'cd227429';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -5437,7 +5437,7 @@
   // at most, and its id is 'img:' and the first 24 hex digits of the SHA-256 of its bytes, so the same image has the same
   // id on every device. One is kept as a pin of a widget no one has, my-image (Merge.IMAGES), on no page: its name is the
   // pin's, 🖼️ for none, its content is { src }, and its wid is my-image@<those 24 digits>. So Board Sync merges, brings
-  // back, and collects them as it does pins, the same image added on two devices is one, a later name wins, a backup has
+  // back, and collects them as it does pins, the same image added on two devices is one, a later name wins, every export has
   // them, and their files are in Photos. They are never shown as pins: Pins.all() and all that lists or counts pins leave
   // them out. A window that uses one has its own copy (the SDK's b21pics), so deleting one here changes no window.
   const MyImages = {
@@ -5576,13 +5576,6 @@
       };
       walk(value);
       return Object.keys(add).length ? Object.assign({}, value, { b21pics: Object.assign({}, own, add) }) : value;
-    },
-    // Settings for a template, with none of the teacher's own images: a template is for sharing, and one may show the
-    // class. ✨ takes each one's place.
-    without(v) {
-      if (typeof v === 'string') return /^img:[0-9a-f]{24}$/.test(v) ? '✨' : v;
-      if (!v || typeof v !== 'object') return v;
-      return Array.isArray(v) ? v.map(x => this.without(x)) : Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'b21pics').map(([k, x]) => [k, this.without(x)]));
     },
     // A name typed in one of 21Board's own widgets (the SDK's suggestEmoji): the image whose whole name is in it, or null.
     // Never for an uploaded file or a district app: neither learns that an image is here, nor its name.
@@ -8554,7 +8547,8 @@
     // #endregion
     return { recs, unread };
   }
-  // opts.allPins: pinned lists every pin (a backup of the whole board); opts.history: a version saved before an
+  // opts.allPins: pinned lists every pin (a backup of the whole board); opts.images: and all the teacher's own images, as
+  // every template does (they are pins, see MyImages); opts.history: a version saved before an
   // action, where a pinned window with content of its own is kept as a regular window with it (§4.18); opts.pins: the
   // pins as they are now (pinsNow), shared by the pages of one file; opts.missing: the names of pins that couldn't be read.
   function pageExport(kind, b, { recs, unread }, opts = {}) {
@@ -8600,15 +8594,16 @@
         rect: inst.rect, createdAt: kind === 'full' && inst.createdAt ? inst.createdAt : undefined,   // which window is which (Board history)
         wid: kind === 'full' && inst.wid ? inst.wid : undefined   // (and on every device: Board Sync)
       }, kind === 'full' && inst.copyOf ? { copyOf: inst.copyOf } : {}, lang ? { language: lang } : {}, kind === 'full' && usePin ? { pin: pin.inst.wid } : {}, {   // (its language, as its config: a template keeps it)
-        config: (v => (kind === 'template' ? MyImages.without(v) : v))(usePin ? pin.conf : parts.conf === undefined ? null : parts.conf),
+        config: usePin ? pin.conf : parts.conf === undefined ? null : parts.conf,
         data: kind !== 'full' ? null : usePin ? pin.data : parts.data !== undefined ? parts.data : null
       }));
     }
     // The pins its windows show (every pin, for a backup of the whole board), with their content when no window here
     // shows them.
     let pinned;
-    if (kind === 'full' && (shownPins.size || opts.allPins)) {
-      const list = Array.from(pins.values()).filter(p => opts.allPins || shownPins.has(p.inst.wid)).sort((a, c) => (a.inst.createdAt - c.inst.createdAt) || (a.inst.wid < c.inst.wid ? -1 : 1));
+    const images = opts.images || kind === 'template';
+    if (shownPins.size || opts.allPins || images) {
+      const list = Array.from(pins.values()).filter(p => (images && p.inst.widgetId === Merge.IMAGES) || (kind === 'full' && (opts.allPins || shownPins.has(p.inst.wid)))).sort((a, c) => (a.inst.createdAt - c.inst.createdAt) || (a.inst.wid < c.inst.wid ? -1 : 1));
       if (list.length) pinned = { instances: list.map(p => Pins.fileEntry(p, !shownPins.has(p.inst.wid))) };
       if (opts.missing) for (const p of list) if (p.unread && p.inst.widgetId !== Merge.IMAGES) opts.missing.push(p.inst.name);
     }
@@ -8698,7 +8693,7 @@
     if (KIOSK && !handle) { toast(ui('export.kioskNoSave')); return false; }
     const missing = [], missingPins = [];
     try {
-      const text = JSON.stringify(kind === 'all' ? await buildAllExport(missing, missingPins) : await buildExport(kind, S.boardId, { allPins: kind === 'full' && pages < 2, missing: kind === 'full' ? missingPins : undefined }), null, 2);
+      const text = JSON.stringify(kind === 'all' ? await buildAllExport(missing, missingPins) : await buildExport(kind, S.boardId, { allPins: kind === 'full' && pages < 2, images: true, missing: kind === 'full' ? missingPins : undefined }), null, 2);
       if (handle) {
         const writable = await handle.createWritable();
         await writable.write(text);
@@ -8828,7 +8823,9 @@
     // The pins (each page of an all-pages file sees the file's): an entry's content wins; without it, the first window
     // in the file that shows the pin carries it. A window whose pin the file doesn't name is a regular one.
     const unpinned = [];
-    const pinned = j.kind === 'template' ? new Map() : opts.pinned || filePins(j, opts.history ? unpinned : null);
+    // A template has only the teacher's own images there.
+    const template = j.kind === 'template';
+    const pinned = template ? new Map(Array.from(filePins(j)).filter(([, P]) => P.widgetId === Merge.IMAGES)) : opts.pinned || filePins(j, opts.history ? unpinned : null);
     if (!opts.pinned && pinned.size) {
       const wins = [instances].concat(Array.isArray(j.pages) ? j.pages.filter(e => e && !e.main && Array.isArray(e.instances)).map(e => e.instances) : []);
       for (const P of pinned.values()) {
@@ -8838,7 +8835,7 @@
     }
     for (const i of instances) {
       if (!i.pin) continue;
-      const P = pinned.get(i.pin);
+      const P = template ? null : pinned.get(i.pin);
       if (!P) { i.pin = null; continue; }
       i.config = P.config === undefined ? null : P.config; i.data = P.data === undefined ? null : P.data; i.language = P.language;
     }
@@ -9038,9 +9035,9 @@
     const wids = new Set(mode === 'add' ? Array.from(S.insts.values(), i => i.wid).filter(Boolean) : []);
     let added = 0;
     // The file's pins (§4.19): one it names that isn't here is added; with 'take', one here takes the file's content,
-    // config, and language. In the same transaction as the page.
+    // config, and language. In the same transaction as the page. (A template's are images, and one here stays as it is.)
     const pinAdded = opts.added || [], pinReplaced = opts.replaced || [], pinsHere = new Set();
-    if (p.kind === 'full') {
+    if (p.kind === 'full' || (p.pinned || []).length) {
       const usedN = new Map();
       for (const ik of S.pins.keys()) { const [id, n] = ik.split(':'); if (!usedN.has(id)) usedN.set(id, new Set()); usedN.get(id).add(+n); }
       for (const P of p.pinned || []) {
@@ -9050,7 +9047,7 @@
           pinsHere.add(P.wid);
           // (each pin taken once in an import of several pages: as it was before the first took it, or not at all if
           // this import added it)
-          if (opts.pins !== 'take' || pinAdded.includes(P.wid) || pinReplaced.some(r => r.inst.wid === P.wid)) continue;
+          if (opts.pins !== 'take' || p.kind !== 'full' || pinAdded.includes(P.wid) || pinReplaced.some(r => r.inst.wid === P.wid)) continue;
           pinReplaced.push({ ik: cur.ik, inst: clone(cur.inst), data: clone(cur.data), conf: clone(cur.conf) });
           ik = cur.ik; inst = Object.assign({}, cur.inst); delete inst.language;
           if (P.language) inst.language = P.language;
