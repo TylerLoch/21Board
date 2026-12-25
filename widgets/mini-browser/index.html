@@ -583,7 +583,7 @@
   function picture(b) {
     const el = document.createElement('span');
     el.className = 'pic'; el.setAttribute('aria-hidden', 'true');
-    if (b.emoji) { el.textContent = b.emoji; return el; }
+    if (b.emoji) { Board21.drawEmoji(el, b.emoji); return el; }
     el.classList.add('letter'); el.textContent = E.letterOf(b);
     iconOf(b.url, o => {
       if (!o) return;

@@ -4,8 +4,27 @@ module.exports = T => {
   const {
     http, fs, path, ROOT, OUT, ok, freeBoard, openSettings, lockBoard, unlockBoard, fillNote, DEV_WIDGET, AWAY,
     DRIVE_PICK, readFolder, eventually, readHistory, release, stamped, STAMPED, boardUp, stubVideos, picOpen,
-    picFile, drawPic, wordsOf, oneFile, setLanguage, deploy, updateCheck, UPDATE_WAITS, addWin, frameNamed, BASE
+    picFile, drawPic, wordsOf, oneFile, setLanguage, deploy, updateCheck, UPDATE_WAITS, addWin, frameNamed, copyPic, copyText, BASE
   } = T;
+  // ---- For the suites of the teacher's own images: a board that can read the clipboard, a window's content set as an
+  // import sets it (and its settings), and a PNG as a data: URL.
+  const mineBoard = async (browser, errors) => {
+    const ctx = await browser.newContext({ viewport: { width: 1408, height: 860 }, permissions: ['clipboard-read', 'clipboard-write'] });
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page);
+    return { ctx, page };
+  };
+  const seedWin = async (page, ik, data, conf) => {
+    await page.evaluate(async ([ik, d, c]) => {
+      const B = window.__board21, w = B.state.wins.get(ik);
+      if (c) { B.state.conf.set(ik, c); await B.writer.put(`conf:${B.state.boardId}:${ik}`, 'conf', c); w.post('config', { config: c, reason: 'remote' }); }
+      if (!d) return;
+      if (B.pins.ofWin(ik)) { await B.pins.save(B.pins.ofWin(ik), 'data', d, null); return; }
+      B.state.data.set(ik, d); await B.writer.put(`data:${B.state.boardId}:${ik}`, 'data', d); w.post('data', { data: d, reason: 'remote' });
+    }, [ik, data, conf]);
+    await page.waitForTimeout(400);
+  };
+  const pngOf = async (page, w, h, o) => 'data:image/png;base64,' + (await drawPic(page, w, h, 'image/png', o)).toString('base64');
   return [
   ['SDK, developer mode, standalone', async (browser) => {
   const disp = (page, ik) => page.evaluate(ik => Object.assign({}, window.__board21.state.wins.get(ik).disp), ik);
@@ -1971,7 +1990,7 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
   }],
   // The emoji picker (Board21.pickEmoji), tried from the SDK Playground's Pick emoji. Inside 21Board the board draws it
   // beside the window at its menus' size; with no board (a 21Board app, the dev window) the SDK draws it in the page.
-  ['Emoji picker: the board’s sheet beside the window or over it (1366 × 768 at Size 80%, 1920 × 1080 at Size 200%, and after the screen changes size), a pick and the keyboard back on the button, the keyboard’s ring only after keys, Escape and a tap outside, search in four languages and parts of words, Recent and the skin tone in two widgets and after a reload, the 14 left out, typed or pasted too, an emoji the device can’t draw, and Lock', async (browser) => {
+  ['Emoji picker: the board’s sheet beside the window or over it (1366 × 768 at Size 80%, 1920 × 1080 at Size 200%, and after the screen changes size), a pick and the keyboard back on the button, the keyboard’s ring only after keys, Escape and a tap outside, search in four languages and parts of words, Recent in two widgets and after a reload, the 14 left out, typed or pasted too, an emoji the device can’t draw, and Lock', async (browser) => {
     const COMMON = require(path.join(ROOT, 'tools', 'words.js')).loadRegion(fs.readFileSync(path.join(ROOT, 'sdk', 'board21.js'), 'utf8')).COMMON_WORDS.window;
     const word = (k, l) => (COMMON['b21.emoji.' + k] || {})[l];
     const LEFT = require(path.join(ROOT, 'tools', 'emoji.js')).LEFT_OUT_EMOJI;
@@ -2016,22 +2035,23 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     const ik = await play(page, { x: 120, y: 120, w: 420, h: 520 });
     ok(await open(page, ik), 'Pick emoji in a Playground window opens the board’s sheet');
     let wr = await box(page.locator(`.win[data-ikey="${ik}"]`)), sr = await box(sheet(page)), cell = await box(page.locator('#emoji-sheet .b21ep-cell').first());
-    const tab0 = page.locator('#emoji-sheet .b21ep-tab').first();
+    const tab0 = page.locator('#emoji-sheet .b21ep-tab[data-tab="school"]');
     ok(sr && wr && sr.l >= wr.r && sr.r <= 1366 && sr.t >= 0 && sr.b <= 768 && sr.w > wr.w && cell.w >= 47.5 && cell.h >= 47.5,
       `beside the 420 × 480 window, on the screen, wider than the window, with 48 px emoji (window ${Math.round(wr.l)}–${Math.round(wr.r)}, sheet ${Math.round(sr.l)}–${Math.round(sr.r)} × ${Math.round(sr.t)}–${Math.round(sr.b)}, emoji ${Math.round(cell.w)} × ${Math.round(cell.h)})`);
-    ok(await tab0.getAttribute('aria-selected') === 'true' && (await tab0.textContent()).trim() === word('tab.school', 'en') && await page.locator('#emoji-sheet .b21ep-tab').count() === 8,
-      `eight tabs, School first and open (${(await page.locator('#emoji-sheet .b21ep-tab').allTextContents()).join(', ')})`);
+    ok(await tab0.getAttribute('aria-selected') === 'true' && (await tab0.textContent()).trim() === word('tab.school', 'en') && await page.locator('#emoji-sheet .b21ep-tab').count() === 10,
+      `ten tabs, School open while nothing is in Recent (${(await page.locator('#emoji-sheet .b21ep-tab').allTextContents()).join(', ')})`);
     const tapped = await ring(page);
     // The screen changes size while it's open (full screen, an iPad turned): it stays beside its window.
     const sizes = [];
     for (const vp of [{ width: 1366, height: 640 }, { width: 1180, height: 820 }, { width: 1366, height: 768 }]) { await page.setViewportSize(vp); await page.waitForTimeout(500); sizes.push(`${vp.width} × ${vp.height} ${await beside(page, ik)}`); }
     ok(sizes.every(x => x.endsWith('beside')), `when the screen changes size, it stays beside its window, level with its top (${sizes.join('; ')})`);
     // A keycap, from Symbols.
-    await page.locator('#emoji-sheet .b21ep-tab').nth(7).click(); await page.waitForTimeout(150);
+    await page.locator('#emoji-sheet .b21ep-tab[data-tab="symbols"]').click(); await page.waitForTimeout(150);
     await page.locator('#emoji-sheet .b21ep-cell[data-ch="1️⃣"]').first().click(); await page.waitForTimeout(300);
     const keycap = [await got(page, ik), await shown(page, ik)];
     await open(page, ik);
     const recent1 = (await cells(page))[0];
+    await tab0.click(); await page.waitForTimeout(150);
     await page.locator('#emoji-sheet .b21ep-cell[data-ch="📚"]').first().click(); await page.waitForTimeout(300);
     ok(!(await sheet(page).count()) && await shown(page, ik) === '📚' && await got(page, ik) === '"📚"' && await onButton(page, ik) && keycap[0] === '"1️⃣"' && keycap[1] === '1️⃣' && recent1 === '1️⃣',
       `a pick closes it, gives the emoji back, a keycap too, and the keyboard is on Pick emoji again (${keycap[0]}, then Recent ${recent1}; ${await got(page, ik)})`);
@@ -2062,7 +2082,7 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
       const tabs = (await page.locator('#emoji-sheet .b21ep-tab').allTextContents()).map(t => t.trim());
       const name = await page.locator('#emoji-sheet .b21ep-cell').first().getAttribute('aria-label');
       const many = { en: 'emoji', es: 'emojis', ru: 'эмодзи', uk: 'емодзі' }[l];
-      langs.push([l, a, b, ph === word('search', l), tabs.join() === ['school', 'faces', 'nature', 'food', 'places', 'play', 'objects', 'symbols'].map(k => word('tab.' + k, l)).join(), name === pencilName(l) && name, sr, ra.length > 1 ? `${ra.length} ${many}` : 'more than one']);
+      langs.push([l, a, b, ph === word('search', l), tabs.join() === ['recent', 'mine', 'school', 'faces', 'nature', 'food', 'places', 'play', 'objects', 'symbols'].map(k => word('tab.' + k, l)).join(), name === pencilName(l) && name, sr, ra.length > 1 ? `${ra.length} ${many}` : 'more than one']);
       await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     }
     ok(typed[0] === 'pencil' && typed[1] === '✏️', `typing in the sheet goes to its search box (${typed.join(' → ')})`);
@@ -2073,7 +2093,7 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     // ---- The 14 left out: in no tab, and their words find nothing.
     await open(page, ik);
     const all = new Set();
-    for (let i = 0; i < 8; i++) { await page.locator('#emoji-sheet .b21ep-tab').nth(i).click(); await page.waitForTimeout(100); (await cells(page)).forEach(c => all.add(c)); }
+    for (let i = 0; i < 10; i++) { await page.locator('#emoji-sheet .b21ep-tab').nth(i).click(); await page.waitForTimeout(100); (await cells(page)).filter(Boolean).forEach(c => all.add(c)); }
     const leftIn = LEFT.filter(e => all.has(e) || all.has(e + '️'));
     const none = [];
     for (const q of ['beer', 'cigarette', 'slot machine', 'sexy', 'drunk', '🍺', '🖕']) { const r = await search(page, q); none.push([q, r.length ? r.join('') : (await page.locator('#emoji-sheet .b21ep-none').isVisible() ? 'none' : '?')]); }
@@ -2082,23 +2102,21 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     ok(all.has('🇲🇽'), 'flags show on a device that draws them');
     await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 
-    // ---- Recent and the skin tone: shared by every widget on this device, kept after a reload, never in the board.
+    // ---- Recent: shared by every widget on this device, kept after a reload, never in the board.
     const ik2 = await play(page, { x: 1800, y: 700, w: 420, h: 520 });
     await open(page, ik2);
     wr = await box(page.locator(`.win[data-ikey="${ik2}"]`)); sr = await box(sheet(page));
-    const rec = [(await page.locator('#emoji-sheet .b21ep-h').first().textContent()).trim(), (await cells(page))[0]];
-    ok(sr.r <= wr.l && rec[0] === word('recent', 'en') && rec[1] === '📚', `in a second window at the right, it opens on its left, with Recent first: the pick from the first window (${rec.join(' ')})`);
-    await page.locator('#emoji-sheet .b21ep-tonebtn').click(); await page.locator('#emoji-sheet .b21ep-tone[data-k="4"]').click(); await page.waitForTimeout(200);
+    const rec = [(await page.locator('#emoji-sheet .b21ep-tab[aria-selected="true"]').textContent()).trim(), (await cells(page))[0]];
+    ok(sr.r <= wr.l && rec[0] === word('tab.recent', 'en') && rec[1] === '📚', `in a second window at the right, it opens on its left, on Recent: the pick from the first window (${rec.join(' ')})`);
     const wave = (await search(page, 'hello'))[0];
     await page.locator('#emoji-sheet .b21ep-cell').first().click(); await page.waitForTimeout(300);
     await page.reload(); await boardUp(page);
     await eventually(() => page.evaluate(ik => { const w = window.__board21.state.wins.get(ik); return !!w && w.connected; }, ik));
     await open(page, ik);
-    const after = [(await cells(page)).slice(0, 2).join(''), (await page.locator('#emoji-sheet .b21ep-tonebtn').textContent()).trim()];
+    const after = (await cells(page)).slice(0, 2).join('');
     await page.keyboard.press('Escape');
     const records = JSON.stringify(await page.evaluate(() => window.__board21.store.getAll()));
-    ok(wave === '👋🏾' && after[0] === '👋🏾📚' && after[1] === '✋🏾' && !records.includes('👋🏾') && !records.includes('✋🏾'),
-      `a skin tone chosen in one window tones the emoji in every window, and after a reload Recent and the tone are still there, kept on the device and not in the board (${wave}; ${after.join(' ')})`);
+    ok(wave === '👋' && after === '👋📚' && !records.includes('👋'), `after a reload Recent is still there, kept on the device and not in the board (${wave}; ${after})`);
 
     // ---- No room beside: a window that fills the board gets the sheet over it.
     await page.evaluate(ik => window.__board21.setMaximized(ik, true), ik); await page.waitForTimeout(400);
@@ -2125,7 +2143,7 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     await open(p2.page, ik3);
     wr = await box(p2.page.locator(`.win[data-ikey="${ik3}"]`)); sr = await box(sheet(p2.page)); cell = await box(p2.page.locator('#emoji-sheet .b21ep-cell').first());
     ok(sr.l >= wr.r && sr.r <= 1920 && sr.b <= 1080 && cell.h >= 96, `at Size 200% beside the window, with emoji ${Math.round(cell.w)} × ${Math.round(cell.h)} px`);
-    await p2.page.locator('#emoji-sheet .b21ep-tab').nth(7).click(); await p2.page.waitForTimeout(200);
+    await p2.page.locator('#emoji-sheet .b21ep-tab[data-tab="symbols"]').click(); await p2.page.waitForTimeout(200);
     const sym = await cells(p2.page), mx = await search(p2.page, 'mexico');
     ok(sym.length > 100 && !sym.some(c => /[\u{1F1E6}-\u{1F1FF}]/u.test(c)) && !mx.includes('🇲🇽'), `an emoji the device can’t draw stays hidden: no flags in Symbols or in a search (${sym.length} symbols; mexico: ${mx.join('') || 'nothing'})`);
     await p2.ctx.close();
@@ -2420,6 +2438,308 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
       ok(!!card && card.q === 'Snack time' && card.results, `First/Then: a new card’s Choose emoji opens the search on its name (${text(card)})`);
     });
 
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  // The teacher's own images in the emoji picker (docs/WIDGET-SDK.md, "Emoji"). Every image here is drawn by the test.
+  ['Emoji picker: the teacher’s own images (Add image… at 512 × 512 at most, its alpha, and its name, a paste and a drop with no Player, a file it can’t use, a search by part of a name, a name suggested in This or That and never to an uploaded file, Edit and Delete image, Recent in two widgets, and a second tab)', async (browser) => {
+    const errors = [], { ctx, page } = await mineBoard(browser, errors);
+    const S = sel => page.locator('#emoji-sheet ' + sel), step = S('.b21ep-step'), name = S('.b21ep-name');
+    const todo = await addWin(page, 'todo'), tf = page.frameLocator(`.win[data-ikey="${todo}"] iframe`);
+    await seedWin(page, todo, { title: '', items: ['Feed Mr. Goat', 'Water it', '', 'Line up'].map((name, i) => ({ id: 'i' + i, name, emoji: '', done: false })) });
+    const open = async i => { await tf.locator(`#list .row:nth-child(${i}) .emoji`).click(); await S('.b21ep-cell').first().waitFor({ timeout: 5000 }); await page.waitForTimeout(250); };
+    const shut = async () => { for (let i = 0; i < 3 && await S('.b21ep').count(); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(150); } };
+    const tab = async key => { await S(`.b21ep-tab[data-tab="${key}"]`).click(); await page.waitForTimeout(150); };
+    const cells = () => S('.b21ep-cell[data-ch]').evaluateAll(els => els.map(e => e.dataset.ch));
+    const emojiOf = i => page.evaluate(([ik, i]) => window.__board21.state.data.get(ik).items[i - 1].emoji, [todo, i]);
+    const wins = () => page.evaluate(() => window.__board21.state.wins.size);
+    // The shown picture of an item: its size as saved, and its type.
+    const shows = i => tf.locator(`#list .row:nth-child(${i}) .glyph img`).evaluate(async im => { await im.decode().catch(() => {}); return `${im.naturalWidth} × ${im.naturalHeight} ${im.src.slice(5, im.src.indexOf(';'))} alt="${im.alt}"`; }).catch(() => 'no image');
+    const file = async (btn, f) => { const [fc] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), btn.click()]); await fc.setFiles(f); };
+    const png = async (w, h, o) => ({ mimeType: 'image/png', buffer: await drawPic(page, w, h, 'image/png', o) });
+    const add = () => S('.b21ep-yes').click().then(() => page.waitForTimeout(300));
+
+    // ---- Ten tabs, School open while Recent is empty, no skin color button, and Mine's line.
+    await open(1); await S('.b21ep-clear').click().catch(() => {});
+    const tabs = (await S('.b21ep-tab').allTextContents()).map(t => t.trim());
+    ok(tabs.join() === 'Recent,Mine,School,Faces,Nature,Food,Places,Play,Objects,Symbols' && await S('.b21ep-tab[data-tab="school"]').getAttribute('aria-selected') === 'true' && !(await S('.b21ep-tonebtn, .b21ep-tones').count()),
+      `ten tabs, School open while nothing is in Recent, and no skin color button (${tabs.join(', ')})`);
+    await tab('mine');
+    const empty = (await S('.b21ep-body').innerText()).replace(/\s+/g, ' ').trim();
+    ok(/^Add image…/.test(empty) && empty.includes('Add your own images here.') && await S('.b21ep-foot .b21ep-add').isVisible(), `Mine starts with Add image… and one line, and Add image… is at the end of the bottom row too (${empty})`);
+
+    // ---- A big image: 2000 × 1000 becomes 512 × 256, a WebP. The name box has the item's name, all of it selected.
+    await shut(); await open(1); await tab('mine');
+    await file(S('.b21ep-new'), Object.assign({ name: 'IMG_1234.png' }, await png(2000, 1000)));
+    await step.waitFor({ timeout: 10000 });
+    const box = await name.evaluate(el => ({ v: el.value, all: el.selectionStart === 0 && el.selectionEnd === el.value.length, on: el.getRootNode().activeElement === el, most: el.maxLength }));
+    ok(box.v === 'Feed Mr. Goat' && box.all && box.on && box.most === 40 && await S('.b21ep-no').isVisible(), `then its name: the item’s, all selected, with Cancel and Add (${JSON.stringify(box)})`);
+    await name.fill('Mr. Goat'); await add();
+    const goat = await emojiOf(1), shown1 = await shows(1);
+    const rec = await page.evaluate(async ([ik, id]) => {
+      const d = window.__board21.state.data.get(ik), src = (d.b21pics || {})[id.slice(4)] || '', h = src && await crypto.subtle.digest('SHA-256', await (await fetch(src)).arrayBuffer());
+      return { keys: Object.keys(d.b21pics || {}).join(), sum: h ? Array.from(new Uint8Array(h), b => b.toString(16).padStart(2, '0')).join('').slice(0, 24) : '' };
+    }, [todo, goat]);
+    const sees = await frameNamed(page, todo).evaluate(async () => Object.keys(await Board21.load()).join());
+    ok(!(await S('.b21ep').count()) && /^img:[0-9a-f]{24}$/.test(goat) && shown1 === '512 × 256 image/webp alt=""' && rec.keys === goat.slice(4) && rec.sum === goat.slice(4) && sees === 'title,items',
+      `Add picks it: To Do shows it at 512 × 256, saves img: and its fingerprint, and the image goes with the content, where the widget never sees it (${goat}, ${shown1}, ${sees})`);
+
+    // ---- A small see-through image stays its size and see-through. With no item name, the file's name, when it reads as words.
+    await open(3); await tab('mine');
+    await file(S('.b21ep-add'), Object.assign({ name: 'class-plant.png' }, await png(300, 200, { alpha: true })));
+    await step.waitFor({ timeout: 10000 });
+    const named = await name.inputValue(); await add();
+    const plant = await emojiOf(3), shown3 = await shows(3), clear = await tf.locator('#list .row:nth-child(3) .glyph img').evaluate(async im => { const c = document.createElement('canvas'); c.width = 300; c.height = 200; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return [g.getImageData(20, 20, 1, 1).data[3], g.getImageData(250, 150, 1, 1).data[3]]; }).catch(() => []);
+    ok(named === 'Class plant' && shown3 === '300 × 200 image/webp alt=""' && clear[0] === 0 && clear[1] === 255, `a 300 × 200 see-through image keeps its size and stays see-through, named from its file (${named}, ${shown3}, ${clear})`);
+
+    // ---- Paste, with the keyboard in the grid and in the search box: the same step, no Player. With none open, a Player.
+    const before = await wins();
+    await open(2); await S('.b21ep-clear').click().catch(() => {}); await tab('school');
+    await copyText(page, 'pencil'); await page.keyboard.press('Control+V'); await page.waitForTimeout(300);
+    const words = [await S('.b21ep-search input').inputValue(), (await cells())[0]];
+    await copyPic(page, await drawPic(page, 640, 640)); await page.keyboard.press('Control+V');
+    const inBox = await step.waitFor({ timeout: 8000 }).then(() => true, () => false);
+    if (inBox) await S('.b21ep-no').click();
+    await tab('food'); await S('.b21ep-cell').first().focus(); await page.keyboard.press('Control+V');
+    const inGrid = await step.waitFor({ timeout: 8000 }).then(() => true, () => false);
+    if (inGrid) await name.fill('Bus 7').then(() => page.keyboard.press('Enter')).then(() => page.waitForTimeout(400));
+    ok(words[0] === 'pencil' && words[1] === '✏️' && inBox && inGrid && await shows(2) === '512 × 512 image/webp alt=""' && await wins() === before,
+      `pasted words search, and an image pasted in the search box or the grid is added, with no Player (${words.join(' ')}, ${inBox}, ${inGrid}, ${await shows(2)}, ${before} then ${await wins()} windows)`);
+    await shut(); await page.mouse.click(1100, 700); await page.keyboard.press('Control+V');
+    ok(await eventually(async () => await wins() === before + 1), 'with no picker open, a pasted image opens a Player, as before');
+
+    // ---- A drop does the same, and a file it can't use says so and leaves the picker open.
+    await open(4);
+    const drop = f => page.evaluate(([b64, name, type]) => {
+      const dt = new DataTransfer(); dt.items.add(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], name, { type }));
+      const at = document.getElementById('emoji-sheet').shadowRoot.querySelector('.b21ep-body');
+      for (const t of ['dragover', 'drop']) at.dispatchEvent(new DragEvent(t, { dataTransfer: dt, bubbles: true, composed: true, cancelable: true }));
+    }, [f.buffer.toString('base64'), f.name, f.mimeType]);
+    await drop(Object.assign({ name: 'Screenshot 2026-12-25.png' }, await png(90, 60))); await step.waitFor({ timeout: 8000 }).catch(() => {});
+    const dropped = await step.isVisible(); if (dropped) await S('.b21ep-no').click();
+    await file(S('.b21ep-add'), { name: 'notes.png', mimeType: 'image/png', buffer: Buffer.from('Not an image at all') }); await page.waitForTimeout(500);
+    const said = (await S('.b21ep-note').innerText()).trim();
+    ok(dropped && await wins() === before + 1 && said === 'Can’t show that file. Choose a PNG, JPEG, GIF, WebP, AVIF, or SVG.' && !(await step.isVisible()) && await S('.b21ep-cell').count() > 0, `a dropped image is added the same way, and a file that isn’t one says why (${dropped}, “${said}”)`);
+
+    // ---- Search: part of a name, any case, no accent, first. This or That takes an image by its name. An uploaded file never.
+    const find = async q => { await S('.b21ep-search input').fill(q); await page.waitForTimeout(200); return (await cells())[0]; };
+    const found = [await find('goa'), await find('PLANT'), await find('mr goat')];
+    ok(found[0] === goat && found[1] === plant && found[2] === goat, `a search finds an image by part of its name, first (${found.join(', ')})`);
+    await shut();
+    const tot = await addWin(page, 'this-or-that'), of = page.frameLocator(`.win[data-ikey="${tot}"] iframe`);
+    await page.click(`.win[data-ikey="${tot}"] .win-label`); await page.click('#menu [data-id="edit"]');
+    await of.locator('#edit .card[data-side="a"] .word').fill('Read to Mr. Goat');
+    const byName = await eventually(async () => await page.evaluate(ik => (((window.__board21.state.data.get(ik) || {}).setup || {}).a || {}).emoji, tot) === goat);
+    ok(byName && await of.locator('#edit .card[data-side="a"] .emo img').count() === 1, 'This or That: “Read to Mr. Goat” gets the image named Mr. Goat');
+    const UP = OUT + 'names-widget.html';
+    fs.writeFileSync(UP, `<!DOCTYPE html><html><head><script src="${BASE}sdk/board21.js"></script><script type="application/json" id="board21-widget">{"id":"names","name":"Names"}</script><meta charset="utf-8"><title>Names</title></head><body><output></output><script>
+      const asked = [];
+      addEventListener('message', e => { if (e.data && e.data.type === 'ack' && asked.includes(e.data.reqId)) document.body.dataset.raw = JSON.stringify(e.data.result); });
+      Board21.ready().then(async c => { asked.push(90001); parent.postMessage({ b21: 1, type: 'emojiName', reqId: 90001, text: 'Mr. Goat' }, '*');
+        document.querySelector('output').textContent = JSON.stringify([await Board21.suggestEmoji('Mr. Goat'), Object.keys(c).filter(k => /image|mine/i.test(k))]); });
+    </script></body></html>`);
+    await page.setInputFiles('#widget-input', UP);
+    const up = await page.waitForFunction(() => Array.from(window.__board21.state.wins.keys()).find(k => k.startsWith('dev-')) || false, null, { timeout: 8000 }).then(h => h.jsonValue(), () => null);
+    const outF = up && page.frameLocator(`.win[data-ikey="${up}"] iframe`);
+    if (up) await outF.locator('output:not(:empty)').waitFor({ timeout: 8000 }).catch(() => {});
+    const got = up ? [await outF.locator('output').textContent(), await outF.locator('body').getAttribute('data-raw')] : [];
+    ok(up && /,\[\]\]$/.test(got[0]) && !got[0].includes('img:') && got[1] === 'null', `an uploaded widget file never gets the image for a name, nor hears of any (${got.join(' and ')})`);
+    if (up) await page.evaluate(ik => window.__board21.deleteInstance(ik, { history: false }), up);
+
+    // ---- Recent: newest first, from both widgets, as its own tab, open first now, with the images in it.
+    await of.locator('#edit .card[data-side="b"] .emo').click(); await S('.b21ep-cell').first().waitFor({ timeout: 5000 }); await S('.b21ep-clear').click().catch(() => {}); await tab('food');
+    await S('.b21ep-cell[data-ch="🍎"]').click(); await page.waitForTimeout(300);
+    await open(3);
+    const recent = await cells(), bus = await emojiOf(2);
+    ok(await S('.b21ep-tab[data-tab="recent"]').getAttribute('aria-selected') === 'true' && recent.join() === ['🍎', bus, plant, goat].join() && await S('.b21ep-cell[data-ch^="img:"] img').count() === 3, `Recent is open first: the picks from both widgets, newest first, images too (${recent.join(', ')})`);
+
+    // ---- Edit: a pencil on each image. Rename, then Delete image, which asks. What uses it keeps it, after a reload too.
+    await tab('mine');
+    ok((await cells()).join() === [bus, plant, goat].join(), 'Mine has them newest first');
+    await S('.b21ep-edit').click();
+    ok(await S('.b21ep-pen').count() === 3 && await S(`.b21ep-cell[data-ch="${goat}"]`).getAttribute('aria-label') === 'Change Mr. Goat', 'Edit puts a pencil on each image');
+    await S(`.b21ep-cell[data-ch="${goat}"]`).click(); await name.fill('Billy'); await S('.b21ep-yes').click(); await page.waitForTimeout(200);
+    ok(await find('billy') === goat && await find('mr goat') !== goat, 'renamed, a search finds it by its new name');
+    await S('.b21ep-clear').click(); await tab('mine'); if (await S('.b21ep-pen').count() === 0) await S('.b21ep-edit').click();
+    await S(`.b21ep-cell[data-ch="${goat}"]`).click(); await S('.b21ep-del').click();
+    const ask = (await S('.b21ep-step').innerText()).replace(/\s+/g, ' '), kept = await page.evaluate(() => window.__board21.images.list().length);
+    await S('.b21ep-sure').click(); await page.waitForTimeout(300);
+    ok(/Delete this image\?/.test(ask) && kept === 3 && !(await cells()).includes(goat), `Delete image asks first (${ask})`);
+    await tab('recent'); ok(!(await cells()).includes(goat), 'and Recent drops it');
+    await shut(); await page.waitForTimeout(400); await page.reload(); await boardUp(page); await tf.locator('#list .row .glyph img').first().waitFor({ timeout: 8000 }).catch(() => {});
+    ok(await emojiOf(1) === goat && await shows(1) === '512 × 256 image/webp alt=""', `To Do still shows the deleted image after a reload (${await shows(1)})`);
+    // Never a pin: not in the Widget Picker, nor Settings.
+    await page.click('.picker-btn.left'); await page.waitForTimeout(200);
+    const pinned = [await page.locator('#panel .pin-sec, #panel [data-widget="my-image"]').count()];
+    await page.keyboard.press('Escape'); await openSettings(page); pinned.push(await page.locator('#settings [data-val="pinned"]').count()); await page.keyboard.press('Escape');
+    ok(pinned.join() === '0,0', `an image never shows as a pin (${pinned})`);
+
+    // ---- An image added in a second tab is in this tab's next picker.
+    const page2 = await ctx.newPage(); page2.on('pageerror', e => errors.push('tab 2: ' + e.message)); await page2.goto(BASE); await boardUp(page2);
+    const two = await page2.evaluate(async () => { const c = document.createElement('canvas'); c.width = c.height = 40; c.getContext('2d').fillRect(5, 5, 20, 20); return window.__board21.images.add(c.toDataURL('image/png'), 'From tab two'); });
+    await page2.close(); await page.bringToFront();
+    await page.waitForFunction(id => window.__board21.images.list().some(x => x.id === id), two, { timeout: 8000 }).catch(() => {});
+    await open(4); await tab('mine');
+    ok((await cells())[0] === two, 'an image added in one tab is in the other’s picker');
+    await shut();
+    // ---- A toned emoji in content stays. The picker has the yellow one, marked, and the saved skin tone goes.
+    await page.evaluate(() => localStorage.setItem('21board-emoji-tone', '4'));
+    await page.evaluate(() => localStorage.setItem('21board-emoji-recent', JSON.stringify(['👋🏾', '🌈'])));
+    await seedWin(page, todo, { title: '', items: [{ id: 'i1', name: '', emoji: '👋🏾', done: false }] });
+    await page.reload(); await boardUp(page); await tf.locator('#list .row').first().waitFor();
+    await open(1);
+    const toned = [await tf.locator('#list .row .glyph').first().textContent(), (await cells()).join(''), await S('.b21ep-cell[aria-current="true"]').first().getAttribute('data-ch'), await page.evaluate(() => localStorage.getItem('21board-emoji-tone'))];
+    ok(toned[0] === '👋🏾' && toned[1] === '👋🌈' && toned[2] === '👋' && toned[3] === null, `a toned emoji stays where it’s used, and the picker has only the yellow one (${toned.join(', ')})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  ['Emoji picker: images wherever an emoji shows (To Do, the Task Timer, This or That, First/Then’s My cards, Mini Browser’s bookmarks, a To Do that follows, and the Playground, each at its smallest, its usual size, and the whole board), and 🖼️ for one that isn’t here', async (browser) => {
+    const errors = [], { ctx, page } = await mineBoard(browser, errors);
+    const wideP = await pngOf(page, 400, 160), tallP = await pngOf(page, 150, 420, { alpha: true });
+    const [wide, tall] = await page.evaluate(([a, b]) => Promise.all([window.__board21.images.add(a, 'Bus'), window.__board21.images.add(b, 'Plant')]), [wideP, tallP]);
+    const b21pics = { [wide.slice(4)]: wideP, [tall.slice(4)]: tallP }, gone = 'img:' + '0'.repeat(24);
+    // Each image in a window: loaded, in a square the size of the emoji, whole in the window and in every box that clips.
+    const look = ik => frameNamed(page, ik).evaluate(async () => {
+      const bad = [], seen = [...document.querySelectorAll('img[data-b21-img], svg image')].filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
+      for (const e of seen) {
+        const r = e.getBoundingClientRect(), svg = e.tagName !== 'IMG', what = (e.closest('[id]') || {}).id + ' ' + Math.round(r.width) + ' × ' + Math.round(r.height);
+        if (!svg) { await e.decode().catch(() => bad.push(what + ' didn’t load')); if (getComputedStyle(e).objectFit !== 'contain') bad.push(what + ' may stretch'); if (e.getAttribute('alt') !== '') bad.push(what + ' has a name'); }
+        if (Math.abs(r.width - r.height) > 1.5 || r.width < 8) bad.push(what + ' isn’t a square');
+        const boxes = [{ left: 0, top: 0, right: innerWidth, bottom: innerHeight, n: 'the window' }];
+        for (let p = e.parentElement; p; p = p.parentElement) { const cs = getComputedStyle(p); if (/hidden|clip/.test(cs.overflowX + cs.overflowY) && p !== document.body && p !== document.documentElement) { const b = p.getBoundingClientRect(); boxes.push({ left: b.left, top: b.top, right: b.right, bottom: b.bottom, n: p.id || p.className }); } }
+        for (const b of boxes) if (r.left < b.left - 1.5 || r.top < b.top - 1.5 || r.right > b.right + 1.5 || r.bottom > b.bottom + 1.5) { bad.push(`${what} is cut off by ${b.n && b.n.baseVal !== undefined ? b.n.baseVal : b.n}`); break; }
+      }
+      return { n: seen.length, bad };
+    });
+    // The window at its smallest, its usual size, and the whole board. least: how many images show there, at each.
+    const sizes = async (ik, what, least) => {
+      const said = [];
+      for (const [i, size] of ['its smallest', 'its usual size', 'the whole board'].entries()) {
+        await page.evaluate(([ik, i]) => { const B = window.__board21, w = B.catalog().find(x => x.id === ik.split(':')[0]).win; B.setMaximized(ik, i === 2); if (i < 2) B.setRect(ik, { x: 20, y: 20, w: i ? w.width : w.minWidth, h: (i ? w.height : w.minHeight) + 40 }); }, [ik, i]);
+        await page.waitForTimeout(600);
+        const a = await look(ik);
+        said.push(`${size}: ${a.n}${a.bad.length ? ', ' + a.bad.join('; ') : ''}`);
+        if (a.n < least[i] || a.bad.length) said.bad = true;
+      }
+      ok(!said.bad, `${what} shows images whole (${said.join(' / ')})`);
+      await page.evaluate(ik => window.__board21.setMaximized(ik, false), ik);
+    };
+    const run = async (id, what, data, least, then) => {
+      const ik = await addWin(page, id); await seedWin(page, ik, data ? Object.assign({}, data, { b21pics }) : null);
+      if (then) await then(ik);
+      await sizes(ik, what, least);
+      return ik;
+    };
+    const items = [['Bus', wide], ['Plant', tall], ['Gone', gone]].map(([name, emoji], i) => ({ id: 'x' + i, name, emoji, done: i === 1 }));
+    const td = await run('todo', 'To Do', { title: '', items }, [2, 2, 2]);
+    ok(await page.frameLocator(`.win[data-ikey="${td}"] iframe`).locator('#list .row:nth-child(3) .glyph').textContent() === '🖼️', 'an image that isn’t here shows 🖼️');
+    const plan = o => Object.assign({ totalMode: 'sum', totalMinutes: 60, tasks: [[wide, 'Bus'], [tall, 'Plant'], ['📚', 'Reading']].map(([emoji, n], i) => ({ emoji, name: `🖼 ${n}`, minutes: 20 - i * 5, color: ['#4f8ef7', '#14b8a6', '#a78bfa'][i] })), activeIndex: 0, secondsLeft: 1200, running: false, endsAt: null, alarm: false }, o);
+    const tt = await run('task-timer', 'The Task Timer', plan({ secondsLeft: 700 }), [1, 2, 2]);
+    const spoken = await frameNamed(page, tt).evaluate(() => [document.getElementById('pie').getAttribute('aria-label'), document.querySelector('.name-tile, .name-dots').textContent]);
+    ok(/^Bus/.test(spoken[0]) && !/img:|🖼/.test(spoken.join()), `it reads the activity’s name, never the image (${spoken.join(' / ')})`);
+    await seedWin(page, tt, Object.assign(plan({ alarm: true, secondsLeft: 0 }), { b21pics })); await sizes(tt, 'The Task Timer at time’s up, with what’s next', [1, 2, 2]);
+    await page.click(`.win[data-ikey="${tt}"] .win-label`); await page.click('#menu [data-id="open_edit"]'); await page.waitForTimeout(400);
+    await sizes(tt, 'The Task Timer’s schedule', [1, 2, 2]);
+    const fo = await addWin(page, 'todo'); await seedWin(page, fo, null, { title: false, numbers: false, emoji: true, follow: true });
+    await page.frameLocator(`.win[data-ikey="${fo}"] iframe`).locator('.glyph img').nth(1).waitFor({ timeout: 8000 }).catch(() => {}); await sizes(fo, 'A To Do that follows the Task Timer', [2, 2, 2]);
+    const setup = { idea: 'pets', question: null, a: { word: 'Bus', emoji: wide, picked: true }, b: { word: 'Plant', emoji: tall, picked: true } };
+    await run('this-or-that', 'This or That', { a: 3, b: 5, setup, undo: [] }, [2, 2, 2]);
+    await run('this-or-that', 'This or That’s Edit', { a: 3, b: 5, setup, undo: [] }, [2, 2, 2], async ik => { await page.click(`.win[data-ikey="${ik}"] .win-label`); await page.click('#menu [data-id="edit"]'); });
+    await run('mini-browser', 'Mini Browser’s bookmarks', { bookmarks: [{ id: 'a1', url: 'https://example.org/', name: 'Bus', emoji: wide }, { id: 'a2', url: 'https://example.com/', name: 'Plant', emoji: tall }], url: '', view: null }, [1, 2, 2], ik => page.frameLocator(`.win[data-ikey="${ik}"] iframe`).locator('#ribbon').click());
+    const card = (key, name, icon) => ({ id: key, label: name, icon, category: 'Mine' });
+    await run('first-then-board', 'First/Then', { first: card('mine-aaaa1111', 'Bus', wide), then: card('mine-bbbb2222', 'Plant', tall), firstDone: false, thenDone: false, undo: [], day: null, recent: [], pairs: [], mine: [{ key: 'mine-aaaa1111', name: 'Bus', emoji: wide }, { key: 'mine-bbbb2222', name: 'Plant', emoji: tall }] }, [2, 2, 2]);
+    // The Playground: a pick there shows on its button.
+    await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]'); await page.keyboard.press('Escape');
+    const pg = await addWin(page, 'sdk-playground'), pf = page.frameLocator(`.win[data-ikey="${pg}"] iframe`);
+    await pf.locator('#emoji-btn').click(); await page.locator('#emoji-sheet .b21ep-tab[data-tab="mine"]').click(); await page.locator(`#emoji-sheet .b21ep-cell[data-ch="${wide}"]`).click(); await page.waitForTimeout(300);
+    ok(await pf.locator('#emoji-btn img').count() === 1 && await pf.locator('#emoji-got').textContent() === `"${wide}"`, 'the Playground: a picked image shows on Pick emoji, and it gets back a short string');
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  ['Emoji picker: images go with a window (Export and Import into another device, never twice, a template, a pin, Board history’s Go back, and Erase everything), and nothing saves in a loop', async (browser) => {
+    const errors = [], { ctx, page } = await mineBoard(browser, errors);
+    const [bus, plant] = await page.evaluate(([a, b]) => Promise.all([window.__board21.images.add(a, 'Bus'), window.__board21.images.add(b, '')]), [await pngOf(page, 300, 200), await pngOf(page, 90, 90)]);
+    const todo = await addWin(page, 'todo'), tot = await addWin(page, 'this-or-that');
+    // (as the widgets save them: the SDK adds each image)
+    const pickIn = async (ik, btn, id) => { await page.frameLocator(`.win[data-ikey="${ik}"] iframe`).locator(btn).first().click(); await page.locator('#emoji-sheet .b21ep-tab[data-tab="mine"]').click(); await page.locator(`#emoji-sheet .b21ep-cell[data-ch="${id}"]`).click(); await page.waitForTimeout(300); };
+    await seedWin(page, todo, { title: '', items: [{ id: 'a', name: 'Bus', emoji: '', done: false }] }); await pickIn(todo, '#list .emoji', bus);
+    await page.click(`.win[data-ikey="${tot}"] .win-label`); await page.click('#menu [data-id="edit"]'); await page.waitForTimeout(600); await pickIn(tot, '#edit .card[data-side="a"] .emo', plant);
+    await page.waitForTimeout(600);
+    const revs = () => page.evaluate(() => window.__board21.store.getAll().then(l => l.filter(r => /^(data|conf|pin|pdata)/.test(r.key)).map(r => r.rev).join()));
+    const r0 = await revs(); await page.waitForTimeout(2500);   // (long enough for a save in a loop to show)
+    ok(r0 === await revs(), 'with images on the board, nothing saves again by itself');
+    const imgs = (p, ik) => frameNamed(p, ik).evaluate(() => [...document.querySelectorAll('img[data-b21-img]')].filter(i => i.getClientRects().length && i.naturalWidth > 0).length).catch(() => -1);
+    // ---- A full backup, opened on another device: both windows show their images, and Mine has them, once however often.
+    const full = await page.evaluate(() => window.__board21.buildExport('full', 1, { allPins: true })), tpl = await page.evaluate(() => window.__board21.buildExport('template'));
+    const other = await mineBoard(browser, errors), take = (j, mode) => other.page.evaluate(([j, m]) => window.__board21.applyImport(j, m), [j, mode]);
+    await take(full, 'replace');
+    const mine = () => other.page.evaluate(() => window.__board21.images.list().map(x => x.id + ' ' + x.name).join());
+    ok(await eventually(async () => await imgs(other.page, todo) === 1 && await imgs(other.page, tot) > 0) && await mine() === `${plant} ,${bus} Bus`, `another device opens the backup with its images, and Mine has both (${await mine()})`);
+    await take(full, 'add'); await other.page.waitForTimeout(500);
+    ok(await mine() === `${plant} ,${bus} Bus`, 'opened again, Mine still has each one once');
+    await other.ctx.close();
+    // ---- A template keeps This or That's image with its words, and none of To Do's, since a template has no content.
+    const third = await mineBoard(browser, errors);
+    await third.page.evaluate(j => window.__board21.applyImport(j, 'replace'), tpl);
+    ok(!JSON.stringify(tpl).includes(bus) && await eventually(async () => await imgs(third.page, tot) > 0) && await third.page.evaluate(() => window.__board21.images.list().length) === 0, 'a template shows This or That’s image, and brings nothing into Mine');
+    await third.ctx.close();
+    // ---- A pin, and Board history: emptied, then Go back.
+    await page.evaluate(ik => window.__board21.pins.pin(ik, 'Morning'), todo); await page.waitForTimeout(500);
+    const pinned = await page.evaluate(() => { const p = window.__board21.pins.all(); return p.length === 1 && Object.keys(p[0].data.b21pics || {}).length; });
+    ok(pinned === 1 && await imgs(page, todo) === 1, 'a pinned To Do keeps its image');
+    const at = await page.evaluate(() => window.__board21.history.capture('manual', { label: 'Kept' }));
+    const saved = await page.evaluate(id => window.__board21.history.metas.find(m => m.id === id).pics || [], at);
+    await seedWin(page, todo, { title: '', items: [{ id: 'a', name: 'Bus', emoji: '⭐', done: false }] }); await page.waitForTimeout(400);
+    const emptied = await page.evaluate(() => window.__board21.history.metas.some(m => m.reason === 'emptied'));
+    await page.evaluate(id => window.__board21.history.restore(id, {}), at);
+    ok(await eventually(async () => await imgs(page, todo) === 1) && saved.length >= 1 && !emptied, `Go back brings the image back. Board history keeps each image once, and an image taken off isn’t “emptied” (${saved.length} kept, ${emptied})`);
+    // ---- Erase everything takes Mine and Recent.
+    await openSettings(page, ['advanced']); await page.click('#settings [data-act="erase"]'); await page.locator('#modal.open .btn', { hasText: /^Erase everything$/ }).click();
+    await page.waitForFunction(() => window.__board21.state.insts.size === 0, null, { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(500);
+    ok(await page.evaluate(() => window.__board21.images.list().length === 0 && !localStorage.getItem('21board-emoji-recent')), 'Erase everything erases Mine and Recent');
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  ['Emoji picker: Recent, Mine, and naming an image in all four languages and the pseudo language, at the picker’s full size, its smallest, and in a short window', async (browser) => {
+    const errors = [], { ctx, page } = await mineBoard(browser, errors);
+    await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]'); await page.keyboard.press('Escape');
+    await page.evaluate(async list => { for (const [src, n] of list) await window.__board21.images.add(src, n); }, [[await pngOf(page, 300, 200), 'Bus'], [await pngOf(page, 100, 200), 'Plant']]);
+    const todo = await addWin(page, 'todo'); await seedWin(page, todo, { title: '', items: [{ id: 'a', name: '', emoji: '⭐', done: false }] });
+    const S = sel => page.locator('#emoji-sheet ' + sel), pic = await drawPic(page, 640, 480);
+    // The words in the picker that are cut off, or past its edge. A tab with only its picture has its word as its name.
+    const cut = () => page.evaluate(() => {
+      const root = document.getElementById('emoji-sheet').shadowRoot, rr = root.querySelector('.b21ep').getBoundingClientRect(), out = [];
+      for (const e of root.querySelectorAll('.b21ep-tab span, button, .b21ep-none, .b21ep-hint, .b21ep-askq, .b21ep-name')) {
+        const r = e.getBoundingClientRect(), word = e.textContent.trim() || e.placeholder || '';
+        if (!e.getClientRects().length || r.width < 3 || !word) continue;
+        if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') out.push(word + ' is cut');
+        if (r.right > rr.right + 0.5 || r.left < rr.left - 0.5 || (r.bottom > rr.bottom + 0.5 && !e.closest('.b21ep-body'))) out.push(word + ' is past the edge');
+      }
+      return out;
+    });
+    const frame = () => page.frameLocator(`.win[data-ikey="${todo}"] iframe`);
+    const bad = [], how = [];
+    for (const lang of ['en', 'es', 'ru', 'uk', 'qps']) {
+      if (lang === 'qps') await page.evaluate(ik => window.__board21.pseudo(ik, true), todo); else if (lang !== 'en') await setLanguage(page, todo, lang);
+      await page.waitForFunction(ik => window.__board21.state.wins.get(ik).connected, todo, { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(500);
+      for (const [w, h, what] of [[1408, 860, 'full size'], [360, 640, 'smallest'], [1280, 400, 'short']]) {
+        await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(400);
+        await frame().locator('#list .emoji').first().click(); await S('.b21ep-cell').first().waitFor({ timeout: 5000 }); await page.waitForTimeout(250);
+        const mark = async at => { for (const x of await cut()) bad.push(`${lang}, ${what}, ${at}: ${x}`); };
+        if (what === 'full size' && lang === 'en') how.push(await S('.b21ep-icons').count() ? 'pictures only' : 'words');
+        await mark('tabs'); await S('.b21ep-tab[data-tab="mine"]').click(); await mark('Mine');
+        if (!(await S('.b21ep-new').isVisible())) bad.push(`${lang}, ${what}: no Add image…`);
+        await S('.b21ep-edit').click(); await mark('Edit');
+        await S('.b21ep-cell[data-ch]').first().click(); await mark('the name step');
+        await S('.b21ep-del').click(); await mark('the question');
+        await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+        await copyPic(page, pic); await page.keyboard.press('Control+V'); await S('.b21ep-step').waitFor({ timeout: 8000 }); await mark('a new image');
+        const at = await S('.b21ep-pic img').boundingBox(); if (!at || at.height < 40) bad.push(`${lang}, ${what}: the image is ${at ? Math.round(at.height) : 0} px tall in the name step`);
+        for (let i = 0; i < 4 && await S('.b21ep').count(); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(120); }
+      }
+      await page.setViewportSize({ width: 1408, height: 860 }); await page.waitForTimeout(300);
+    }
+    ok(!bad.length && how[0] === 'words', `every word shows whole, and the ten tabs keep their words in English at full size (${how.join()}; ${bad.join(' | ') || 'nothing cut'})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],

@@ -840,11 +840,11 @@ const PICS = new Map();
 const PICS_LATE = { on: false };
 const picLate = f => PICS_LATE.on && (parseInt(f[0], 16) + Math.floor(NOW / (7 * MIN))) % 4 === 0;
 const picNames = new Map();   // (worked out once per picture, as Link's picNames)
-const picOf = s => {
+const picOf = (s, small) => {
   if (typeof Merge.picType !== 'function') return '';
   let f = picNames.get(s);
   if (f === undefined) {
-    const t = Merge.picType(s);
+    const t = Merge.picType(s, small ? 0 : undefined);
     f = t ? crypto.createHash('sha256').update(Buffer.from(s.slice(s.indexOf(',') + 1), 'base64')).digest('hex').slice(0, 32) + '.' + (t === 'jpeg' ? 'jpg' : t) : '';
     if (picNames.size > 5000) picNames.clear();
     picNames.set(s, f);
@@ -3027,6 +3027,53 @@ function pdfs() {
 }
 
 // ---------------------------------------------------------------------
+// 2d. The teacher's own images (widget id my-image on the pins' page, and b21pics in a window's content)
+// ---------------------------------------------------------------------
+function ownImages() {
+  console.log('\nThe teacher’s own images: files in Photos whatever their size, on the pins’ page');
+  const IMG = 'my-image', PU = Merge.PIN_UID, id = src => crypto.createHash('sha256').update(Buffer.from(src.split(',')[1], 'base64')).digest('hex').slice(0, 24);
+  const put = (d, src, name) => { const h = id(src), n = parseInt(h.slice(0, 8), 16) + 1, ik = `${IMG}:${n}`; d.put(`pin:${ik}`, 'pin', { widgetId: IMG, n, wid: `${IMG}@${h}`, name, rect: { x: 0, y: 0, w: 400, h: 340 }, open: false, z: 0, maximized: false, createdAt: d.now() }); d.put(`pdata:${ik}`, 'pdata', { src }); return h; };
+  const mine = d => Array.from(d.recs.values()).filter(r => r.key.startsWith(`pin:${IMG}:`)).map(r => ({ wid: r.value.wid, name: r.value.name, src: (d.recs.get('pdata:' + r.key.slice(4)) || { value: {} }).value.src, copyOf: r.value.copyOf || null }));
+  const named = d => mine(d).map(x => x.wid.slice(9, 15) + ' ' + x.name).sort().join();
+  const imgs = [1, 2, 3].map(i => picURL('webp', 3000 + i, 900 + i));
+  block(() => {
+    const val = { items: [], b21pics: { [id(imgs[0])]: imgs[0] }, icon: imgs[1] }, sl = Merge.slim(val, () => 'f'), whole = Merge.slim({ src: imgs[0] }, () => 'f', true, true);
+    ok(sl && sl.val.icon === imgs[1] && sl.val.b21pics[id(imgs[0])].b21photo === 'f' && sl.files.length === 1 && whole && whole.val.src.b21photo === 'f' && !Merge.slim({ src: imgs[0] }, () => 'f'),
+      'an image in b21pics goes to Photos whatever its size, and so does Mine’s. Any other small picture stays in the file');
+  });
+  // (3 devices, the third on an older release: it keeps every image and gives none up)
+  block(() => {
+    const { A, B, C, b, ik, sync } = pair(3, undefined, { 2: Merge7 }), uid = A.boardOf(b).uid, W = A.winVal(b, ik).wid;
+    put(A, imgs[0], 'Bus'); put(B, imgs[1], 'Plant');
+    A.put(`data:${b}:${ik}`, 'data', { text: 'With an image', b21pics: { [id(imgs[0])]: imgs[0] } }); LOG.typed.add('With an image');
+    NOW += 1000; sync(4);
+    ok([A, B, C].every(d => named(d) === named(A) && mine(d).length === 2 && mine(d).every(x => id(x.src || ',') === x.wid.slice(9)) && dataOf(d, uid, W).b21pics[id(imgs[0])] === imgs[0]), `every device has both images and the window’s, an older release too (${named(C)})`);
+    const fA = fileOf(A), held = JSON.stringify(fA).includes('data:image');
+    ok(!held, 'this release’s file names every one in Photos');
+    // Renamed on both sides at once, the same image added on both, and one deleted.
+    const ren = (d, h, name) => { const r = Array.from(d.recs.values()).find(x => x.key.startsWith('pin:') && x.value.wid === `${IMG}@${h}`); d.put(r.key, 'pin', Object.assign(clone(r.value), { name })); };
+    ren(A, id(imgs[0]), 'School bus'); NOW += 1000; ren(B, id(imgs[0]), 'Yellow bus'); put(A, imgs[2], 'Goat'); NOW += 1000; put(B, imgs[2], 'Mr. Goat');
+    NOW += 1000; sync(4);
+    ok([A, B, C].every(d => named(d) === named(A)) && mine(A).length === 3 && !mine(A).some(x => x.copyOf) && /Yellow bus/.test(named(A)) && /Mr\. Goat/.test(named(A)), `the later name stays, the same image added on both is one, and there is no copy (${named(A)})`);
+    const r = Array.from(B.recs.values()).find(x => x.key.startsWith('pin:') && x.value.wid === `${IMG}@${id(imgs[0])}`); B.del(r.key); B.del('pdata:' + r.key.slice(4));
+    NOW += 1000; sync(4); NOW += 31 * DAY; sync(); NOW += DAY; sync();
+    ok([A, B, C].every(d => mine(d).length === 2 && dataOf(d, uid, W).b21pics[id(imgs[0])] === imgs[0]), `deleted, it goes everywhere, and the window that uses it keeps it (${[A, B, C].map(named).join(' / ')})`);
+    const w0 = LOG.writes; sync(3);
+    ok(LOG.writes === w0, 'then no device writes again');
+  });
+  // Mini Browser: bookmarks joined from both devices bring their images.
+  block(() => {
+    const { A, B, b, sync } = pair(), ik = A.addWindow(b, 'mini-browser'), uid = A.boardOf(b).uid;
+    const at = (d, list, pics) => d.put(`data:${bOf(d, uid)}:${ik}`, 'data', { bookmarks: list, url: '', b21pics: pics });
+    at(A, [], {}); sync();
+    const mark = (i, h) => ({ id: 'm' + i, url: `https://example.org/${i}`, name: 'M' + i, emoji: 'img:' + h });
+    at(A, [mark(1, id(imgs[0]))], { [id(imgs[0])]: imgs[0] }); NOW += 1000; at(B, [mark(2, id(imgs[1]))], { [id(imgs[1])]: imgs[1] }); NOW += 1000; sync(4);
+    const wid = A.winVal(b, ik).wid, da = dataOf(A, uid, wid), db = dataOf(B, uid, wid);
+    ok(same(da, db) && da.bookmarks.length === 2 && da.bookmarks.every(m => da.b21pics[m.emoji.slice(4)]), `bookmarks from both devices, each with its image (${Object.keys(da.b21pics).length})`);
+  });
+}
+
+// ---------------------------------------------------------------------
 // The window's language and the default widget language: the later change wins. Rule 1: a version is stamped only for
 // a language chosen, never for English no one chose. Rule 2: a window's language never brings a deleted window or page
 // back. Devices on 2026.11.27-1 run its region as it shipped (Merge27). One block each.
@@ -3966,6 +4013,7 @@ else (async () => {
   files();
   pictures();
   pdfs();
+  ownImages();
   languages();
   pins();
   timers();

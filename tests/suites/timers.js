@@ -383,7 +383,7 @@ module.exports = T => {
     await f2.locator('.btn-emoji-picker').first().click(); await A.locator('#emoji-sheet .b21ep').waitFor({ timeout: 5000 }).catch(() => {}); await A.waitForTimeout(300);
     const ruTabs = (await A.locator('#emoji-sheet .b21ep-tab').allTextContents()).map(t => t.trim()), ruHint = await A.locator('#emoji-sheet .b21ep-search input').getAttribute('placeholder').catch(() => null);
     await A.keyboard.press('Escape'); await A.waitForTimeout(300);
-    ok(ruTabs.join() === ['school', 'faces', 'nature', 'food', 'places', 'play', 'objects', 'symbols'].map(k => COMMON['b21.emoji.tab.' + k].ru).join() && ruHint === COMMON['b21.emoji.search'].ru && !(await A.locator('#emoji-sheet').count()),
+    ok(ruTabs.join() === ['recent', 'mine', 'school', 'faces', 'nature', 'food', 'places', 'play', 'objects', 'symbols'].map(k => COMMON['b21.emoji.tab.' + k].ru).join() && ruHint === COMMON['b21.emoji.search'].ru && !(await A.locator('#emoji-sheet').count()),
       `Русский: an activity’s picture opens the board’s emoji sheet in the window’s language, and Escape closes it (${ruTabs.join(', ')}; ${ruHint})`);
     await f2.locator('#btn-mode-sum').click();
     await done();
@@ -1227,7 +1227,7 @@ module.exports = T => {
     const picker = page.locator('#emoji-sheet .b21ep'), emo = page.locator('#emoji-sheet .b21ep-cell');
     ok(await eventually(() => picker.isVisible()), 'Enter opens the board’s emoji sheet');
     const kb = { tabs: (await page.locator('#emoji-sheet .b21ep-tab').allTextContents()).map(t => t.trim()), small: (await emo.evaluateAll(els => els.slice(0, 40).filter(b => { const r = b.getBoundingClientRect(); return r.width < 47.5 || r.height < 47.5; }).length)) };
-    ok(kb.tabs.length === 8 && kb.tabs.every(t => /\p{L}{3,}/u.test(t)) && !kb.small, `each tab has a word (${kb.tabs.join(', ')}), and the emoji are big (${kb.small} small)`);
+    ok(kb.tabs.length === 10 && kb.tabs.every(t => /\p{L}{3,}/u.test(t)) && !kb.small, `each tab has a word (${kb.tabs.join(', ')}), and the emoji are big (${kb.small} small)`);
     // (Its search starts with Spelling. ✕ clears it, so the tab's emoji show.)
     await page.locator('#emoji-sheet .b21ep-clear').click(); await page.waitForTimeout(200);
     const pick = await emo.nth(3).getAttribute('data-ch');
@@ -1489,7 +1489,7 @@ module.exports = T => {
     // 6. A keycap picked stays after a reload.
     await editor();
     await row(0).locator('.btn-emoji-picker').click(); await opened();
-    await page.locator('#emoji-sheet .b21ep-tab').nth(7).click(); await page.waitForTimeout(200);
+    await page.locator('#emoji-sheet .b21ep-tab[data-tab="symbols"]').click(); await page.waitForTimeout(200);
     if (await cell('1️⃣').count()) await cell('1️⃣').click();
     await page.waitForTimeout(300);
     await done();

@@ -38,8 +38,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.25-1';
-  const BOARD_BUILD = '99b5442a';
+  const BOARD_VERSION = '2026.12.25-2';
+  const BOARD_BUILD = '5cdc439f';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -2658,6 +2658,7 @@
             lessMotion: lessMotion(),     // Reduce motion is on, or the device asks for less motion (the motion message keeps it current)
             emojiSheet: !LAB              // Board21.pickEmoji() asks the board for its sheet (section 11a), an uploaded file's too
           };
+          if (!LAB && !this.widget.sealed && !this.widget.external) context.myImages = true;   // Board21.suggestEmoji() asks for the teacher's own images by name (MyImages.named)
           if (Timers.follows(this)) context.timers = Timers.forInit(this);   // (the Traffic Light and the Clock only)
           if (Timers.rings(this)) { context.ring = Timers.ringInfo(); this.ringSig = JSON.stringify(context.ring); }   // (Board Sync's ring device: the Timer and the Task Timer)
           if (Timers.isToDo(this)) context.schedule = Timers.scheduleForInit(this);   // (the Task Timer a To Do can follow)
@@ -2669,7 +2670,7 @@
         case 'activate': touched(); focusWin(this.ikey); closePopups(); if (!Timers.rings(this)) Timers.tapped(); break;   // (a Timer or a Task Timer stops a ring itself)
         // A paste or drop the widget didn't take, as if on the board (section 15c). Not from a widget uploaded in
         // Developer mode: it is sealed off, and opens nothing.
-        case 'paste': case 'drop': if (!this.widget.sealed && Array.isArray(m.files)) Pictures.fromWin(this, m.files, m.type, m.text); break;
+        case 'paste': case 'drop': if (Array.isArray(m.files) && EmojiSheet.take(m.files)) break; if (!this.widget.sealed && Array.isArray(m.files)) Pictures.fromWin(this, m.files, m.type, m.text); break;
         case 'key': touched(); if (m.key === 'Escape') closePopups(); break;   // (a key or the wheel: someone is there)
         case 'save': this.saveContent('data', m.data, m.reqId); break;
         case 'saveConfig': this.saveContent('conf', m.config, m.reqId); break;
@@ -2720,6 +2721,7 @@
           break;
         case 'toast': toast(String(m.text || '').slice(0, 200)); break;
         case 'emoji': EmojiSheet.open(this, m); break;
+        case 'emojiName': MyImages.named(this, m.text).catch(() => null).then(r => this.ack(m.reqId, true, r)); break;   // (a name matched to one of the teacher's own images)
         case 'followTasks': if (Timers.isToDo(this)) followTasks(this); break;   // (the built-in To Do only)
         case 'devLog': if (LAB) LabBridge.post('log', { level: String(m.level || 'error'), text: String(m.text || '').slice(0, 4000) }); break;
       }
@@ -2891,6 +2893,9 @@
     alarm:   { notes: [0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75].map((t, i) => [t, i % 2 ? 660 : 880, 0.22, 'square', 0.12]) }
   };
   const TIMER_LATE_MS = 60000, TIMER_RING_MS = 30000;   // (a sound this late doesn't ring; the longest a Timer rings, its Rings for)
+  // A Task Timer activity's name starts with its emoji, or with 🖼 when that's one of the teacher's own images, which an
+  // older release shows as it is.
+  const OWN_PIC = /^\u{1F5BC}\uFE0F?\s*/u;
   const Timers = {
     t: 0,
     follows: w => TIMER_FOLLOWERS.has(w.widget.id) && !w.widget.sealed,
@@ -2980,12 +2985,12 @@
       const now = Date.now(), gone = Pages.gone(), order = Pages.ids();
       let top = null;
       const add = (inst, pin, b, data, conf) => {
-        const c = pin ? pin.conf : conf, d = this.taskNow(pin ? pin.data : data, c, now), a = this.taskAt(d, now);
+        const src = pin ? pin.data : data, c = pin ? pin.conf : conf, d = this.taskNow(src, c, now), a = this.taskAt(d, now);
         if (!a) return;
         const e = this.ofTask('', d, c, now), ended = a.running ? d.endsAt <= now : a.up, here = b === S.boardId;
         const rank = [a.running && !ended ? 0 : here && inst.open ? 1 : 2, e || (!a.running && !a.up && a.i > 0) ? 0 : 1, here ? 0 : 1, inst.open ? 0 : 1, pin ? PIN_N + pin.inst.n : inst.n, order.indexOf(b), pin ? pin.inst.wid : inst.wid || ''];
         const k = top ? rank.findIndex((v, j) => v !== top.rank[j]) : 0;
-        if (k >= 0 && (!top || rank[k] < top.rank[k])) top = { rank, tasks: a.tasks, done: a.i + (ended ? 1 : 0), next: a.running && !ended ? d.endsAt : 0 };
+        if (k >= 0 && (!top || rank[k] < top.rank[k])) top = { rank, tasks: a.tasks, done: a.i + (ended ? 1 : 0), next: a.running && !ended ? d.endsAt : 0, pics: src && src.b21pics };
       };
       for (const [ik, i] of S.insts) if (i.widgetId === 'task-timer') add(i, Pins.ofWin(ik), S.boardId, S.data.get(ik), S.conf.get(ik));
       for (const [key, r] of Pages.held) {
@@ -2994,17 +2999,24 @@
       }
       for (const p of Pins.all()) if (p.inst.widgetId === 'task-timer') add(p.inst, p, 0);   // (a pin with no window)
       this.turn = top ? top.next : 0;
-      return top ? { items: top.tasks.map(t => this.taskItem(t)), done: top.done } : null;
+      if (!top) return null;
+      // (with the teacher's own images they show, as a window's content has them: the SDK takes b21pics off)
+      const items = top.tasks.map(t => this.taskItem(t)), pics = {};
+      for (const x of items) { const id = /^img:/.test(x.emoji) ? x.emoji.slice(4) : '', src = id && top.pics && top.pics[id]; if (typeof src === 'string') pics[id] = src; }
+      return Object.assign({ items, done: top.done }, Object.keys(pics).length ? { b21pics: pics } : {});
     },
+    // What a schedule is, to tell a change: an image's id says which it is, so its bytes are left out.
+    scheduleKey: s => JSON.stringify(s && s.b21pics ? [s.items, s.done, Object.keys(s.b21pics)] : s),
     turn: 0,   // when the activity running in that schedule ends: the board looks again then (plan)
     // An activity's emoji, its name without it, and its picture card's key, as its window reads them
     // (widgets/task-timer/index.html: readTask and typedTaskName).
     taskItem(t) {
       const s = t && typeof t.name === 'string' ? t.name.trim().slice(0, 100) : '';
+      if (t && /^img:[0-9a-f]{24}$/.test(t.emoji)) return Object.assign({ name: s.replace(OWN_PIC, ''), emoji: t.emoji }, typeof t.card === 'string' && t.card ? { card: t.card.slice(0, 40) } : {});
       const emoji = t && typeof t.emoji === 'string' && t.emoji.length <= 16 && t.emoji.trim() ? t.emoji.trim() : (/\p{Extended_Pictographic}/u.exec(s) || ['⭐'])[0];
       return Object.assign({ name: s.startsWith(emoji) ? s.slice(emoji.length).trim() : s, emoji }, t && typeof t.card === 'string' && t.card ? { card: t.card.slice(0, 40) } : {});
     },
-    scheduleForInit(w) { const s = this.schedule(); w.scheduleSig = JSON.stringify(s); this.soon(); return s; },   // (soon: it wakes at that schedule's next end)
+    scheduleForInit(w) { const s = this.schedule(); w.scheduleSig = this.scheduleKey(s); this.soon(); return s; },   // (soon: it wakes at that schedule's next end)
     // Whatever may have changed the list: once the change has landed, each follower whose list changed gets it.
     soon() { if (!this.t) this.t = setTimeout(() => { this.t = 0; this.send(); }, 0); },
     send() {
@@ -3015,7 +3027,7 @@
         if (!w.connected) continue;
         if (this.rings(w) && w.ringSig !== rsig) { w.ringSig = rsig; w.post('ring', { ring }); }
         if (this.isToDo(w)) {
-          if (!tsig) { tasks = this.schedule(); tsig = JSON.stringify(tasks); }
+          if (!tsig) { tasks = this.schedule(); tsig = this.scheduleKey(tasks); }
           if (w.scheduleSig !== tsig) { w.scheduleSig = tsig; w.post('schedule', { schedule: tasks }); }
         }
         if (!this.follows(w)) continue;
@@ -3490,8 +3502,9 @@
     entry(ik) { const e = S.pins.get(ik); return e && e.inst ? { ik, inst: e.inst, data: e.data === undefined ? null : e.data, conf: e.conf === undefined ? null : e.conf } : null; },
     byWid(wid) { if (!wid) return null; for (const [ik, e] of S.pins) if (e.inst && e.inst.wid === wid) return this.entry(ik); return null; },
     ofWin(ikey) { const i = S.insts.get(ikey); return i && i.pin ? this.byWid(i.pin) : null; },
-    // Every pin here, in the order pinned; the ones whose widget is installed (the Pinned section's).
-    all() { return Array.from(S.pins.keys()).map(ik => this.entry(ik)).filter(Boolean).sort((a, b) => (a.inst.createdAt - b.inst.createdAt) || (a.inst.wid < b.inst.wid ? -1 : a.inst.wid > b.inst.wid ? 1 : 0)); },
+    // Every pin here, in the order pinned, without the teacher's own images (MyImages); the ones whose widget is installed
+    // (the Pinned section's).
+    all() { return Array.from(S.pins.keys()).map(ik => this.entry(ik)).filter(p => p && p.inst.widgetId !== Merge.IMAGES).sort((a, b) => (a.inst.createdAt - b.inst.createdAt) || (a.inst.wid < b.inst.wid ? -1 : a.inst.wid > b.inst.wid ? 1 : 0)); },
     shown() { return this.all().filter(p => getWidget(p.inst.widgetId)); },
     // The windows of a pin on the page shown (ikeys), and on every page this tab holds ({b, ikey, inst}).
     wins(wid) { return wid ? Array.from(S.insts.entries()).filter(([, i]) => i.pin === wid).map(([k]) => k) : []; },
@@ -3908,7 +3921,7 @@
     same(e, pin) { return !!pin && hash53(JSON.stringify(e.data === undefined ? null : e.data)) === hash53(JSON.stringify(pin.data)) && hash53(JSON.stringify(e.conf === undefined ? null : e.conf)) === hash53(JSON.stringify(pin.conf)); },
     listed(now = Date.now()) {
       return Array.from(S.unpinned.entries()).map(([key, value]) => ({ key, value }))
-        .filter(x => x.value && (now - num(x.value.at, 0) < UNPIN_KEEP_MS) && !this.same(x.value, this.byWid(x.value.wid)))
+        .filter(x => x.value && x.value.widgetId !== Merge.IMAGES && (now - num(x.value.at, 0) < UNPIN_KEEP_MS) && !this.same(x.value, this.byWid(x.value.wid)))
         .sort((a, b) => num(b.value.at, 0) - num(a.value.at, 0));
     },
     prune(now = Date.now()) { for (const [key, v] of Array.from(S.unpinned)) if (!v || now - num(v.at, 0) >= UNPIN_KEEP_MS) { S.unpinned.delete(key); Writer.del(key); } },
@@ -3934,7 +3947,8 @@
     },
     // ---- Board history: pins named by an action, into a version's pinned (with their content).
     addTo(exp, wids) {
-      const list = wids === 'all' ? this.all() : (wids || []).map(w => this.byWid(w)).filter(Boolean);
+      // ('all': the teacher's own images too)
+      const list = (wids === 'all' ? Array.from(S.pins.keys()).map(ik => this.entry(ik)) : (wids || []).map(w => this.byWid(w))).filter(Boolean);
       if (!list.length) return;
       const out = (exp.pinned = exp.pinned || { instances: [] }).instances;
       for (const p of list) {
@@ -5296,7 +5310,8 @@
   // words b21.emoji.*), shown only as text, as its menu's are; an uploaded file's too, since the sheet is drawn here, in
   // the board's page, and the file only gets an emoji back. Words to start the search with, such as a row's name, go in
   // the search box as text. Not in the dev window: there the SDK draws it in the
-  // widget's page (init context.emojiSheet). Recent picks and the skin tone are the picker's, on this device only.
+  // widget's page (init context.emojiSheet). Recent picks are the picker's, on this device only. The teacher's own images
+  // are MyImages', below. An image pasted or dropped while it's open is added there, and no Player opens (section 15c).
   const EmojiSheet = {
     win: null,      // the window it's open for
     req: null,      // { win, reqId }: the widget's request, from asking until it's answered
@@ -5352,7 +5367,8 @@
       this.handle = E.open({
         mount: box, kind: 'board', lang, locale: LANG_LOCALES[lang], words: this.words(m.words), keyboard: m.keyboard === true,
         value: typeof m.value === 'string' ? m.value.slice(0, 32) : null, title: String(m.title || '').slice(0, 80),
-        search: typeof m.search === 'string' ? m.search.slice(0, 80) : '', calm: lessMotion(), done: (ch, how) => this.done(req, ch, how)
+        search: typeof m.search === 'string' ? m.search.slice(0, 80) : '', calm: lessMotion(), done: (ch, how) => this.done(req, ch, how),
+        image: id => (id === m.value && MyImages.good(m.pic) ? m.pic : ''), mine: MyImages.can() ? MyImages : null
       });
       this.place();
       document.addEventListener('pointerdown', this.away, true);
@@ -5366,7 +5382,14 @@
       if (this.req === req) this.req = null;
       const back = how !== 'outside', w = req.win;
       if (back && S.wins.get(w.ikey) === w && w.iframe) { try { w.iframe.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
-      w.ack(req.reqId, true, { emoji: typeof ch === 'string' ? ch : null, focus: back });
+      const x = MyImages.byId(ch);
+      w.ack(req.reqId, true, Object.assign({ emoji: typeof ch === 'string' ? ch : null, focus: back }, x ? { pic: x.src } : {}));
+    },
+    // Files pasted or dropped while it's open, wherever the keyboard is: its picker's. False with none open.
+    take(files) {
+      if (!this.handle || !files || !files.length || !MyImages.can()) return false;
+      this.handle.take(files);
+      return true;
     },
     // Closed with nothing picked; the keyboard stays where it went.
     close() {
@@ -5386,6 +5409,76 @@
       host.style.width = W + 'px'; host.style.height = H + 'px';
       host.style.left = x / zoom + 'px'; host.style.top = y / zoom + 'px';
       if (this.handle && this.handle.fit) this.handle.fit();
+    }
+  };
+
+  // ---------------------------------------------------------------------
+  // The teacher's own images, in the emoji picker (its Mine tab, Add image…, and its search). Each is a WebP of 512 × 512
+  // at most, and its id is 'img:' and the first 24 hex digits of the SHA-256 of its bytes, so the same image has the same
+  // id on every device. One is kept as a pin of a widget no one has, my-image (Merge.IMAGES), on no page: its name is the
+  // pin's, 🖼️ for none, its content is { src }, and its wid is my-image@<those 24 digits>. So Board Sync merges, brings
+  // back, and collects them as it does pins, the same image added on two devices is one, a later name wins, a backup has
+  // them, and their files are in Photos. They are never shown as pins: Pins.all() and all that lists or counts pins leave
+  // them out. A window that uses one has its own copy (the SDK's b21pics), so deleting one here changes no window.
+  const MyImages = {
+    SRC: /^data:image\/(png|jpeg|gif|webp|avif);base64,/, NO_NAME: '🖼️',
+    good(src) { return typeof src === 'string' && src.length < 4e6 && this.SRC.test(src.slice(0, 40)); },
+    can() { return !LAB && Store.loaded && !!(window.crypto && crypto.subtle); },
+    wid: id => `${Merge.IMAGES}@${String(id).slice(4)}`,
+    pin(id) { return /^img:[0-9a-f]{24}$/.test(id) ? Pins.byWid(this.wid(id)) : null; },
+    of(p) {
+      const h = p && p.inst.widgetId === Merge.IMAGES && /^my-image@([0-9a-f]{24})$/.exec(p.inst.wid), src = h && p.data && p.data.src;
+      return h && this.good(src) ? { id: 'img:' + h[1], name: p.inst.name === this.NO_NAME ? '' : p.inst.name, src, at: p.inst.createdAt } : null;
+    },
+    list() { return Array.from(S.pins.keys()).map(ik => this.of(Pins.entry(ik))).filter(Boolean).sort((a, b) => b.at - a.at || (a.id < b.id ? -1 : 1)); },
+    byId(id) { return this.of(this.pin(id)); },
+    async idOf(src) { return 'img:' + (await Link.digest(await (await fetch(src)).arrayBuffer())).slice(0, 24); },
+    // A file made ready (widgets/pictures.js, loaded when the first one is added): { src, id }, or an error whose why says
+    // what's wrong.
+    script: null,
+    pictures() {
+      if (window.BOARD21_PICTURES) return Promise.resolve(window.BOARD21_PICTURES);
+      if (!this.script) {
+        this.script = new Promise((resolve, reject) => {
+          const el = document.createElement('script');
+          el.charset = 'utf-8'; el.src = 'widgets/pictures.js';
+          el.onload = () => (window.BOARD21_PICTURES ? resolve(window.BOARD21_PICTURES) : reject(new Error('widgets/pictures.js did not load')));
+          el.onerror = () => reject(new Error('widgets/pictures.js did not load'));
+          document.head.appendChild(el);
+        });
+        this.script.catch(() => { this.script = null; });
+      }
+      return this.script;
+    },
+    async prepare(file) {
+      const out = await (await this.pictures()).prepare(file, { side: 512, still: true, quality: 0.6 });
+      return { src: out.src, id: await this.idOf(out.src) };
+    },
+    name(name) { return Merge.normName(String(name || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 40)) || this.NO_NAME; },
+    // Added, or renamed when it's here already. Its number comes from its id, so two tabs adding images at once never take
+    // the same one.
+    async add(src, name) {
+      if (!this.good(src) || !Store.loaded) return null;
+      const id = await this.idOf(src);
+      if (this.pin(id)) { this.rename(id, name); return id; }
+      let n = parseInt(id.slice(4, 12), 16) + 1;
+      while (S.pins.has(`${Merge.IMAGES}:${n}`)) n++;
+      const ik = `${Merge.IMAGES}:${n}`, at = Math.max(Date.now(), ...this.list().slice(0, 1).map(x => x.at + 1));   // (newest first, also when two come in the same moment)
+      const inst = { widgetId: Merge.IMAGES, n, wid: this.wid(id), name: this.name(name), rect: { x: 0, y: 0, w: 400, h: 340 }, open: false, z: 0, maximized: false, createdAt: at };
+      S.pins.set(ik, { inst, data: { src } });
+      Writer.put(Keys.pin(ik), 'pin', inst); Writer.put(Keys.pdata(ik), 'pdata', { src });
+      return id;
+    },
+    rename(id, name) { const p = this.pin(id), next = this.name(name); if (p && p.inst.name !== next) Pins.putInst(p.ik, Object.assign({}, p.inst, { name: next })); },
+    remove(id) { const p = this.pin(id); if (p) Pins.takePin(p); },
+    // A name typed in one of 21Board's own widgets (the SDK's suggestEmoji): the image whose whole name is in it, or null.
+    // Never for an uploaded file or a district app: neither learns that an image is here, nor its name.
+    async named(win, text) {
+      if (win.widget.sealed || win.widget.external || LAB) return null;
+      const all = this.list().filter(x => x.name);
+      if (!all.length || typeof text !== 'string') return null;
+      const E = await EmojiSheet.load(), x = E.named(all, text.slice(0, 400));
+      return x ? { emoji: x.id, pic: x.src } : null;
     }
   };
 
@@ -8219,7 +8312,7 @@
           const ok = await dialog(temp ? { title: ui('settings.empty.ask'), message: ui('settings.empty.text') + saved + apps,
             actions: [{ label: ui('settings.empty.title'), value: 'erase', kind: 'danger' }, { label: ui('common.cancel'), value: null }] }
             : { title: ui('settings.erase.ask'), message: [
-                others.length ? (S.pins.size ? ui('settings.erase.pagesPins', { n: others.length + 1 }) : ui('settings.erase.pages', { n: others.length + 1 })) : S.pins.size ? ui('settings.erase.windowsPins') : ui('settings.erase.windows'),
+                others.length ? (Pins.all().length ? ui('settings.erase.pagesPins', { n: others.length + 1 }) : ui('settings.erase.pages', { n: others.length + 1 })) : Pins.all().length ? ui('settings.erase.windowsPins') : ui('settings.erase.windows'),
                 hist ? (others.length ? ui('settings.erase.historyPage') : ui('settings.erase.historyKept')) : '',
                 Link.dir ? ui('settings.erase.unlinks') : '', ui('settings.erase.exportFirst')].filter(Boolean).join(' ') + apps,
               actions: [{ label: ui('settings.erase.backupFirst'), value: 'backup', kind: 'primary' }, { label: ui('settings.erase.title'), value: 'erase', kind: 'danger' }]
@@ -8237,6 +8330,7 @@
           // (Board Sync: this device's file says it was erased, and no round in another tab writes between that and the clear.)
           const clear = () => Store.tx('readwrite', s => { s.clear(); });
           if (!temp && Link.dir) await Link.locked(async () => { await Link.farewell(true); await clear(); }); else await clear();
+          try { localStorage.removeItem('21board-emoji-recent'); } catch (e) { /* blocked */ }   // (the emoji picker's Recent)
           // (The other pages are gone, and their ids may be used again: their versions go too, also those of pages
           // deleted with their Undo still offered. See Pages.)
           if (!temp) for (const b of new Set(others.concat(Array.from(Pages.gone())))) if (b !== S.boardId) await BoardHistory.purgeBoard(b);
@@ -8403,7 +8497,7 @@
     if (kind === 'full' && (shownPins.size || opts.allPins)) {
       const list = Array.from(pins.values()).filter(p => opts.allPins || shownPins.has(p.inst.wid)).sort((a, c) => (a.inst.createdAt - c.inst.createdAt) || (a.inst.wid < c.inst.wid ? -1 : 1));
       if (list.length) pinned = { instances: list.map(p => Pins.fileEntry(p, !shownPins.has(p.inst.wid))) };
-      if (opts.missing) for (const p of list) if (p.unread) opts.missing.push(p.inst.name);
+      if (opts.missing) for (const p of list) if (p.unread && p.inst.widgetId !== Merge.IMAGES) opts.missing.push(p.inst.name);
     }
     instances.sort((a, b2) => a.widgetId.localeCompare(b2.widgetId) || a.instance - b2.instance);
     return {
@@ -8443,7 +8537,7 @@
     const ids = Pages.ids(), gen = Pages.gen, read = await readForExport();
     if (gen !== Pages.gen) throw new Error(ui('error.pageChanged'));
     const pins = pinsNow(read.unread);
-    for (const p of pins.values()) if (p.unread) missingPins.push(p.inst.name);
+    for (const p of pins.values()) if (p.unread && p.inst.widgetId !== Merge.IMAGES) missingPins.push(p.inst.name);
     const main = pageExport('full', S.boardId, read, { allPins: true, pins });
     if (ids.length < 2) return main;
     const have = new Set(read.recs.map(r => r.key).concat(Array.from(Writer.pending.keys()))), lacking = new Set();
@@ -8537,7 +8631,9 @@
   // "Before erasing everything" has them) go in unpinned.
   function filePins(j, unpinned) {
     const out = new Map(), list = j && j.pinned && Array.isArray(j.pinned.instances) ? j.pinned.instances : [];
-    for (const e of list.slice(0, 500)) {
+    let most = 500;   // (the teacher's own images aside, however many there are)
+    for (const e of list) {
+      if (e && e.widgetId !== Merge.IMAGES && most-- <= 0) continue;
       if (!e || !ID_RE.test(e.widgetId || '') || typeof e.wid !== 'string' || !Merge.WID_RE.test(e.wid) || out.has(e.wid) || noPin(e.widgetId)) continue;
       const name = typeof e.name === 'string' ? e.name.trim().slice(0, 40) : '';
       if (!name) continue;
@@ -8833,7 +8929,7 @@
     const pinAdded = opts.added || [], pinReplaced = opts.replaced || [], pinsHere = new Set();
     if (p.kind === 'full') {
       const usedN = new Map();
-      for (const x of Pins.all()) { if (!usedN.has(x.inst.widgetId)) usedN.set(x.inst.widgetId, new Set()); usedN.get(x.inst.widgetId).add(x.inst.n); }
+      for (const ik of S.pins.keys()) { const [id, n] = ik.split(':'); if (!usedN.has(id)) usedN.set(id, new Set()); usedN.get(id).add(+n); }
       for (const P of p.pinned || []) {
         const cur = Pins.byWid(P.wid);
         let ik, inst;
@@ -10092,7 +10188,7 @@
     linkedSay(mode, sync, stamped) {
       const others = Object.values(this.good()).filter(f => f.dev !== this.dev()).sort((a, b) => b.at - a.at), top = others[0];
       const mine = Object.keys(stamped.mine || {}).filter(uid => !stamped.mine[uid].gone && uid !== Merge.PIN_UID);
-      const PM = (stamped.mine || {})[Merge.PIN_UID], pins = mode === 'take' && PM ? Object.keys(PM.w || {}).length : 0;   // (the pins a take brought)
+      const PM = (stamped.mine || {})[Merge.PIN_UID], pins = mode === 'take' && PM ? Object.keys(PM.w || {}).filter(w => !Merge.isImage(w)).length : 0;   // (the pins a take brought)
       const theirs = new Set(others.flatMap(f => (f.uids || []).concat(f.peer ? Array.from(f.peer.gone.pages.keys()) : [])));   // (and pages the folder deleted)
       return { mode, from: top ? top.devName || '' : null, pages: top ? top.pages : 0, empty: !mine.length,
         added: mode === 'join' ? mine.filter(uid => !theirs.has(uid)).length : 0, other: sync.other || null, switched: !!sync.switched, goneThere: sync.goneThere || [], keptThere: sync.keptThere || 0, pins };
@@ -10202,7 +10298,7 @@
       const out = [], H = v => hash53(JSON.stringify(v === undefined ? null : v)), NULL = H(null), mines = (plan.next && plan.next.mine) || {};
       for (const w of plan.writes) {
         const k = Keys.parse(w.key), rec = r.by.get(w.key), pin = rec && rec.value;
-        if (k.kind !== 'pin' || !w.del || !pin || !pin.wid) continue;
+        if (k.kind !== 'pin' || !w.del || !pin || !pin.wid || k.widgetId === Merge.IMAGES) continue;   // (an image deleted elsewhere is gone)
         const d = (r.by.get(Keys.pdata(k.ikey)) || {}).value, c = (r.by.get(Keys.pconf(k.ikey)) || {}).value, dh = H(d === undefined ? null : d);
         const kept = plan.writes.some(x => {
           const xk = Keys.parse(x.key);
@@ -10259,7 +10355,7 @@
       for (const { uid, wid, file, name } of Merge.picsWanted(state, local)) {
         if (file in out) continue;
         out[file] = await this.readTimed(file, () => this.picFor(file), deadline);
-        if (out[file]) continue;
+        if (out[file] || (uid === Merge.PIN_UID && Merge.isImage(wid))) continue;   // (one of the teacher's own images comes when it does, without a word: its pin is held till then)
         const k = 'pic ' + file, LP = local.pages.get(uid), w = this.awaiting(k, uid, { file, pic: true });
         live.add(k);
         if (uid === Merge.PIN_UID) {   // (a pin's picture: named by the pin's name, here or in the folder)
@@ -10393,7 +10489,7 @@
       const want = new Set();
       this.picSeen = new Set();
       let trial;
-      try { trial = Merge.encode(ledger, local, Object.assign({}, meta, { pic: s => (this.picKind(s) ? (want.add(s), '-') : '') })); }
+      try { trial = Merge.encode(ledger, local, Object.assign({}, meta, { pic: (s, small) => (this.picKind(s, small) ? (want.add(s), '-') : '') })); }
       finally { for (const s of Array.from(this.picNames.keys())) if (!this.picSeen.has(s)) this.picNames.delete(s); this.picSeen = null; }
       const empty = !Object.values(ledger.mine || {}).length;
       if (empty && !own.exists) return;   // (only the untouched placeholder: nothing to write yet)
@@ -10417,7 +10513,7 @@
         const refs = await this.putPhotos(r, ledger, reput), names = await this.putPics(want, reput);
         // #region Not words: errors no one sees
         // The catch below logs each one, and codeOf turns it into a code for Board Sync’s own words ('big' for the second).
-        const pic = s => { if (!this.picKind(s)) return ''; const f = names.get(s); if (!f) throw new Error('A picture isn’t in Photos'); return f; };
+        const pic = (s, small) => { if (!this.picKind(s, small)) return ''; const f = names.get(s); if (!f) throw new Error('A picture isn’t in Photos'); return f; };
         const { obj, partsH, pics } = Merge.encode(ledger, local, Object.assign(meta, { seq, write, at: Date.now(), refs: this.byPhoto(refs), pic }));
         obj.sync.sum = '';
         obj.sync.sum = await this.digest(new TextEncoder().encode(Merge.sumText(obj)));
@@ -10533,10 +10629,11 @@
     // there first; throws as a write does). Returns how many it names.
     async namePics(exp) {
       const want = new Set(), all = (exp.instances || []).concat((exp.pinned && exp.pinned.instances) || []);   // (the pins' entries too)
-      for (const i of all) Merge.slim(i.data, s => (this.picKind(s) ? (want.add(s), '-') : ''));
+      const own = i => i.widgetId === Merge.IMAGES;
+      for (const i of all) Merge.slim(i.data, (s, small) => (this.picKind(s, small) ? (want.add(s), '-') : ''), true, own(i));
       if (!want.size) return 0;
       const names = await this.putPics(want, false);
-      for (const i of all) { const sl = Merge.slim(i.data, s => names.get(s) || ''); if (sl) i.data = sl.val; }
+      for (const i of all) { const sl = Merge.slim(i.data, s => names.get(s) || '', true, own(i)); if (sl) i.data = sl.val; }
       return names.size;
     },
     // After a write: the file this device used before (it was renamed) goes, and so do Drive's copies of this
@@ -10615,14 +10712,15 @@
     },
     // ---- windows' pictures: "Photos/<fingerprint>.jpg" (or .png, .webp, .gif, .avif), as background photos are. Which
     // content is a picture: Merge.picType, worked out once per picture (picNames), as is its name (picName).
-    picKind(s) {
+    // (small: one of the teacher's own images, whatever its size, see Merge.slim)
+    picKind(s, small) {
       let e = this.picNames.get(s);
-      if (!e) { e = { type: Merge.picType(s) }; this.picNames.set(s, e); }
+      if (!e) { e = { type: Merge.picType(s, small ? 0 : undefined) }; this.picNames.set(s, e); }
       if (this.picSeen) this.picSeen.add(s);
       return e.type;
     },
     async picName(s) {
-      const e = this.picNames.get(s) || { type: Merge.picType(s) };
+      const e = this.picNames.get(s) || { type: Merge.picType(s, 0) };
       if (e.type && !e.file) {
         const buf = await (await fetch(s)).arrayBuffer();
         Object.assign(e, { file: `${await this.digest(buf)}.${Merge.PIC_EXT[e.type]}`, size: buf.byteLength });
@@ -11356,6 +11454,9 @@
     return draw(tree, '');
   }
 
+  // A content's length as JSON, without the images its emoji picks brought (b21pics): one taken off a row isn't a window
+  // emptied.
+  const contentSize = d => { if (d == null) return 0; if (typeof d !== 'object' || !d.b21pics) return JSON.stringify(d).length; const { b21pics, ...rest } = d; return JSON.stringify(rest).length; };
   const BoardHistory = {
     dbp: null, off: '', paused: '', status: '', low: false, metas: [], dirty: false, lastChangeAt: 0, firstDirtyAt: 0,
     timer: 0, started: false, capturing: false, undoable: null, guardAt: new Map(), folderStatus: '', budgetCache: null,
@@ -11442,14 +11543,15 @@
     // Player's picture.src) goes there under a fingerprint (pic-<hash>-<length>), and the version holds { b21pic: key } in
     // its place (meta.pics lists them). get() puts them back; prune and thin keep a picture while a version names it. pack
     // returns { exp, pics: key -> data }.
+    // The images a window's emoji picks brought with it (b21pics) go there whatever their size.
     PIC_MIN: 32768,
     pack(exp) {
       const pics = new Map(), obj = v => !!v && typeof v === 'object' && !Array.isArray(v);
-      const fields = (d, deep) => {
+      const fields = (d, deep, min = this.PIC_MIN) => {
         let out = null;
         for (const [k, v] of Object.entries(d)) {
-          const sub = deep && obj(v) ? fields(v, false) : null;
-          if (!sub && (typeof v !== 'string' || v.length < this.PIC_MIN || !v.startsWith('data:'))) continue;
+          const sub = deep && obj(v) ? fields(v, false, k === 'b21pics' ? 0 : min) : null;
+          if (!sub && (typeof v !== 'string' || v.length < min || !v.startsWith('data:'))) continue;
           out = out || Object.assign({}, d);
           if (sub) { out[k] = sub; continue; }
           const key = `pic-${hash53(v)}-${v.length}`;
@@ -11521,7 +11623,7 @@
       },
       calculator: d => calcLine(listOf(listOf(d.expr).length ? d.expr : (listOf(d.history)[0] || {}).expr)),
       'first-then-board': d => { const f = strOf(d.first && d.first.label), t = strOf(d.then && d.then.label); return f && t ? ui('history.line.firstThen', { first: f, then: t }) : f ? ui('history.line.first', { first: f }) : t ? ui('history.line.then', { then: t }) : ''; },
-      'task-timer': d => listOf(d.tasks).map(t => { const n = strOf(t && t.name), e = strOf(t && t.emoji); return e && n.startsWith(e + ' ') ? n.slice(e.length + 1).trim() : n; }).filter(Boolean).join(', '),
+      'task-timer': d => listOf(d.tasks).map(t => { const n = strOf(t && t.name), e = strOf(t && t.emoji); return e && n.startsWith(e + ' ') ? n.slice(e.length + 1).trim() : /^img:/.test(e) ? n.replace(OWN_PIC, '') : n; }).filter(Boolean).join(', '),
       // The website open, by its bookmark's name or its address ("Desmos", "example.org"). Else the bookmarks' names.
       'mini-browser': d => {
         const marks = listOf(d.bookmarks).filter(b => b && typeof b === 'object' && typeof b.url === 'string'), url = strOf(d.url);
@@ -11646,8 +11748,8 @@
         const out = [], seen = new Set(), todo = [v];
         for (let n = -1; todo.length && n <= 80;) {   // n is the length so far, spaces included
           const x = todo.pop();
-          if (typeof x === 'string') { const t = x.trim(); if (t && !t.startsWith('data:') && !seen.has(t)) { seen.add(t); out.push(t); n += t.length + 1; } }
-          else if (x && typeof x === 'object') { const vs = Object.values(x); for (let k = vs.length - 1; k >= 0; k--) todo.push(vs[k]); }
+          if (typeof x === 'string') { const t = x.trim(); if (t && !t.startsWith('data:') && !/^img:[0-9a-f]{24}$/.test(t) && !seen.has(t)) { seen.add(t); out.push(t); n += t.length + 1; } }
+          else if (x && typeof x === 'object') { const vs = Object.entries(x).filter(e => e[0] !== 'b21pics').map(e => e[1]); for (let k = vs.length - 1; k >= 0; k--) todo.push(vs[k]); }
         }
         s = out.join(' ');
       }
@@ -11671,7 +11773,7 @@
       for (const i of exp.instances) {
         const d = i.data == null ? '' : JSON.stringify(i.data), c = i.config == null ? '' : JSON.stringify(i.config);
         const line = lined(i.widgetId) ? this.excerptOf(i.data, i.widgetId, i.config, exp.exportedAt) : '';
-        const row = [i.open ? 1 : 0, i.createdAt || 0, d ? hash53(d) : '', c ? hash53(c) : '', d.length, line, i.maximized ? 1 : 0];
+        const row = [i.open ? 1 : 0, i.createdAt || 0, d ? hash53(d) : '', c ? hash53(c) : '', contentSize(i.data), line, i.maximized ? 1 : 0];
         if (i.wid || i.pin) row.push(i.wid || '');   // (index 7: every window with a wid)
         if (i.pin) row.push([i.pin, names.get(i.pin) || '']);
         w[ikeyOf(i.widgetId, i.instance)] = row;
@@ -11949,8 +12051,8 @@
     // (pinWid: a pin's content, shown in every window of it: the version holds the old content in each, and in its entry)
     guardEmptied(ikey, old, v, pinWid) {
       if (!this.enabled() || !this.every() || old == null) return;
-      const oldLen = JSON.stringify(old).length;
-      if (oldLen < HIST.emptyMin || (v != null && JSON.stringify(v).length >= oldLen * HIST.emptyRatio)) return;
+      const oldLen = contentSize(old);
+      if (oldLen < HIST.emptyMin || (v != null && contentSize(v) >= oldLen * HIST.emptyRatio)) return;
       const gk = pinWid ? 'pin:' + pinWid : ikey, h = hash53(JSON.stringify(old)), g = this.guardAt.get(gk);
       if (g && g.h === h && Date.now() - g.t < HIST.emptyEvery) return;   // that same content was just kept
       this.guardAt.set(gk, { t: Date.now(), h });
@@ -12818,6 +12920,10 @@
     // that shows a pin is numbered from PIN_N. SYNC_V: the highest sync.v this release reads and writes (3 once a board in
     // the folder has had a pin; 2, byte for byte as 2026.11.29-4, before).
     const PIN_UID = 'pinned-widgets', PIN_B = 0, PIN_N = 1000, SYNC_V = 3;
+    // The teacher's own images in the emoji picker (board.js, MyImages) are pins of a widget no one has. They merge as any
+    // pin does. A change to one is no risk, is never said, and never saves a Board history version: a window that uses an
+    // image has its own copy.
+    const IMAGES = 'my-image', isImage = wid => typeof wid === 'string' && wid.startsWith(IMAGES + '@');
     // The parts whose unseen edit brings a deleted unit back: a pin's also its name (renaming a pin unpinned elsewhere
     // brings it back, as pages do); a page window that shows a pin only its content (a move or resize made before it saw
     // the close never brings a closed pinned window back, but an older release's typing still does).
@@ -13025,7 +13131,13 @@
         while (ids.has(id)) id += 'x';   // (another website under the same id: its link was changed on one device)
         links.add(linkKey(m.url)); ids.add(id); out.push(Object.assign({}, m, { id }));
       }
-      return out.length > n ? Object.assign({}, val, { bookmarks: out }) : null;
+      if (out.length <= n) return null;
+      // (with the images the bookmarks joined in show, each once, as the SDK writes them)
+      const has = [val].concat(others).map(v => (v && isObj(v.b21pics) ? v.b21pics : {})), pics = {};
+      for (const id of Array.from(new Set(out.map(m => (/^img:[0-9a-f]{24}$/.test(m.emoji) ? m.emoji.slice(4) : '')))).filter(Boolean).sort()) { const from = has.find(p => p[id]); if (from) pics[id] = from[id]; }
+      const next = Object.assign({}, val, { bookmarks: out });
+      delete next.b21pics;
+      return Object.keys(pics).length ? Object.assign(next, { b21pics: pics }) : next;
     }
 
     // ---- pictures in windows' content: a device file names each one by its file in the folder's Photos (Link.putPics)
@@ -13035,6 +13147,7 @@
     // an encoder writes it: the data URL made again from the file's bytes is then this very string. A PDF the same way
     // (the Player's pdf.src: data:application/pdf, starting %PDF-), as <hash>.pdf. Anything else stays in the file. See
     // docs/DATA-FORMAT.md, "A device file". (A device from before PDFs skips a window naming a .pdf, and deletes none.)
+    // The teacher's own images go there whatever their size: those in a content's b21pics, and Mine's (slim's small).
     const PIC_MIN = 32768, PIC_MAX = 16e6, PIC_HEAD = /^data:(?:image\/(png|jpeg|gif|webp|avif)|application\/(pdf));base64,/, B64 = /^[A-Za-z0-9+/]*={0,2}$/;
     const PIC_FILE_RE = /^[0-9a-f]{32}\.(jpg|png|webp|gif|avif|pdf)$/, PIC_EXT = { jpeg: 'jpg', png: 'png', gif: 'gif', webp: 'webp', avif: 'avif', pdf: 'pdf' };
     // A picture's type by its first bytes ('png', 'jpeg', 'gif', 'webp' or 'avif'), 'pdf', or '' (as the Player's kindOf).
@@ -13053,8 +13166,8 @@
       return '';
     }
     // The type of a picture that goes to Photos, or ''.
-    function picType(s) {
-      if (typeof s !== 'string' || s.length < PIC_MIN || s.length >= PIC_MAX) return '';
+    function picType(s, min = PIC_MIN) {
+      if (typeof s !== 'string' || s.length < min || s.length >= PIC_MAX) return '';
       const m = PIC_HEAD.exec(s.slice(0, 32)), type = m && (m[1] || m[2]);
       if (!m) return '';
       const body = s.slice(m[0].length), last = body.slice(-4);
@@ -13086,14 +13199,15 @@
       return out;
     }
     // A content with each picture named (pic(s): its file in Photos, or '' for one that stays): {val, files}, or null if
-    // it has none.
-    function slim(val, pic, deep = true) {
+    // it has none. small: every picture in it, whatever its size (one of Mine's, or b21pics, whose pictures are images the
+    // widget's emoji picks brought). pic is told so.
+    function slim(val, pic, deep = true, small = false) {
       if (!isObj(val)) return null;
       let out = null;
       const files = [];
       for (const [k, v] of Object.entries(val)) {
-        const sub = deep && isObj(v) && !isRef(v) ? slim(v, pic, false) : null;
-        const f = !sub && typeof v === 'string' && v.length >= PIC_MIN ? pic(v) : '';
+        const sub = deep && isObj(v) && !isRef(v) ? slim(v, pic, false, small || k === 'b21pics') : null;
+        const f = !sub && typeof v === 'string' && (v.length >= PIC_MIN || (small && v.startsWith('data:'))) ? pic(v, small) : '';
         if (!sub && !f) continue;
         out = out || Object.assign({}, val);
         if (sub) { out[k] = sub.val; files.push(...sub.files); } else { out[k] = { b21photo: f }; files.push(f); }
@@ -13778,7 +13892,7 @@
       return out;
     }
     // The pictures in Photos plan needs (Link reads them, see picsFor): those another device's winning content names
-    // where this device's differs, and those of the copies plan would make. [{uid, wid, file, name: the page's}]
+    // where this device's differs, and those of the copies plan would make and of the bookmarks it joins. [{uid, wid, file, name: the page's}]
     function picsWanted(state, local) {
       const out = [], sh = shown(state);
       for (const [uid, S] of state.pages) {
@@ -13788,7 +13902,7 @@
         for (const [wid, SW] of S.wins) {
           const J = SW.parts.data, LW = LP && LP.wins.get(wid);
           if (!J || !on.has(wid)) continue;
-          for (const v of (LW && LW.parts.data.h === J.main.h ? [] : [J.main]).concat(J.copy || [])) {
+          for (const v of (LW && LW.parts.data.h === J.main.h ? [] : [J.main]).concat(J.copy || [], J.also || [])) {
             if (v.src !== 'local') for (const file of refsIn(v.val) || []) out.push({ uid, wid, file, name });
           }
         }
@@ -14020,7 +14134,7 @@
               // goes to Recently unpinned, see Link)
               if (!pins && LW.parts.pin.val && LW.parts.data.val === null && LW.parts.conf.val === null) for (const k of ['inst', 'data', 'conf']) pinClosed.add(LW.keys[k]);
               else if (!pins) sumP.risky = true;
-              if (pins) wids.add(wid);
+              if (pins && !isImage(wid)) wids.add(wid);
               if (!LP.gone) { acc.applied.push(SW.exists.main); if (mw0 && mw0.p.exists) acc.replaced.push(mw0.p.exists.v); }
             }
             // (one shown beside a deletion that had seen every edit of it too, see shown: as a deletion at the joined
@@ -14030,7 +14144,7 @@
           }
           // (a window new here whose picture isn't here yet waits, whole: it comes with its picture)
           const Jd = SW.parts.data;
-          if (!LW && Jd && Jd.main.src !== 'local' && full(Jd.main.val, Jd.main.h) === undefined) { if (mw0) nm.w[wid] = mw0; sum.held++; if (pins) pinWait.add(wid); continue; }
+          if (!LW && Jd && [Jd.main].concat(Jd.also || []).some(v => v.src !== 'local' && full(v.val, v.h) === undefined)) { if (mw0) nm.w[wid] = mw0; sum.held++; if (pins) pinWait.add(wid); continue; }
           // (a window whose pin waits: every part keeps this device's version, and one new here waits with it, so it never
           // shows empty)
           if (!pins && pinWait.has(pinOf(SW, LW))) { if (LW) useN(LW.widgetId, LW.n); if (mw0) nm.w[wid] = mw0; sum.held++; continue; }
@@ -14054,7 +14168,10 @@
               SW.parts.data = Object.assign({}, J, { main: Object.assign({}, J.main, { vv: J.pending.reduce((a, v) => vjoin(a, v.vv), J.main.vv) }), pending: [], copy: [] });
             }
             if (k === 'data' && J.also) {   // (its bookmarks from both: a version of its own, the same on every device. took: whose change it is, for the message)
-              const val = joinMarks(valOf(J.main, lp), J.also.map(v => valOf(v, lp)));
+              // (whole, with the images they show: one not here yet, and this device's stays until it is)
+              const all = [J.main].concat(J.also).map(v => (v.src === 'local' ? (lp ? lp.val : null) : full(v.val, v.h)));
+              if (all.includes(undefined)) { (T.held || (T.held = {})).data = true; t.data = lp ? lp.val : null; sum.held++; continue; }
+              const val = joinMarks(all[0], all.slice(1));
               if (val) SW.parts.data = Object.assign({}, J, { main: Object.assign(nv(J.main.vv, now), { h: hj(val), src: 'plan', val, has: true }), took: [J.main].concat(J.also).filter(v => v.src !== 'local') });
             }
             const J2 = SW.parts[k];
@@ -14070,7 +14187,7 @@
             }
           }
           T.exists = SW.exists.main;
-          if (SW.exists.main.h !== '1') sumP.risky = true;
+          if (SW.exists.main.h !== '1' && !isImage(T.wid)) sumP.risky = true;
         }
         if (pins) for (const T of targets) pinVals.set(T.wid, T.t.data);
         // copies: a version that lost, kept beside its window (made by its author, or by anyone once the author is idle or gone)
@@ -14166,7 +14283,7 @@
             if (lp && lp.skipped && J.main.src === 'local') continue;
             revs[k] = J.main.h === NULL_H ? del(keys[k]) : put(keys[k], pins ? { data: 'pdata', conf: 'pconf' }[k] : k, clone(t[k]));
           }
-          if (pins && (created || instRev || revs.data || revs.conf)) wids.add(T.wid);
+          if (pins && !isImage(T.wid) && (created || instRev || revs.data || revs.conf)) wids.add(T.wid);
           for (const k of WIN_PARTS) {
             const J = SW.parts[k];
             if (!J) { if (mw0 && mw0.p[k]) mw.p[k] = mw0.p[k]; continue; }
@@ -14197,7 +14314,7 @@
           nm.w[T.wid] = mw;
           if (created) {
             pageChanged = true;
-            if (SW.exists.main.src !== 'local') { acc.applied.push(SW.exists.main); sumP.risky = sumP.risky || !!(M && M.wgone && M.wgone[T.wid]); }
+            if (SW.exists.main.src !== 'local') { acc.applied.push(SW.exists.main); sumP.risky = sumP.risky || (!isImage(T.wid) && !!(M && M.wgone && M.wgone[T.wid])); }
             if (t.label && t.label.from !== dev) {
               const orig = S.wins.get(t.label.wid), od = orig && orig.parts.data;
               sumP.clashes.push({ wid: t.label.wid, widgetId: T.widgetId, mine: !!(od && od.main.by === dev), devs: [od ? od.main.by : '', t.label.from], arrived: true });
@@ -14263,7 +14380,7 @@
         if (NJ && NJ.clash && NJ.mine && NJ.main.src !== 'local' && !held.name && oldName !== tv.name) sumP.renamed = { name: tv.name, by: NJ.main.by };
         if ((S.parts.photo && !held.photo && LP && LP.parts.photo.h !== '-' && LP.parts.photo.h !== S.parts.photo.main.h) ||
           ['name', 'look', 'size', 'pos', 'photoLook'].some(k => S.parts[k] && S.parts[k].clash && S.parts[k].main.src !== 'local' && !held[k]) ||
-          targets.some(T => WIN_PARTS.some(k => T.SW.parts[k] && T.SW.parts[k].clash && T.SW.parts[k].main.src !== 'local')) ||
+          targets.some(T => !isImage(T.wid) && WIN_PARTS.some(k => T.SW.parts[k] && T.SW.parts[k].clash && T.SW.parts[k].main.src !== 'local')) ||
           // (emptied: not the Pin… of a window, which takes its content into the pin in the same change)
           targets.some(T => T.LW && T.LW.parts.data.val !== null && T.t.data === null && !(!T.LW.parts.pin.val && T.t.pin))) sumP.risky = true;
         if (!sumP.changed && !sumP.deleted) delete sum.pages[uid];
@@ -14310,7 +14427,7 @@
     // file's parts fingerprint doesn't depend on the names). Returns {obj, partsH, pics: the files it names}.
     function encode(ledger0, local, m = {}) {
       const H = local.H, pages = [], goneP = [], goneW = [], canon = [], named = [];
-      const pic = typeof m.pic === 'function' ? m.pic : (s => (picType(s) ? '-' : ''));
+      const pic = typeof m.pic === 'function' ? m.pic : ((s, small) => (picType(s, small ? 0 : undefined) ? '-' : ''));
       // The pins: a pinned block once the ledger has a version of their page (sync.v 3), and only then a window's pin.
       const PM = ledger0.mine[PIN_UID], PP = local.pages.get(PIN_UID), withPins = !!(PM && !PM.gone && PM.p && PM.p.exists && PM.p.exists.v && PP);
       // A window's instance in the file, with its parts' versions (also a pin's, on the pins' page).
@@ -14325,7 +14442,7 @@
         if (mw.p.rect && mw.p.rect.lh && W.parts.rect.h === mw.p.rect.lh) i.vh = { rect: mw.p.rect.h };   // (the place converted from another scale: still that version)
         if (iv.conf) i.config = W.parts.conf.val;
         if (iv.data) {   // (its pictures named: beside them, the fingerprint of the content with them in it)
-          const sl = slim(W.parts.data.val, pic);
+          const sl = slim(W.parts.data.val, pic, true, W.widgetId === IMAGES);
           i.data = sl ? sl.val : W.parts.data.val;
           if (sl) { i.vh = Object.assign({}, i.vh, { data: W.parts.data.h }); named.push(...sl.files); }
         }
@@ -14333,7 +14450,7 @@
         const pend = mw.p.data && mw.p.data.pending;
         if (iv.data && pend && pend.length) {
           i.pending = { data: pend.map(q => {
-            const sl = slim(q.val, pic), r = sl ? sl.files : refsIn(q.val) || [];   // (one from another device may name its pictures already)
+            const sl = slim(q.val, pic, true, W.widgetId === IMAGES), r = sl ? sl.files : refsIn(q.val) || [];   // (one from another device may name its pictures already)
             named.push(...r);
             return r.length ? { v: q.v, val: sl ? sl.val : q.val, h: q.h } : { v: q.v, val: q.val };
           }) };
@@ -14660,7 +14777,7 @@
     return { read, stamp, decode, sumText, join, shown, plan, encode, gc, includes, rebuild, photosWanted, picsWanted, ledger, records, patchSettings, joinPatches, newWid, copyWid, timerWid, ringer, ringsHere,
       MOVED, isMoved, movedWid, movedData, movedConf, changedAt, movedOnto,
       partH, okV, leq, vjoin, picType, sniff, refsIn, fill, slim, PAGE_PARTS, WIN_PARTS, STYLE_PARTS, WID_RE, DEV_RE, PIC_MIN, PIC_FILE_RE, PIC_EXT, LANGS, normLang,
-      PIN_UID, PIN_B, PIN_N, SYNC_V, normPin, normName, mineKey, keyOf };
+      PIN_UID, PIN_B, PIN_N, SYNC_V, IMAGES, isImage, normPin, normName, mineKey, keyOf };
   })();
   // #endregion Board Sync merge
 
@@ -15800,7 +15917,8 @@
   // there imports, as on the board), except from a widget uploaded in Developer mode. An empty Player takes one picture
   // pasted while it is selected (its title bar tapped), or dropped on its title bar, itself, as it does one pasted or
   // dropped inside it. A paste in the board's own text fields, or while a dialog is open, is theirs. Not while the board
-  // is locked (section 12b): it says so, as it does for a window moved.
+  // is locked (section 12b): it says so, as it does for a window moved. While the emoji picker is open, a picture pasted
+  // is one of the teacher's own images (MyImages, section 11a), and no Player opens.
   // A video or Google Slides link pasted or dropped on the board opens in a new Player (widgets/youtube-player) the same
   // way, as if pasted into it: text that is one link (no other words) to a YouTube, Google Drive or Vimeo video, or a
   // Google Slides deck, as the Player's own reader sees it (video-links.js, which index.html loads, so the two never
@@ -15882,6 +16000,7 @@
         const t = e.target;
         if (e.defaultPrevented || $('#modal.open') || SetupUI.on || Shade.blocks() || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return;   // (the screen shade, section 12b: nothing, without a word)
         const dt = e.clipboardData, into = S.focused && S.wins.get(S.focused);
+        if (EmojiSheet.take(dt && dt.files)) { e.preventDefault(); return; }   // (the emoji picker is open: its image, section 11a)
         if (this.open(dt && dt.files, 'paste', null, into) || (dt && this.openLink(dt.getData('text/plain'), 'paste', null, into))) { e.preventDefault(); return; }
         // Other text, with a window selected: that window's, as if pasted into it (the SDK's 'paste'). To Do makes an item of
         // each line.
@@ -16597,7 +16716,7 @@
     },
     wordsReport: () => ui.report(),
     winLang: ikey => { const w = S.wins.get(ikey); return w ? w.frameLang : null; },
-    pins: Pins, timers: Timers, PIN_UID: Merge.PIN_UID, PIN_N: Merge.PIN_N, SYNC_V: Merge.SYNC_V, picsOfFile: o => picsOfFile(o), tabId: TAB_ID
+    pins: Pins, timers: Timers, images: MyImages, PIN_UID: Merge.PIN_UID, PIN_N: Merge.PIN_N, SYNC_V: Merge.SYNC_V, picsOfFile: o => picsOfFile(o), tabId: TAB_ID
   };
 
   // (A problem after the board is up is logged, as before; before that, the teacher is told.)
