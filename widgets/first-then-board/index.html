@@ -343,7 +343,7 @@
     :is(.card-btn, #card-pic, #card-name, #card-ask button):focus-visible { outline: 3px solid var(--b21-text, #111); outline-offset: 2px; }
     #card-pic { position: relative; flex: 0 1 var(--pic); min-height: 96px; aspect-ratio: 1; align-self: center; max-width: 100%; margin: 0; padding: 0; display: grid; place-items: center; container-type: size;
                 border-radius: 18px; border: 2px solid var(--b21-border, #cbd5e1); background: var(--b21-bg, #f8fafc); color: inherit; font: inherit; cursor: pointer; }
-    #card-pic.empty { border-style: dashed; }   /* (nothing typed or picked: a faded ✨ holds the place) */
+    #card-pic.empty { border: 2px dashed color-mix(in srgb, var(--b21-text, #1f2937) 38%, transparent); }   /* (nothing typed or picked: a faded ✨ holds the place) */
     #card-pic.empty .e { opacity: .35; }
     #card-pic .e { font-size: 62cqh; line-height: 1.1; }
     #card-pic .e img { position: absolute; inset: 10px; width: calc(100% - 20px); height: calc(100% - 20px); object-fit: contain; }   /* (whole, in its own shape) */
@@ -1356,7 +1356,8 @@
       const cardDone = $('card-done'), cardDel = $('card-delete'), cardTitle = $('card-title'), cardAsk = $('card-ask'), mineFull = $('mine-full');
       const NO_MATCH = '✨';
       // draft: { emoji, picked, src, named, changed }, the picture as the card has it now. src: a photo the board hasn't
-      // moved. named: the name its emoji was found for. changed: not the picture the card opened with.
+      // moved. named: the name its emoji was found for ('' for a card with none, as an older release can leave one: it gets
+      // its name's as it opens). changed: not the picture the card opened with.
       let editKey = null, draft = null, nameT = 0, finishing = false;
       const newKey = () => { let k; do { k = 'mine-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), b => (b % 36).toString(36)).join(''); } while (mine.some(c => c.key === k)); return k; };
       const typedName = () => cardName.value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40);
@@ -1368,7 +1369,7 @@
         const c = key ? mine.find(x => x.key === key) : null;
         if (locked() || (key && !c)) return;
         editKey = c ? c.key : null;
-        draft = { emoji: c ? c.emoji : '', picked: !!c && c.picked, src: (c && pics[c.key]) || '', named: c ? c.name : '', changed: false };
+        draft = { emoji: c ? c.emoji : '', picked: !!c && c.picked, src: (c && pics[c.key]) || '', named: c && c.emoji ? c.name : '', changed: false };
         cardName.value = c ? c.name : '';
         cardTitle.hidden = !!c; cardDel.hidden = !c;
         if (c) { sheet.removeAttribute('aria-labelledby'); sheet.setAttribute('aria-label', Board21.t('mine.edit', { card: spokenName(mineEntry(c.key)) })); }
@@ -1378,6 +1379,7 @@
         drawDraft();
         cardName.focus(); cardName.select();
         Board21.suggestEmoji('');   // (loads the emoji now, so the first name's picture comes at once)
+        suggest();
       }
       function drawDraft() {
         const e = cardPic.querySelector('.e'), src = draft.src || Board21.emojiImage(draft.emoji), name = typedName();

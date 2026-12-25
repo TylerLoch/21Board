@@ -21,7 +21,8 @@ Board Sync is on. 21Board has no servers to store data and does not store accoun
   Board's My cards, the board's background photo, and the Photos folder inside the Drive folder.
 
 A *Blank template* leaves out content, pins, and the background photo. It keeps page names and settings, such as a
-This or That question. Share the Drive folder only with people who should see it.
+This or That question and its images. An image may show a student. Share the Drive folder only with people who should
+see it.
 
 ## How long it stays
 

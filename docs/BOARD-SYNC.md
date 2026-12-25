@@ -200,6 +200,7 @@ on the page shown flash.
   merged.
 - A unit that isn't well formed is skipped. A missing unit is never a deletion.
 - A file from a newer 21Board, with `sync.v` above this release's, isn't merged. The board shows *Update 21Board*.
+- A file with a First/Then photo the board moved is `sync.v` 5. 2026.12.25-2 would take the move for a clash.
 - A read gives up after 20 seconds. A file that failed is read again after 30 seconds.
 
 ## 8. What teachers see

@@ -50,7 +50,8 @@
  *     The randomized run has them too, in Mine and in windows;
  *   - old photos the board moves to images by itself, which is no change of anyone's: on two devices at once, on one
  *     that hasn't seen a change made after another moved them, and in content an older release changed meanwhile, there is
- *     no clash and no copy, and an image deleted from Mine stays deleted. The randomized run moves them too;
+ *     no clash and no copy, and an image deleted from Mine stays deleted. A file with a move is sync.v 5, which a device on
+ *     2026.12.25-2 leaves alone. The randomized run moves them too;
  *   - a Mini Browser's bookmarks: the later change wins the website, and the bookmarks of both stay, with no copy; also
  *     in random runs of three devices, and with a window pinned on another device;
  *   - that the oracle bites: the same run with plain "later wins" content, and with the first draft's rules for
@@ -102,6 +103,9 @@ const Merge29 = region(fs.readFileSync(path.join(__dirname, 'fixtures', 'merge-2
 // 2026.12.07-3: its region as it shipped (tests/fixtures), the last before PDFs. It skips a window whose content names a
 // .pdf in Photos.
 const Merge7 = region(fs.readFileSync(path.join(__dirname, 'fixtures', 'merge-2026.12.07-3.js'), 'utf8'));
+// 2026.12.25-2: its region as it shipped (tests/fixtures), the last before the board moved First/Then's old photos. It
+// reads sync.v 4, and a version's 'moved' is a device's to it.
+const Merge25 = region(fs.readFileSync(path.join(__dirname, 'fixtures', 'merge-2026.12.25-2.js'), 'utf8'));
 // The helpers the board passes in, taken from board.js as they are.
 const H = vm.compileFunction([named(/const TITLE_H = \d+;/, 'TITLE_H'), named(/const r2 = .*;/, 'r2'), named(/const scaleRect = .*;/, 'scaleRect'),
   named(/const BG_RENAMED = .*;/, 'BG_RENAMED'), named(/const bgColor = .*;/, 'bgColor'), fnText('normalizePhotoSettings'),
@@ -1301,7 +1305,7 @@ function pair(n = 2, first, rels = {}) {   // (first: the name of each device's 
   rnd = seeded(42); NOW = Date.UTC(2026, 10, 2, 13); uidN = 0; LOG = newLog(); LOG.n = 0; PHOTOS.clear(); PICS.clear();
   const folder = new Folder('Room 12');
   const devs = ['laptop', 'board', 'home'].slice(0, n).map(x => new Device(x, { first }));
-  for (const [i, M] of Object.entries(rels)) asRel(devs[i], M, M === Merge29 ? '29' : M === Merge7 ? '7' : '27');
+  for (const [i, M] of Object.entries(rels)) asRel(devs[i], M, M === Merge29 ? '29' : M === Merge7 ? '7' : M === Merge25 ? '25' : '27');
   const A = devs[0];
   const b = A.addPage('Math');
   const ik = A.addWindow(b, W.NOTES);
@@ -3161,6 +3165,21 @@ function ownImages() {
     write(A, { text: 'Left', old: imgs[0] }); move(A); write(B, { text: 'Right' }); NOW += 1000; sync(4);
     const all = d => winsOf(d, uid).map(v => (dataOf(d, uid, v.wid) || {}).text);
     ok([A, B].every(d => all(d).includes('Left') && all(d).includes('Right')), `typed on one device and moved before it synced, and typed on the other: both are kept (${all(A)})`);
+  });
+  // A move beside a device on 2026.12.25-2: it would take the move for a device's change, and its own change, made before it
+  // got the move, for a clash. So a file with a move in it is sync.v 5, which it doesn't merge.
+  block(() => {
+    const { A, B, b, ik, sync } = pair(2, undefined, { 1: Merge25 }), uid = A.boardOf(b).uid, W = A.winVal(b, ik).wid;
+    const at = d => [bOf(d, uid), ikOf(d, uid, W)], write = (d, text) => { const [b, ik] = at(d); d.put(`data:${b}:${ik}`, 'data', { text, old: imgs[0] }); LOG.typed.add(text); }, shows = d => { const v = dataOf(d, uid, W); return v.text + (v.old ? ' old' : ''); };
+    put(A, imgs[1], 'Plant'); write(A, 'Bus'); NOW += 1000; sync(3); const was = sv(A);
+    moveOld(A, ...at(A)); A.round('full'); NOW += 1000; write(B, 'Tapped'); B.deliver(A); B.round('full'); const v5 = sv(A), newer = !!Merge25.decode(fileOf(A), H).newer;
+    sync(3); moveOld(A, ...at(A)); NOW += 1000; sync(3);
+    ok(was === 4 && v5 === 5 && newer && shows(A) === 'Tapped' && shows(B) === 'Tapped old' && ![A, B].some(d => copiesOfD(d).length || d.pending()), `a device on 2026.12.25-2 that changed the window before it got the move: its change stays, with no copy (sync.v ${was}, then ${v5}; ${[A, B].map(d => `${shows(d)}, ${copiesOfD(d).length} copies`).join('; ')})`);
+    asRel(B, null); NOW += 1000; sync(3); moveOld(B, ...at(B)); NOW += 1000; sync(3);
+    ok(shows(B) === 'Tapped' && A.canon() === B.canon() && !copiesOfD(B).length, `once it's updated, both have the same (${shows(B)})`);
+    // Deleted from Mine, the image leaves a move in the deletion's cover only.
+    A.unpinClosed(`${IMG}@${id(imgs[0])}`); A.delWin(...at(A)); NOW += 1000; sync(3);
+    ok(sv(A) === 5 && !named(B).includes(id(imgs[0]).slice(0, 6)), 'a file with a move only in what was deleted is 5 too');
   });
   // Mini Browser: bookmarks joined from both devices bring their images.
   block(() => {

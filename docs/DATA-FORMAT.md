@@ -492,20 +492,23 @@ it since the last round goes in the file with no version.
 A device file is merged only if:
 
 - it parses;
-- `sync.v` is 1, 2, 3, or 4. A newer one shows *Update 21Board*. From 2026.11.18-15 every device file is 2, since it may
+- `sync.v` is 1, 2, 3, 4, or 5. A newer one shows *Update 21Board*. From 2026.11.18-15 every device file is 2, since it may
   name pictures in `Photos/`. An earlier release merges only 1, so it shows *Update 21Board*, merges nothing from
   such a file, and never tidies `Photos/` meanwhile. 21Board still reads files from earlier releases, pictures and
   all. From 2026.11.29-5 a file is 3 once the board has had a pin in that folder, and stays 3 there. Otherwise it is
   2, byte for byte the file 2026.11.29-4 writes. `pinned` and the `pin` and `name` parts are read only from 3 on.
   From 2026.12.25-2 a file is 4 while it has one of the teacher's own images: in Mine, in a window's or a pin's
   `b21pics`, or deleted from Mine. It's read as a 3 is. An earlier release drops an image from This or That, Task
-  Timer, or First/Then's My cards when that window changes there, so it must not merge such a file. A device on 2026.11.29-4 or earlier shows
-  **Update 21Board** once the board in the folder has a pin, and one on 2026.12.25-1 or earlier once it has one of the
-  teacher's own images. Until it updates, it takes nothing from the newer devices: not the pins, and not their pages or
-  windows. Its own changes still reach them, since they merge its file as before. What it types in a window pinned
-  elsewhere shows there as a copy beside it. It removes nothing it can't read: no tidying of `Photos/`, no tombstone
-  collected, no file deleted. So nothing is lost, and it takes everything once it updates. A device file is no backup
-  of pins or images for an older release: it can't read a 3 or a 4 file at all;
+  Timer, or First/Then's My cards when that window changes there, so it must not merge such a file. From 2026.12.25-3 a
+  file is 5 while a version in it has a move (`moved`, see "Comparing versions", above). It's read as a 3 is too.
+  2026.12.25-2 would take the move for a device's change, and a change of its own for a clash. A device on 2026.11.29-4
+  or earlier shows **Update 21Board** once the board in the folder has a pin, one on 2026.12.25-1 or earlier once it has
+  one of the teacher's own images, and one on 2026.12.25-2 once a First/Then photo has moved. Until it updates, it takes
+  nothing from the newer devices: not the pins, and not their pages or windows. Its own changes still reach them, since
+  they merge its file as before. What it types in a window pinned elsewhere shows there as a copy beside it. It removes
+  nothing it can't read: no tidying of `Photos/`, no tombstone collected, no file deleted. So nothing is lost, and it
+  takes everything once it updates. A device file is no backup of pins or images for an older release: it can't read a 3,
+  a 4, or a 5 file at all;
 - its parts have the expected shapes (a malformed page or window is skipped, never taken for a deletion);
 - its checksum matches (a file cut short, or mixing old and new bytes, can still parse);
 - its `seq` isn't older than the one merged from that device.
@@ -697,8 +700,9 @@ release, the board moves it:
 - The photo goes in Mine with the card's name. One in Mine already keeps its name there. One deleted from Mine stays
   deleted (`settings.deletedImages`).
 - It's no change of anyone's: no Undo step, and no clash. The record says so (`mv`), and so does its version in Board
-  Sync ("Comparing versions", below).
-- A photo the board can't move stays in its field and shows. The next open tries again. In the dev window, nothing moves.
+  Sync ("Comparing versions", above).
+- The images are saved first. With no room for one, the window's photos stay in their fields and show. The next open
+  tries again. In the dev window, nothing moves.
 - One that isn't a PNG, JPEG, GIF, WebP, or AVIF `data:` URL of 4 MB or less is dropped.
 
 A First/Then window where the student chooses Then (Choices, from 2026.12.01-35) also saves `choices` and `chosen`.
@@ -1131,9 +1135,9 @@ joins a Mini Browser's bookmarks from two devices, their images come along.
 
 An older release that opens such content from a file shows an emoji, or the pick's letters and digits, in its place. It
 drops `b21pics` when that window is changed there. In This or That, Task Timer, and First/Then's My cards it drops the
-pick too. A window that
-kept the pick shows the image again on this release, while it's still in Mine. Deleting it from Mine saves it with each
-such window first, on every page.
+pick too. A tab still on 2026.12.25-1 beside one on this release does the same. A First/Then photo it drops stays in
+Mine. A window that kept the pick shows the image again on this release, while it's still in Mine. Deleting it from Mine
+saves it with each such window first, on every page.
 
 ### `unpinned:<wid>:<at>` (this device only)
 
@@ -1423,8 +1427,9 @@ that window and merges the rest, never taking the skip as a deletion, and its ti
 ```
 
 `b21photo` is the picture's file in `Photos/`, the object's only key. A device file or history copy that names one
-is `formatVersion: 2`. One that names none stays 1, as every export is. Every device file's `sync.v` is 2, 3, or 4. In a
-device file, a name counts only as a plain fingerprint with `vh.data` beside it. Otherwise the window is skipped.
+is `formatVersion: 2`. One that names none stays 1, as every export is. Every device file's `sync.v` is 2, 3, 4,
+or 5. In a device file, a name counts only as a plain fingerprint with `vh.data` beside it. Otherwise the window is
+skipped.
 Opened with Import, or with *Go back* in Board history, each picture comes from this device if it has it, or from
 `Photos/`. One that can't be read in time leaves its field empty (`null`), and 21Board says so. An earlier release
 refuses such a file ("made by a newer version of 21Board"). An export always holds its pictures.

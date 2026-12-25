@@ -39,7 +39,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.25-3';
-  const BOARD_BUILD = 'c4ece3d0';
+  const BOARD_BUILD = '428d33fa';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -5480,17 +5480,24 @@
     async add(src, name) {
       if (!this.good(src) || !Store.loaded) return null;
       const id = await this.idOf(src);
-      if (this.pin(id)) this.rename(id, name); else this.put(id, src, name);
+      if (this.byId(id)) this.rename(id, name); else this.put(id, src, name);
       return id;
     },
-    // (moved: by movePhotos)
-    put(id, src, name, moved) {
-      let n = parseInt(id.slice(4, 12), 16) + 1;
-      while (S.pins.has(`${Merge.IMAGES}:${n}`)) n++;
+    // Into Mine. moved: by movePhotos, which waits for it. Its bytes are saved first, so a moved one is never there without
+    // them. False: there was no room, and it isn't there. (A pin whose bytes never got saved: written over.)
+    async put(id, src, name, moved) {
+      const was = this.pin(id);
+      let n = was ? was.inst.n : parseInt(id.slice(4, 12), 16) + 1;
+      while (!was && (S.pins.get(`${Merge.IMAGES}:${n}`) || {}).inst) n++;
       const ik = `${Merge.IMAGES}:${n}`, at = Math.max(Date.now(), ...this.list().slice(0, 1).map(x => x.at + 1));   // (newest first, also when two come in the same moment)
       const inst = { widgetId: Merge.IMAGES, n, wid: this.wid(id), name: this.name(name), rect: { x: 0, y: 0, w: 400, h: 340 }, open: false, z: 0, maximized: false, createdAt: at };
+      const pin = Keys.pin(ik), pdata = Keys.pdata(ik), had = S.pins.get(ik);
       S.pins.set(ik, { inst, data: { src } });
-      for (const [key, type, v] of [[Keys.pin(ik), 'pin', inst], [Keys.pdata(ik), 'pdata', { src }]]) if (moved) Writer.move(key, type, v, 1); else Writer.put(key, type, v);
+      if (!moved) { Writer.put(pin, 'pin', inst); Writer.put(pdata, 'pdata', { src }); return true; }
+      if (await Writer.move(pdata, 'pdata', { src }, 1) && (!this.pin(id) || await Writer.move(pin, 'pin', inst, 1))) return true;   // (deleted again meanwhile: it stays deleted)
+      Writer.drop(pdata); Writer.drop(pin);
+      if (had) S.pins.set(ik, had); else S.pins.delete(ik);
+      return false;
     },
     rename(id, name) { const p = this.pin(id), next = this.name(name); if (p && p.inst.name !== next) Pins.putInst(p.ik, Object.assign({}, p.inst, { name: next })); },
     // Deleted from Mine. A window or a pin, on any page, that shows it without having it (see fill) keeps it first.
@@ -5517,26 +5524,28 @@
     // of My cards with that key. Once its window opens, or shows such content again (Board history, an import, a device on
     // an older release), each becomes the card's emoji, an image like any other, its bytes as they are, and goes into Mine
     // with the card's name. One in Mine already keeps its name there, and one deleted from Mine stays deleted. It's no
-    // change of anyone's (Merge's MOVE), and every device makes the same content. One that can't be moved stays as it is,
-    // shows, and is tried again the next time the window opens.
+    // change of anyone's (Merge's MOVE), and every device makes the same content. The images are saved first: with no room for
+    // one, or one that can't be moved, the window's photos stay as they are, show, and are tried again when it next opens.
     async movePhotos(win) {
       const ikey = win.ikey, now = () => (S.wins.get(ikey) === win && !Pins.ofWin(ikey) ? this.oldPhotos(S.data.get(ikey)) : []);
+      const deleted = id => Array.isArray(S.settings.deletedImages) && S.settings.deletedImages.includes(id);
       if (win.widget.id !== 'first-then-board' || win.moving || !this.can() || !now().length) return;
       win.moving = true;
-      const ids = new Map();   // (by its bytes, worked out while the window goes on: what it holds is read again after each)
-      try { for (let x; (x = now().find(p => !ids.has(p.src)));) ids.set(x.src, await this.idOf(x.src)); } catch (e) { return; } finally { win.moving = false; }
+      const ids = new Map();   // (by its bytes. The window goes on meanwhile: what it holds is read again after each round)
+      let full = false;
+      try {
+        for (let l; !full && (l = now().filter(x => !ids.has(x.src))).length;) {
+          for (const x of l) ids.set(x.src, await this.idOf(x.src));
+          full = (await Promise.all(l.map(x => { const id = ids.get(x.src); return !!this.byId(id) || deleted(id) || this.put(id, x.src, x.name, true); }))).includes(false);
+        }
+      } catch (e) { return; } finally { win.moving = full; }   // (no room: not again until the window next opens)
       const list = now();
-      if (!list.length) return;
+      if (full || !list.length) return;
       const d = S.data.get(ikey), of = new Map(list.map(x => [x.key, ids.get(x.src)])), pics = Object.assign({}, d.b21pics), next = {};
       for (const [k, v] of Object.entries(d)) if (k !== 'b21pics' && !(k.startsWith('pic:') && of.has(k.slice(4)))) next[k] = v;
       next.mine = d.mine.map(c => (c && of.has(c.key) ? Object.assign({}, c, { emoji: of.get(c.key), picked: true }) : c));
       for (const slot of ['first', 'then']) if (next[slot] && of.has(next[slot].id)) next[slot] = Object.assign({}, next[slot], { icon: of.get(next[slot].id) });
-      const off = Array.isArray(S.settings.deletedImages) ? S.settings.deletedImages : [];
-      for (const x of list) {
-        const id = of.get(x.key);
-        pics[id.slice(4)] = x.src;
-        if (!this.pin(id) && !off.includes(id)) this.put(id, x.src, x.name, true);
-      }
+      for (const x of list) pics[of.get(x.key).slice(4)] = x.src;
       next.b21pics = Object.fromEntries(Object.keys(pics).sort().map(id => [id, pics[id]]));   // (as the SDK writes them)
       S.data.set(ikey, next);
       Writer.move(Keys.data(S.boardId, ikey), 'data', next, hash53(JSON.stringify(d)));
@@ -13014,10 +13023,10 @@
     const NULL_PARTS = ['language', 'pin', 'name'];
     // Pinned widgets (2026.11.29-5): the pins go through the merge as one more page, with this uid and board id, whose
     // windows are the pins (pin:<widgetId>:<n>, pdata:, pconf:). It never shows and is never a page anywhere. A window
-    // that shows a pin is numbered from PIN_N. SYNC_V: the highest sync.v this release reads and writes (4 while the file
-    // has one of the teacher's own images, see encode; 3 once a board in the folder has had a pin; 2, byte for byte as
-    // 2026.11.29-4, before).
-    const PIN_UID = 'pinned-widgets', PIN_B = 0, PIN_N = 1000, SYNC_V = 4;
+    // that shows a pin is numbered from PIN_N. SYNC_V: the highest sync.v this release reads and writes (5 while a version
+    // in the file has a move, see MOVE; 4 while the file has one of the teacher's own images, see encode; 3 once a board
+    // in the folder has had a pin; 2, byte for byte as 2026.11.29-4, before).
+    const PIN_UID = 'pinned-widgets', PIN_B = 0, PIN_N = 1000, SYNC_V = 5;
     // The teacher's own images in the emoji picker (board.js, MyImages) are pins of a widget no one has. They merge as any
     // pin does. A change to one is no risk, is never said, and never saves a Board history version: a window that uses an
     // image has its own copy.
@@ -14636,7 +14645,9 @@
       const picks = i => [i.data, i.config].concat(i.pending ? i.pending.data.map(q => q.val) : []).some(v => isObj(v) && isObj(v.b21pics));
       const v4 = pages.some(pg => pg.instances.some(picks)) || (!!pinned && (pinned.instances.some(i => i.widgetId === IMAGES || picks(i)) || pinned.gone.some(t => isImage(t.wid))));
       const v3 = !!pinned || pages.some(pg => pg.instances.some(i => i.v.pin || i.v.name));
-      obj.sync = { v: v4 ? SYNC_V : v3 ? 3 : 2, dev: m.dev, folder: m.folder || null, name: m.name || '', seq: m.seq || 0, write: m.write || '', at: fin(m.at, 0), merged: m.merged || {},
+      // (5 with a move in any version, or in what a deletion covers: to 2026.12.25-2 a move is a device's change, and a clash)
+      const moved = x => !!x && typeof x === 'object' && (MOVE in x || Object.values(x).some(moved));
+      obj.sync = { v: moved([canon, goneP, goneW]) ? 5 : v4 ? 4 : v3 ? 3 : 2, dev: m.dev, folder: m.folder || null, name: m.name || '', seq: m.seq || 0, write: m.write || '', at: fin(m.at, 0), merged: m.merged || {},
         gone: { pages: goneP, windows: goneW }, style, left: m.left || null, sum: '' };
       // Bookkeeping (seq, write, at, merged) and z never make a write: only the parts do.
       const partsH = hash53(JSON.stringify([m.name || '', m.folder || null, m.left || null, goneP, goneW, canon, STYLE_PARTS.filter(k => k in obj).map(k => obj[k]).concat([style])]));
@@ -14659,7 +14670,7 @@
       // (1 to SYNC_V: one above is a newer 21Board's, merged by none of this release)
       if (!(Number.isInteger(s.v) && s.v >= 1 && s.v <= SYNC_V)) return typeof s.v === 'number' && s.v > SYNC_V ? { peer: null, skipped: [], newer: true } : null;
       // (pictures named in Photos from 2 on; the pins, and a window's pin and a pin's name, only from 3: a file that says 2
-      // is read exactly as 2026.11.29-4 reads it. 4 is read as 3 is: see encode)
+      // is read exactly as 2026.11.29-4 reads it. 4 and 5 are read as 3 is: see encode)
       const v2 = s.v >= 2, v3 = s.v >= 3, HASH_RE = /^[0-9a-z]{1,16}$/;
       if (!DEV_RE.test(s.dev || '')) return null;
       const skipped = [];
