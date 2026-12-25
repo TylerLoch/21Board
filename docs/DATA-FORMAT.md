@@ -82,7 +82,7 @@ history.
 it's up. A reload keeps it, so the board stays covered. A lock removes it, and so does any other start. This browser tab
 only. Never synced or exported, and not in Board history.
 
-The emoji picker keeps its Recent tab in `localStorage` too, shared by every widget, window, and 21Board app on this
+The Symbol Picker keeps its Recent tab in `localStorage` too, shared by every widget, window, and 21Board app on this
 device. `21board-emoji-recent` holds the last 56 picks, newest first, such as `["🌈","img:078e7b016699294cb70daee5"]`. It
 drops an image that's no longer in Mine. This device only. Never in a board, Board Sync, a file, or Board history. *Erase
 everything* clears it. `21board-emoji-tone`, the skin tone earlier releases kept, is removed. A widget saves the pick
@@ -732,7 +732,7 @@ until then, so no window gives away a pick before its show ends.
 
 The Task Timer saves `{ totalMode, totalMinutes, tasks, activeIndex, secondsLeft, running, endsAt, alarm, undo }`, with
 `endedAt` and `startedOn` when they're set. An activity is `{ emoji, name, minutes, color }`, its name saved with its
-emoji in front, such as `📖 Reading`. Its emoji is any one the emoji picker gives, a keycap or a flag too. An older
+emoji in front, such as `📖 Reading`. Its emoji is any one the Symbol Picker gives, a keycap or a flag too. An older
 release shows ⭐ for those, or its card's picture. With one of the teacher's own images, the name starts with 🖼, which an
 older release shows. An activity left with no name is saved as its emoji alone. Its window
 then shows Activity in its own language. All done is the last activity at 0 with no alarm. +1:00 gives an activity up to
@@ -770,7 +770,7 @@ the activity shows its saved name.
 
 To Do (`todo`, from 2026.12.01-45) saves `{ title, items }`. An item is `{ id, name, emoji, done }`, in the list's order,
 up to 60. `id` is the item's own, up to 24 letters, digits, `-`, or `_`, so a check made on one device lands on the same
-item on another. `name` is as typed, up to 120 characters, and `""` when empty. `emoji` is any pick the emoji picker
+item on another. `name` is as typed, up to 120 characters, and `""` when empty. `emoji` is any pick the Symbol Picker
 gives, and `""` for none. `done` is `true` when checked. `title` is the title row's words, `""` for none. A new window
 starts empty and saves nothing until the teacher adds an item. A list saved in 2026.12.01-45 can hold its three samples,
 with the ids `s-unpack`, `s-morning`, and `s-cleanUp`. Its config is `{ title, numbers, emoji }`. `title` is the Title row, off unless it's saved `true`. `numbers` is the
@@ -1107,7 +1107,7 @@ There is no limit on pins.
 
 #### The teacher's own images
 
-An image a teacher adds in the emoji picker (from 2026.12.25-2) is a pin of a widget no one has, `my-image`:
+An image a teacher adds in the Symbol Picker (from 2026.12.25-2) is a pin of a widget no one has, `my-image`:
 
 ```js
 // pin:my-image:126778369

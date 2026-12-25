@@ -334,7 +334,7 @@ mode, and in the dev window. To show a menu of your own, listen for `contextmenu
 
 ### Emoji
 
-One emoji picker for every widget. Call it from your own button, such as the emoji beside a name.
+One Symbol Picker for every widget. Call it from your own button, such as the emoji beside a name.
 
 ```js
 const emoji = await Board21.pickEmoji({ value: task.emoji, title: Board21.t('emoji'), search: task.name });
@@ -620,7 +620,7 @@ card's word. The words Sheet lists them in a tab of their own, `cards`.
 ### Pictures from a file
 
 The Player's picture code is one file every widget can share: `widgets/pictures.js`. The Player shows pictures with it,
-and the board makes the emoji picker's own images with it. Load it after the SDK, with a relative path:
+and the board makes the Symbol Picker's own images with it. Load it after the SDK, with a relative path:
 
 ```html
 <script src="../pictures.js"></script>

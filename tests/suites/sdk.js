@@ -2081,14 +2081,14 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
       const ph = await page.locator('#emoji-sheet .b21ep-search input').getAttribute('placeholder');
       const tabs = (await page.locator('#emoji-sheet .b21ep-tab').allTextContents()).map(t => t.trim());
       const name = await page.locator('#emoji-sheet .b21ep-cell').first().getAttribute('aria-label');
-      const many = { en: 'emoji', es: 'emojis', ru: 'эмодзи', uk: 'емодзі' }[l];
-      langs.push([l, a, b, ph === word('search', l), tabs.join() === ['recent', 'mine', 'school', 'faces', 'nature', 'food', 'places', 'play', 'objects', 'symbols'].map(k => word('tab.' + k, l)).join(), name === pencilName(l) && name, sr, ra.length > 1 ? `${ra.length} ${many}` : 'more than one']);
+      const many = { en: '# symbols', es: '# símbolos', ru: 'Найдено: #', uk: 'Знайдено: #' }[l];
+      langs.push([l, a, b, ph === word('search', l), tabs.join() === ['recent', 'mine', 'school', 'faces', 'nature', 'food', 'places', 'play', 'objects', 'symbols'].map(k => word('tab.' + k, l)).join(), name === pencilName(l) && name, sr, ra.length > 1 ? many.replace('#', ra.length) : 'more than one']);
       await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     }
     ok(typed[0] === 'pencil' && typed[1] === '✏️', `typing in the sheet goes to its search box (${typed.join(' → ')})`);
     ok(langs.every(x => x[1] === '✏️' && x[2] === '✏️' && x[3] && x[4] && x[5]),
       `in each window language its words and emoji names show, and a whole word or its start finds ✏️ first (${langs.map(x => x.slice(0, 6).join(' ')).join('; ')})`);
-    ok(langs.every(x => x[6] === x[7]), `screen readers hear how many a search found, in the plural of each language: “emojis” in Spanish (${langs.map(x => x[0] + ' ' + x[6] + (x[6] === x[7] ? '' : ', not ' + x[7])).join('; ')})`);
+    ok(langs.every(x => x[6] === x[7]), `screen readers hear how many a search found, in each language (${langs.map(x => x[0] + ' ' + x[6] + (x[6] === x[7] ? '' : ', not ' + x[7])).join('; ')})`);
 
     // ---- The 14 left out: in no tab, and their words find nothing.
     await open(page, ik);
@@ -2464,6 +2464,8 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     await open(1); await S('.b21ep-clear').click().catch(() => {});
     const beside = await S('.b21ep-top button').evaluateAll(els => els.filter(e => e.getClientRects().length).map(e => e.getAttribute('aria-label')));
     ok(beside.join() === 'Close', `only Close is beside the search box, no skin color (${beside.join(', ')})`);
+    const says = await S('.b21ep-search input').getAttribute('placeholder');
+    ok(says === 'Search symbols', `the Symbol Picker’s search box says so (${says})`);
     await tab('mine');
     const empty = (await S('.b21ep-body').innerText()).replace(/\s+/g, ' ').trim();
     ok(/^Add image…/.test(empty) && empty.includes('Add your own images here.') && await S('.b21ep-foot .b21ep-add').isVisible(), `Mine starts with Add image… and one line, and Add image… is at the end of the bottom row too (${empty})`);

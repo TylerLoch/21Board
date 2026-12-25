@@ -124,7 +124,7 @@ Board21.words({
       ru: 'мин',
       uk: 'хв' },
 
-    'card.emoji': { note: 'Screen reader name and tooltip of an activity’s emoji button, and the emoji picker’s name for screen readers. It opens the emoji picker.', to: 'teacher',
+    'card.emoji': { note: 'Screen reader name and tooltip of an activity’s emoji button, and the Symbol Picker’s name for screen readers. It opens the Symbol Picker.', to: 'teacher',
       en: 'Choose emoji',
       es: 'Elegir emoji',
       ru: 'Выбрать эмодзи',

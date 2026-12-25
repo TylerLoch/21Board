@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Builds the emoji picker's data, sdk/emoji/ (docs/WIDGET-SDK.md, "Emoji"):
+ * Builds the Symbol Picker's data, sdk/emoji/ (docs/WIDGET-SDK.md, "Emoji"):
  *
  *   node tools/emoji.js <folder>    builds every file from emojibase-data, unpacked in <folder>, and the School tab
  *   node tools/emoji.js --school    writes only school.json, after an edit to tools/emoji-school.js

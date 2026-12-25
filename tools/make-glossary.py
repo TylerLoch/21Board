@@ -187,12 +187,14 @@ add(C, 'check; checked (a box)', 'marcar; marcada', 'отметить; отме�
 add(C, 'uncheck (a box)', 'desmarcar', 'снять отметку', 'зняти позначку', [],
     'To Do\'s menu row Uncheck all stays English for now. When it moves: "Desmarcar todo", "Снять все отметки", "Зняти всі позначки".')
 add(C, 'close (a panel or picker)', 'Cerrar', 'Закрыть', 'Закрити', [],
-    'The ✕ of the emoji picker (b21.emoji.close). Each widget has its own row until the SDK has a common word for it.')
+    'The ✕ of the Symbol Picker (b21.emoji.close). Each widget has its own row until the SDK has a common word for it.')
 add(C, 'search', 'Buscar', 'Поиск', 'Пошук', [],
-    '"Search emoji": "Buscar emoji", "Поиск эмодзи", "Пошук емодзі". "Search cards": "Buscar tarjetas", "Поиск карточек", "Пошук карток". "No matches": "Sin resultados", "Ничего не найдено", "Нічого не знайдено". "Search for a town": "Buscar una ciudad", "Поиск города", "Пошук міста".')
+    '"Search symbols": "Buscar símbolos", "Поиск символов", "Пошук символів". "Search cards": "Buscar tarjetas", "Поиск карточек", "Пошук карток". "No matches": "Sin resultados", "Ничего не найдено", "Нічого не знайдено". "Search for a town": "Buscar una ciudad", "Поиск города", "Пошук міста".')
 add(C, 'recent (a picker\'s first tab)', 'Recientes', 'Недавние', 'Нещодавні', [],
-    'First/Then Board\'s card picker and the emoji picker: the ones used last, newest first. A plural that fits cards or emoji.')
-add(C, 'mine (the emoji picker\'s tab)', 'Mías', 'Мои', 'Мої', [],
+    'First/Then Board\'s card picker and the Symbol Picker: the ones used last, newest first. A plural that fits cards or emoji.')
+add(C, 'Symbol Picker', 'Galería de símbolos', 'Галерея символов', 'Галерея символів', [],
+    'Where a teacher picks an emoji or a picture of their own. Called the emoji picker until 2026.12.25-5. Named like the Widget Picker: "Galería de widgets", "Галерея виджетов", "Галерея віджетів". A symbol is an emoji or a picture: "símbolo", "символ", "символ".')
+add(C, 'mine (the Symbol Picker\'s tab)', 'Mías', 'Мои', 'Мої', [],
     'The teacher\'s own images. A plural that fits imágenes, картинки, and картинки. "Add image…": "Agregar imagen…", "Добавить картинку…", "Додати картинку…".')
 add(C, 'emoji', 'emoji', 'эмодзи', 'емодзі', [],
     'Spanish plural "emojis", as in "3 emojis". Russian and Ukrainian stay the same. uk "емодзі", not "емоджі". The Faces tab is "Caritas", "Смайлики", "Смайлики".')
@@ -559,7 +561,7 @@ C = 'Pictures and files'
 add(C, 'show (button or heading)', 'Mostrar', 'Показать', 'Показати', [],
     'A heading that names what to do reads like a button. The Player\'s link box has the button "Show": "Mostrar", "Показать", "Показати". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases. Clock\'s Read the clock: "Mostrar la hora", "Показать время", "Показати час".')
 add(C, 'picture', 'imagen', 'картинка', 'картинка', [],
-    'The same three words for "image", as in the emoji picker. The everyday word a child reads aloud, as in picture-in-picture: "Imagen dentro de imagen", "Картинка в картинке", "Картинка в картинці". ru "изображение" and uk "зображення" are correct but formal. A pasted picture\'s screen reader name: "Imagen", "Картинка", "Картинка". "That picture is too large": "Esa imagen es demasiado grande", "Эта картинка слишком большая", "Ця картинка завелика".')
+    'The same three words for "image", as in the Symbol Picker. The everyday word a child reads aloud, as in picture-in-picture: "Imagen dentro de imagen", "Картинка в картинке", "Картинка в картинці". ru "изображение" and uk "зображення" are correct but formal. A pasted picture\'s screen reader name: "Imagen", "Картинка", "Картинка". "That picture is too large": "Esa imagen es demasiado grande", "Эта картинка слишком большая", "Ця картинка завелика".')
 add(C, 'photo', 'foto', 'фото', 'фото', [],
     'es "foto" is feminine: "una foto HEIC… guárdala". ru and uk "фото" is neuter and never declines: "фото HEIC… сохраните его", "фото HEIC… збережіть його".')
 add(C, 'file', 'archivo', 'файл', 'файл', [],

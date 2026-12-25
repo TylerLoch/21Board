@@ -60,7 +60,7 @@ Board21.words({
       es: { one: 'Votar por {word}. {count} voto, {share}%', other: 'Votar por {word}. {count} votos, {share}%' },
       ru: { one: 'Голосовать: {word}. {count} голос, {share}%', few: 'Голосовать: {word}. {count} голоса, {share}%', many: 'Голосовать: {word}. {count} голосов, {share}%', other: 'Голосовать: {word}. {count} голоса, {share}%' },
       uk: { one: 'Голосувати: {word}. {count} голос, {share}%', few: 'Голосувати: {word}. {count} голоси, {share}%', many: 'Голосувати: {word}. {count} голосів, {share}%', other: 'Голосувати: {word}. {count} голосу, {share}%' } },
-    'emoji.label': { note: 'Screen reader name of a card’s emoji button in Edit, and the emoji picker’s name. {word} is the card’s word. Use the Task Timer’s Choose emoji.', to: 'teacher',
+    'emoji.label': { note: 'Screen reader name of a card’s emoji button in Edit, and the Symbol Picker’s name. {word} is the card’s word. Use the Task Timer’s Choose emoji.', to: 'teacher',
       en: 'Choose emoji for {word}',
       es: 'Elegir emoji para {word}',
       ru: 'Выбрать эмодзи: {word}',

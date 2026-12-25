@@ -229,4 +229,4 @@ To update PDF.js:
    `node tools/vendor.js --check` passes.
 4. Run `node tests/run.js pdf`.
 
-A newer emojibase-data is a new release of the emoji picker. `tools/emoji.js` has the steps.
+A newer emojibase-data is a new release of the Symbol Picker. `tools/emoji.js` has the steps.

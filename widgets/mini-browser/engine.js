@@ -37,7 +37,7 @@
   }
   // #endregion
 
-  // #region Bookmarks: [{ id, url, name, emoji? }]. emoji is a pick from the emoji picker, one of the teacher's own images
+  // #region Bookmarks: [{ id, url, name, emoji? }]. emoji is a pick from the Symbol Picker, one of the teacher's own images
   // too. Without one, its tile shows the site's own icon.
   const tidy = s => typeof s === 'string' ? Array.from(s.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, MAX_NAME).join('').trim() : '';
   const goodEmoji = s => typeof s === 'string' && s.trim() !== '' && s.length <= 40;

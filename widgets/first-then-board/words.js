@@ -156,7 +156,7 @@ Board21.words({
       es: 'Nombre de la tarjeta',
       ru: 'Название карточки',
       uk: 'Назва картки' },
-    'mine.change': { note: 'Screen reader name of the big picture on a teacher’s card, and of the emoji picker it opens. {card} is the card’s name as typed. The colon keeps the name out of grammar cases.', to: 'teacher',
+    'mine.change': { note: 'Screen reader name of the big picture on a teacher’s card, and of the Symbol Picker it opens. {card} is the card’s name as typed. The colon keeps the name out of grammar cases.', to: 'teacher',
       en: 'Change the picture for {card}',
       es: 'Cambiar la imagen de {card}',
       ru: 'Изменить картинку: {card}',
