@@ -280,6 +280,7 @@ tools/make-glossary.py  Builds docs/GLOSSARY.md and tools/glossary.json from one
 tools/test-halves.js    Runs tests/run.js as two halves at once. See Tests.
 tools/ci-wait.js        Waits for GitHub to test a push and prints the failures. See Tests.
 tools/ci-tested.js      Says how much of the tests a push needs. See Tests.
+tools/morning.js        Opens an issue when the morning test fails. See Tests.
 tools/changed.js        What a commit changed: which widgets, and which docs. See Tests.
 tools/flakes.js         Shows which suites fail on GitHub, and how often. See Tests.
 tools/release-workflow.js  Builds, reviews, and fixes a release with Claude Code. See docs/RELEASING.md.
@@ -1166,16 +1167,17 @@ of it runs depends on what changed since a commit that passed (`tools/ci-tested.
 - **Anything they share,** such as `board.js`, the SDK, the rest of `widgets/registry.js`, or `tests/lib.js`: every
   suite, in 15 parts at once, in 15 to 20 minutes.
 
-Every suite also runs each morning at 5:20 Central, and in a run started by hand or run again. `node tools/changed.js <commit>`
-says what changed since a commit, and which suites that needs. `tests/uses.json` has what each suite uses: the widgets it
-opens, and the files it reads. A suite that isn't in it always runs, and so does each suite in a file of suites that
-changed. GitHub installs the fonts the tests are written with, so text measures the same. `.github/fonts/` makes Inter
-the system font too, for text the board's own font doesn't draw.
-`node tools/ci-wait.js` waits for the pushed commit's run, then prints each part and every failure, or the quick
-checks' failures, or the run that already tested the files. It prints nothing while it waits. It needs the GitHub
-CLI, `gh`. After a run of every suite, add `--save-timings` to save how long each one took to `tests/timings.json`, and
-what it used to `tests/uses.json`. It says when they're out of date. `PART=k/n` uses those times to
-give each part about the same work.
+Every suite also runs each morning at 5:20 Central, and in a run started by hand or run again. When a morning fails,
+GitHub opens an issue that names the checks, and closes it once a morning passes (`tools/morning.js`). `node
+tools/changed.js <commit>` says what changed since a commit, and which suites that needs. `tests/uses.json` has what
+each suite uses: the widgets it opens, and the files it reads. A suite that isn't in it always runs, and so does each
+suite in a file of suites that changed. GitHub installs the fonts the tests are written with, so text measures the
+same. `.github/fonts/` makes Inter the system font too, for text the board's own font doesn't draw. `node
+tools/ci-wait.js` waits for the pushed commit's run, then prints each part and every failure, or the quick checks'
+failures, or the run that already tested the files. It prints nothing while it waits. It needs the GitHub CLI, `gh`.
+After a run of every suite, add `--save-timings` to save how long each one took to `tests/timings.json`, and what it
+used to `tests/uses.json`. It says when they're out of date. `PART=k/n` uses those times to give each part about the
+same work.
 
 `node tests/quick.js` runs the checks that need no browser, all at once, in about 10 seconds. They cover the release
 stamp, the built files, the words, the docs that follow the code, the third-party files, the tests' waits, and the

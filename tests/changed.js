@@ -1,6 +1,6 @@
 /*
  * Checks tools/changed.js: what a push changed, and the suites it needs. Two made-up commits, with no git, and no
- * browser. tests/quick.js runs it.
+ * browser. And the issue a failed morning opens (tools/morning.js). tests/quick.js runs it.
  *
  *   node tests/changed.js
  */
@@ -53,6 +53,13 @@ is(suites(['widgets/dice'], REC), ['Dice', 'Offline'], 'the suites that use a wi
 is(suites(['tests/suites/board.js'], REC), ['Readme'], 'the suites in a file that changed');
 is(suites([], REC), [], 'none');
 is(minutes(['Dice', 'New'], { Dice: 120 }), 3, 'minutes, and one for a suite with no time');
+
+// The morning's issue (tools/morning.js).
+const { report } = require('../tools/morning.js');
+const job = (name, conclusion, passed, fails = []) => ({ name, conclusion, log: passed === null ? null : { summary: { passed, failed: fails.length }, fails } });
+is(report([job('Quick checks', 'success', 17), job('Part 1', 'success', 500), { name: 'Morning report', conclusion: null }], 'https://x'), { ok: true }, 'a morning that passed');
+const bad = report([job('Quick checks', 'success', 17), job('Part 1', 'failure', 1198, [{ suite: 'Dice', check: 'rolls *six* for @tyler' }, { suite: 'Dice', check: 'lands' }]), job('Part 2', 'cancelled', null)], 'https://x', new Map([['Dice', [1]]]));
+is([bad.ok, /^2 of 1,217 checks failed this morning\./.test(bad.text), /\*\*Dice\*\* This one also failed 1 time in the last 30 days\./.test(bad.text), bad.text.includes('rolls \\*six\\* for @\u200btyler'), bad.text.includes('Stopped before the end: Part 2.'), bad.text.includes('[See the run](https://x)')], [false, true, true, true, true, true], 'a morning that failed: how many, where, and how often');
 
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
