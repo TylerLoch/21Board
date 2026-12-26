@@ -258,7 +258,7 @@
     span.style.overflowWrap = '';
     const at = (M.rewardBox && M.rewardBox(W, H)) || { x: W * .05, y: top, w: W * .9, h: 0 }, floor = H - gap * 2 - (parseFloat(win.style.getPropertyValue('--btn')) || 40);
     for (const part of [.17, .27, .4]) {
-      const bh = Math.max(part === .17 && at.h || 0, clamp(H * part, 28, 190));
+      const bh = part === .17 && at.h || Math.max(at.h, clamp(H * part, 28, 190));
       Object.assign(rewardEl.style, { left: at.x + 'px', top: Math.max(gap, Math.min(at.y, floor - bh)) + 'px', width: at.w + 'px', height: bh + 'px' });
       if (fit(rewardEl, Math.min(bh * .6, W * .1, 96), 10) >= Math.min(15, bh * .4)) break;
     }
