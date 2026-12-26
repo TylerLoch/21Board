@@ -218,7 +218,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | uncheck (a box) | desmarcar | снять отметку | зняти позначку | — | To Do's menu row Uncheck all stays English for now. When it moves: "Desmarcar todo", "Снять все отметки", "Зняти всі позначки". |
 | close (a panel or picker) | Cerrar | Закрыть | Закрити | — | The ✕ of the Symbol Picker (b21.emoji.close). Each widget has its own row until the SDK has a common word for it. |
 | search | Buscar | Поиск | Пошук | — | "Search symbols": "Buscar símbolos", "Поиск символов", "Пошук символів". "Search cards": "Buscar tarjetas", "Поиск карточек", "Пошук карток". "No matches": "Sin resultados", "Ничего не найдено", "Нічого не знайдено". "Search for a town": "Buscar una ciudad", "Поиск города", "Пошук міста". |
-| recent (a picker's first tab) | Recientes | Недавние | Нещодавні | — | First/Then Board's card picker and the Symbol Picker: the ones used last, newest first. A plural that fits cards or emoji. |
+| recent (a picker's first tab) | Recientes | Недавние | Нещодавні | — | First/Then's card picker and the Symbol Picker: the ones used last, newest first. A plural that fits cards or emoji. |
 | Symbol Picker | Galería de símbolos | Галерея символов | Галерея символів | — | Where a teacher picks an emoji or a picture of their own. Called the emoji picker until 2026.12.25-5. Named like the Widget Picker: "Galería de widgets", "Галерея виджетов", "Галерея віджетів". A symbol is an emoji or a picture: "símbolo", "символ", "символ". |
 | mine (the Symbol Picker's tab) | Mías | Мои | Мої | — | The teacher's own images. A plural that fits imágenes, картинки, and картинки. "Add image…": "Agregar imagen…", "Добавить картинку…", "Додати картинку…". |
 | signs (the Symbol Picker's last tab) | Signos | Знаки | Знаки | — | Hearts, arrows, plus, question marks, and flags. Called Symbols until 2026.12.25-6. "Search symbols" searches every tab, so no one tab is Symbols. |
@@ -324,12 +324,12 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 
 | English | Español (MX/US) | Русский | Українська | Source | Note |
 | --- | --- | --- | --- | --- | --- |
-| card (picture card) | tarjeta | карточка | картка | — | First/Then Board's picture cards. Not es "carta", nor ru "карта", a map or a playing card. |
+| card (picture card) | tarjeta | карточка | картка | — | First/Then's picture cards. Not es "carta", nor ru "карта", a map or a playing card. |
 | theme (colors) | tema | тема | тема | — | A widget's set of colors. es masculine: "Clásico". |
-| mark done (a card or a task) | marcar como listo | отметить, что готово | позначити як готове | — | First/Then Board marks a card with a tap and shows no words for it. ru not "как готовое", which reads as ready-made. |
+| mark done (a card or a task) | marcar como listo | отметить, что готово | позначити як готове | — | First/Then marks a card with a tap and shows no words for it. ru not "как готовое", which reads as ready-made. |
 | swap (trade places) | intercambiar | поменять местами | поміняти місцями | — | ru and uk need "местами", "місцями": without it, "поменять X и Y" reads as replace them. |
 | routine (card group) | Rutina | Режим | Режим дня | — | uk "Режим" alone reads as a mode or a setting. |
-| reward | premio | награда | нагорода | — | First/Then Board's card group. |
+| reward | premio | награда | нагорода | — | First/Then's card group. |
 | circle time | hora del círculo | общий круг | спільне коло | — | The class sits in a circle on the rug. US bilingual classrooms say "la hora del círculo". |
 | speech therapy (schedule card) | terapia del habla | логопед | логопед | — | ru and uk schedule cards name the specialist, as their schools do. |
 | playground | los juegos | площадка | майданчик | — | "Playground / swings": "Juegos / columpios", "Площадка / качели", "Майданчик / гойдалки". |
@@ -367,7 +367,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | stress ball; fidget | pelota antiestrés | мячик-антистресс | м’ячик-антистрес | COBB-ES p4 | "Use a fidget": "Usa un juguete antiestrés", "Возьми антистресс", "Візьми антистрес". |
 | check in (Zones) | registrarse | отметиться | відмітитися | — | A student taps a card: "Toca tu zona para registrarte", "5 se registraron", "Toda la clase se registró". To the student who tapped, "Te registraste". ru and uk count with a colon, so the verb needs no gender: "Отметились: 5", "Відмітилися: 5". To the student, "Отмечено", "Відмічено". uk "відмітитися" in its "make a mark" sense. Not "позначитися", which means to affect. |
 | class size | Tamaño de la clase | Учеников в классе | Учнів у класі | — | The number of students in the class. |
-| counts (a tally) | Conteos | Подсчёт | Підрахунок | — | Zones Check-In's Counts view. "Counts cleared": "Conteos borrados", "Подсчёт сброшен", "Підрахунок скинуто". |
+| counts (a tally) | Conteos | Подсчёт | Підрахунок | — | Zones' Counts view. "Counts cleared": "Conteos borrados", "Подсчёт сброшен", "Підрахунок скинуто". |
 | breathe in / hold / breathe out | Inhala / Aguanta / Exhala | Вдох / Задержка / Выдох | Вдих / Затримка / Видих | — | Box breathing, 4 seconds each. "In for 4": "Inhala 4 segundos", "Вдох на 4", "Вдих на 4". Spanish names the seconds once, so 4 isn't heard as 4 times. |
 | belly | panza | живот | живіт | — | Mexican children say "panza". "Belly breaths": "Respira con la panza", "Дыхание животом", "Дихання животом". |
 | push-ups | lagartijas | отжимания | віджимання | — | Mexico "lagartijas" (Spain "flexiones"). "Wall push-ups": "Lagartijas en la pared", "Отжимания от стены", "Віджимання від стіни". "Push against the wall 5 times": "Empuja la pared 5 veces", "Отожмись от стены 5 раз", "Віджмися від стіни 5 разів". |

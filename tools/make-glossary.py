@@ -191,7 +191,7 @@ add(C, 'close (a panel or picker)', 'Cerrar', 'Закрыть', 'Закрити'
 add(C, 'search', 'Buscar', 'Поиск', 'Пошук', [],
     '"Search symbols": "Buscar símbolos", "Поиск символов", "Пошук символів". "Search cards": "Buscar tarjetas", "Поиск карточек", "Пошук карток". "No matches": "Sin resultados", "Ничего не найдено", "Нічого не знайдено". "Search for a town": "Buscar una ciudad", "Поиск города", "Пошук міста".')
 add(C, 'recent (a picker\'s first tab)', 'Recientes', 'Недавние', 'Нещодавні', [],
-    'First/Then Board\'s card picker and the Symbol Picker: the ones used last, newest first. A plural that fits cards or emoji.')
+    'First/Then\'s card picker and the Symbol Picker: the ones used last, newest first. A plural that fits cards or emoji.')
 add(C, 'Symbol Picker', 'Galería de símbolos', 'Галерея символов', 'Галерея символів', [],
     'Where a teacher picks an emoji or a picture of their own. Called the emoji picker until 2026.12.25-5. Named like the Widget Picker: "Galería de widgets", "Галерея виджетов", "Галерея віджетів". A symbol is an emoji or a picture: "símbolo", "символ", "символ".')
 add(C, 'mine (the Symbol Picker\'s tab)', 'Mías', 'Мои', 'Мої', [],
@@ -327,14 +327,14 @@ add(C, 'language', 'idioma', 'язык', 'мова', [], 'uk "мова", never "
 
 C = 'Picture cards'
 add(C, 'card (picture card)', 'tarjeta', 'карточка', 'картка', [],
-    'First/Then Board\'s picture cards. Not es "carta", nor ru "карта", a map or a playing card.')
+    'First/Then\'s picture cards. Not es "carta", nor ru "карта", a map or a playing card.')
 add(C, 'theme (colors)', 'tema', 'тема', 'тема', [], 'A widget\'s set of colors. es masculine: "Clásico".')
 add(C, 'mark done (a card or a task)', 'marcar como listo', 'отметить, что готово', 'позначити як готове', [],
-    'First/Then Board marks a card with a tap and shows no words for it. ru not "как готовое", which reads as ready-made.')
+    'First/Then marks a card with a tap and shows no words for it. ru not "как готовое", which reads as ready-made.')
 add(C, 'swap (trade places)', 'intercambiar', 'поменять местами', 'поміняти місцями', [],
     'ru and uk need "местами", "місцями": without it, "поменять X и Y" reads as replace them.')
 add(C, 'routine (card group)', 'Rutina', 'Режим', 'Режим дня', [], 'uk "Режим" alone reads as a mode or a setting.')
-add(C, 'reward', 'premio', 'награда', 'нагорода', [], 'First/Then Board\'s card group.')
+add(C, 'reward', 'premio', 'награда', 'нагорода', [], 'First/Then\'s card group.')
 add(C, 'circle time', 'hora del círculo', 'общий круг', 'спільне коло', [],
     'The class sits in a circle on the rug. US bilingual classrooms say "la hora del círculo".')
 add(C, 'speech therapy (schedule card)', 'terapia del habla', 'логопед', 'логопед', [],
@@ -384,7 +384,7 @@ add(C, 'check in (Zones)', 'registrarse', 'отметиться', 'відміт�
     'A student taps a card: "Toca tu zona para registrarte", "5 se registraron", "Toda la clase se registró". To the student who tapped, "Te registraste". ru and uk count with a colon, so the verb needs no gender: "Отметились: 5", "Відмітилися: 5". To the student, "Отмечено", "Відмічено". uk "відмітитися" in its "make a mark" sense. Not "позначитися", which means to affect.')
 add(C, 'class size', 'Tamaño de la clase', 'Учеников в классе', 'Учнів у класі', [], 'The number of students in the class.')
 add(C, 'counts (a tally)', 'Conteos', 'Подсчёт', 'Підрахунок', [],
-    'Zones Check-In\'s Counts view. "Counts cleared": "Conteos borrados", "Подсчёт сброшен", "Підрахунок скинуто".')
+    'Zones\'s Counts view. "Counts cleared": "Conteos borrados", "Подсчёт сброшен", "Підрахунок скинуто".')
 add(C, 'breathe in / hold / breathe out', 'Inhala / Aguanta / Exhala', 'Вдох / Задержка / Выдох', 'Вдих / Затримка / Видих', [],
     'Box breathing, 4 seconds each. "In for 4": "Inhala 4 segundos", "Вдох на 4", "Вдих на 4". Spanish names the seconds once, so 4 isn\'t heard as 4 times.')
 add(C, 'belly', 'panza', 'живот', 'живіт', [],

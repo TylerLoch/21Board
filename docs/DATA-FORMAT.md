@@ -659,7 +659,7 @@ Save keys in data and config, never the words shown, so a window shows its words
 words for older releases: First/Then saves `label` and `category` in English and draws from `id`, and Weather saves
 `advice` and `label` in English and draws from the tier and the date.
 
-The First/Then Board (`first-then-board`) saves `{ first, then, firstDone, thenDone, undo, day, recent, pairs }`. A
+First/Then (`first-then-board`) saves `{ first, then, firstDone, thenDone, undo, day, recent, pairs }`. A
 card is `{ id, label, icon, category }`, drawn from `id`. `undo` is the cards and checks before each of the last 20
 changes, oldest first, each as `[first id, then id, firstDone, thenDone]`. `day` is the date of the last change,
 `YYYY-MM-DD`. `recent` is the ids of the last 10 cards the window used, newest first, from the picker or a pair.
@@ -863,7 +863,7 @@ words, advanced, hide, answers: "decimal" | "fraction" | "remainder", fractions,
 `answers` reads `fractions: true` as `"fraction"`. `test` is saved as `false`. A `true` from an older release
 reads as `false`.
 
-The Zones Check-In (`zones-check-in`) saves `{ day, counts: { blue, green, yellow, red }, undo }`. `day` is the date of
+Zones (`zones-check-in`) saves `{ day, counts: { blue, green, yellow, red }, undo }`. `day` is the date of
 the last change, `YYYY-MM-DD`. `undo` is up to 20 earlier counts, each `[blue, green, yellow, red]`. Its config is
 `{ classSize, showCounts, daily, sound }`. `sound` is on unless it's `false`.
 

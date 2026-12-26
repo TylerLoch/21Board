@@ -38,8 +38,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.25-6';
-  const BOARD_BUILD = '4f0cc0d1';
+  const BOARD_VERSION = '2026.12.26-1';
+  const BOARD_BUILD = '3eda0b88';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -644,8 +644,8 @@
   // becomes (Merge.MOVED). Board history names it so, and Board Sync keeps its later change, as its Player's (laterOf).
   const readAs = id => !getWidget(id) && Merge.isMoved(id) && Merge.MOVED[id].keep ? Merge.MOVED[id].to : id;
   const laterOf = id => (getWidget(readAs(id)) || {}).clash === 'later';
-  // A tile's name, as markup. A short hyphenated word stays on one line, so a name wraps as "Zones / Check-In", not
-  // "Zones Check- / In" (index.html, .widget-name .nobr). A longer one may still break anywhere, to fit its tile.
+  // A tile's name, as markup. A short hyphenated word stays on one line, so a name wraps as "Class / Check-In", not
+  // "Class Check- / In" (index.html, .widget-name .nobr). A longer one may still break anywhere, to fit its tile.
   // Only a built-in widget's: an uploaded copy's name ends in " (test)", which a word kept whole would push out of view.
   const tileName = name => esc(name).replace(/[^\s-]+(?:-[^\s-]+)+/g, w => w.length <= 10 ? `<span class="nobr">${w}</span>` : w);
   // A microphone on this device, for a widget that needs one (the Noise Meter): no microphone, no tile. Checked as the

@@ -442,7 +442,7 @@
         es: 'Rutinas',
         ru: 'Режим',
         uk: 'Режим дня' },
-      'b21.emoji.group.feelings': { note: 'A heading on the School tab: feelings, as in the Zones Check-in.',
+      'b21.emoji.group.feelings': { note: 'A heading on the School tab: feelings, as in Zones.',
         en: 'Feelings',
         es: 'Emociones',
         ru: 'Эмоции',
