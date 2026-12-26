@@ -317,7 +317,7 @@ module.exports = T => {
   }],
 
   ['Carrots: the mode that plays on the two screens', async browser => {
-    const { ctx, page, errors } = await board(browser);
+    const { ctx, page, errors } = await board(browser, { serviceWorkers: 'block' });   // (its copy of preview.html would answer in place of the sealed one below)
     const f = tf(page), pre = () => page.frames().filter(x => /carrots\/preview\.html/.test(x.url()) && !x.isDetached());
     const now = async () => { const p = pre(); if (p.length !== 1) return null; return p[0].evaluate(() => { const c = window.__carrots; return c && { ...c.state(), w: innerWidth, focus: document.hasFocus() }; }).catch(() => null); };
     const showing = (test, ms = 15000) => eventually(async () => { const s = await now(); return !!s && s.up && await f.locator('iframe.on').count() === 1 && test(s); }, ms);
