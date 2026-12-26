@@ -41,7 +41,7 @@ Carrots.mode({
       overflow: hidden; font-weight: 850; color: var(--row-text); letter-spacing: -.01em;
     }
     #count { white-space: nowrap; font-variant-numeric: tabular-nums; }
-    #words { line-height: 1.04; overflow-wrap: normal; word-break: normal; }
+    #words { line-height: 1.04; overflow-wrap: normal; word-break: normal; text-wrap: balance; }
     #win.onmoon #count, #win.onmoon #words { color: var(--moon-text); }
     #words.pop { animation: wordsIn .6s cubic-bezier(.2, .9, .3, 1.3) both; }
     @keyframes wordsIn { from { opacity: 0; transform: scale(.55); } to { opacity: 1; transform: none; } }

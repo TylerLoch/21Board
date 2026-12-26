@@ -83,7 +83,7 @@ self.CARROTS_LIST = (() => {
       { key: 'secret', label: 'marquee.secret', hint: 'marquee.secret.hint', def: false }, { key: 'crowd', label: 'marquee.crowd', def: true }] },
     { key: 'snake', cat: 'reward', name: 'mode.snake', goal: [3, 10, 40], letters: true, rewardMax: 24, opts: [
       { key: 'order', label: 'snake.order', def: 'mixed', values: { mixed: 'snake.order.mixed', inorder: 'snake.order.inorder' } }] },
-    { key: 'installing', cat: 'reward', name: 'mode.installing', goal: [2, 10, 30], opts: [
+    { key: 'installing', top: true, cat: 'reward', name: 'mode.installing', goal: [2, 10, 30], opts: [
       { key: 'secret', label: 'installing.secret', hint: 'installing.secret.hint', def: false }, { key: 'lines', label: 'installing.lines', hint: 'installing.lines.hint', def: true }] },
     { key: 'pinata', cat: 'reward', name: 'mode.pinata', goal: [2, 10, 30], opts: [
       { key: 'shape', label: 'pinata.shape', def: 'burro', values: { burro: 'pinata.shape.burro', star: 'pinata.shape.star', carrot: 'pinata.shape.carrot' } }] },

@@ -470,7 +470,7 @@ Carrots.mode({
         const str = naming ? t('fogOfWar.found') : C.reward();
         foundEl.textContent = str;
         foundEl.style.whiteSpace = str.length > 16 ? 'normal' : 'nowrap';
-        if (C.fit(foundEl, Math.min(g.topH * .74, 84), 9) < 11) { foundEl.hidden = true; C.banner(!naming); }
+        if (C.fit(foundEl, Math.min(g.topH * .74, 84), 9) < 14) { foundEl.hidden = true; C.banner(!naming); }
         foundEl.classList.remove('pop');
         if (pop && !S.rm) { void foundEl.offsetWidth; foundEl.classList.add('pop'); }
       }
