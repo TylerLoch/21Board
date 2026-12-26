@@ -678,7 +678,7 @@ Carrots.mode({
     function finale() {
       scored = naming = false; syncBug();
       if (S.rm) {
-        Object.assign(D, restFor(S.goal));
+        D.flag = null; Object.assign(D, restFor(S.goal));
         scored = true; setPose('happy', 7, true); syncBug(); D.led = 1; showHeld();
         draw(performance.now()); roar(); C.showAgain(0); C.busy(100);
         return;
@@ -769,7 +769,7 @@ Carrots.mode({
       E.fx.innerHTML = '';
       D.led = 0;
       const r = restFor(0);
-      if (S.rm) { tweens.clear(); Object.assign(D, r); D.bulge = 0; setPose('relaxed', 7, true); draw(performance.now()); whistle(true); C.busy(100); return; }
+      if (S.rm) { tweens.clear(); D.flag = null; Object.assign(D, r); D.bulge = 0; setPose('relaxed', 7, true); draw(performance.now()); whistle(true); C.busy(100); return; }
       tweens.clear(); D.flag = null;
       setPose('throw', 9);
       const from = { cam: D.cam, bx: D.bx, by: D.by, bz: D.bz, spin: D.spin };

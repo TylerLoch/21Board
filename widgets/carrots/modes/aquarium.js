@@ -453,7 +453,7 @@ Carrots.mode({
       count.classList.toggle('won', won);
       const max = Math.min(g.rowH * .6, 56);
       const say = v => { count.textContent = v; return C.fit(count, max, 9); }, of = t('of', { n: S.count, goal: S.goal });
-      const small = won && !naming && say(C.reward()) < 11;
+      const small = won && !naming && say(C.reward()) < clamp(Math.min(g.W, g.H) * .045, 11, 16);
       C.banner(small);
       // Too long for the plaque: the shell's banner has the reward, and the plaque says who came, or the count.
       if ((!won || naming || small) && say(won ? t('aquarium.came') : of) < 11 && won) say(of);

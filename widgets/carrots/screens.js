@@ -111,8 +111,8 @@
     .M .li img { width: 48u; height: 36u; }
     .pv { flex: 1; display: flex; flex-direction: column; gap: 8u; padding: 8u; overflow: hidden; }
     .pvf { position: relative; flex: 0 1 auto; width: 100%; aspect-ratio: 1; min-height: 60u; border-radius: 12u; overflow: hidden; box-shadow: 0 0 0 1u var(--b21-border); background: var(--b21-surface-2); }
-    .pvf img, .lvf > img { position: absolute; inset: 0; width: 100%; height: 100%; }
-    iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; opacity: 0; transition: opacity .16s; background: var(--b21-bg); }
+    .pvf img, .lvf > img { position: absolute; left: 0; top: var(--under, 0px); width: 100%; height: calc(100% - var(--under, 0px)); }
+    iframe { position: absolute; left: 0; top: var(--under, 0px); border: 0; transform-origin: 0 0; pointer-events: none; opacity: 0; transition: opacity .16s; background: var(--b21-bg); }
     iframe.on { opacity: 1; }
     .pvb { flex: none; display: grid; gap: 8u; }
     .pvb h2 { font-size: 19u; line-height: 1.15; font-weight: 750; }
@@ -295,9 +295,13 @@
   function frameSize() {
     const slot = $('.pvf, .lvf');
     if (!slot || !frame) return;
-    const w = slot.clientWidth, hh = slot.clientHeight, k = Math.min(1, w / 200, hh / 160) || 1;
+    // The title over the settings' one: words along a mode's top edge show under it (top in list.js), and so does the banner.
+    const head = scr === 'settings' && size !== 'S' && slot.querySelector('.lvh'), title = head ? Math.ceil(head.offsetTop * 2 + head.offsetHeight) : 0, under = L.byKey[want.p.mode].top ? title : 0;
+    slot.style.setProperty('--under', under + 'px');
+    const w = slot.clientWidth, hh = slot.clientHeight - under, k = Math.min(1, w / 200, hh / 160) || 1;
     Object.assign(frame.style, { width: w / k + 'px', height: hh / k + 'px', transform: k < 1 ? `scale(${k})` : '' });
     frame.carrot.zoom = (Number(((Board21.context || {}).window || {}).zoom) || 1) * k;
+    frame.carrot.top = (title - under) / k;
   }
   const inSight = new IntersectionObserver(es => { const on = es[es.length - 1].isIntersecting; if (on !== seen) { seen = on; if (scr) play(); } });
   inSight.observe(view);

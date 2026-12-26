@@ -488,6 +488,7 @@ Carrots.mode({
       G.payoff = payoff;
       E.needle.style.display = 'none';
       syncRow();
+      if (payoff) C.showAgain(0);   // (an ending that a new size cut short still gets its button)
     }
     function syncRow() {
       // The count sits in the middle. The reward sits in the room between the two buttons. naming: the friend says So cozy! first.
@@ -500,7 +501,7 @@ Carrots.mode({
       const side = Math.max(left, right);
       let fs = place(side, side);
       if (fs < max - .5) fs = place(left, right);
-      const small = pay && (G.w - left - right < 60 || fs < 11);
+      const small = pay && (G.w - left - right < 60 || fs < clamp(Math.min(G.w, G.h) * .045, 11, 16));
       if (small) count.hidden = true;
       C.banner(small && !naming);
     }
@@ -650,6 +651,8 @@ Carrots.mode({
 
     return {
       round() { seed = C.seed(); friend = C.pick('friend', CAST); },
+      // In a tall window the friend's face is at the top, so the shell's banner goes over the foot of the bed.
+      rewardBox: (w, h) => (G.side ? null : { x: w * .05, y: h, w: w * .9, h: 0 }),
       layout,
       render(o) {
         count.classList.remove('pop');

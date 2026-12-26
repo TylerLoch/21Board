@@ -451,7 +451,7 @@ Carrots.mode({
       Object.assign(cloudText.style, { left: px + 'px', top: py + 'px', width: (b.width - px * 2) + 'px', height: (b.height - py * 2) + 'px' });
       const fs0 = Math.min(b.height * .36, b.width * .2, 150);
       // Too long for the cloud: the shell's banner has the reward.
-      if (C.fit(cloudText, fs0, 9) < 11) { C.banner(true); cloud.hidden = true; return; }
+      if (C.fit(cloudText, fs0, 9) < 12) { C.banner(true); cloud.hidden = true; return; }
       // The cloud hugs the words.
       const rg = document.createRange(); rg.selectNodeContents(cloudText);
       const tb = rg.getBoundingClientRect(), cb = cloud.getBoundingClientRect();

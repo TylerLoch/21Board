@@ -334,6 +334,9 @@ module.exports = T => {
     ok(await showing(s => s.mode === 'moon' && s.goal === 10 && s.count >= 5), 'the settings show the mode with its goal, part of the way');
     await f.locator('.own').click(); await page.keyboard.type('Sock');
     ok(await showing(s => s.reward === 'Sock' && s.count === 10 && s.again), 'new words for the finish line show at the goal');
+    // The goal stays long enough to read, and no longer.
+    const at0 = Date.now(); await must(showing(s => s.run.round === 1 || !s.again, 9000), 'the next round');
+    ok(Date.now() - at0 > 1800, `it stays at the goal long enough to read (${Date.now() - at0} ms)`);
     // It starts over by itself, and the box keeps the keyboard.
     ok(await showing(s => s.run.round === 1), 'and it plays on from there');
     await page.keyboard.type('s!');
@@ -345,6 +348,11 @@ module.exports = T => {
     ok(await eventually(async () => !pre().length), 'none plays while the window is hidden');
     await F(page).evaluate(() => { window.__hide = false; document.dispatchEvent(new Event('visibilitychange')); });
     ok(await showing(s => s.goal === 11), 'and it’s back once it shows');
+    // A mode with words along its top edge plays below the title.
+    await f.locator('.lvh button').first().click(); await f.locator('.li[data-mode="final-drive"]').last().click(); await f.locator('.pvb .go').click();
+    const drive = await showing(s => s.mode === 'final-drive'), [title, top, tall] = await F(page).evaluate(() => { const r = document.getElementById('crScreen').shadowRoot, y = q => r.querySelector(q).getBoundingClientRect(); return [y('.lvh').bottom, y('iframe.on').top, y('iframe.on').height].map(Math.round); });
+    ok(drive && top >= title && tall > 120, `the title covers none of a mode’s own words (${title}, ${top}, ${tall})`);
+    await f.locator('.lvh button').first().click(); await f.locator('.li[data-mode="moon"]').last().click(); await f.locator('.pvb .go').click();
     await f.locator('.start').click(); await must(plays(page, 'moon'), 'the moon');
     ok(await eventually(async () => !pre().length) && (await saved(page)).runs.moon.count === 0, 'none is left once it starts');
     // Reduce motion: the list has the picture, and the settings have the mode, standing still.

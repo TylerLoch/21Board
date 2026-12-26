@@ -12,6 +12,7 @@
  *             teachers know as the finish line: the words the class reads at the goal.)
  *   rewardMax the most letters its reward can have, when it's fewer than 60.
  *   kit       true: it's built on kit.js.
+ *   top       true: its words, or its ending, are along its top edge. On the settings screen it plays below the title, which would cover them.
  *   keeps     the row for the switch that empties what it keeps between rounds, such as its shelf. It shows once there's some.
  *   keepsRun  true: that switch starts the run over too, since the steps are part of what it keeps, such as a tower's floors.
  *   opts      its own options, in the order the settings screen shows them:
@@ -39,23 +40,23 @@ self.CARROTS_LIST = (() => {
   ];
   const MODES = [
     // ---- Teamwork
-    { key: 'tug-of-war', kit: true, cat: 'team', name: 'mode.tugOfWar', goal: [3, 10, 30], opts: [
+    { key: 'tug-of-war', kit: true, top: true, cat: 'team', name: 'mode.tugOfWar', goal: [3, 10, 30], opts: [
       { key: 'start', label: 'tugOfWar.start', def: 'middle', values: { middle: 'tugOfWar.start.middle', his: 'tugOfWar.start.his' } }] },
     { key: 'pull-the-carrot', cat: 'team', name: 'mode.pullTheCarrot', goal: [2, 6, 15], opts: [] },
     { key: 'domino-run', cat: 'team', name: 'mode.dominoRun', goal: [3, 10, 30], opts: [
       { key: 'pic', label: 'dominoRun.pic', hint: 'dominoRun.pic.hint', pick: true, def: 'surprise', values: { surprise: 'surprise', heart: 'dominoRun.pic.heart', star: 'dominoRun.pic.star', smile: 'dominoRun.pic.smile', carrot: 'dominoRun.pic.carrot', rocket: 'dominoRun.pic.rocket', cat: 'dominoRun.pic.cat', crown: 'dominoRun.pic.crown' } }] },
     { key: 'quilt', cat: 'team', name: 'mode.quilt', goal: [3, 12, 40], opts: [
       { key: 'friend', label: 'quilt.friend', hint: 'quilt.friend.hint', pick: true, def: 'surprise', values: { surprise: 'surprise', bear: 'quilt.friend.bear', cat: 'quilt.friend.cat', penguin: 'quilt.friend.penguin', dragon: 'quilt.friend.dragon' } }] },
-    { key: 'class-vs-me', cat: 'team', name: 'mode.classVsMe', goal: [3, 10, 30], opts: [
+    { key: 'class-vs-me', top: true, cat: 'team', name: 'mode.classVsMe', goal: [3, 10, 30], opts: [
       { key: 'lead', label: 'classVsMe.lead', hint: 'classVsMe.lead.hint', def: '3', values: { 2: null, 3: null, 5: null, none: 'classVsMe.lead.none' } },
       { key: 'team', label: 'classVsMe.team', text: 14, ghost: 'classVsMe.klass' }, { key: 'name', label: 'classVsMe.name', text: 14, ghost: 'classVsMe.me' }] },
 
     // ---- Goals
-    { key: 'volcano', kit: true, cat: 'goal', name: 'mode.volcano', goal: [3, 10, 50], goalBy: { count: { number: [10, 100, 1000] } }, opts: [
+    { key: 'volcano', kit: true, top: true, cat: 'goal', name: 'mode.volcano', goal: [3, 10, 50], goalBy: { count: { number: [10, 100, 1000] } }, opts: [
       { key: 'count', label: 'volcano.count', hint: 'volcano.count.hint', def: 'steps', values: { steps: 'volcano.count.steps', number: 'volcano.count.number' } },
       { key: 'erupt', label: 'volcano.erupt', def: 'confetti', values: { confetti: 'volcano.erupt.confetti', popcorn: 'volcano.erupt.popcorn', stars: 'volcano.erupt.stars', lava: 'volcano.erupt.lava' } }] },
     { key: 'marble-jar', cat: 'goal', name: 'mode.marbleJar', goal: [3, 20, 60], opts: [] },
-    { key: 'class-stock', cat: 'goal', name: 'mode.classStock', goal: [2, 10, 30], opts: [
+    { key: 'class-stock', top: true, cat: 'goal', name: 'mode.classStock', goal: [2, 10, 30], opts: [
       { key: 'ticker', label: 'classStock.name', text: 6, ghost: 'classStock.ticker' }, { key: 'prices', label: 'classStock.prices', hint: 'classStock.prices.hint', def: true }] },
     { key: 'pom-pom-jar', cat: 'goal', name: 'mode.pomPomJar', goal: [5, 30, 100], opts: [
       { key: 'arrange', label: 'pomPomJar.arrange', def: 'auto', values: { auto: 'pomPomJar.arrange.auto', ten: 'pomPomJar.arrange.ten', frame: 'pomPomJar.arrange.frame' } }] },
@@ -91,7 +92,7 @@ self.CARROTS_LIST = (() => {
     { key: 'hungry-friend', cat: 'silly', name: 'mode.hungryFriend', goal: [2, 10, 30], opts: [
       { key: 'ending', label: 'hungryFriend.ending', hint: 'hungryFriend.ending.hint', def: 'burp', values: { burp: 'hungryFriend.ending.burp', polite: 'hungryFriend.ending.polite' } },
       { key: 'fur', label: 'hungryFriend.fur', def: 'blue', values: { blue: 'hungryFriend.fur.blue', purple: 'hungryFriend.fur.purple', green: 'hungryFriend.fur.green' } }] },
-    { key: 'wobbly-tower', cat: 'silly', name: 'mode.wobblyTower', goal: [3, 10, 24], opts: [] },
+    { key: 'wobbly-tower', top: true, cat: 'silly', name: 'mode.wobblyTower', goal: [3, 10, 24], opts: [] },
 
     // ---- Calm
     { key: 'stained-glass', cat: 'calm', name: 'mode.stainedGlass', goal: [2, 12, 40], opts: [
@@ -104,13 +105,13 @@ self.CARROTS_LIST = (() => {
     { key: 'aquarium', cat: 'calm', name: 'mode.aquarium', goal: [3, 10, 30], opts: [{ key: 'spots', label: 'aquarium.spots', hint: 'aquarium.spots.hint', def: true }] },
 
     // ---- Mystery
-    { key: 'egg-hatch', cat: 'mystery', name: 'mode.eggHatch', goal: [2, 8, 30], keeps: 'eggHatch.empty', opts: [
+    { key: 'egg-hatch', top: true, cat: 'mystery', name: 'mode.eggHatch', goal: [2, 8, 30], keeps: 'eggHatch.empty', opts: [
       { key: 'pet', label: 'eggHatch.pet', hint: 'eggHatch.pet.hint', pick: true, def: 'surprise', values: { surprise: 'surprise', chick: 'eggHatch.pet.chick', dragon: 'eggHatch.pet.dragon',
         owl: 'eggHatch.pet.owl', dino: 'eggHatch.pet.dino', penguin: 'eggHatch.pet.penguin', axolotl: 'eggHatch.pet.axolotl', octopus: 'eggHatch.pet.octopus', robot: 'eggHatch.pet.robot' } }] },
     { key: 'split-flap-secret', cat: 'mystery', name: 'mode.splitFlapSecret', goal: [2, 8, 30], letters: true, rewardMax: 28, opts: [
       { key: 'order', label: 'splitFlapSecret.order', def: 'mixed', values: { mixed: 'splitFlapSecret.order.mixed', inorder: 'splitFlapSecret.order.inorder' } },
       { key: 'pigeon', label: 'splitFlapSecret.pigeon', def: true }] },
-    { key: 'decrypt', cat: 'mystery', name: 'mode.decrypt', goal: [2, 10, 40], letters: true, rewardMax: 40, opts: [
+    { key: 'decrypt', top: true, cat: 'mystery', name: 'mode.decrypt', goal: [2, 10, 40], letters: true, rewardMax: 40, opts: [
       { key: 'key', label: 'decrypt.showKey', hint: 'decrypt.showKey.hint', def: true }] },
     { key: 'constellation', cat: 'mystery', name: 'mode.constellation', goal: [3, 10, 40], opts: [
       { key: 'fig', label: 'constellation.fig', hint: 'constellation.fig.hint', pick: true, def: 'surprise', values: { surprise: 'surprise', bear: 'constellation.fig.bear', fox: 'constellation.fig.fox',
@@ -127,11 +128,11 @@ self.CARROTS_LIST = (() => {
     { key: 'penguin-slide', cat: 'journey', name: 'mode.penguinSlide', goal: [3, 10, 40], opts: [
       { key: 'trick', label: 'penguinSlide.trick', def: 'surprise', values: { surprise: 'surprise', flop: 'penguinSlide.trick.flop', flip: 'penguinSlide.trick.flip', spin: 'penguinSlide.trick.spin', ball: 'penguinSlide.trick.ball' } },
       { key: 'judges', label: 'penguinSlide.judges', def: true }] },
-    { key: 'final-drive', cat: 'journey', name: 'mode.finalDrive', goal: [2, 10, 30], opts: [
+    { key: 'final-drive', top: true, cat: 'journey', name: 'mode.finalDrive', goal: [2, 10, 30], opts: [
       { key: 'ball', label: 'finalDrive.ball', def: 'soccer', values: { soccer: 'finalDrive.ball.soccer', football: 'finalDrive.ball.football' } }] },
-    { key: 'zoom-out', cat: 'journey', name: 'mode.zoomOut', goal: [2, 10, 40], opts: [
+    { key: 'zoom-out', top: true, cat: 'journey', name: 'mode.zoomOut', goal: [2, 10, 40], opts: [
       { key: 'way', label: 'zoomOut.way', def: 'out', values: { out: 'zoomOut.way.out', in: 'zoomOut.way.in' } }] },
-    { key: 'bunny-hop', cat: 'journey', name: 'mode.bunnyHop', goal: [2, 10, 30], opts: [
+    { key: 'bunny-hop', top: true, cat: 'journey', name: 'mode.bunnyHop', goal: [2, 10, 30], opts: [
       { key: 'stones', label: 'bunnyHop.stones', def: '1', values: { 1: 'bunnyHop.stones.by1', 2: 'bunnyHop.stones.by2', 5: 'bunnyHop.stones.by5', 10: 'bunnyHop.stones.by10', down: 'bunnyHop.stones.down', blank: 'bunnyHop.stones.blank' } }] },
     { key: 'sneak-past-the-dragon', cat: 'journey', name: 'mode.sneakPastTheDragon', goal: [3, 10, 30], opts: [] },
 

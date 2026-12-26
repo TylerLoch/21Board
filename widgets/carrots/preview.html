@@ -9,7 +9,7 @@
   file, in a frame inside the window, with a small stand-in for Board21. The words, the language, the colors, and Reduce
   motion are the window's. It saves nothing, makes no sound, takes no taps, and never takes the keyboard.
 
-  screens.js makes the frame and puts what to play on it, as frame.carrot: { config, data, zoom, play, ready() }. Where this
+  screens.js makes the frame and puts what to play on it, as frame.carrot: { config, data, zoom, top, play, ready() }. Where this
   page can't reach the window around it, it stays empty, and the mode's picture shows instead.
 -->
 <script>
@@ -23,7 +23,7 @@
   self.Board21 = {
     theme: B.theme, lessMotion: B.lessMotion, language: B.language, languages: B.languages, format: B.format,
     t: (key, vars) => B.t(key, vars), ui: (key, vars) => B.ui(key, vars),
-    context: { window: { zoom: how.zoom } }, on() {}, save: () => later(true), saveConfig: () => later(true), menu: { set() {} },
+    get context() { return { window: { zoom: how.zoom, corners: how.top ? { top: { left: 1, right: 1, height: how.top } } : null } }; }, on() {}, save: () => later(true), saveConfig: () => later(true), menu: { set() {} },
     window: { setTitle() {}, setMinSize() {}, getInfo: () => later({}) },
     ready: () => later({ config: how.config, data: how.data, locked: true, window: { focused: false } })
   };
@@ -56,11 +56,11 @@ if (self.PREVIEW) (async () => {
   if (!PREVIEW.play) return;
   // It steps by itself to the goal, stays there long enough to read, and starts again. A long way to go skips ahead, so
   // the end always comes soon.
-  for (let steps = 0; ;) {
+  for (let steps = 0, read = false; ;) {
     await wait(me.state().again ? 3400 : 1150);
     while (me.busy()) await wait(150);
     const s = me.state();
-    if (s.count >= s.goal) { if (s.again) { me.again(); steps = 0; } }
+    if (s.count >= s.goal) { if (s.again && read) { me.again(); steps = 0; read = false; } else read = s.again; }
     else if (++steps > 4 && s.goal - s.count > 5) Carrots.setCount(s.goal - 4);
     else me.step();
   }

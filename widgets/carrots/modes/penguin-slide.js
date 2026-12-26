@@ -417,7 +417,7 @@ Carrots.mode({
         f = C.fit(countEl, Math.min((bottom - top) * 0.78, 96), 9);
         if (f >= 18 || !done) break;
       }
-      if (done && f < 11) { countEl.hidden = true; C.banner(true); }   // (too long for the sea: the shell's banner has it)
+      if (done && f < clamp(g.md * 0.045, 11, 16)) { countEl.hidden = true; C.banner(true); }   // (too long for the sea: the shell's banner has it)
     }
 
     // ---- Still pictures ----

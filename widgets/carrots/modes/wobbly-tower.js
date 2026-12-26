@@ -240,7 +240,7 @@ Carrots.mode({
     }
 
     let seed = 1, plan = [], G = {}, ep = 0, landed = false, topStage = 'bird', wordsShown = false, naming = false, needLayout = false;
-    let towerEl = null, friendsEl = null, fx = null, joints = [], headA = 0, flight = null;
+    let towerEl = null, friendsEl = null, fx = null, joints = [], headA = 0, headTw = null, flight = null;
 
     // ---- The sway: one angle bends every joint a little, so the top moves most. ----
     let raf = 0, kickS = null, idleMul = 1, tiltNow = 0, lastTilt = null;
@@ -400,7 +400,7 @@ Carrots.mode({
       return clamp(Math.atan2(hy - tY, hx - tX) * 180 / Math.PI, -12, 62);
     }
     function setHead(a) { headA = a; const el = $('gbIn').querySelector('.hIn'); if (el) el.setAttribute('transform', `rotate(${a.toFixed(1)})`); }
-    function tweenHead(from, to) { if (S.rm) return setHead(to); C.tween(380, e => setHead(from + (to - from) * e), C.ease.back); }
+    function tweenHead(from, to) { if (S.rm) return setHead(to); headTw = C.tween(380, e => setHead(from + (to - from) * e), C.ease.back); }
     function drawGroundBird() {
       const gb = $('gbird');
       gb.style.display = landed ? 'none' : '';
@@ -525,6 +525,7 @@ Carrots.mode({
 
     function stopFx() {
       if (flight) { flight.cancel(); flight = null; }
+      if (headTw) { headTw.cancel(); headTw = null; }
       if (fx) fx.innerHTML = '';
       kickS = null; idleMul = 1;
     }
@@ -604,9 +605,9 @@ Carrots.mode({
       setHead(prev);
       dropIn(lastObj());
       C.busy(760);
-      const g = C.gen();
+      const g = C.gen(), e0 = ep;
       setTimeout(() => {
-        if (g !== C.gen()) return;
+        if (g !== C.gen() || e0 !== ep) return;
         landSnd();
         kick((Math.random() < .5 ? -1 : 1) * (2.5 + 4.5 * S.count / S.goal));
         hop(); tweenHead(prev, to);

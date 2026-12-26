@@ -616,7 +616,7 @@ Carrots.mode({
       countEl.style.width = room + 'px';
       countEl.textContent = rowText();
       countEl.classList.toggle('cheer', atGoal);
-      const f = C.fit(countEl, g.rowH * .68, 9), small = atGoal && f < 11;
+      const f = C.fit(countEl, g.rowH * .68, 9), small = atGoal && f < clamp(Math.min(g.W, g.H) * .045, 11, 16);
       C.banner(small);   // (too long for the row: the shell's banner has the reward)
       if (small || (atGoal && hideCheer)) countEl.hidden = true;
     }
@@ -627,7 +627,7 @@ Carrots.mode({
       Object.assign(signEl.style, { left: (s_.x0 + padX) + 'px', top: (s_.y0 + padY) + 'px', width: (s_.x1 - s_.x0 - padX * 2) + 'px', height: (s_.y1 - s_.y0 - padY * 2) + 'px' });
       // The prize, or the last number when the prize is too long for the sign, or a picture of a carrot.
       signEl.hidden = false;
-      const fits = (str, isWords) => { signEl.classList.toggle('words', isWords); signEl.textContent = str; return !!str && C.fit(signEl, (s_.y1 - s_.y0) * (isWords ? .5 : .66), 9) >= (isWords ? 10 : 9.5); };
+      const fits = (str, isWords) => { signEl.classList.toggle('words', isWords); signEl.textContent = str; return !!str && C.fit(signEl, (s_.y1 - s_.y0) * (isWords ? .5 : .66), 9) >= (isWords ? clamp(Math.min(G.W, G.H) * .02, 10, 18) : 9.5); };
       signEl.hidden = !fits(words, true) && !fits(signText(), false);
       if (E.signIcon) E.signIcon.style.display = signEl.hidden ? '' : 'none';
     }
@@ -809,6 +809,8 @@ Carrots.mode({
 
     return {
       round() { mode = C.opt('stones'); },
+      // In a tall window the patch is at the top, so the shell's banner goes over the first stones.
+      rewardBox: (w, h) => (G.wide ? null : { x: w * .05, y: h, w: w * .9, h: 0 }),
       layout,
       render(o) {
         countEl.classList.remove('pop');
