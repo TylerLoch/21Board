@@ -263,7 +263,7 @@
   Board21.words(EXAMPLE_WORDS);
 
   // ---- Events, and what a handler gets.
-  const EVENTS = ['data', 'config', 'theme', 'resize', 'resizestart', 'resizeend', 'focus', 'blur', 'menu', 'beforeclose', 'lock', 'motion', 'file', 'timers', 'schedule', 'ring'];
+  const EVENTS = ['data', 'config', 'theme', 'resize', 'resizestart', 'resizeend', 'focus', 'blur', 'menu', 'beforeclose', 'lock', 'motion', 'file', 'timers', 'schedule', 'ring', 'live', 'twin', 'livefile'];
   const SIGNATURES = { data: '(data, { reason })', config: '(config, { reason })', theme: '(theme, palette)', resize: '(info)', resizestart: '()', resizeend: '()', focus: '()', blur: '()', menu: '(id, item)', beforeclose: '()', lock: '(locked)', motion: '(lessMotion)', file: '(file, { reason })', timers: '(timers)', schedule: '(schedule)', ring: '(ring)' };
 
   // ---- Every call. args: [name, kind, default, nullable]. prop: a value read, not called. button: it's called on Pick
@@ -283,7 +283,9 @@
       { call: 'Board21.load' },
       { call: 'Board21.saveConfig', args: [['config', 'json', json({ big: true })]] },
       { call: 'Board21.loadConfig' },
-      { call: 'Board21.editing', args: [['on', 'bool', 'true']] }
+      { call: 'Board21.editing', args: [['on', 'bool', 'true']] },
+      { call: 'Board21.live.send', args: [['value', 'json', json({ hello: 'there' })]] },
+      { call: 'Board21.live.quiet', args: [['startedHere', 'bool', 'true']] }
     ]],
     ['Window', null, [
       { call: 'Board21.window.setSize', args: [['width', 'num', '480'], ['height', 'num', '320']] },

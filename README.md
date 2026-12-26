@@ -723,10 +723,30 @@ That, the Task Timer's activities, the Timer's keypad, First/Then's cards, the c
 a mark or colors in the Calendar, and Zoom, Crop, and Edit bookmarks in the Mini Browser. Changes made there to that
 window wait too. If both changed it, the edit wins. An editor left alone for 5 minutes lets go.
 
-**Videos and websites.** Each device loads its own. Which video, website, and PDF page go over, with the zoom and crop.
-Play, pause, and volume don't, nor do scrolling, sign-ins, and links followed inside a website. So press play on the
-device with the speakers. 21Sketch and 21DocCam share only their window. A Timer or Task Timer rings on one device, the
-smartboard if there is one.
+**Pages turn together.** Go to a page on one device, and the other goes there too. It waits while someone there edits,
+types, drags, or has a question open. As two devices go live, the one that just opened goes to the other's page.
+
+**Videos play together.** Play, pause, jump, or change the speed on either device. YouTube, Vimeo, and video files work
+on their own. Drive videos need the Helper. The smartboard has the sound. With no smartboard, it's the device where you
+tapped play. If the browser there won't play sound until someone taps the screen, the other device has it.
+
+**Files cross over.** A video file, or a PDF over 10 MB, goes straight to the other device and shows there too. It isn't
+kept. After a reload, it crosses again. A PDF's page and zoom follow.
+
+**Websites follow, with the [21Board Helper](helper/README.md) on both devices.** In Mini Browser, scrolls, taps, drags,
+keys, typing, videos, links, Back, Forward, Refresh, and Zoom show on both. In a Player, so do a Google file's scrolls
+and taps, and a deck's slides. Without the Helper, the address, Refresh, and Zoom go over.
+
+- **What you send goes once,** from the device where you tapped, such as a form, a post, or a point. The other device
+  shows it once the website does, or after Refresh.
+- **Never sent to the other device:** passwords, sign-in names, card numbers, and anything on a sign-in page or the
+  Helper's never list.
+- **Each device has its own copy of the website.** One that knows who's signed in, or starts a new game each time, can
+  look different on each. A Google Doc open to edit syncs itself through Google.
+- **These don't follow:** menus that open when the mouse rests on them, full screen, and downloads.
+
+21Sketch and 21DocCam share only their window. A Timer or Task Timer rings on one device, the smartboard if there is
+one.
 
 **With Board Sync on,** two devices on the same folder go live by themselves, with no code. They come back by themselves
 after a reload, a sleep, or a Wi-Fi drop. Going live takes one trip through Google Drive, about 10 seconds to a minute.
@@ -779,6 +799,8 @@ mode or the dev window. Pictures, background photos, and every picture added to 
   `.local` names resolved with mDNS (UDP 5353). Where mDNS doesn't cross from staff Wi-Fi to the panels' network,
   add `https://boardapp.ccsd21.org` to the Chrome policy `WebRtcLocalIpsAllowedUrls`. Where 21Cast connects a
   laptop to a panel, live sync does too.
+- **What crosses besides the board.** Page turns, a video's place, a file from a Player, and what someone does in a
+  website go the same way, on channels of their own. A device keeps none of it.
 - **If a page CSP is ever added,** `connect-src` must list `wss://21cast.ccsd21.org:8443`. The service worker never
   sees WebSockets or WebRTC.
 

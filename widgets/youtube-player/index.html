@@ -305,6 +305,11 @@
   // start time, here and in every other tab and device. A new Player takes the choice of the Player changed last
   // (board.js, seedConf). Drive's player has its own CC button, and Chrome's Live Caption covers a video file.
 
+  // Two devices at once (Live sync): a video plays, pauses, and jumps on both, by the site's own messages (live.js), so
+  // the embed address asks YouTube's player for them (enablejsapi, origin). A video file or a PDF over 10 MB crosses to a
+  // device that hasn't got it, in memory only ('coming', below). A PDF's page, zoom, and place follow (tellZoom). A Google
+  // file follows with the 21Board Helper on both (widgets/site-live.js). None of it is saved.
+
   // Titles, for the History. When a YouTube or Vimeo video is shown here (from Paste link, Ctrl+V, the link box, or the
   // History), the widget asks that site's oEmbed for its title, with no cookies and no Referer (both answer the board's site: they allow it
   // by CORS). Drive has no title for a page that isn't signed in to it, so a Drive video is never asked about. The

@@ -8,6 +8,7 @@ window, and knows where each one is. Without it, nothing changes.
 - **New-tab links open in the window.**
 - **A drag in Zoom scrolls the website.**
 - **Signing in works where the website lets it.** See [Signing in](#signing-in).
+- **A website follows on two devices** with Live sync. See [Live sync](#live-sync).
 
 It keeps nothing about teachers or websites, sends nothing, and contacts no one. It works in Chrome 141 or newer and on
 ChromeOS, not on an iPad.
@@ -79,7 +80,7 @@ Chrome sums these up as *Read and change all your data on all websites*. Here is
 
 No script runs in every website. In a website window, the scripts keep new-tab links and pop-ups in the window, scroll
 for Zoom, and take service workers off. They tell the window the page's title, that someone tapped it, and whether a
-sign-in page turned it away. They read nothing else.
+sign-in page turned it away. They read nothing else, unless [Live sync](#live-sync) is on.
 
 One small script comes before the page, to take service workers off in time. Chrome picks its websites by name, so it
 loads in other tabs of a website that's open in Mini Browser too. It does nothing there. With no Mini Browser open, it
@@ -97,7 +98,7 @@ So a frame inside a website is never helped. Nor is a website in another tab, or
 inside another page.
 
 The rules go by 21Board's address, so they cover every window that shows a website, such as a Player. The other
-scripts run only in Mini Browser.
+scripts run only in Mini Browser, except the ones for [Live sync](#live-sync).
 
 **The never list:** `ccsd21.org` and 21Board's own host, account and admin pages at Google and Microsoft, Google
 Password Manager, My Activity, Takeout, Google Pay, Gmail, Outlook, and the Chrome Web Store. Also any address with
@@ -130,6 +131,25 @@ is 21Board, and the address shows above it, unless a teacher turns off *Show too
   cookies. *Open in new tab* works for those.
 - **Never on a locked board or in a kiosk.** No sign-in window opens there.
 
+### Live sync
+
+While two devices are live and show the same website, in Mini Browser or a Google file in a Player, two more scripts run
+in it, and in the frames inside it. What a person does on one device is done again on the other: scrolls, taps, drags,
+keys, choices, typing, and a video's play, pause, and jumps. It goes straight from one device to the other, encrypted, and
+nothing is kept.
+
+- **Never read:** a password box, any box in a form with one, and boxes for a sign-in name, an email address, a card
+  number, or a one-time code. Nor a file.
+- **Never there:** sign-in pages and the never list.
+- **Only where both show the same website.** Text typed in one website never goes into another.
+- **What a tap sends goes once.** Both devices may be signed in to one account. When a tap sends something to the
+  website, such as a post or a point, only the device where the person tapped sends it. On the other, the scripts stop
+  the page from sending for a second and a half after a copied tap. Reading, GraphQL queries, and the page's own logs
+  still go. A website that sends in a way of its own, such as over a WebSocket, sends from both.
+- **It stops** as soon as the two aren't live.
+
+Both devices need Helper 1.1.0 or newer.
+
 ### What it can't do
 
 - Open a website that hides itself inside other pages with a script of its own.
@@ -148,10 +168,10 @@ to `false`.
 | --- | --- |
 | `manifest.json`, `origin.js`, `schema.json`, `sites/rules.json` | Written by `tools/helper.js` for one 21Board address. Never edited by hand. |
 | `sw.js` | The background page. It loads the parts. |
-| `sites/` | The part that opens websites. `rules.js` has the lists, and `background.js` the rest. `widget.js` runs in Mini Browser's page, and `frame.js` and `page.js` in its website. |
+| `sites/` | The part that opens websites. `rules.js` has the lists, and `background.js` the rest. `widget.js` runs in Mini Browser's and the Player's page, and `frame.js` and `page.js` in Mini Browser's website. `follow.js` and `again.js` run in a website on two live devices. |
 | `test/` | The Node tests. |
 
-Mini Browser's side is `widgets/mini-browser/helper.js`.
+Mini Browser's side is `widgets/mini-browser/helper.js`. For Live sync, it's `widgets/site-live.js`.
 
 A new part gets a folder like `sites/`, a row in `PARTS` in `tools/helper.js`, and a line in `sw.js`. After any
 change, run `node tools/helper.js`, then:

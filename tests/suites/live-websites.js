@@ -3,6 +3,7 @@
 // is a stand-in on this computer, real names too (lib.js, helperChrome). helper/test/ checks the Helper's rules in Node.
 'use strict';
 module.exports = T => {
+  const must = async (step, what) => { if (!(await step)) throw new Error(what + ' did not happen'); };
   const { fs, path, ok, skip, addWin, eventually, matchServer, liveHelperDev, helperMissing, pairLive, ytShow, TESTS_DIR } = T;
   const VIDEO = fs.readFileSync(path.join(TESTS_DIR, 'fixtures', 'video.webm'));
 
@@ -92,7 +93,7 @@ module.exports = T => {
   const open = async (A, B, a = 'class.example/', rect = { x: 60, y: 60, w: 1100, h: 640 }) => {
     const ik = await addWin(A.p, 'mini-browser');
     await A.p.evaluate(([ik, r]) => window.__board21.setRect(ik, r), [ik, rect]);
-    await eventually(async () => !!mini(A) && !!mini(B), 6000);
+    await must(eventually(async () => !!mini(A) && !!mini(B), 6000), 'Mini Browser on both devices');
     await type(A, a);
     ok(await both(A, B, async d => (await web(d)).evaluate(() => document.readyState + document.title).catch(() => null), 8000), 'a website opened on the laptop opens on the smartboard');
     await A.p.waitForTimeout(700);
@@ -169,10 +170,10 @@ module.exports = T => {
     ok(await eventually(async () => n('/api/points') === 2, 1500), 'and a person at the smartboard can give one right after');
     await tapOn(a, '#ask');
     ok(await eventually(async () => n('/graphql') === 2 && n('/log_event') === 2, 2000), 'a tap that only asks for something asks on both');
-    await tapOn(a, '#sneaky'); await A.p.waitForTimeout(1200);
+    await tapOn(a, '#sneaky'); await A.p.waitForTimeout(1200);   // (a second copy would have been sent by then)
     ok(n('/sent') === 1, `a form the page sends by itself, once (${n('/sent')})`);
     ok(await a.evaluate(() => document.title) === 'Sent' && await b.evaluate(() => document.title) === 'Class site', 'and the smartboard stays on it');
-    await mini(A).click('#back'); await eventually(async () => await (await web(A)).evaluate(() => document.title) === 'Class site', 4000); await A.p.waitForTimeout(900);
+    await mini(A).click('#back'); await must(eventually(async () => await (await web(A)).evaluate(() => document.title) === 'Class site', 4000), 'Back from the form'); await A.p.waitForTimeout(900);
     const c = await web(A); asks.length = 0;
     await tap(A, c, '#send'); await A.p.waitForTimeout(1500);   // (a second copy would have been sent by then)
     ok(asks.filter(x => x === 'post /sent').length === 1, `a form that posts is sent once (${asks.join(', ')})`);
@@ -198,7 +199,7 @@ module.exports = T => {
     await tap(A, await web(A), '#tab');
     ok(await both(A, B, at, 4000) && await at(B) === '/tab', 'a new-tab link, in the window on both');
     await A.p.waitForTimeout(600); await mini(A).click('#back');
-    await eventually(async () => await title(B) === 'Class site' || /lesson/.test(await at(B) || ''), 4000); await A.p.waitForTimeout(800);
+    await must(eventually(async () => await title(B) === 'Class site' || /lesson/.test(await at(B) || ''), 4000), 'Back to the first page'); await A.p.waitForTimeout(800);
     // Refresh
     for (const d of [A, B]) await (await web(d)).evaluate(() => { window.__old = 1; });
     await mini(A).click('#re');
@@ -206,7 +207,7 @@ module.exports = T => {
     await A.p.waitForTimeout(900);
     // a video in the page: the smartboard has the sound
     const film = (d, f) => web(d).then(w => w.evaluate(f => (new Function('v', 'return ' + f))(document.getElementById('film')), f)).catch(() => null);
-    await eventually(async () => await film(A, 'v.readyState > 2') && await film(B, 'v.readyState > 2'), 5000);
+    await must(eventually(async () => await film(A, 'v.readyState > 2') && await film(B, 'v.readyState > 2'), 5000), 'the video loading');
     await tap(A, await web(A), '#play');
     ok(await eventually(async () => await film(B, '!v.paused') && await film(A, '!v.paused'), 2500), 'a video plays on both');
     ok(await eventually(async () => await film(A, 'v.muted') && !await film(B, 'v.muted'), 1500), 'with the sound on the smartboard alone');

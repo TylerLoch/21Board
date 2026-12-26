@@ -155,6 +155,22 @@ language. So build your words once, as the page loads, and save anything you nee
 | `Board21.editing(on)` | `true` when an edit interface opens, before its first save, and `false` when it's done, after its last. With Live sync, the other device keeps the window as it was until then. Save as you go, as ever. Not for taps, or for typing that is the widget's point, such as a note. |
 | `Board21.loadConfig()` | Promise of the saved config. |
 
+### Two devices at once
+
+With Live sync, a teacher's two devices show the same board. What you save goes over by itself. `Board21.live` is for
+what you never save, such as where a video is. It talks to the same window on the other device, and nothing is kept.
+
+| Call | Description |
+| --- | --- |
+| `Board21.live.on` | `true` while another live device shows this board. |
+| `Board21.live.send(value, { fast })` | Sends a value to the same window there, which gets the `twin` event. Anything JSON takes, up to 20,000 characters. `fast: true` is for a value the next one replaces, such as a place while something moves. It may get lost, so send the last one without it. With no other device, it does nothing. |
+| `Board21.live.quiet(startedHere)` | Whether to keep the sound off here, so a class hears one of the two: the smartboard, else the device where it was started. |
+| `Board21.live.lead` | One of the two devices, the same one each time, for when nobody has touched either. |
+
+Send only what a person did here. A change you make because the other device said so is never sent back, or the two never
+stop. When `live` fires with `true`, ask the other window where it is. It fires as the two go live, and when this tab
+comes back to the front.
+
 ### Window
 
 Sizes are the **content area**, the iframe, without the 40px title bar.
@@ -311,6 +327,8 @@ closes the menu after every tap.
 | `file` | `(file, { reason })` | A picture or a link to a video or slides pasted or dropped on the board, for the window the board opened for it. An empty Player that's selected, or whose title bar a picture is dropped on, gets the picture too. A link comes as a `text/uri-list` file. `reason` is `'paste'` or `'drop'`. Only the built-in Player gets it. |
 | `timers` | `(timers)` | The Timers on the page shown that are running, paused, or done, each Task Timer there by its current activity, the Timers running on other pages, and the Task Timers there that are running or done, each `{ id, endsAt, remaining, warnMs, endedAt }`. With Keep going, a Task Timer on another page gives the activity running now. After its last end, it's done, with `endedAt` that end. `endsAt` is the end while running, else `null`. `remaining` is the time left while paused, `0` when done, else `null`. `warnMs` is the warning, or `0`. `endedAt` is when a done one's time ran out, else `null`. A 21Board before 2026.12.01-26 doesn't send it. Times are in ms. A time's up from before today isn't listed. Fires when the list changes. `context.timers` has it from the start. Only the built-in Traffic Light and Clock get it. |
 | `schedule` | `(schedule)` | The Task Timer a To Do can follow: `{ items: [{ name, emoji, card? }], done }`, or `null` while none has an activity. `items` are its activities in order. `card` is a picture card's key. `done` is how many have ended, always the first ones. The board picks one Task Timer from every page and pin, open or closed: one that's running, then one open on the page shown, then any other. In each, one partway, at time's up, or at All done today comes first, then one on the page shown, then an open one, then the lowest number. Fires when it changes, never on a tick. `context.schedule` has it from the start. Only the built-in To Do gets it. |
+| `live` | `(on)` | Another live device shows this board, or none does any more. |
+| `twin` | `(value)` | The same window on the other device sent a value with `Board21.live.send`. |
 | `ring` | `(ring)` | Board Sync's ring device: `{ device, smartboard }`, this device's key and the smartboard's in the folder, or `null` without Board Sync. One device rings a Timer or a Task Timer: the smartboard, else the one where Start was tapped. Fires when it changes. `context.ring` has it from the start. Only the built-in Timer and Task Timer get it. |
 
 ### Other

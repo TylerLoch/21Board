@@ -3,6 +3,7 @@
 // (lib.js, matchServer), and so are YouTube and Vimeo. Websites, and Google's files, are in live-websites.js.
 'use strict';
 module.exports = T => {
+  const must = async (step, what) => { if (!(await step)) throw new Error(what + ' did not happen'); };
   const { fs, path, ok, addWin, ikOf, eventually, matchServer, liveDev, pairLive, ytShow, picFile, sendFiles, TESTS_DIR, VID, V1 } = T;
   const uid = d => d.p.evaluate(() => window.__board21.state.board.uid);
   const pageNo = d => d.p.evaluate(() => { const W = window.__board21; return W.pages.pos() + 1 + ' of ' + W.pages.ids().length; });
@@ -84,7 +85,7 @@ module.exports = T => {
     ok(await together('1 of 2'), 'and goes once that is done');
     // an edit in a window
     const ik = await addWin(A.p, 'name-picker');
-    await eventually(async () => B.p.evaluate(() => [...window.__board21.state.insts.values()].some(i => i.open && i.widgetId === 'name-picker')), 4000);
+    await must(eventually(async () => B.p.evaluate(() => [...window.__board21.state.insts.values()].some(i => i.open && i.widgetId === 'name-picker')), 4000), 'Picker showing on the smartboard');
     await A.p.evaluate(ik => { const W = window.__board21; W.edits.set(W.state.wins.get(ik), true); }, ik);
     await step(B, 1);
     await A.p.waitForTimeout(700);
@@ -108,22 +109,22 @@ module.exports = T => {
     const errors = [], server = matchServer({ codes: ['K7QX'] });
     const A = await liveDev(browser, 'Room 12 smartboard', errors, server);
     await addWin(A.p, 'notes');
-    await step(A, 1); await eventually(async () => await pageNo(A) === '2 of 2', 4000);
+    await step(A, 1); await must(eventually(async () => await pageNo(A) === '2 of 2', 4000), 'the second page');
     await A.p.waitForTimeout(1500);   // (on show longer than the laptop below)
     const B = await liveDev(browser, 'Room 12 laptop', errors, server);
     await pairLive(A, B); await closeSettings(A, B); await twins(A); await twins(B);
     ok(await eventually(async () => await uid(A) === await uid(B), 5000) && await pageNo(A) === '2 of 2', `the laptop that just opened goes to the smartboard’s page (${await pageNo(A)}, ${await pageNo(B)})`);
     // a drop, and a turn meanwhile on the laptop
     await B.p.evaluate(() => { const L = window.__board21.live; L.waits.retry = 1200; L.lost(); });
-    await eventually(async () => A.p.evaluate(() => window.__board21.live.state !== 'live'), 4000);
-    await step(B, -1); await eventually(async () => await pageNo(B) === '1 of 2', 3000);
+    await must(eventually(async () => A.p.evaluate(() => window.__board21.live.state !== 'live'), 4000), 'the drop');
+    await step(B, -1); await must(eventually(async () => await pageNo(B) === '1 of 2', 3000), 'the laptop’s turn');
     ok(await pageNo(A) === '2 of 2', 'while the connection is down, each turns its own page');
     await twins(A); await twins(B);
     ok(await eventually(async () => await pageNo(A) === '1 of 2' && await pageNo(B) === '1 of 2', 5000), `back together, the page turned to last shows on both (${await pageNo(A)}, ${await pageNo(B)})`);
     // two tabs of one device: the one in front turns, and the other follows it
     const t2 = await A.c.newPage();
     await t2.goto(A.p.url()); await T.boardUp(t2);
-    await eventually(async () => t2.evaluate(() => window.__board21.twins.on), 6000);
+    await must(eventually(async () => t2.evaluate(() => window.__board21.twins.on), 6000), 'the second tab going live');
     ok(await t2.evaluate(() => window.__board21.twins.front) && !await A.p.evaluate(() => window.__board21.twins.front), 'a second tab comes to the front, and the first one hears so');
     await t2.evaluate(() => window.__board21.pages.step(1));
     ok(await eventually(async () => await pageNo(B) === '2 of 2' && await pageNo(A) === '2 of 2', 4000), 'a turn in the second tab reaches the other device, and the first tab');
@@ -187,7 +188,7 @@ module.exports = T => {
     const ik = await addWin(A.p, 'youtube-player');
     await pairLive(A, B); await closeSettings(A, B); await twins(A); await twins(B);
     await ytShow(A.p, `https://www.youtube.com/watch?v=${VID}`, ik);
-    await eventually(async () => !!await V(A) && !!await V(B), 6000);
+    await must(eventually(async () => !!await V(A) && !!await V(B), 6000), 'the video showing on both');
     await vframe(B).evaluate(() => { V.blocked = true; });
     await A.p.waitForTimeout(600);
     await person(A, 'play');
@@ -212,7 +213,7 @@ module.exports = T => {
     await A.p.frameLocator('.win iframe').locator('#bigplay').click();
     ok(await eventually(async () => !await el(B, 'v.paused') || await el(B, 'v.ended'), 2000), `Play on the laptop plays the smartboard (${long.toFixed(1)} s long)`);
     ok(await el(A, 'v.muted') && !await el(B, 'v.muted'), 'with the sound on the smartboard alone');
-    await eventually(async () => await el(A, 'v.ended') && await el(B, 'v.ended'), 1000 * long + 6000);
+    await must(eventually(async () => await el(A, 'v.ended') && await el(B, 'v.ended'), 1000 * long + 6000), 'both videos ending');
     await el(B, '(v.currentTime = x)', long / 2);
     ok(await eventually(async () => Math.abs(await el(A, 'v.currentTime') - long / 2) < 0.2 && await el(A, 'v.paused'), 3000), `a jump on the smartboard shows on the laptop (${(await el(A, 'v.currentTime')).toFixed(2)} of ${(long / 2).toFixed(2)})`);
     // a PDF of 10.5 MB: only its name and size are saved, and its bytes cross
