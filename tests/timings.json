@@ -312,7 +312,7 @@
   "Live sync: a board with pages joins one on Board Sync, an iPad without Board Sync, pictures, Board history at its own pace, and two folders": 43,
   "Labs Helper, real: school sites reach a tab only once the board shows in it (F13 and F15)": 40,
   "Live sync: reconnect (a drop, the guest reloads, the host reloads, Stop, Forget, Erase everything)": 31,
-  "Live sync: changes (a blank board takes, a note in about a second, pages, echo, refusals, with Board Sync)": 29,
+  "Live sync: changes (a blank board takes, a note at once, pages, echo, refusals, with Board Sync)": 29,
   "Live sync review: a folder with another board while live, and a remembered pair whose device switched boards (sync 1 and 2)": 28,
   "Live sync through the folder: two pairs behind one address, through a server restart, both offline, and every page reloaded (A5)": 28,
   "Board in Chrome with Live sync: Add these pages from a tab that doesn’t hold Live sync, and Use while Live sync’s first meeting waits (DR-1, DR-8)": 27,

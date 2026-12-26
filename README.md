@@ -160,7 +160,7 @@ order, each open group right after its row. Escape closes all of Settings.
 - **Board in Chrome**, with the 21Board Helper: your board on any school Chromebook you sign in to. *Turn off* stops
   it on every one. Not in kiosk mode or the dev window. An experiment. See
   [Board in Chrome](#board-in-chrome-experiment).
-- **Live sync:** changes show on two devices in about a second. With Board Sync on, devices on one folder go live by
+- **Live sync:** changes show on two devices as you make them. With Board Sync on, devices on one folder go live by
   themselves, and a switch turns it off. Otherwise, *Show code* on one and *Enter code* on the other. Once live, it
   shows the other device's name. Not in kiosk mode or the dev window. See [Live sync](#live-sync).
 - **Classroom**
@@ -711,8 +711,22 @@ Chromebook*. A name the teacher typed stays.
 
 ## Live sync
 
-Your board on two devices, with changes on both in about a second. Keep 21Board open on both. No folder needed, and
-it works with Board Sync and Board in Chrome too.
+Your board on two devices, with changes on both as you make them. Keep 21Board open on both. No folder needed, and it
+works with Board Sync and Board in Chrome too.
+
+**In real time.** A window moves and changes size on the other device as you drag it. A tap shows there right away, and a
+note shows as you type. Take turns on either device. If both change the same window at the same moment, the later change
+wins, and Board history keeps the other. A note typed on both at once keeps both versions.
+
+**Edits wait for Done.** While you edit, the other device keeps the window as it was: Picker's names and Absent, This or
+That, the Task Timer's activities, the Timer's keypad, First/Then's cards, the counts in Zones Check-In, a name in To Do,
+a mark or colors in the Calendar, and Zoom, Crop, and Edit bookmarks in the Mini Browser. Changes made there to that
+window wait too. If both changed it, the edit wins. An editor left alone for 5 minutes lets go.
+
+**Videos and websites.** Each device loads its own. Which video, website, and PDF page go over, with the zoom and crop.
+Play, pause, and volume don't, nor do scrolling, sign-ins, and links followed inside a website. So press play on the
+device with the speakers. 21Sketch and 21DocCam share only their window. A Timer or Task Timer rings on one device, the
+smartboard if there is one.
 
 **With Board Sync on,** two devices on the same folder go live by themselves, with no code. They come back by themselves
 after a reload, a sleep, or a Wi-Fi drop. Going live takes one trip through Google Drive, about 10 seconds to a minute.

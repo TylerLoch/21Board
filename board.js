@@ -39,7 +39,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.25-6';
-  const BOARD_BUILD = 'f190f9c6';
+  const BOARD_BUILD = '61f7426b';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -15989,7 +15989,7 @@
     supported() { return !LAB && !KIOSK && typeof RTCPeerConnection === 'function' && typeof WebSocket === 'function' && !!(window.crypto && crypto.subtle) && typeof CompressionStream === 'function'; },
     on() { return !!this.pair || !!this.conn; },
     open() { return !!(this.conn && this.conn.proven && this.state === 'live'); },
-    // Live here, or in the tab that holds the link: changes follow within a second.
+    // Live here, or in the tab that holds the link: changes follow at once.
     fast() { return this.open() || (!this.held && !!this.remote && this.remote.state === 'live'); },
     // Live, or it was a moment ago and is reconnecting: an edit stays held through a short Wi-Fi drop.
     near() { return this.fast() || (this.goneAt > 0 && performance.now() - this.goneAt < this.waits.near); },

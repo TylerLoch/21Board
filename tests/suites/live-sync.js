@@ -55,7 +55,7 @@ module.exports = T => {
     const A = await liveDev(browser, 'Room 12 laptop', errors, server), B = await liveDev(browser, 'Room 12 smartboard', errors, server);
     // Settings before pairing: one row, Show code is the main button on a laptop-shaped screen
     let row = await rowText(A.p);
-    ok(/^Live sync/i.test(row) && row.includes('Connect another device') && row.includes('Changes show on both in about a second.'), `Settings › Live sync before pairing: ${row}`);
+    ok(/^Live sync/i.test(row) && row.includes('Connect another device') && row.includes('Changes show on both right away.'), `Settings › Live sync before pairing: ${row}`);
     ok(await A.p.locator('#settings [data-act="live-show"].primary').count() === 1 && await A.p.locator('#settings [data-act="live-enter"]:not(.primary)').count() === 1, 'on a laptop, Show code is the main button');
     ok(server.open('Room 12 laptop').length === 0, 'no socket to the matching service before Show code or Enter code');
     await hear(A.p); await hear(B.p);
@@ -184,7 +184,7 @@ module.exports = T => {
     await C.c.close();
   }],
 
-  ['Live sync: changes (a blank board takes, a note in about a second, pages, echo, refusals, with Board Sync)', async (browser) => {
+  ['Live sync: changes (a blank board takes, a note at once, pages, echo, refusals, with Board Sync)', async (browser) => {
     const errors = [], server = matchServer({ codes: ['K7QX', 'ACDE', 'FGHJ'] });
     const A = await liveDev(browser, 'Room 12 laptop', errors, server);
     const ik = await addNote(A.p, 'Spelling words');

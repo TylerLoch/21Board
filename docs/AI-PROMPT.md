@@ -308,6 +308,8 @@ your content. Keep your buttons out of them.
 - `Board21.window.setTitle(Board21.ui('running'))`: a word or two after the widget's name in the title bar (`''`
   clears it; hidden in narrow windows).
 - `Board21.window.requestAttention()`: pulses the title bar, e.g. when a timer ends.
+- `Board21.editing(true)` when an edit view opens, before its first save, and `Board21.editing(false)` when it's done, after
+  its last. A second screen showing the same board keeps the window as it was until then. Not for taps.
 - `Board21.toast(Board21.ui('copied'))`: a short message at the bottom of the board. Use rarely.
 - `const emoji = await Board21.pickEmoji({ value: item.emoji, title: Board21.t('emoji'), search: item.name })`: 21Board's
   Symbol Picker, from your own button. Pass the item's name as `search` when it has one, so emoji like it show first. It

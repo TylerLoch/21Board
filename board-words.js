@@ -4697,7 +4697,7 @@ self.BOARD21_WORDS = {
       uk: 'Папка знову на місці.' },
 
     // ---- Live sync (section 13f)
-    'live.title': { note: 'Heading of the group in Settings, and the switch’s name. Live sync shows changes on another device within a second.',
+    'live.title': { note: 'Heading of the group in Settings, and the switch’s name. Live sync shows changes on another device as they’re made.',
       en: 'Live sync',
       es: 'Sincronización en vivo',
       ru: 'Живая синхронизация',
@@ -4777,11 +4777,11 @@ self.BOARD21_WORDS = {
       es: 'Conectar otro dispositivo',
       ru: 'Подключить другое устройство',
       uk: 'Під’єднати інший пристрій' },
-    'live.manual.hint': { note: 'Under Connect another device. Both devices show each change within about a second. The &nbsp; keeps the last two words on one line.',
-      en: 'Changes show on both in about a&nbsp;second.',
-      es: 'Los cambios se ven en los dos en más o menos un&nbsp;segundo.',
-      ru: 'Изменения появляются на обоих примерно через&nbsp;секунду.',
-      uk: 'Зміни з’являються на обох приблизно за&nbsp;секунду.' },
+    'live.manual.hint': { note: 'Under Connect another device. Both devices show each change as it’s made. The &nbsp; keeps the last two words on one line.',
+      en: 'Changes show on both right&nbsp;away.',
+      es: 'Los cambios se ven en los dos al&nbsp;instante.',
+      ru: 'Изменения сразу появляются на&nbsp;обоих.',
+      uk: 'Зміни одразу з’являються на&nbsp;обох.' },
     'live.manual.showCode': { note: 'Button in Settings › Live sync. Shows a code to type on the other device.', max: 16,
       en: 'Show code',
       es: 'Mostrar código',
@@ -5758,4 +5758,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.', 'history.line.tot.']
 };
-self.BOARD21_WORDS_BUILD = 'f190f9c6';
+self.BOARD21_WORDS_BUILD = '61f7426b';

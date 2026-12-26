@@ -593,6 +593,25 @@ window's picture goes by its `Photos/` name: `want` asks for it, and the other d
 bytes, chunked as a file is, or `none`, one at a time. A `pic` is taken only when it was asked for, and only up to
 12 MB. At most two files and two pictures arrive at once.
 
+A file goes at each change, with no wait. `h` in its header is a fingerprint of the board alone. A device whose board has
+the same one after merging sends no file back until changes rest for 1.5 s.
+
+A window's moves go over a second channel, `21board-now`, with no order and no resends. The guest opens it once the
+proof is done, if both `hello`s say `now: 1`. A message is under 600 characters:
+
+```js
+{ op: "move", p: "<page uid>", w: "<window id>",
+  s: 0.8, r: [x, y, w, h],      // the page's Size there, and the window's place at that Size
+  n: 412,                       // a count that only goes up: an older one that comes late is dropped
+  e: 0 | 1 | 2 }                // still moving, dropped, or called off. 1 and 2 also go over 21board-live
+```
+
+The other device draws it and saves nothing. The drop is saved by the file that follows. If none comes in 3 s, the window
+goes back to its saved place.
+
+While a window's edit interface is open (`Board21.editing`), this device's files hold the window as it was when the edit
+began. The records here hold each change as always.
+
 **Live files (labs).** With Board Sync on and the Live sync switch on, each open device writes its own small file in
 the folder's root, `21Board live [<device id>].json`, so the two devices find each other with no code. Only its owner
 writes it, with the same write as its device file, so it bumps no seq and starts no round on any device. Never

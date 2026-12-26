@@ -3,7 +3,7 @@
 // matching service is a stand-in in Node (lib.js, matchServer).
 'use strict';
 module.exports = T => {
-  const { ok, addWin, ikOf, eventually, matchServer, liveDev, liveState, pairLive, openSettings, linkFolder, liveSwitch, shownBoard, deliver, syncNow, stubWeather, ttPlan, ttRun } = T;
+  const { ok, addWin, ikOf, eventually, matchServer, liveDev, liveState, pairLive, openSettings, linkFolder, liveSwitch, shownBoard, deliver, syncNow, stubWeather, ttPlan, ttRun, ytShow } = T;
 
   const F = (d, ik) => d.p.frameLocator(`.win[data-ikey="${ik}"] iframe`);
   const data = (d, ik) => d.p.evaluate(ik => JSON.stringify([window.__board21.state.data.get(ik) || null, window.__board21.state.conf.get(ik) || null]), ik);
@@ -22,7 +22,7 @@ module.exports = T => {
     await pairLive(A, B); await closeSettings(A, B);
     for (const d of [A, B]) await d.p.evaluate(() => Object.assign(window.__board21.link.waits, { busy: 12000, focus: 60000, race: 1500 }));
     const b = []; for (const ik of a) b.push(await ikOf(B.p, await A.p.evaluate(ik => window.__board21.state.insts.get(ik).wid, ik)));
-    await A.p.waitForTimeout(1200);
+    await A.p.waitForTimeout(900);
     return { A, B, a, b, server, end: async () => { ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : '')); for (const d of [A, B]) await d.c.close(); } };
   };
   // A press on a window's title bar (or its bottom right corner), held: move() goes on, up() lets go.
@@ -48,7 +48,7 @@ module.exports = T => {
     const steps = await B.p.evaluate(() => window.__steps);
     ok(steps >= 12, `it moves there as the pointer does, not in jumps (${steps} of 20 steps)`);
     // held still for a while, the drag goes on
-    await A.p.waitForTimeout(3600);
+    await A.p.waitForTimeout(3600);   // (held still, longer than the rest a drop gets)
     ok(await same(0) && await kept(B, b[0]) === was, 'held still for 3.6 s, it stays where the hand is');
     await g.up();
     ok(await eventually(async () => await kept(B, b[0]) === await kept(A, a[0]), 1500) && await same(0) && await kept(B, b[0]) !== was, 'let go, it’s saved there on both');
@@ -235,15 +235,60 @@ module.exports = T => {
     const ikb = await ikOf(B.p, wid);
     ok(await eventually(async () => (await data(B, ikb)).includes('Tacos'), 4000), 'Board Sync alone: a half-done edit goes to the folder, as before');
     await pairLive(A, B); await closeSettings(A, B); await A.p.waitForTimeout(500);
-    await f.locator('#edit .card[data-side="a"] .word').fill('Tacos and rice'); await A.p.waitForTimeout(1200);
+    await f.locator('#edit .card[data-side="a"] .word').fill('Tacos and rice'); await A.p.waitForTimeout(1200);   // (many rounds: nothing must come of it)
     ok(!(await data(B, ikb)).includes('rice'), 'live now, with Edit still open: the rest waits');
     // a Wi-Fi drop doesn't let it out
     await A.p.evaluate(() => window.__board21.live.lost());
     ok(await eventually(async () => await liveState(A.p) === 'live' && await liveState(B.p) === 'live', 15000), 'the connection drops, and comes back');
-    await A.p.waitForTimeout(1200);
+    await A.p.waitForTimeout(1200);   // (many rounds)
     ok(!(await data(B, ikb)).includes('rice'), 'the edit still waits');
     await f.locator('#done').click();
     ok(await eventually(async () => (await data(B, ikb)).includes('Tacos and rice'), 3000), 'and goes over at Done');
+    ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
+    for (const d of [A, B]) await d.c.close();
+  }],
+  // A video and a website are each device's own: only which one, and how it's shown, goes over. What someone does with
+  // another window, or this one's place, never loads it again. Every site is a stand-in here.
+  ['Live sync in real time: Player and Mini Browser (each device loads its own once, a move or a change elsewhere never reloads it, Zoom and Crop wait for Done, and a new address goes over)', async browser => {
+    const errors = [], loads = { A: [], B: [] }, server = matchServer({ codes: ['K7QX'] });
+    const A = await liveDev(browser, 'Room 12 laptop', errors, server), B = await liveDev(browser, 'Room 12 smartboard', errors, server);
+    for (const [n, d] of [['A', A], ['B', B]]) await d.c.route(/^https:\/\/([^/]*\.example|www\.youtube(-nocookie)?\.com)\//, r => {
+      const u = new URL(r.request().url()), page = r.request().isNavigationRequest();
+      if (page) loads[n].push(u.hostname + u.pathname);
+      return r.fulfill({ status: page || /oembed/.test(u.pathname) ? 200 : 404, headers: { 'Content-Type': page ? 'text/html' : 'application/json', 'Access-Control-Allow-Origin': '*' }, body: page ? `<!doctype html><title>${u.hostname}</title><body style="height:3000px"><h1 id="at">${u.pathname}</h1>` : JSON.stringify({ title: 'A video' }) });
+    });
+    const mb = await addWin(A.p, 'mini-browser'), yt = await addWin(A.p, 'youtube-player');
+    await pairLive(A, B); await closeSettings(A, B); await A.p.waitForTimeout(1500);   // (the first meeting settles)
+    const twin = async i => ikOf(B.p, await A.p.evaluate(i => window.__board21.state.insts.get(i).wid, i)), mbB = await twin(mb), ytB = await twin(yt);
+    const top = (d, i) => d.p.evaluate(i => window.__board21.focusWin(i), i), same = async (i, j) => await data(A, i) === await data(B, j);
+    // a video
+    await top(A, yt); await ytShow(A.p, 'https://youtu.be/dQw4w9WgXcQ', yt);
+    ok(await eventually(async () => loads.B.some(x => /embed/.test(x)), 5000), `a video shown on the laptop shows on the smartboard (${loads.B.join(', ')})`);
+    // a website
+    await top(A, mb); const go = async (d, i, a) => { if (await F(d, i).locator('#typed').isHidden()) await F(d, i).locator('#shown').click(); await F(d, i).locator('#typed').fill(a); await F(d, i).locator('#typed').press('Enter'); };
+    await go(A, mb, 'maps.example/one');
+    ok(await eventually(async () => loads.B.includes('maps.example/one'), 5000), 'and so does a website');
+    await A.p.waitForTimeout(3500);   // (titles and icons come, and are saved)
+    const n = JSON.stringify([loads.A.length, loads.B.length]);
+    ok(await same(mb, mbB) && await same(yt, ytB), 'both devices agree on both windows');
+    // moved, resized, and changes elsewhere: nothing loads again
+    for (const [i, how] of [[yt, 'title'], [mb, 'title'], [mb, 'corner']]) { await top(A, i); const g = await grab(A, i, how); await g.move(-70, how === 'title' ? 40 : -60, 14); await A.p.waitForTimeout(150); await g.up(); await A.p.waitForTimeout(500); }
+    const note = await addWin(A.p, 'notes'); await F(A, note).locator('body').click({ position: { x: 60, y: 60 } }); await A.p.keyboard.type('Watch to 2:10', { delay: 20 });
+    ok(await eventually(async () => (await data(B, await twin(note) || 'x')).includes('2:10'), 3000), 'a note taken meanwhile is there');
+    ok(JSON.stringify([loads.A.length, loads.B.length]) === n, `no video or website loaded again on either (${n}, then ${JSON.stringify([loads.A.length, loads.B.length])})`);
+    // Zoom waits for Done, and never loads the website again
+    await top(A, mb); const was = await data(B, mbB);
+    await F(A, mb).locator('#zoom').click(); await A.p.waitForTimeout(500);
+    const z = await F(A, mb).locator('#glass, #stage').first().boundingBox(); await A.p.mouse.move(z.x + z.width / 2, z.y + z.height / 2); await A.p.keyboard.down('Control'); await A.p.mouse.wheel(0, -300); await A.p.keyboard.up('Control'); await A.p.waitForTimeout(1200);   // (many rounds, once the wheel’s own 250 ms is over)
+    ok(await data(A, mb) !== was && await data(B, mbB) === was, 'Zoom: the laptop saves it as it goes, and the smartboard keeps its view');
+    await F(A, mb).locator('#zdone').click();
+    ok(await eventually(async () => await same(mb, mbB) && await data(B, mbB) !== was, 2500) && JSON.stringify([loads.A.length, loads.B.length]) === n, 'Done: the zoom is there, and the website stayed where it was');
+    // while the smartboard zooms, news from the laptop doesn't end it
+    await top(B, mbB); await F(B, mbB).locator('#zoom').click(); await B.p.waitForTimeout(500);
+    await go(A, mb, 'maps.example/two'); await A.p.waitForTimeout(1200);   // (many rounds: nothing must come of it)
+    ok(await F(B, mbB).locator('#zdone').isVisible() && !loads.B.includes('maps.example/two'), 'the smartboard is in Zoom: a website opened on the laptop waits');
+    await F(B, mbB).locator('#zdone').click();
+    ok(await eventually(async () => loads.B.includes('maps.example/two'), 4000) && await eventually(() => same(mb, mbB), 2500), 'and opens there at Done');
     ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
     for (const d of [A, B]) await d.c.close();
   }],
@@ -255,7 +300,7 @@ module.exports = T => {
     for (const d of [A, B]) await stubWeather(d.c);
     const ik = {}, all = await A.p.evaluate(() => window.__board21.catalog().filter(w => !w.external && !w.devOnly && !w.dev).map(w => w.id));
     for (const w of all) ik[w] = await addWin(A.p, w);
-    await pairLive(A, B); await closeSettings(A, B); await A.p.waitForTimeout(3000);
+    await pairLive(A, B); await closeSettings(A, B); await A.p.waitForTimeout(3000);   // (every widget starts, and saves its first settings)
     const look = d => d.p.evaluate(async () => [window.__board21.live.stats.sent, Object.fromEntries((await window.__board21.store.getAll()).filter(r => /^(data|conf|inst|pin|pdata|pconf|board):/.test(r.key)).map(r => [r.key, r.rev]))]);
     const quiet = async (what, ms = 3000) => {
       const a0 = await look(A), b0 = await look(B); await A.p.waitForTimeout(ms); const a1 = await look(A), b1 = await look(B);
@@ -264,9 +309,9 @@ module.exports = T => {
     };
     const save = (d, i, src) => F(d, i).locator('html').evaluate((_, src) => Board21.save(new Function('return ' + src)()), src).then(() => d.p.evaluate(i => { const W = window.__board21; W.state.wins.get(i).post('data', { data: W.state.data.get(i), reason: 'remote' }); }, i));
     const twin = async i => ikOf(B.p, await A.p.evaluate(i => window.__board21.state.insts.get(i).wid, i)), same = async i => await data(A, i) === await data(B, await twin(i));
-    ok(all.length > 12, `${all.length} widgets open on both`); await quiet('all opened');
-    await save(A, ik.timer, '({ duration: 60000, remaining: 60000, endsAt: Date.now() + 1500 })'); await A.p.waitForTimeout(3000);
-    ok(await eventually(() => same(ik.timer), 3000), 'a Timer ends on both, and both agree'); await quiet('a Timer ended');
+    ok(all.length > 12, `${all.length} widgets open on both`); await quiet('all opened');   // (nothing for 3 s)
+    await save(A, ik.timer, '({ duration: 60000, remaining: 60000, endsAt: Date.now() + 1500 })'); await A.p.waitForTimeout(3000);   // (the Timer ends 1.5 s on)
+    ok(await eventually(() => same(ik.timer), 3000), 'a Timer ends on both, and both agree'); await quiet('a Timer ended');   // (nothing for 3 s)
     const four = [['📚', 'Reading', 20, '#4f8ef7'], ['🔢', 'Math', 10, '#a78bfa']], tt = ik['task-timer'], todo = ik.todo;
     await save(A, tt, `(${JSON.stringify(ttPlan(four))})`);
     if (!await eventually(() => A.p.evaluate(i => window.__board21.state.wins.get(i).menuItems.some(m => m.id === 'follow'), todo), 4000)) throw new Error('To Do has no Follow Task Timer row');
@@ -274,10 +319,10 @@ module.exports = T => {
     ok(await eventually(async () => (await data(A, todo)).includes('Reading') && await same(todo), 3000), 'a To Do follows a Task Timer, on both');
     await save(A, tt, `(${JSON.stringify(ttRun(2500, 0, four))})`);
     ok(await eventually(async () => { const v = JSON.parse(await data(A, tt))[0]; return (v.alarm || v.activeIndex === 1) && await same(tt) && await same(todo); }, 8000), `its first activity ends on both, and both agree (${(await data(A, tt)).replace(/.*"activeIndex"/, '"activeIndex"').slice(0, 120)})`);
-    await A.p.waitForTimeout(1500); await quiet('the activity ended');
+    await A.p.waitForTimeout(1500); await quiet('the activity ended');   // (the next activity starts, then nothing for 3 s)
     await save(A, ik['name-picker'], `({ names: ['Ava', 'Ben', 'Cam', 'Dee'] })`); await A.p.evaluate(i => window.__board21.focusWin(i), ik['name-picker']); await A.p.waitForTimeout(600);
     await F(A, ik['name-picker']).locator('#go').click(); await A.p.waitForTimeout(300);
-    ok(await eventually(() => same(ik['name-picker']), 1500), 'a pick is on both at once, so both screens play it'); await A.p.waitForTimeout(7000); await quiet('a pick');
+    ok(await eventually(() => same(ik['name-picker']), 1500), 'a pick is on both at once, so both screens play it'); await A.p.waitForTimeout(7000); await quiet('a pick');   // (the show plays to its end, then nothing for 3 s)
     ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
     for (const d of [A, B]) await d.c.close();
   }],

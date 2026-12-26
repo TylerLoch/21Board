@@ -152,6 +152,7 @@ language. So build your words once, as the page loads, and save anything you nee
 | `Board21.save(data)` | Save this instance's **content**. Returns a Promise that resolves once it's stored. Call it whenever the state changes. 21Board batches rapid writes. `save(null)` clears it. If the device can't store it, the Promise rejects ("Not saved yet"). 21Board keeps the data, shows the teacher *Not saved*, and tries again by itself, so the widget needn't retry or show an error. |
 | `Board21.load()` | Promise of the saved content (same as `context.data`). |
 | `Board21.saveConfig(config)` | Save this instance's **config** (preferences). |
+| `Board21.editing(on)` | `true` when an edit interface opens, before its first save, and `false` when it's done, after its last. With Live sync, the other device keeps the window as it was until then. Save as you go, as ever. Not for taps, or for typing that is the widget's point, such as a note. |
 | `Board21.loadConfig()` | Promise of the saved config. |
 
 ### Window
