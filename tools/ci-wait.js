@@ -26,7 +26,7 @@ const MAX_FAILS = 40;   // past this, something broke everywhere: the log says t
 const args = process.argv.slice(2);
 const save = args.includes('--save-timings');
 const ref = args.find(a => !a.startsWith('--')) || 'HEAD';
-const QUICK = 'Quick checks';   // tests.yml's first job
+const QUICK = 'Quick checks', PART = /^Part \d+$/;   // tests.yml's first job, and its parts
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const stop = msg => { console.error('ci-wait: ' + msg); process.exit(2); };
 const { readLog, history } = require('./flakes.js');
@@ -118,7 +118,7 @@ const errorTail = lines => {
       process.exit(1);
     }
     // The parts skip only when GitHub had tested the same files.
-    const parts = jobs.filter(j => j !== quick);
+    const parts = jobs.filter(j => PART.test(j.name));
     if (!parts.length || parts.some(j => j.conclusion !== 'skipped') || hops === 5) break;
     const tested = await testedBy(quick, lines);
     if (!tested) {
@@ -133,7 +133,7 @@ const errorTail = lines => {
   let passed = 0, failed = 0, broken = 0, shown = 0, more = 0, longest = 0;
   const times = {}, uses = {}, fails = [], failing = new Map();
   let some = '';   // (only some suites ran: the line that says which)
-  for (const job of jobs.filter(j => j.name !== QUICK)) {
+  for (const job of jobs.filter(j => PART.test(j.name))) {
     const k = (/\d+/.exec(job.name) || [job.name])[0];
     if (job.conclusion === 'skipped') { broken++; console.log(`Part ${k}: didn’t run.`); continue; }
     const took = job.started_at && job.completed_at ? new Date(job.completed_at) - new Date(job.started_at) : 0;
