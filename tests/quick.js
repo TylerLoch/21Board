@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /*
  * The checks that need no browser, in about 10 seconds: the release stamp, the built files, the words, the third-party
- * files, the tests' waits, and the Calculator's and Calendar's engines. Run it before each push. On GitHub it runs
- * first, and the parts start only once it passes.
+ * files, the tests' waits, the Calculator's and Calendar's engines, and the 21Board Helper. Run it before each push. On
+ * GitHub it runs first, and the parts start only once it passes.
  *
  *   node tests/quick.js
  *
@@ -26,7 +26,10 @@ const CHECKS = [
   ['tests/waits.js'],
   ['tests/calc-engine.js'],
   ['tests/calendar-engine.js'],   // in Central time, as its suite runs it
+  ['tests/mini-browser-engine.js'],
   ['tests/release-tool.js'],
+  ['tools/helper.js', '--check'],
+  ['--test', 'helper/test/rules.test.js', 'helper/test/messages.test.js'],
 ];
 const ENV = { 'tests/calendar-engine.js': { TZ: 'America/Chicago' } };
 const LIMIT = 2 * 60e3;

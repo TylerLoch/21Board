@@ -3,22 +3,13 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, addWin, addNote, noteOf, hear, heard, eventually, release, boardUp, contrast, rgbOf, setLanguage,
-    wordsOf, pictureCards, leftovers, BASE, hexOf, mixOf, hslOf, hueGap, setTheme, setCornerClock, lockBoard, unlockBoard, frameNamed, contentOf, RING_SPY
+    wordsOf, pictureCards, leftovers, BASE, hexOf, mixOf, hslOf, hueGap, setTheme, setCornerClock, lockBoard, unlockBoard, frameNamed, contentOf, RING_SPY, ttIn, ttUp, TT_RWC, ttPlan, ttRun
   } = T;
   // The Task Timer's suites: its frame, its content as the board keeps it, content set as another tab would set it (no
-  // check waits on the clock), a schedule (Reading, Writing, and Clean up unless given), and where things are on screen.
+  // check waits on the clock), and where things are on screen. Its schedules are in tests/lib.js (ttPlan, ttRun).
   const ttFrame = (p, ik) => p.frameLocator(`.win[data-ikey="${ik}"] iframe`);
-  const ttIn = async (p, ik, fn, arg) => { const fr = frameNamed(p, ik); if (!fr) throw new Error(`no frame for ${ik}`); return fr.evaluate(fn, arg); };
   const ttSaved = (p, ik) => p.evaluate(ik => window.__board21.state.data.get(ik) || null, ik);
   const ttPut = (p, ik, data) => p.evaluate(([ik, d]) => window.__board21.state.wins.get(ik).post('data', { data: d, reason: 'remote' }), [ik, data]);
-  const ttUp = (p, ik) => eventually(() => ttIn(p, ik, () => typeof lastTickSecs !== 'undefined' && lastTickSecs !== null));   // (its first tick has run)
-  const TT_RWC = [['📚', 'Reading', 20, '#ff5e57'], ['✏️', 'Writing', 15, '#ffc048'], ['🧹', 'Clean up', 5, '#0be881']];
-  const ttPlan = (tasks = TT_RWC, o = {}) => {
-    const t = tasks.map(([emoji, name, minutes, color]) => ({ emoji, name: `${emoji} ${name}`, minutes, color })), i = o.activeIndex || 0;
-    return Object.assign({ totalMode: 'sum', totalMinutes: 60, tasks: t, activeIndex: 0, secondsLeft: t.length ? t[i].minutes * 60 : 0, running: false, endsAt: null, alarm: false }, o);
-  };
-  // Running activity i, with ms left.
-  const ttRun = (ms, i = 0, tasks = TT_RWC, o = {}) => ttPlan(tasks, Object.assign({ activeIndex: i, running: true, endsAt: Date.now() + ms, secondsLeft: Math.ceil(ms / 1000) }, o));
   // Elements in the window (sel), as boxes on the board's screen.
   const ttRects = (p, ik, sel) => p.evaluate(([ik, sel]) => {
     const f = document.querySelector(`.win[data-ikey="${ik}"] iframe`), r = f.getBoundingClientRect(), k = r.width / f.clientWidth;
@@ -41,6 +32,12 @@ module.exports = T => {
   // In the open editor, as a teacher does: a typed activity (Add activity, unless its sheet is open, then Type a name),
   // and Delete on row i (its ⋯, then Delete).
   const ttTyped = async f => { await f.locator('#view-edit:not(.hidden)').waitFor(); if (!await f.locator('#sheet:not(.hidden)').count()) await f.locator('.editor-footer button.primary').click(); await f.locator('#sheet-type').click(); };
+  // The board's emoji picker with nothing in its search, on School: it opens on Recent once a pick was made.
+  const ttSchool = async page => {
+    await page.locator('#emoji-sheet .b21ep-clear').click();
+    await page.locator('#emoji-sheet .b21ep-tab[data-tab="school"]').click();
+    await page.locator('#emoji-sheet .b21ep-tab[data-tab="school"][aria-selected="true"]').waitFor();
+  };
   const ttDelete = async (f, i) => { await f.locator('#tasks-list .task-card').nth(i).locator('.btn-more').click(); await f.locator('#row-menu [data-act="delete"]').click(); };
   const ttMenu = (p, ik) => p.evaluate(ik => window.__board21.state.wins.get(ik).menuItems.map(i => i.label + (i.disabled ? ' (off)' : '')).join(' | '), ik);
   const ttTitle = (p, ik) => p.locator(`.win[data-ikey="${ik}"] .win-label .sub`).textContent();
@@ -392,7 +389,7 @@ module.exports = T => {
     await f2.locator('.btn-emoji-picker').first().click(); await A.locator('#emoji-sheet .b21ep').waitFor({ timeout: 5000 }).catch(() => {}); await A.waitForTimeout(300);
     const ruTabs = (await A.locator('#emoji-sheet .b21ep-tab').allTextContents()).map(t => t.trim()), ruHint = await A.locator('#emoji-sheet .b21ep-search input').getAttribute('placeholder').catch(() => null);
     await A.keyboard.press('Escape'); await A.waitForTimeout(300);
-    ok(ruTabs.join() === ['school', 'faces', 'nature', 'food', 'places', 'play', 'objects', 'symbols'].map(k => COMMON['b21.emoji.tab.' + k].ru).join() && ruHint === COMMON['b21.emoji.search'].ru && !(await A.locator('#emoji-sheet').count()),
+    ok(ruTabs.join() === ['recent', 'mine', 'school', 'faces', 'nature', 'food', 'places', 'play', 'objects', 'symbols'].map(k => COMMON['b21.emoji.tab.' + k].ru).join() && ruHint === COMMON['b21.emoji.search'].ru && !(await A.locator('#emoji-sheet').count()),
       `Русский: an activity’s picture opens the board’s emoji sheet in the window’s language, and Escape closes it (${ruTabs.join(', ')}; ${ruHint})`);
     await f2.locator('#btn-mode-sum').click();
     await done();
@@ -1234,11 +1231,12 @@ module.exports = T => {
       'Type a name adds a row with its name box ready, and a picture no card has');
     await page.keyboard.type('Spelling'); await page.keyboard.press('Enter');
     const picker = page.locator('#emoji-sheet .b21ep'), emo = page.locator('#emoji-sheet .b21ep-cell');
+    const school = () => ttSchool(page);
     ok(await eventually(() => picker.isVisible()), 'Enter opens the board’s emoji sheet');
     const kb = { tabs: (await page.locator('#emoji-sheet .b21ep-tab').allTextContents()).map(t => t.trim()), small: (await emo.evaluateAll(els => els.slice(0, 40).filter(b => { const r = b.getBoundingClientRect(); return r.width < 47.5 || r.height < 47.5; }).length)) };
-    ok(kb.tabs.length === 8 && kb.tabs.every(t => /\p{L}{3,}/u.test(t)) && !kb.small, `each tab has a word (${kb.tabs.join(', ')}), and the emoji are big (${kb.small} small)`);
+    ok(kb.tabs.length === 10 && kb.tabs.every(t => /\p{L}{3,}/u.test(t)) && !kb.small, `each tab has a word (${kb.tabs.join(', ')}), and the emoji are big (${kb.small} small)`);
     // (Its search starts with Spelling. ✕ clears it, so the tab's emoji show.)
-    await page.locator('#emoji-sheet .b21ep-clear').click(); await page.waitForTimeout(200);
+    await school();
     const pick = await emo.nth(3).getAttribute('data-ch');
     await emo.nth(3).click();
     ok(await eventually(async () => { const t = (await saved()).tasks.slice(-1)[0]; return !!t && t.name === `${pick} Spelling` && t.emoji === pick && !('card' in t); }) && !(await page.locator('#emoji-sheet').count()),
@@ -1253,7 +1251,7 @@ module.exports = T => {
     await ttDelete(f, 0);
     await f.locator('#view-edit .edit-header button').click();
     const asked = await eventually(() => picker.isVisible(), 3000) && await f.locator('#view-edit').isVisible();
-    if (asked) { await page.locator('#emoji-sheet .b21ep-clear').click(); await page.waitForTimeout(200); }   // (its search starts with Recorder)
+    if (asked) await school();   // (its search starts with Recorder)
     const pick2 = asked ? await emo.nth(5).getAttribute('data-ch') : '?';
     if (asked) await emo.nth(5).click();
     ok(asked && await eventually(() => f.locator('#view-timer').isVisible()) && await eventually(async () => (await saved()).tasks.slice(-1)[0].name === `${pick2} Recorder`),
@@ -1398,6 +1396,7 @@ module.exports = T => {
     const opened = () => sheet.waitFor({ timeout: 5000 }).then(() => page.waitForTimeout(300)).then(() => true, () => false);
     const shut = async () => { await page.waitForTimeout(300); return !(await page.locator('#emoji-sheet').count()); };
     const cell = ch => page.locator(`#emoji-sheet .b21ep-cell[data-ch="${ch}"]`).first();
+    const school = () => ttSchool(page);
     const current = () => page.locator('#emoji-sheet .b21ep-cell[aria-current="true"]').first().getAttribute('data-ch').catch(() => null);
     const box = async loc => { const b = await loc.boundingBox(); return b ? { l: b.x, t: b.y, r: b.x + b.width, b: b.y + b.height, w: b.width, h: b.height } : null; };
     const suggest = text => ttIn(page, ik, t => Board21.suggestEmoji(t), text);
@@ -1436,7 +1435,7 @@ module.exports = T => {
       `Enter in a typed name opens the board’s sheet beside the window, level with its top, named “${name}”, with ${now} chosen, and no keyboard of its own (window ${wr && Math.round(wr.l)}–${wr && Math.round(wr.r)} × ${wr && Math.round(wr.t)}, sheet ${sr && Math.round(sr.l)}–${sr && Math.round(sr.r)} × ${sr && Math.round(sr.t)}, emoji ${c0 && Math.round(c0.w)} px; ${inFrame} old keys)`);
     // A pick: the row has it, saved with no card, and the keyboard is back in the window. The emoji stops following.
     // (Its search starts with Story time. ✕ clears it, so the tab's emoji show.)
-    if (up1) { await page.locator('#emoji-sheet .b21ep-clear').click(); await page.waitForTimeout(200); await cell('📚').click(); }
+    if (up1) { await school(); await cell('📚').click(); }
     await page.waitForTimeout(400);
     const picked = [await shut(), await pic(1), (await saved()).tasks[1], await page.evaluate(ik => document.activeElement === window.__board21.state.wins.get(ik).iframe, ik) && await ttIn(page, ik, () => document.activeElement.classList.contains('btn-emoji-picker') && document.activeElement.closest('.task-card').dataset.index === '1')];
     await f.locator('.task-name').nth(1).fill('Spelling'); await page.waitForTimeout(900);
@@ -1446,7 +1445,7 @@ module.exports = T => {
     // 3. A row's picture: a card's row keeps its card when only its picture changes.
     await row(0).locator('.btn-emoji-picker').click();
     const up2 = await opened(), was0 = up2 ? await current() : null;
-    if (up2) { await page.locator('#emoji-sheet .b21ep-clear').click(); await page.waitForTimeout(200); await cell('🎨').click(); }   // (its search starts with Reading)
+    if (up2) { await school(); await cell('🎨').click(); }   // (its search starts with Reading)
     await page.waitForTimeout(400);
     let t0 = (await saved()).tasks[0];
     ok(up2 && was0 === '📖' && await shut() && await pic(0) === '🎨' && t0.card === 'reading' && t0.emoji === '🎨' && t0.name === '🎨 Reading',
@@ -1498,7 +1497,7 @@ module.exports = T => {
     // 6. A keycap picked stays after a reload.
     await editor();
     await row(0).locator('.btn-emoji-picker').click(); await opened();
-    await page.locator('#emoji-sheet .b21ep-tab').nth(7).click(); await page.waitForTimeout(200);
+    await page.locator('#emoji-sheet .b21ep-tab[data-tab="symbols"]').click(); await page.waitForTimeout(200);
     if (await cell('1️⃣').count()) await cell('1️⃣').click();
     await page.waitForTimeout(300);
     await done();
@@ -1942,6 +1941,20 @@ module.exports = T => {
     a = await face();
     const saidNow = await ttIn(page, ik, () => window.__said);
     ok(!!a.almost && !saidNow.length, `Warning 5m picked with 4:00 left shows the warning and says nothing (${JSON.stringify({ almost: a.almost, said: saidNow })})`);
+    // Warning 10m: a 25-minute activity turns amber with 10:00 left, and screen readers hear 10 minutes left as it starts.
+    // A 20-minute one, no longer than twice the warning, gets none.
+    const T25 = [['📚', 'Reading', 25, '#4f8ef7'], ['✏️', 'Writing', 15, '#ffc048']];
+    await ttChoose(page, ik, 'warn:10');
+    await put(ttRun(660000, 0, T25)); await page.waitForTimeout(300);
+    const a11 = await face();
+    await ttIn(page, ik, () => { window.__said = []; });
+    await put(ttRun(601500, 0, T25));
+    const heard10 = await eventually(async () => (await ttIn(page, ik, () => window.__said)).some(t => t.includes('10 minutes left')), 4000);
+    const a9 = await face(), said10 = await ttIn(page, ik, () => window.__said);
+    await put(ttRun(540000)); await page.waitForTimeout(300);   // (Reading, 20 minutes)
+    const a20 = await face(), warn10 = ((await page.evaluate(k => window.__board21.state.conf.get(k), ik)) || {}).warn;
+    ok(warn10 === 10 && !a11.almost && !amber(a11.time.color) && !a11.edge && heard10 && !!a9.almost && amber(a9.time.color) && !!a9.edge && amber(a9.edge) && !a20.almost && !amber(a20.time.color) && !a20.edge,
+      `Warning 10m is saved. A 25-minute activity: not amber at 11:00 left; under 10:00 the time and the pie’s edge turn amber, Almost done shows, and screen readers hear “10 minutes left”. A 20-minute one gets none (${JSON.stringify({ warn10, a11: [a11.almost, a11.time.color, a11.edge], a9: [a9.almost, a9.time.color, a9.edge], said10, a20: [a20.almost, a20.time.color, a20.edge] })})`);
     await ttChoose(page, ik, 'warn:2');
     // Almost done in Español, Русский, and Українська on two lines at 560 × 420, English on one. At every size, two lines
     // only where one line wouldn't fit at that size, and side by side only while the picture over the time still shows
@@ -1968,6 +1981,15 @@ module.exports = T => {
     await page.evaluate(k => { const B = window.__board21, v = B.boundsRect(); B.setRect(k, { x: v.x + 700, y: v.y + 40, w: 300, h: 640 }); }, L);
     await ttChoose(page, L, 'follow');
     const lamp = () => ttIn(page, L, () => { const l = document.querySelector('.lamp.on'); return l ? l.dataset.c : null; });
+    // With Warning 10m: green at 11:00 left of a 25-minute activity, yellow at 9:00.
+    await ttChoose(page, ik, 'warn:10');
+    const seen10 = [];
+    for (const [want, data] of [['green', ttRun(660000, 0, T25)], ['yellow', ttRun(540000, 0, T25)]]) {
+      await ttIn(page, ik, d => Board21.save(d), data); await put(data);   // (as the Task Timer saves it)
+      seen10.push(await eventually(async () => await lamp() === want, 4000) ? want : `${await lamp()} for ${want}`);
+    }
+    ok(seen10.join() === 'green,yellow', `a Traffic Light on Follow timers follows a Task Timer’s 10m warning: green at 11:00 left of 25 minutes, yellow at 9:00 (${seen10.join(', ')})`);
+    await ttChoose(page, ik, 'warn:2');
     const seen = [];
     for (const [want, data] of [['green', ttRun(180000)], ['yellow', ttRun(90000)], ['red', ttPlan(TT_RWC, { secondsLeft: 0, alarm: true, endedAt: Date.now() })]]) {
       await ttIn(page, ik, d => Board21.save(d), data); await put(data);   // (as the Task Timer saves it)
@@ -1981,8 +2003,8 @@ module.exports = T => {
     const conf = async () => (await page.evaluate(k => window.__board21.state.conf.get(k), ik)) || {};
     const menuOf = () => page.evaluate(k => { const row = i => i.separator ? '—' : i.heading ? `[${i.label}]` : i.choices ? i.choices.map(c => (c.checked ? '✓ ' : '') + c.label).join(', ') : i.sub ? `${i.label} › ` + i.sub.map(row).join(' | ') : (i.checked ? '✓ ' : '') + i.label; return window.__board21.state.wins.get(k).menuItems.map(row).join(' | '); }, ik);
     const menu = await menuOf();
-    ok([/(^| \| )✓ Keep going( \||$)/, /(^| \| )Sound › ✓ Chime \| Beep \| Bell \| Marimba \| Gentle \| Alarm \| No sound \| — \| \[Rings for\] \| Once \| ✓ 10 seconds \| 30 seconds \| — \| \[Warning\]/, /\[Warning\] \| Off, 1m, ✓ 2m, 5m \| Warning sound( \||$)/].every(r => r.test(menu)) && !menu.includes('Play sound'),
-      `its menu: Keep going, checked, the Timer’s Sound with Chime and Rings for 10 seconds at first and no Play sound, Warning with 2 minutes at first, and Warning sound (${menu})`);
+    ok([/(^| \| )✓ Keep going( \||$)/, /(^| \| )Sound › ✓ Chime \| Beep \| Bell \| Marimba \| Gentle \| Alarm \| No sound \| — \| \[Rings for\] \| Once \| ✓ 10 seconds \| 30 seconds \| — \| \[Warning\]/, /\[Warning\] \| Off, 1m, ✓ 2m, 5m, 10m \| Warning sound( \||$)/].every(r => r.test(menu)) && !menu.includes('Play sound'),
+      `its menu: Keep going, checked, the Timer’s Sound with Chime and Rings for 10 seconds at first and no Play sound, Warning with Off, 1m, 2m, 5m, and 10m and 2 minutes at first, and Warning sound (${menu})`);
     const c0 = await conf(), end = Date.now() + 1000;
     await put(ttRun(0, 0, TT_RWC, { endsAt: end }));
     await eventually(async () => (await saved()).activeIndex === 1, 4000); await page.waitForTimeout(300);
@@ -2411,8 +2433,8 @@ module.exports = T => {
       const bg0 = (await look()).bg;
       const items = await page.evaluate(ik => window.__board21.state.wins.get(ik).menuItems.flatMap(i => i.choices || [i]).filter(i => /^warn:/.test(i.id)).map(i => i.id).join(), ik);
       const menu = await menuOf(page, ik);
-      ok(menu === 'Undo | Subtract one minute | End time | — | Sound › ✓ Beep | Chime | Bell | Marimba | Gentle | Alarm | No sound | — | [Rings for] | Once | ✓ 10 seconds | 30 seconds | — | [Warning] | Off, ✓ 1m, 2m, 5m | Warning sound' && items === 'warn:0,warn:1,warn:2,warn:5',
-        `the menu: after Sound, a line, then Warning with Off, 1m, 2m, and 5m; 1m is checked (${menu}; ${items})`);
+      ok(menu === 'Undo | Subtract one minute | End time | — | Sound › ✓ Beep | Chime | Bell | Marimba | Gentle | Alarm | No sound | — | [Rings for] | Once | ✓ 10 seconds | 30 seconds | — | [Warning] | Off, ✓ 1m, 2m, 5m, 10m | Warning sound' && items === 'warn:0,warn:1,warn:2,warn:5,warn:10',
+        `the menu: after Sound, a line, then Warning with Off, 1m, 2m, 5m, and 10m; 1m is checked (${menu}; ${items})`);
       ok(await choose(page, ik, 'warn:2') && ((await confOf(page, ik)) || {}).warn === 2 && /✓ 2m\b/.test(await menuOf(page, ik)), `2m is saved with the Timer and checked (${JSON.stringify(await confOf(page, ik))})`);
       // A config saved before this release has no warn: 1 minute.
       await page.evaluate(ik => window.__board21.state.wins.get(ik).post('config', { config: { sound: false } }), ik); await page.waitForTimeout(300);
@@ -2430,6 +2452,14 @@ module.exports = T => {
       await choose(page, ik, 'warn:1');
       c = await confOf(page, ik);
       ok(!!c && c.sound === 'bell' && c.warn === 1, `and picking a warning keeps the sound (${JSON.stringify(c)})`);
+      // 10m: a Timer longer than 10 minutes turns amber with 10:00 left.
+      ok(await choose(page, ik, 'warn:10') && ((await confOf(page, ik)) || {}).warn === 10 && /✓ 10m\b/.test(await menuOf(page, ik)), `10m is saved with the Timer and checked (${JSON.stringify(await confOf(page, ik))})`);
+      await remote({ duration: 900000, remaining: 900000, endsAt: Date.now() + 660000 });
+      const a11 = await amber(), s11 = await subOf(page, ik);
+      await remote({ duration: 900000, remaining: 900000, endsAt: Date.now() + 570000 });
+      const a9 = await amber(), s9 = await subOf(page, ik);
+      ok(a11.no && s11 === 'Running' && a9.yes && s9 === 'Almost done', `a 15-minute Timer with 10m: 11 minutes left, Running; 9:30 left, amber and Almost done (${s11}, ${s9}, ${JSON.stringify(a9.l)})`);
+      await choose(page, ik, 'warn:1');
       // The look and the title.
       await remote(run(30000));
       let a = await amber();
@@ -2563,11 +2593,14 @@ module.exports = T => {
       const warnIn = async id => (JSON.parse(await timersIn(L)).find(t => t.id === id) || {}).warnMs;
       const warns = [];
       await choose(page, T1, 'warn:2'); warns.push(await eventually(async () => await warnIn('timer:1') === 120000, 2000));
+      await choose(page, T1, 'warn:10'); warns.push(await eventually(async () => await warnIn('timer:1') === 0, 2000));   // (a 5-minute Timer)
+      await setTimer(page, T1, { duration: 900000, remaining: 900000, endsAt: Date.now() + 800000 }); warns.push(await eventually(async () => await warnIn('timer:1') === 600000, 2000));
+      await setTimer(page, T1, { duration: 300000, remaining: 30000, endsAt: null });
       await choose(page, T1, 'warn:0'); warns.push(await eventually(async () => await warnIn('timer:1') === 0, 2000));
       await F(page, T1, () => Board21.saveConfig({ sound: 'beep', warn: 7 })); warns.push(await eventually(async () => await warnIn('timer:1') === 60000, 2000));
       await choose(page, T1, 'warn:1');
       await setTimer(page, T2, { duration: 60000, remaining: 60000, endsAt: Date.now() + 30000 }); warns.push(await eventually(async () => await warnIn('timer:2') === 0, 2000));
-      ok(warns.every(Boolean), `the list’s warnMs follows each Timer’s warning: 2 minutes, Off, an unknown one as 1 minute, and none for a 1-minute Timer (${warns.join(', ')})`);
+      ok(warns.every(Boolean), `the list’s warnMs follows each Timer’s warning: 2 minutes, 10 minutes for a 15-minute Timer and none for a 5-minute one, Off, an unknown one as 1 minute, and none for a 1-minute Timer (${warns.join(', ')})`);
       // A new time's up keeps it red for 30 seconds, while its sound rings. Then it follows the running or paused Timer
       // with the least time left. With nothing else running or paused, it stays red.
       await setTimer(page, T1, { duration: 300000, remaining: 0, endsAt: null, endedAt: Date.now() - 27500 });
@@ -3813,7 +3846,7 @@ module.exports = T => {
       const m = await menu();
       const flyout = () => page.evaluate(k => { const i = window.__board21.state.wins.get(k).menuItems.find(x => x.id === 'sound'); return i ? `${i.value}: ` + i.sub.map(x => x.separator ? '—' : (x.checked ? '✓ ' : '') + x.label).join(' | ') : ''; }, ik);
       const f = await flyout();
-      ok(m === 'Undo | Subtract one minute | End time | — | Sound | — | [Warning] | Off, ✓ 1m, 2m, 5m | Warning sound' && f === 'Beep: ✓ Beep | Chime | Bell | Marimba | Gentle | Alarm | No sound | — | Rings for | Once | ✓ 10 seconds | 30 seconds',
+      ok(m === 'Undo | Subtract one minute | End time | — | Sound | — | [Warning] | Off, ✓ 1m, 2m, 5m, 10m | Warning sound' && f === 'Beep: ✓ Beep | Chime | Bell | Marimba | Gentle | Alarm | No sound | — | Rings for | Once | ✓ 10 seconds | 30 seconds',
         `the menu at 5:00, with the sounds and Rings for in Sound’s flyout, and no Play sound (${m}; ${f})`);
       await put(paused(45000)); await page.waitForTimeout(300);
       const m2 = await menu();

@@ -2,8 +2,8 @@ The Teacher Guide: 21Board for K-8 teachers, with every widget.
 
 It's published at https://claude.ai/artifact/2vXnMT4JJAkm5y6dnjC8YG.
 
-Teachers open it from Help in the Widget Picker, at https://static.ccsd21.org/21boardguide. GitHub Pages serves a
-copy at https://tylerloch.github.io/21Board/docs/teacher-guide/.
+Teachers open it from Help in the Widget Picker, at https://static.ccsd21.org/21board/teacherguide/. GitHub Pages serves
+a copy at https://tylerloch.github.io/21Board/docs/teacher-guide/.
 
 ## Update it
 
@@ -38,6 +38,7 @@ step bolder and darker than the words around it (`--ui-ink`).
 - The screenshots come from this checkout of 21Board, served on this computer. Nothing reaches YouTube, Vimeo, or
   Google. 21Sketch and 21DocCam are fetched from their sites. Weather gets the tests' saved answers, so
   nothing reaches Open-Meteo or the National Weather Service.
+- Mini Browser shows a made-up website, `work/sites/planets.html`, at a `.example` address. Nothing reaches a real one.
 - Noise Meter hears a stand-in microphone, a steady tone each scene sets. Every board has one, as a classroom device
   does, so the Widget Picker shows its tile.
 - 21DocCam films `work/worksheet.png`. To change that picture, run `work/worksheet.py` (Python with Pillow), then make

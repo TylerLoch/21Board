@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script src="../../sdk/board21.js"></script>
+<script src="words.js"></script>
+<script src="../youtube-player/video-links.js"></script>
+<script src="engine.js"></script>
+<script src="sites.js"></script>
+<script src="helper.js"></script>
+<script type="application/json" id="board21-widget">
+  {"id": "mini-browser", "name": "Mini Browser", "version": "1.0.0", "window": {"width": 1040, "height": 700, "minWidth": 200, "minHeight": 120}, "languages": ["en", "es", "ru", "uk"]}
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini Browser</title>
+<style>
+  :root { --bar: 56px; --low: 0px; --m-a: #cffafe; --m-l: #0e7490; --m-k: #f9b4c4; --m-e: #164e63; --m-w: #ffffff; }
+  :root[data-b21-theme="dark"] { --m-a: #4fb0c6; --m-l: #9bd9e8; --m-k: #ee9fb3; --m-e: #082f3a; --m-w: #1b5668; }
+  html, body { margin: 0; height: 100%; }
+  body { position: relative; background: var(--b21-bg); color: var(--b21-text); font: 17px/1.35 var(--b21-font); overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  [hidden] { display: none !important; }
+  button, input { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; padding: 0; -webkit-tap-highlight-color: transparent; }
+  svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  :focus-visible { outline: 3px solid var(--b21-accent); outline-offset: 1px; }
+
+  /* The toolbar. One row, and in Zoom and Crop, that mode's row in its place. */
+  #bar { position: absolute; inset: 0 0 auto; height: var(--bar); z-index: 3; box-sizing: border-box; background: var(--b21-bg); border-bottom: 1px solid var(--b21-border); padding: 0 max(6px, var(--rc, 0px)) 0 max(6px, var(--lc, 0px)); }
+  .row { height: 100%; display: flex; align-items: center; gap: 2px; min-width: 0; }
+  .ib { flex: none; width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; }
+  .ib svg { width: 25px; height: 25px; }
+  .ib:active, .pill:active { filter: brightness(.94); }
+  .ib:disabled { opacity: .32; cursor: default; }
+  .ib.on { background: var(--b21-accent-soft); color: var(--b21-accent); }
+  .ib.on .fillable { fill: currentColor; }
+  #addr { flex: 1 1 60px; min-width: 0; height: 46px; margin: 0 4px; border-radius: 23px; background: var(--b21-surface-2); display: flex; align-items: center; overflow: hidden; }
+  #fav { flex: none; width: 22px; height: 22px; margin-left: 14px; object-fit: contain; }
+  #shown { flex: 1 1 auto; min-width: 0; height: 100%; padding: 0 14px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--b21-muted); border-radius: 23px; }
+  #fav:not([hidden]) + #shown { padding-left: 9px; }
+  #globe { display: none; }
+  #shown b { font-weight: 700; color: var(--b21-text); }
+  /* With the Helper: a name too long for the box loses its start. Its end says whose website it is. */
+  #shown.real { display: flex; align-items: center; }
+  #shown.real b { min-width: 0; overflow: hidden; text-overflow: ellipsis; direction: rtl; }
+  #shown.real b::before { content: '\200e'; }
+  #shown.real span { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #addr.moved #shown b { font-weight: 500; color: var(--b21-muted); }
+  #shown:disabled { cursor: default; }
+  #typed { flex: 1 1 auto; min-width: 0; height: 100%; box-sizing: border-box; padding: 0 16px; border: 0; background: none; outline: none; user-select: text; -webkit-user-select: text; }
+  #typed::placeholder { color: var(--b21-muted); opacity: 1; }
+  #addr:focus-within:has(#typed:not([hidden])) { box-shadow: 0 0 0 2.5px var(--b21-accent); background: var(--b21-bg); }
+  #star { width: 44px; height: 44px; border-radius: 22px; }
+  #shown:focus-visible, #star:focus-visible, #glass:focus-visible { outline-offset: -3px; }   /* (inside: the box around them would cut it off) */
+  #star.on { background: none; }
+  #re.busy svg { animation: turn 1s linear infinite; }
+  @keyframes turn { to { transform: rotate(360deg); } }
+  .pill { flex: none; min-height: 44px; padding: 0 18px; border-radius: 22px; background: var(--b21-surface-2); font-weight: 650; white-space: nowrap; }
+  .pill.go { background: var(--b21-accent); color: var(--b21-on-accent); }
+  .pill.bad { color: var(--b21-danger); }
+  .pill:disabled { opacity: .4; cursor: default; }
+  .row .pill { margin-left: 6px; }
+  #sl { flex: 1 1 40px; min-width: 40px; max-width: 460px; height: 44px; margin: 0 4px; accent-color: var(--b21-accent); }
+  #pc { flex: none; min-width: 66px; height: 44px; font-weight: 650; font-variant-numeric: tabular-nums; text-align: center; border-radius: 12px; }
+  .grow { flex: 1 1 auto; min-width: 0; }
+  #hint { flex: 1 1 auto; min-width: 0; padding-left: 10px; font-weight: 650; line-height: 1.15; }
+  /* What gives way in a narrow window, first to last: the address, which turns into a round button, then the star, then
+     Refresh. (The star and Refresh are in the menu too.) The round button has the website's icon, or a globe when there's
+     none or a link led somewhere else. A tap on it opens the whole box to type in. With no website open, the box stays, and
+     Back, Forward, and Refresh go, since they'd do nothing. */
+  @media (max-width: 639px) { .empty #back, .empty #fwd, .empty #re { display: none; } }
+  @media (max-width: 519px) {
+    .typing > .ib { display: none; }
+    .round #addr { position: relative; flex: none; height: 48px; gap: 2px; margin: 0 auto 0 2px; border-radius: 0; background: none; overflow: visible; }
+    .round #addr:has(#shown:disabled) { opacity: .4; }
+    .round #shown > *, .round #fav:not([hidden]) ~ #globe { display: none; }
+    .round #shown { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--b21-surface-2); }
+    .round #fav, .round #globe { position: absolute; left: 8px; top: 10px; width: 28px; height: 28px; margin: 0; border-radius: 14%; pointer-events: none; }
+    .round #globe { display: block; }
+    :root[data-b21-theme="dark"] .round #fav:not([hidden]) + #shown { background: #dfe3e8; }   /* (icons are drawn for light tabs: a black one would vanish) */
+  }
+  @media (max-width: 479px) { .row #zreset { display: none; } }
+  @media (max-width: 409px) { .round #star { display: none; } }
+  @media (max-width: 379px) { #hint { visibility: hidden; } #zrow .grow { display: none; } #zrow .pill, #crow .pill { padding: 0 11px; } #pc { min-width: 56px; } }
+  @media (max-width: 359px) {
+    .ib { width: 44px; height: 44px; }
+    #main { gap: 0; }
+    .round #addr { margin-left: 0; }
+    .empty #shown { padding: 0 10px; font-size: 16px; line-height: 1.1; white-space: normal; }
+  }
+  /* Under 320, only a cropped website is that small. */
+  @media (max-width: 319px) { #re, #sl { display: none; } #zrow, #crow { justify-content: space-between; } #zrow .pill { margin: 0; } }
+  @media (max-width: 275px) { #fwd { display: none; } }
+  @media (max-width: 259px) { #pc, #hint { display: none; } #zrow .pill, #crow .pill { margin: 0; padding: 0 9px; font-size: 15px; } }
+  @media (max-width: 231px) { .round #addr { display: none; } #back { margin-right: auto; } }
+
+  /* The website: the box is where it shows, and hold keeps it still while Crop's edges move. */
+  #body { position: absolute; inset: var(--top, 0px) 0 0; overflow: hidden; }
+  #stage { position: absolute; overflow: hidden; background: #fff; }
+  #hold { position: absolute; }
+  #site { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: #fff; color-scheme: light; }
+  #glass { position: absolute; inset: 0; touch-action: none; cursor: grab; }
+  #glass.held { cursor: grabbing; }
+  #glass.still { cursor: default; }
+
+  /* The start page, and a website that won't open. Centered, and never cut off. */
+  .page { position: absolute; inset: 0 0 var(--low); overflow: auto; display: flex; background: var(--b21-bg); }
+  .page > div { margin: auto; padding: 14px 20px; display: grid; justify-items: center; gap: clamp(8px, 2.4vmin, 22px); text-align: center; }
+  #start svg { width: clamp(56px, min(26vh, 30vw), 340px); height: auto; stroke: none; }
+  #start p { margin: 0; max-width: 21em; font-size: clamp(16px, min(3.4vw, 4.6vh), 44px); line-height: 1.3; font-weight: 600; text-wrap: balance; }
+  .say h2 { margin: 0; font-size: clamp(20px, min(4vw, 6vh), 46px); line-height: 1.15; text-wrap: balance; overflow-wrap: anywhere; }
+  .say p { margin: 0; color: var(--b21-muted); font-size: clamp(16px, min(2.6vw, 4vh), 28px); text-wrap: balance; }
+  .btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  @media (max-height: 319px) { #wont.no:not(.sign) #wbody { display: none; } .btns { gap: 6px; } }
+
+  /* Bookmarks */
+  #marks { position: absolute; inset: 0; z-index: 1; overflow: auto; background: var(--b21-bg); padding: 14px clamp(10px, 1.6vw, 22px) calc(16px + var(--low)); box-sizing: border-box; }
+  .mhead { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+  .mhead h2 { margin: 0; flex: 1 1 auto; min-width: 0; font-size: 25px; line-height: 1.15; }
+  #mhint, #mnone { margin: 0 0 8px; color: var(--b21-muted); }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(124px, 16.4vw, 240px), 1fr)); gap: clamp(8px, 1.3vw, 16px); padding-top: 8px; }
+  .tile { position: relative; min-width: 0; display: grid; grid-template-rows: auto minmax(2.35em, auto); justify-items: center; gap: 10px; padding: 16px 8px 10px; border-radius: 18px; background: var(--b21-surface-2); box-shadow: inset 0 0 0 1.5px var(--b21-border); font-size: clamp(16px, 1.95vw, 24px); font-weight: 650; line-height: 1.17; }
+  .tile.open { box-shadow: inset 0 0 0 3px var(--b21-accent); }
+  .tile.add { background: none; color: var(--b21-muted); }
+  .pic { width: clamp(52px, 7vw, 92px); height: clamp(52px, 7vw, 92px); border-radius: 22%; display: grid; place-items: center; overflow: hidden; font-size: clamp(42px, 5.8vw, 76px); line-height: 1; }
+  .pic:has(> [data-b21-img]) { border-radius: 0; overflow: visible; }   /* (a teacher's own image: whole, corners too) */
+  .pic.letter { background: var(--b21-accent-soft); color: var(--b21-accent); font-size: clamp(28px, 3.9vw, 50px); font-weight: 750; }
+  .pic img { display: block; object-fit: contain; border-radius: 14%; }
+  .pic svg { width: 46%; height: 46%; }
+  .nm { width: 100%; text-align: center; overflow-wrap: anywhere; hyphens: auto; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .pen { position: absolute; top: 7px; right: 7px; width: 34px; height: 34px; border-radius: 50%; background: var(--b21-accent); color: var(--b21-on-accent); display: grid; place-items: center; }
+  .pen svg { width: 18px; height: 18px; }
+  .tile.up { z-index: 2; opacity: .92; box-shadow: 0 10px 26px rgba(0, 0, 0, .3), inset 0 0 0 3px var(--b21-accent); }
+
+  /* The bookmark sheet, and a message under the address bar */
+  #shade { position: absolute; inset: 0; z-index: 5; background: rgba(10, 14, 20, .45); display: flex; overflow: auto; }
+  #sheet { margin: auto; width: min(540px, calc(100% - 16px)); box-sizing: border-box; border-radius: 22px; background: var(--b21-bg); padding: clamp(12px, 3vmin, 24px); display: grid; gap: 8px; box-shadow: 0 16px 44px rgba(0, 0, 0, .35); }
+  #sheet h2 { margin: 0 0 4px; font-size: 23px; line-height: 1.15; }
+  #sheet label { color: var(--b21-muted); font-weight: 600; font-size: 16px; }
+  .line { display: flex; gap: 8px; min-width: 0; }
+  .line input { flex: 1 1 auto; min-width: 0; height: 50px; box-sizing: border-box; padding: 0 14px; border-radius: 12px; border: 2px solid var(--b21-border); background: var(--b21-surface); outline: none; user-select: text; -webkit-user-select: text; }
+  .line input:focus { border-color: var(--b21-accent); }
+  .line .pill { min-height: 50px; }
+  #spic { flex: none; width: 50px; height: 50px; border-radius: 12px; background: var(--b21-surface-2); display: grid; place-items: center; overflow: hidden; }
+  #spic .pic { width: 36px; height: 36px; font-size: 32px; } #spic .pic.letter { font-size: 22px; }
+  #sicon { justify-self: start; min-height: 40px; color: var(--b21-accent); font-weight: 650; }
+  #serr, #snote { margin: 0; font-weight: 600; } #serr { color: var(--b21-danger); } #snote { color: var(--b21-muted); }
+  .end { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .end .grow { flex: 1 1 0; }
+  #say { position: absolute; z-index: 4; top: calc(var(--bar) + 6px); left: 8px; right: 8px; margin: 0 auto; width: fit-content; max-width: 34em; box-sizing: border-box; padding: 12px 18px; border-radius: 14px; background: var(--b21-bg); color: var(--b21-danger); font-weight: 650; box-shadow: 0 0 0 1.5px var(--b21-border), 0 10px 26px rgba(0, 0, 0, .25); }
+</style>
+</head>
+<body>
+  <div id="bar">
+    <div class="row" id="main">
+      <button type="button" class="ib" id="back" aria-label="Back" data-t-aria-label="bar.back" title="Back" data-t-title="bar.back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.500 6.500"/></svg></button>
+      <button type="button" class="ib" id="fwd" aria-label="Forward" data-t-aria-label="bar.forward" title="Forward" data-t-title="bar.forward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 5.500L16 12l-6.500 6.500"/></svg></button>
+      <button type="button" class="ib" id="re" aria-label="Refresh" data-t-aria-label="bar.refresh" title="Refresh" data-t-title="bar.refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.200-5.100"/><path d="M19.500 3.500v4.200h-4.200"/></svg></button>
+      <form id="addr" novalidate>
+        <img id="fav" alt="" hidden>
+        <button type="button" id="shown"></button>
+        <svg id="globe" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18c-5-5-5-13 0-18z"/></svg>
+        <input type="text" id="typed" inputmode="url" enterkeyhint="go" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="2000" placeholder="Website address" data-t-placeholder="bar.address" aria-label="Website address" data-t-aria-label="bar.address" aria-describedby="say" hidden>
+        <button type="button" class="ib" id="star"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fillable" d="M12 3.600l2.600 5.300 5.800.850-4.200 4.100 1 5.800-5.200-2.750-5.200 2.750 1-5.800-4.200-4.100 5.800-.850z"/></svg></button>
+      </form>
+      <button type="button" class="ib" id="zoom" aria-label="Zoom" data-t-aria-label="bar.zoom" title="Zoom" data-t-title="bar.zoom"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L20.500 20.500M10.500 7.800v5.400M7.800 10.500h5.400"/></svg></button>
+      <button type="button" class="ib" id="crop" aria-label="Crop" data-t-aria-label="bar.crop" title="Crop" data-t-title="bar.crop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2.500V17h14.500"/><path d="M2.500 7H17v14.500"/></svg></button>
+      <button type="button" class="ib" id="ribbon" aria-label="Bookmarks" data-t-aria-label="marks.title" title="Bookmarks" data-t-title="marks.title"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fillable" d="M7 3.500h10a1 1 0 0 1 1 1v16l-6-4.200-6 4.200v-16a1 1 0 0 1 1-1z"/></svg></button>
+    </div>
+    <div class="row" id="zrow" hidden>
+      <button type="button" class="ib" id="minus" aria-label="Zoom out" data-t-aria-label="zoom.out" title="Zoom out" data-t-title="zoom.out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+      <input type="range" id="sl" min="0" max="1000" step="1" aria-label="Zoom" data-t-aria-label="bar.zoom">
+      <button type="button" class="ib" id="plus" aria-label="Zoom in" data-t-aria-label="zoom.in" title="Zoom in" data-t-title="zoom.in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+      <button type="button" id="pc" aria-label="Back to 100%" data-t-aria-label="zoom.full" title="Back to 100%" data-t-title="zoom.full"></button>
+      <span class="grow"></span>
+      <button type="button" class="pill" id="zreset" data-t="b21.reset">Reset</button>
+      <button type="button" class="pill go" id="zdone" data-t="b21.done">Done</button>
+    </div>
+    <div class="row" id="crow" hidden>
+      <span id="hint" data-t="crop.hint">Drag the edges in.</span>
+      <button type="button" class="pill" id="cundo" data-t="crop.undo">Undo</button>
+      <button type="button" class="pill go" id="cdone" data-t="b21.done">Done</button>
+    </div>
+  </div>
+  <div id="body">
+    <div id="stage" hidden><div id="hold"></div></div>
+    <div id="glass" role="group" data-b21-nodrag hidden></div>
+    <div id="start" class="page"><div>
+      <svg viewBox="0 0 120 120" aria-hidden="true"><path fill="none" stroke="var(--m-l)" stroke-width="6" d="M49 83.6V97.6M75 83.6V97.6"/><rect fill="var(--m-l)" x="39" y="94.1" width="13" height="7" rx="3.5"/><rect fill="var(--m-l)" x="72" y="94.1" width="13" height="7" rx="3.5"/><path fill="none" stroke="var(--m-l)" stroke-width="6" d="M24 62Q10 60 13 40"/><circle fill="var(--m-l)" cx="13" cy="38" r="5.5"/><path fill="none" stroke="var(--m-l)" stroke-width="4.6" d="M2.8 41.5a10.5 10.5 0 0 1 .8 -7.5M7.2 27.6a10.5 10.5 0 0 1 6.8 -2.3"/><path fill="none" stroke="var(--m-l)" stroke-width="6" d="M100 64Q112 68 111 80"/><circle fill="var(--m-l)" cx="111" cy="81" r="5.5"/><g transform="translate(14 2.4) scale(.8)"><rect fill="var(--m-a)" stroke="var(--m-l)" stroke-width="6.88" x="10" y="17" width="100" height="87" rx="23"/><rect fill="var(--m-w)" stroke="var(--m-l)" stroke-width="6.88" x="25" y="28.5" width="70" height="21" rx="10.5"/><ellipse fill="var(--m-k)" cx="32" cy="85.5" rx="7" ry="4.4"/><ellipse fill="var(--m-k)" cx="88" cy="85.5" rx="7" ry="4.4"/><ellipse fill="var(--m-e)" cx="44" cy="70" rx="7.2" ry="8.8"/><circle fill="#fff" cx="46.6" cy="66.5" r="2.66"/><circle fill="#fff" cx="41.4" cy="73.5" r="1.22"/><ellipse fill="var(--m-e)" cx="76" cy="70" rx="7.2" ry="8.8"/><circle fill="#fff" cx="78.6" cy="66.5" r="2.66"/><circle fill="#fff" cx="73.4" cy="73.5" r="1.22"/><path fill="none" stroke="var(--m-e)" stroke-width="5.25" d="M54 84q6 5 12 0"/></g></svg>
+      <p data-t="start.words">Mini Browser can’t work perfectly with every website, but it’s going to try its best!</p>
+    </div></div>
+    <div id="wont" class="page say" role="status" hidden><div>
+      <h2 id="wtitle" translate="no"></h2><p id="wbody"></p>
+      <div class="btns"><button type="button" class="pill go" id="wtab" data-t="wont.tab">Open in new tab</button><button type="button" class="pill" id="wtry" data-t="wont.try">Try anyway</button><button type="button" class="pill go" id="wsign" data-t="sign.go" hidden>Sign in</button></div>
+    </div></div>
+    <section id="marks" aria-labelledby="mtitle" hidden>
+      <div class="mhead"><h2 id="mtitle" data-t="marks.title">Bookmarks</h2><button type="button" class="pill" id="medit"></button></div>
+      <p id="mhint" data-t="marks.hint" hidden>Tap to change. Drag to move.</p>
+      <p id="mnone" data-t="marks.none" hidden>No bookmarks yet.</p>
+      <div id="grid"></div>
+    </section>
+  </div>
+  <p id="say" role="alert" hidden></p>
+  <div id="shade" hidden><form id="sheet" role="dialog" aria-modal="true" aria-labelledby="stitle" novalidate>
+    <h2 id="stitle"></h2>
+    <label for="slink" data-t="sheet.link">Link</label>
+    <div class="line"><input type="text" id="slink" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="2000" aria-describedby="serr snote"><button type="button" class="pill" id="spaste" data-t="sheet.paste">Paste</button></div>
+    <label for="sname" data-t="sheet.name">Name</label>
+    <div class="line"><button type="button" id="spic" aria-label="Choose emoji" data-t-aria-label="sheet.emoji" title="Choose emoji" data-t-title="sheet.emoji"></button><input type="text" id="sname" autocomplete="off" maxlength="60" translate="no"></div>
+    <button type="button" id="sicon" data-t="sheet.icon" hidden>Use the website’s icon</button>
+    <p id="snote" hidden></p><p id="serr" role="alert" hidden></p>
+    <div class="end"><button type="button" class="pill bad" id="sdel" data-t="sheet.delete">Delete</button><span class="grow"></span><button type="button" class="pill" id="sno" data-t="b21.cancel">Cancel</button><button type="submit" class="pill go" id="syes" data-t="sheet.save">Save</button></div>
+  </form></div>
+<script>
+(function () {
+  'use strict';
+  // Content: { bookmarks: [{ id, url, name, emoji? }], url, view }. url is the website open, as it was opened here: where
+  //   its links went after that is never saved. view is null, or the zoom or crop: { kind: 'zoom' | 'crop', pw, ph, x, y,
+  //   w, h } (engine.js, saveView), and for a crop, was: the window's size before it, { w, h }, with full: true for one that
+  //   filled the board (w and h: its size zoomed back out).
+  // Config: { bar: false } while Show toolbar is off.
+  // Two rules hold for every address (engine.js, address): https only, and never 21Board's own pages. Typing, a
+  //   bookmark, saved and synced content, and an imported file all go through open(), and nothing else sets the frame.
+  // The website runs in a frame of its own. This page can't read it, click in it, or scroll it, and it can't reach this
+  //   page. So a clear layer over it (glass) takes the touches in Zoom and Crop.
+  const E = self.B21Browser, Sites = self.B21Sites, t = Board21.t, ui = Board21.ui;
+  const $ = id => document.getElementById(id);
+  self.B21_MINI_BROWSER = true;   // 21Board doesn't start in a frame inside this page (board.js and sdk/board21.js look for it)
+  // The frame may show https pages only. (Set here, not in the page's head, which the dev window copies.)
+  const policy = document.createElement('meta');
+  policy.httpEquiv = 'Content-Security-Policy'; policy.content = 'frame-src https:';
+  document.head.appendChild(policy);
+
+  const BAR = 56, WIDTH = 1024;   // the toolbar's height. The narrowest a website is laid out: a smaller window shows it smaller.
+  const MIN = [320, 260], MIN_CROP = [200, 64];   // the window's least size, and after a crop the website's, without the toolbar
+  const OWN = [location.hostname, 'boardapp.ccsd21.org'];
+  // No pop-ups: a link to a new tab never leaves 21Board. No modals: a website's messages would cover the whole board, and
+  // one that repeats them would lock it every time it opens. So alert() and print() do nothing, and confirm() answers no.
+  const SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-downloads allow-presentation allow-storage-access-by-user-activation';
+  const CHROME = /\bChrome\//.test(navigator.userAgent);
+  const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 19.500l1-4.200L16.200 4.600a1.700 1.700 0 0 1 2.400 0l.800.800a1.700 1.700 0 0 1 0 2.400L8.700 18.500z"/></svg>';
+  const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>';
+
+  let list = [], url = '', want = null, kind = null, was = null;   // saved: the bookmarks, the website, and the zoom or crop (want: the view it was made at)
+  let config = { bar: true }, locked = false, kiosk = false, ready = false;
+  let screen = 'start', refused = '';   // 'start', 'site', 'wont' (refused: its name), or 'offline'
+  let view = null, box = null;          // the view as it shows now, and where in the window
+  let mode = '', before = null, drag = null, cut = false;   // 'zoom' or 'crop'. before: what Undo goes back to. drag: a crop's edge being dragged. cut: one was, since Crop began
+  let marks = false, editing = false, sheet = null, backTo = false;
+
+  // With the 21Board Helper, an extension IT can install, this window knows where its website is (helper.js). Without
+  // it, each of these does nothing, or what the window did anyway.
+  const helper = self.B21MiniHelper({
+    E, Sites, OWN, SANDBOX, t,
+    get trail() { return trail; }, set trail(v) { trail = v; }, get at() { return at; }, set at(v) { at = v; },
+    get frame() { return frame; }, get url() { return url; }, get screen() { return screen; }, get locked() { return locked; }, get kiosk() { return kiosk; },
+    markName: u => (markOf(u) || {}).name || '', srcOf: u => check(u).src || u, putOut, refresh: () => refresh(),
+    keep(u) { url = u; save(); },
+    show() { busy(false); if (screen !== 'site') { screen = 'site'; layout(); render(); } else { bar(); title(); menu(); } },
+    wont(name) { busy(false); refused = name; screen = 'wont'; if (mode) leave(); layout(); render(); },
+    redraw() { bar(); title(); },
+    arrived() { if (screen === 'wont' && !frame) open(url, { keep: true }); },
+    left() { going = null; spa = 0; lengthAt = history.length; render(); }
+  });
+
+  // ---------------------------------------------------------------- Saved
+  const readKind = v => (v && (v.kind === 'zoom' || v.kind === 'crop') ? v.kind : null);
+  function readView(v) {
+    const k = readKind(v), o = k && E.readView(v, { w: v.w, h: v.h });
+    if (!o) return { kind: null, want: null, was: null };
+    const p = n => Number.isFinite(n) && n >= 100 && n <= 20000, w = v.was, size = w && p(w.w) && p(w.h) ? { w: Math.round(w.w), h: Math.round(w.h) } : null;
+    return { kind: k, want: o, was: k === 'crop' && w ? (w.full === true ? Object.assign({ full: true }, size) : size) : null };
+  }
+  const readConfig = c => ({ bar: !(c && typeof c === 'object' && c.bar === false) });
+  function save() {
+    const v = kind && want ? Object.assign({ kind }, E.saveView(want), kind === 'crop' && was ? { was } : {}) : null;
+    Board21.save({ bookmarks: list, url, view: v });
+  }
+
+  // ---------------------------------------------------------------- The website's frame
+  // trail: the pages this frame showed, oldest first, as far as the page can tell: { url } for one opened here, and
+  // { url: '' } for one a link led to. at: which one shows. The browser keeps the real history. In Chrome a window's
+  // Back reaches only its own frame, since the board's sandbox keeps it there.
+  let frame = null, trail = [], at = -1, going = null, goingT = 0, used = false, spa = 0, lengthAt = 0;
+  const siteNow = () => helper.now() || (screen === 'site' && at >= 0 ? trail[at].url : screen === 'site' ? url : '');   // '' once a link moved it. With the Helper, where it is now.
+  function makeFrame() {
+    frame = document.createElement('iframe');
+    frame.id = 'site'; frame.name = '_new';   // (a link to _new opens in it)
+    frame.setAttribute('sandbox', helper.sandbox());
+    frame.setAttribute('allow', 'fullscreen; autoplay; encrypted-media; picture-in-picture; clipboard-write');
+    frame.addEventListener('load', loaded);
+    trail = []; at = -1; going = null; spa = 0; helper.reset();
+    $('hold').replaceChildren(frame);
+  }
+  function dropFrame() {
+    if (frame) { frame.remove(); frame = null; }
+    trail = []; at = -1; going = null; spa = 0; helper.reset(); busy(false);
+  }
+  // A load is on its way, asked for here. Back and Forward inside one page, such as between a site's own views, load
+  // nothing: after 5 seconds they count as that (spa: how many steps back).
+  function go(kindOf, to) {
+    within(); going = { kind: kindOf, url: to };
+    goingT = setTimeout(() => { within(); busy(false); bar(); }, kindOf === 'open' ? 20000 : 5000);
+    busy(kindOf === 'open');
+  }
+  function within() { clearTimeout(goingT); if (going && going.kind === 'back') spa++; else if (going && going.kind === 'fwd') spa = Math.max(0, spa - 1); going = null; }
+  // 21Board's own page in the frame? A website's address can't be read from here, and 21Board's own can.
+  function isOwn() {
+    if (!frame) return false;
+    try { const h = frame.contentWindow.location.href; return h !== 'about:blank' && h !== 'about:srcdoc'; } catch (e) { return false; }
+  }
+  function putOut(why) {
+    dropFrame();
+    url = ''; screen = 'start'; endView(); save(); render();
+    if (why && why !== 'own') say(WHY[why] || 'say.bad'); else Board21.toast(ui('toast.own'));
+  }
+  function loaded() {
+    if (!frame) return;
+    if (isOwn()) return putOut();
+    try { if (frame.contentWindow.location.href === 'about:blank') return; } catch (e) { /* a website: it can't be read */ }
+    const g = going; going = null; clearTimeout(goingT); busy(false);
+    if (helper.here) { used = false; return; }   // (it keeps the trail)
+    if (at < 0) { trail = [{ url }]; at = 0; }
+    else if (g && g.kind === 'back' && at > 0) at--;
+    else if (g && g.kind === 'fwd' && at < trail.length - 1) at++;
+    else if (g && g.kind === 'open') { if (trail[at].url !== g.url) { trail = trail.slice(0, at + 1).concat({ url: g.url }); at++; } }
+    else if (used) { trail = trail.slice(0, at + 1).concat({ url: '' }); at++; }   // a link. (Before any tap in it, the site sent itself on: the same website.)
+    used = false; spa = 0; lengthAt = history.length;
+    if (trail[at].url && trail[at].url !== url) { url = trail[at].url; save(); }   // (Back to another bookmark's website)
+    bar(); title(); menu();
+  }
+  const canBack = () => helper.here ? helper.can(-1) : screen === 'site' && (at > 0 || (CHROME && history.length - lengthAt > spa));
+  const canFwd = () => helper.here ? helper.can(1) : screen === 'site' && (at < trail.length - 1 || (CHROME && spa > 0));
+  function step(dir) {
+    if (dir < 0 ? !canBack() : !canFwd()) return;
+    if (helper.here) return helper.step(dir);
+    go(dir < 0 ? 'back' : 'fwd');
+    if (dir < 0) history.back(); else history.forward();
+  }
+  let busyT = 0;
+  function busy(on) { clearTimeout(busyT); if (!on) $('re').classList.remove('busy'); else busyT = setTimeout(() => $('re').classList.add('busy'), 250); }
+
+  // ---------------------------------------------------------------- Opening an address
+  // The one way in. text: typed, pasted, saved, or a bookmark's link. Returns '' when it opens (or shows why the site
+  // won't), or the words table's key for why not.
+  const WHY = { scheme: 'say.scheme', own: 'say.own', bad: 'say.bad', full: 'say.full' };
+  function check(text) {
+    const a = E.address(text, OWN);
+    if (!a.url) return { why: WHY[a.why] || 'say.bad' };
+    const w = E.address(Sites.windowed(a.url, self.B21VideoLinks), OWN);   // (the address made for windows, by the same rules)
+    if (!w.url) return { why: WHY[w.why] || 'say.bad' };
+    return Sites.isPdf(w.url) ? { why: 'say.pdf' } : { url: a.url, src: w.url };
+  }
+  function open(text, o = {}) {
+    const c = check(text);
+    if (c.why) return c.why;
+    const same = c.url === url;
+    url = c.url; hush();
+    if (!same && !o.keep) endView();
+    screen = 'site';
+    if (!helper.later(() => { if (url === c.url) { start(c, o); layout(); render(); } })) start(c, o);
+    if (!same && !o.quiet) save();
+    if (mode) leave();
+    marks = false; editing = false;
+    layout(); render();
+    return '';
+  }
+  function start(c, o) {
+    refused = o.anyway ? '' : helper.refuses(c.src);
+    if (refused) { dropFrame(); screen = 'wont'; }
+    else if (navigator.onLine === false) { dropFrame(); screen = 'offline'; }
+    else { screen = 'site'; if (!frame) makeFrame(); used = false; go('open', url); helper.opening(url, c.src); frame.src = c.src; }
+  }
+  // The zoom or crop belongs to the website. Another one starts without it, in a window of the size it had.
+  function endView() {
+    const w = kind === 'crop' ? was : null;
+    want = null; kind = null; was = null;
+    endMode();
+    if (ready) { constrain(); if (w) sizeBack(w); }
+  }
+  // Zoom or Crop ends with nothing kept from it.
+  function endMode() { if (!mode) return; if (mode === 'crop') Board21.window.setCropping(null); mode = ''; before = null; drag = null; row(false); }
+  const sizeBack = w => { if (w.w) Board21.window.setSize(w.w, w.h); if (w.full) Board21.window.maximize(); };
+  const refresh = () => { if (helper.again()) busy(true); else if (url) open(url, { keep: true }); };
+  const newTab = () => { if (url && !kiosk && !locked) window.open(helper.now() || url, '_blank', 'noopener,noreferrer'); };
+
+  // ---------------------------------------------------------------- The view: fit, zoom, and crop (engine.js)
+  const barTall = () => (config.bar || mode ? BAR : 0);
+  const room = () => ({ w: Math.max(1, innerWidth), h: Math.max(1, innerHeight + owed - barTall()) });
+  // With the toolbar off, the row Zoom and Crop show needs room of its own. So the window is that much taller while it
+  // shows, and the website keeps its size, with none of it under the row. owed: the height asked for, until the window has
+  // it. low: the size before, to go back to. A window that fills the board, or reaches its bottom edge, can't grow: then
+  // less of the website shows.
+  let owed = 0, owedT = 0, low = null;
+  function row(on) {
+    const l = low, tall = innerHeight + owed, w = innerWidth;
+    clearTimeout(owedT); owed = 0; low = null;
+    if (on ? config.bar || Board21.context.window.maximized : !l && (config.bar || !cut)) return;
+    if (on) low = { w, h: tall };
+    const size = on ? [w, tall + BAR] : l && !l.moved && !cut ? [l.w, l.h] : [w, tall - BAR + barTall()];
+    if (sentShape) { sentShape = ''; Board21.window.setAspectRatio(null); }   // (constrain gives it the shape it has then)
+    Board21.window.setSize(size[0], size[1], { inPlace: true });
+    owed = size[1] - innerHeight; owedT = setTimeout(resized, 250);
+  }
+  function resized() {
+    const late = owed;
+    clearTimeout(owedT); owed = 0;
+    if (late && mode === 'zoom' && kind === 'zoom') want = E.cropTo(view, room());   // (less of it, at the same zoom)
+    layout();
+    if (late && mode) { if (mode === 'crop') sendRoom(); constrain(); }
+  }
+  const fitted = z => E.fit(z, { how: 'both', width: WIDTH });
+  const unit = () => (kind === 'crop' ? 1 : fitted({ w: view.w, h: view.h }).s);   // 100%: the website as it opens in this window, and in a crop, its own size
+  const rel = () => view.s / unit();
+  function layout() {
+    document.documentElement.style.setProperty('--top', barTall() + 'px');
+    if (screen !== 'site' || drag) return;
+    const z = room();
+    if (mode === 'crop') { view = E.cropTo(want, z); box = { x: 0, y: 0, w: z.w, h: z.h }; }
+    else if (want) { const p = E.place(want, z, kind === 'crop'); view = p.view; box = p.box; }
+    else { view = fitted(z); box = { x: 0, y: 0, w: z.w, h: z.h }; }
+    draw();
+  }
+  function draw() {
+    if (!frame || !view) return;
+    const s = $('stage').style, h = $('hold').style;
+    s.left = box.x + 'px'; s.top = box.y + 'px'; s.width = box.w + 'px'; s.height = box.h + 'px'; s.right = s.bottom = '';
+    h.left = h.top = '0px'; h.right = h.bottom = ''; h.width = h.height = '100%';
+    Object.assign(frame.style, E.css(view));
+    if (mode === 'zoom') percent();
+  }
+  function percent() {
+    const r = rel(), n = Math.round(r * 100) + '%';
+    $('pc').textContent = n; $('pc').setAttribute('aria-label', n + '. ' + t('zoom.full'));
+    $('sl').setAttribute('aria-valuetext', n);
+    if (!sliding) $('sl').value = Math.round(E.scaleToSlider(r) * 1000);
+    $('zreset').disabled = !kind;
+  }
+  function zoomed(v) {
+    view = v; want = v;
+    if (kind !== 'crop') { kind = Math.abs(rel() - 1) < 0.004 && v.x < 0.5 && v.y < 0.5 ? null : 'zoom'; if (!kind) { want = null; view = fitted({ w: v.w, h: v.h }); } }
+    draw();
+  }
+  const zoomTo = (r, px, py) => zoomed(E.zoomTo(view, r * unit(), px, py));
+  function zoomStep(d) {
+    const r = rel(), n = d > 0 ? E.STEPS.find(s => s > r + 0.004) : E.STEPS.slice().reverse().find(s => s < r - 0.004);
+    if (n) { zoomTo(n); settle(); }
+  }
+  // A zoom or a pan is over: saved, and the window's shape and the menu follow.
+  function settle() { save(); constrain(); bar(); menu(); }
+  function unzoom() { if (kind === 'crop') return uncrop(); want = null; kind = null; layout(); settle(); }
+
+  // What the window may do now. In Zoom, and after a zoom or a crop, it keeps its shape, and the website grows with it.
+  let sentShape = '', sentMin = '';
+  function constrain() {
+    const over = marks || !!sheet || screen !== 'site', crop = !over && (mode === 'crop' || kind === 'crop'), b = barTall();
+    const min = crop ? [MIN_CROP[0], MIN_CROP[1] + b] : MIN;
+    const v = over || mode === 'crop' ? null : kind ? want : mode === 'zoom' ? view : null, shape = v ? v.w / v.h : null;
+    if (owed > 0) return;   // (its size is on its way: resized calls again)
+    const m = min.join(), s = shape ? shape.toFixed(4) + '+' + b : '';
+    const least = () => { if (m !== sentMin) { sentMin = m; Board21.window.setMinSize(min[0], min[1]); } };
+    // (a shape that goes, goes first: a new least size fits the window to its shape again, in every tab)
+    if (shape) least();
+    if (s !== sentShape) { sentShape = s; Board21.window.setAspectRatio(shape, b ? { extra: b } : undefined); }
+    least();
+  }
+
+  function enter(m) {
+    if (screen !== 'site' || (m === 'crop' && locked)) return;
+    if (mode) leave();
+    marks = false; editing = false; stopTyping();
+    const w = Board21.context.window, r = w.restored, size = { w: innerWidth, h: innerHeight + owed }, keys = document.hasFocus() && $('main').contains(document.activeElement);
+    mode = m; cut = false;
+    row(true);
+    if (m === 'crop') {
+      before = { want, kind, was };
+      if (kind !== 'crop') was = w.maximized ? Object.assign({ full: true }, r ? { w: r.width, h: r.height } : null) : size;
+      fillBox();
+      before.start = want = view = E.startCrop(view);
+      sendRoom();
+    }
+    constrain(); layout(); render();
+    if (keys) (m === 'crop' ? $('cdone') : $('sl')).focus({ preventScroll: true });   // (its button is gone)
+  }
+  // A crop in a window of another shape leaves room at the sides. The view takes all of it, so each edge has the website under it.
+  function fillBox() { const z = room(); if (box.w < z.w - 1 || box.h < z.h - 1) { view = E.place(view, z, false).view; box = { x: 0, y: 0, w: z.w, h: z.h }; } }
+  const sendRoom = undo => { const r = E.cropRoom(view); Board21.window.setCropping({ left: r.l, top: r.t, right: r.r, bottom: r.b }, undo ? { undo: true } : undefined); };
+  function leave() {
+    const m = mode, a = document.activeElement, keys = document.hasFocus() && (a === glass || $('bar').contains(a));
+    if (drag) endDrag();
+    mode = '';
+    if (m === 'crop') { if (!cut) { want = before.want; kind = before.kind; was = before.was; } Board21.window.setCropping(null); before = null; }
+    if (m === 'zoom' && kind === 'zoom' && low && !low.moved) want = E.cropTo(view, { w: low.w, h: low.h - barTall() });   // (the row's room, which one that couldn't grow gave up)
+    if (m) row(false);
+    constrain(); layout(); render(); if (m) save();
+    if (m && keys) $(m).focus({ preventScroll: true });   // (back to the button that began it)
+  }
+  // Undo: while cropping, the window and the website go back to how they were. After that, or from the menu, the whole
+  // website shows again in a window of the size it had.
+  function uncrop() {
+    if (kind !== 'crop') return;
+    if (mode === 'crop' && before.kind !== 'crop') {
+      want = view = before.start; kind = before.kind; cut = false;
+      if (low) low.moved = false;
+      sendRoom(true);
+      save(); bar(); menu();
+      return;
+    }
+    const w = was;
+    want = null; kind = null; was = null;
+    endMode();
+    constrain(); if (w) sizeBack(w); layout(); render(); save();
+  }
+  // Crop: an edge moves, and the website stays still on the screen. So it's held by the edges that don't move, and the
+  // browser keeps it there as the window changes. The view is worked out once, at the end.
+  function startDrag(edges) {
+    if (low) low.moved = true;
+    if (mode !== 'crop' || !view || typeof edges !== 'string') return;
+    if (owed) resized();
+    fillBox();
+    drag = { edges, z: room(), v: view };
+    const s = $('stage').style, h = $('hold').style, W = edges.includes('w'), N = edges.includes('n');
+    s.left = s.top = s.right = s.bottom = '0px'; s.width = s.height = '';
+    h.width = drag.z.w + 'px'; h.height = drag.z.h + 'px';
+    h.left = W ? '' : '0px'; h.right = W ? '0px' : ''; h.top = N ? '' : '0px'; h.bottom = N ? '0px' : '';
+    Object.assign(frame.style, E.css(view));
+  }
+  function endDrag() {
+    const d = drag, z = room(), dw = z.w - d.z.w, dh = z.h - d.z.h, has = k => d.edges.includes(k);
+    drag = null;
+    if (dw || dh) { want = E.crop(d.v, { l: has('w') ? -dw : 0, r: has('w') ? 0 : dw, t: has('n') ? -dh : 0, b: has('n') ? 0 : dh }); kind = 'crop'; cut = true; }
+    layout();
+    if (mode === 'crop') sendRoom();
+    save(); bar(); menu();
+  }
+
+  // The glass takes the gestures in Zoom: a drag, a pinch, and the wheel.
+  const pts = new Map();
+  let base = null, sliding = false;
+  const local = e => [e.clientX - box.x, e.clientY - barTall() - box.y];
+  const rebase = () => { base = { v: view, p: Array.from(pts.values()) }; };
+  const glass = $('glass');
+  glass.addEventListener('pointerdown', e => { if (mode !== 'zoom' || e.button) return; try { glass.setPointerCapture(e.pointerId); } catch (x) { /* gone already */ } pts.set(e.pointerId, local(e)); rebase(); glass.classList.add('held'); });
+  glass.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, local(e));
+    const p = Array.from(pts.values());
+    zoomed(p.length === 1 ? E.pan(base.v, p[0][0] - base.p[0][0], p[0][1] - base.p[0][1]) : E.pinch(base.v, base.p.slice(0, 2), p.slice(0, 2)));
+    if (p.length === 1) helper.past(base, view, p[0][0] - base.p[0][0], p[0][1] - base.p[0][1], p[0]);
+  });
+  for (const type of ['pointerup', 'pointercancel']) glass.addEventListener(type, e => { if (!pts.delete(e.pointerId)) return; rebase(); if (!pts.size) { glass.classList.remove('held'); settle(); } });
+  let wheelT = 0;
+  glass.addEventListener('wheel', e => {
+    e.preventDefault();
+    if (mode !== 'zoom') return;
+    const p = local(e), k = e.deltaMode === 1 ? 24 : 1, v = view;
+    zoomed(e.ctrlKey || e.metaKey ? E.zoomTo(view, view.s * Math.exp(-e.deltaY * k / 220), p[0], p[1]) : E.pan(view, -e.deltaX * k, -e.deltaY * k));
+    if (!e.ctrlKey && !e.metaKey) helper.past({ v }, view, -e.deltaX * k, -e.deltaY * k, p);
+    clearTimeout(wheelT); wheelT = setTimeout(settle, 250);
+  }, { passive: false });
+  $('sl').addEventListener('input', () => { sliding = true; zoomTo(E.sliderToScale($('sl').value / 1000)); });
+  $('sl').addEventListener('change', () => { sliding = false; percent(); settle(); });
+
+  // From the keyboard: an arrow on the slider is one of its steps, as + and − are, and on the website it moves it.
+  const ARROWS = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+  $('sl').addEventListener('keydown', e => { const a = ARROWS[e.key]; if (a) { e.preventDefault(); zoomStep(a[1] - a[0]); } });
+  glass.addEventListener('keydown', e => { const a = ARROWS[e.key]; if (a && mode === 'zoom') { e.preventDefault(); zoomed(E.pan(view, a[0] * 60, a[1] * 60)); settle(); } });
+
+  // ---------------------------------------------------------------- Site icons. Only ever from the site itself.
+  const icons = new Map();   // a site → { src, w, h }, or null for none
+  function iconOf(link, done) {
+    const urls = E.iconUrls(link, OWN), key = urls[0];
+    if (!key) return done(null);
+    if (icons.has(key)) return done(icons.get(key));
+    const next = i => {
+      if (i >= urls.length) { if (navigator.onLine !== false) icons.set(key, null); return done(null); }
+      const im = new Image();
+      im.referrerPolicy = 'no-referrer';
+      im.onload = () => { if (!E.iconSize(im.naturalWidth, im.naturalHeight, 99)) return next(i + 1); const o = { src: urls[i], w: im.naturalWidth, h: im.naturalHeight }; icons.set(key, o); done(o); };
+      im.onerror = () => next(i + 1);
+      im.src = urls[i];
+    };
+    next(0);
+  }
+  // A bookmark's picture: its emoji, else the site's icon, else the name's first letter.
+  function picture(b) {
+    const el = document.createElement('span');
+    el.className = 'pic'; el.setAttribute('aria-hidden', 'true');
+    if (b.emoji) { Board21.drawEmoji(el, b.emoji); return el; }
+    el.classList.add('letter'); el.textContent = E.letterOf(b);
+    iconOf(b.url, o => {
+      if (!o) return;
+      const put = () => { const px = E.iconSize(o.w, o.h, el.clientWidth || 48), im = new Image(); im.alt = ''; im.referrerPolicy = 'no-referrer'; im.width = im.height = px; im.src = o.src; el.classList.remove('letter'); el.replaceChildren(im); };
+      if (el.isConnected) put(); else requestAnimationFrame(put);
+    });
+    return el;
+  }
+
+  // ---------------------------------------------------------------- The toolbar
+  function hostOf(u) {
+    try { const x = new URL(u); let h = x.host.replace(/^www\./, ''); return [h, (x.pathname === '/' ? '' : x.pathname) + x.search + x.hash]; } catch (e) { return [u, '']; }
+  }
+  const tidyPath = p => { try { return decodeURI(p); } catch (e) { return p; } };
+  const markNow = () => markOf(siteNow()) || markOf(helper.opened());
+  const markOf = u => { const i = u ? E.findBookmark(list, u) : -1; return i < 0 ? null : list[i]; };
+  let favFor = '';
+  function bar() {
+    const site = screen === 'site', now = siteNow(), moved = site && !now, m = now ? markNow() : screen === 'start' ? null : markOf(url);
+    $('bar').hidden = !config.bar && !mode;
+    $('main').hidden = !!mode; $('zrow').hidden = mode !== 'zoom'; $('crow').hidden = mode !== 'crop';
+    const typing = !$('typed').hidden, empty = !url && screen === 'start';
+    $('main').classList.toggle('empty', empty); $('main').classList.toggle('typing', typing); $('main').classList.toggle('round', !typing && !empty);   // (round: only once the window is narrow)
+    $('back').disabled = !canBack(); $('fwd').disabled = !canFwd(); $('re').disabled = !url;
+    $('zoom').disabled = !site; $('zoom').classList.toggle('on', kind === 'zoom');
+    $('crop').disabled = !site || locked; $('crop').classList.toggle('on', kind === 'crop');
+    $('ribbon').classList.toggle('on', marks); $('ribbon').setAttribute('aria-expanded', String(marks));
+    $('cundo').disabled = kind !== 'crop';
+    // The address: its site in bold, then the rest. Gray once a link led somewhere else, which this page can't read.
+    const shown = $('shown'), a = url ? hostOf(helper.now() || url) : null;
+    shown.replaceChildren(); shown.classList.toggle('real', !!helper.now());
+    if (a) { const b = document.createElement('b'), rest = document.createElement('span'); b.textContent = a[0]; rest.textContent = tidyPath(a[1]); shown.append(b, rest); shown.setAttribute('aria-label', t('bar.address') + ': ' + a[0] + a[1]); }
+    else { shown.textContent = t('bar.address'); shown.removeAttribute('aria-label'); }
+    shown.disabled = locked; $('addr').classList.toggle('moved', moved);
+    const star = $('star');
+    star.hidden = locked || !url || moved || !$('typed').hidden;
+    star.classList.toggle('on', !!m); star.title = t(m ? 'bar.star.edit' : 'bar.star.add'); star.setAttribute('aria-label', star.title);
+    const f = url && !moved && $('typed').hidden ? helper.now() || url : '';
+    if (f !== favFor) { favFor = f; $('fav').hidden = true; if (f && screen !== 'offline') iconOf(f, o => { if (favFor === f && o) { $('fav').src = o.src; $('fav').hidden = false; } }); }
+    if (frame) { frame.title = t('site.frame', { name: m ? m.name : a ? a[0] : '' }); glass.setAttribute('aria-label', frame.title); }
+  }
+  function title() {
+    const m = screen === 'site' || helper.now() ? markNow() : markOf(url);
+    Board21.window.setTitle(mode === 'crop' ? ui('title.crop') : mode === 'zoom' ? ui('title.zoom') : m && screen !== 'start' ? m.name : helper.title());
+  }
+  function menu() {
+    const site = screen === 'site', rows = [{ id: 'marks', label: ui('menu.marks') }, { id: 'add', label: ui('menu.add'), disabled: locked }, { separator: true }, { id: 'refresh', label: ui('menu.refresh'), disabled: !url }];
+    if (!kiosk) rows.push({ id: 'tab', label: ui('menu.tab'), disabled: !url || locked });
+    rows.push({ separator: true }, { id: 'zoom', label: ui('menu.zoom'), disabled: !site });
+    if (kind === 'zoom') rows.push({ id: 'unzoom', label: ui('menu.unzoom') });
+    rows.push({ id: 'crop', label: ui('menu.crop'), disabled: !site || locked });
+    if (kind === 'crop') rows.push({ id: 'uncrop', label: ui('menu.uncrop'), disabled: locked });
+    rows.push({ separator: true }, { id: 'bar', label: ui('menu.bar'), checked: config.bar, disabled: locked });
+    Board21.menu.set(rows);
+  }
+  const cover = () => { $('stage').inert = marks || !!mode || !!sheet; };   // (the keyboard never goes into a website under something else)
+  function render() {
+    cover();
+    $('stage').hidden = screen !== 'site'; $('start').hidden = screen !== 'start'; $('wont').hidden = screen !== 'wont' && screen !== 'offline';
+    glass.hidden = !mode; glass.classList.toggle('still', mode === 'crop');
+    if (mode === 'zoom') glass.tabIndex = 0; else glass.removeAttribute('tabindex');
+    $('wont').classList.toggle('no', screen === 'wont');
+    if (screen === 'wont') { $('wtitle').textContent = t('wont.title', { name: refused }); $('wbody').textContent = t('wont.body'); $('wtab').hidden = kiosk || locked; $('wtry').hidden = false; helper.wont(); }
+    if (screen === 'offline') { $('wtitle').textContent = t('offline.title'); $('wbody').textContent = t('offline.body'); $('wtab').hidden = $('wtry').hidden = true; }
+    drawMarks(); bar(); title(); menu(); constrain();
+  }
+
+  // The address bar. A tap selects the whole address. Tapping away puts it back.
+  function startTyping() {
+    if (locked) return;
+    const i = $('typed');
+    i.value = helper.now() || url; $('shown').hidden = true; i.hidden = false; bar(); i.focus(); i.select();
+  }
+  function stopTyping() {
+    const i = $('typed');
+    hush();
+    if (i.hidden) return;
+    i.hidden = true; $('shown').hidden = false; bar();
+  }
+  function say(key) { const p = $('say'); p.textContent = t(key); p.hidden = false; }
+  function hush() { $('say').hidden = true; $('say').textContent = ''; }
+  $('shown').onclick = startTyping;
+  $('typed').addEventListener('input', hush);
+  $('typed').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $('typed')) stopTyping(); }, 0));
+  $('typed').addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); stopTyping(); $('shown').focus(); } });
+  $('addr').addEventListener('submit', e => {
+    e.preventDefault();
+    const text = $('typed').value;
+    if ($('typed').hidden || !text.trim()) return stopTyping();
+    const why = open(text);
+    if (why) say(why); else { $('typed').blur(); stopTyping(); }
+  });
+
+  // ---------------------------------------------------------------- Bookmarks
+  function drawMarks() {
+    const el = $('marks');
+    if (el.hidden && !marks) return;
+    el.hidden = !marks;
+    if (!marks) { $('grid').replaceChildren(); return; }
+    if (locked) editing = false;
+    const e = $('medit');
+    e.hidden = locked || (!list.length && !editing); e.textContent = t(editing ? 'b21.done' : 'marks.edit'); e.classList.toggle('go', editing);
+    $('mhint').hidden = !editing; $('mnone').hidden = !locked || !!list.length;
+    const open1 = markNow() || markOf(screen === 'wont' ? url : '');
+    const tiles = list.map(b => {
+      const x = document.createElement('button'), n = document.createElement('span');
+      x.type = 'button'; x.className = 'tile' + (b === open1 ? ' open' : ''); x.dataset.id = b.id;
+      n.className = 'nm'; n.textContent = x.title = b.name; n.setAttribute('translate', 'no');
+      x.append(picture(b), n);
+      if (b === open1) x.setAttribute('aria-current', 'page');
+      if (editing) { x.setAttribute('aria-label', t('marks.change', { name: b.name })); const p = document.createElement('span'); p.className = 'pen'; p.innerHTML = PEN; x.append(p); }
+      return x;
+    });
+    if (!locked) {
+      const x = document.createElement('button'), i = document.createElement('span'), n = document.createElement('span');
+      x.type = 'button'; x.className = 'tile add'; x.id = 'madd'; i.className = 'pic'; i.innerHTML = PLUS; n.className = 'nm'; n.textContent = t('marks.add');
+      x.append(i, n); tiles.push(x);
+    }
+    const g = $('grid'), f = document.activeElement && g.contains(document.activeElement) ? document.activeElement.dataset.id || 'madd' : '';
+    g.replaceChildren(...tiles);
+    if (editing) g.setAttribute('data-b21-nodrag', ''); else g.removeAttribute('data-b21-nodrag');
+    if (f) { const again = f === 'madd' ? $('madd') : g.querySelector(`[data-id="${f}"]`); if (again) again.focus({ preventScroll: true }); }
+  }
+  function showMarks(on, edit) { if (mode) leave(); stopTyping(); marks = on; editing = on && !!edit; render(); if (on) $('marks').scrollTop = 0; }
+  $('ribbon').onclick = () => showMarks(!marks);
+  $('medit').onclick = () => { editing = !editing; drawMarks(); };
+  let lift = null, noClick = 0;
+  $('grid').addEventListener('click', e => {
+    const x = e.target.closest('.tile');
+    if (!x || performance.now() < noClick) return;
+    if (x.id === 'madd') return openSheet(null, '', true);
+    const b = list.find(q => q.id === x.dataset.id);
+    if (!b) return;
+    if (editing) return openSheet(b, '', true);
+    const why = open(b.url);
+    if (why) say(why); else if (document.hasFocus()) $('ribbon').focus({ preventScroll: true });   // (its tile is gone)
+  });
+  // Edit: a drag moves a tile among the others. A finger holds it first where the tiles scroll, so a swipe still scrolls.
+  const tilesOf = () => Array.from($('grid').querySelectorAll('.tile:not(.add)'));
+  function pickUp() { if (!lift) return; lift.on = true; lift.el.classList.add('up'); try { lift.el.setPointerCapture(lift.id); } catch (e) { /* gone already */ } }
+  $('grid').addEventListener('pointerdown', e => {
+    const x = editing && !e.button && e.target.closest('.tile:not(.add)');
+    if (!x || lift) return;
+    const m = $('marks'), hold = e.pointerType === 'touch' && m.scrollHeight > m.clientHeight + 1;
+    lift = { el: x, id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, top: m.scrollTop, on: false, hold, t: hold ? setTimeout(pickUp, 300) : 0 };
+  });
+  $('grid').addEventListener('pointermove', e => {
+    if (!lift || e.pointerId !== lift.id) return;
+    const mx = e.clientX - lift.x, my = e.clientY - lift.y;
+    if (!lift.on) { if (Math.hypot(mx, my) < 9) return; if (lift.hold) { clearTimeout(lift.t); lift = null; return; } pickUp(); }
+    const el = lift.el, m = $('marks'), edge = 46, y = e.clientY - barTall();
+    if (y < edge) m.scrollTop -= 12; else if (y > m.clientHeight - edge) m.scrollTop += 12;
+    const all = tilesOf(), over = all.find(q => { if (q === el) return false; const r = q.getBoundingClientRect(); return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom; });
+    el.style.transform = '';
+    if (over) { const a = el.getBoundingClientRect(), go = all.indexOf(over) > all.indexOf(el); if (go) over.after(el); else over.before(el); const b = el.getBoundingClientRect(); lift.dx += a.left - b.left; lift.dy += a.top - b.top; }
+    el.style.transform = `translate(${mx + lift.dx}px, ${my + lift.dy + (m.scrollTop - lift.top)}px)`;
+  });
+  function drop(ok) {
+    if (!lift) return;
+    const l = lift; lift = null; clearTimeout(l.t);
+    if (!l.on) return;
+    noClick = performance.now() + 350;
+    l.el.classList.remove('up'); l.el.style.transform = '';
+    if (ok) { const order = tilesOf().map(x => x.dataset.id); list = order.map(id => list.find(b => b.id === id)).filter(Boolean); save(); }
+    drawMarks();
+  }
+  $('grid').addEventListener('pointerup', e => { if (lift && e.pointerId === lift.id) drop(true); });
+  $('grid').addEventListener('pointercancel', e => { if (lift && e.pointerId === lift.id) drop(false); });
+  $('grid').addEventListener('touchmove', e => { if (lift && (lift.on || !lift.hold)) e.preventDefault(); }, { passive: false });
+  // From the keyboard, Shift and an arrow move the tile.
+  $('grid').addEventListener('keydown', e => {
+    const x = e.target.closest('.tile:not(.add)'), all = tilesOf(), i = all.indexOf(x);
+    if (i < 0 || !/^Arrow/.test(e.key)) return;
+    const cols = getComputedStyle($('grid')).gridTemplateColumns.split(' ').length, to = i + { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols }[e.key];
+    e.preventDefault();
+    if (to < 0 || to >= all.length) return;
+    if (editing && e.shiftKey) { list = E.moveBookmark(list, x.dataset.id, to); save(); drawMarks(); } else all[to].focus();
+  });
+
+  // The bookmark sheet: Add a bookmark, and Edit bookmark. back: the tiles show again after it.
+  function openSheet(b, link, back) {
+    if (locked) return;
+    if (mode) leave();
+    stopTyping();
+    sheet = { id: b ? b.id : '', emoji: b && b.emoji || '', named: !!b, from: document.activeElement };
+    backTo = !!back;
+    $('stitle').textContent = t(b ? 'bar.star.edit' : 'sheet.add');
+    $('slink').value = b ? b.url : link || ''; $('sname').value = b ? b.name : '';
+    $('sdel').hidden = !b; $('spaste').hidden = !(navigator.clipboard && navigator.clipboard.readText);
+    $('serr').hidden = true; $('shade').hidden = false; cover();
+    linkTyped();
+    constrain();
+    (b ? $('sname') : link ? $('syes') : $('slink')).focus({ preventScroll: true });
+  }
+  function closeSheet() {
+    if (!sheet) return;
+    let f = sheet.from;
+    sheet = null; $('shade').hidden = true;
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    render();
+    if (f && !f.isConnected) f = f.id === 'madd' ? $('madd') : tilesOf().find(x => x.dataset.id === f.dataset.id);   // (the tiles were drawn again)
+    if (f && f !== document.body) f.focus({ preventScroll: true });
+  }
+  // The link was typed or pasted: its name, its picture, and a word when it won't open here.
+  function linkTyped() {
+    const a = E.address($('slink').value, OWN), no = a.url ? helper.refuses(Sites.windowed(a.url, self.B21VideoLinks)) : '';
+    if (!sheet.named) $('sname').value = a.url ? Sites.nameOf(a.url) || E.nameOf(a.url) : '';
+    $('snote').hidden = !no || kiosk; if (no) $('snote').textContent = t('say.tab', { name: no });
+    sheetPicture();
+  }
+  function sheetPicture() {
+    const a = E.address($('slink').value, OWN);
+    $('spic').replaceChildren(picture({ url: a.url || '', name: $('sname').value, emoji: sheet.emoji }));
+    $('sicon').hidden = !sheet.emoji;
+  }
+  let typeT = 0;
+  $('slink').addEventListener('input', () => { $('serr').hidden = true; clearTimeout(typeT); typeT = setTimeout(() => { if (sheet) linkTyped(); }, 350); });
+  $('sname').addEventListener('input', () => { sheet.named = !!$('sname').value.trim(); });
+  $('spaste').onclick = async () => {
+    try { const text = (await navigator.clipboard.readText()).trim(); if (sheet && text) { $('slink').value = text.slice(0, 2000); $('serr').hidden = true; linkTyped(); } } catch (e) { $('slink').focus(); }
+  };
+  $('spic').onclick = async () => { const e = await Board21.pickEmoji({ value: sheet.emoji, title: t('sheet.emoji'), search: $('sname').value }); if (e && sheet) { sheet.emoji = e; sheetPicture(); } };
+  $('sicon').onclick = () => { sheet.emoji = ''; sheetPicture(); $('spic').focus(); };
+  $('sno').onclick = closeSheet;
+  $('sdel').onclick = () => { list = E.removeBookmark(list, sheet.id); save(); closeSheet(); };
+  $('sheet').addEventListener('submit', e => {
+    e.preventDefault();
+    if (!sheet) return;
+    clearTimeout(typeT); if (!sheet.named) linkTyped();
+    const err = text => { $('serr').textContent = text; $('serr').hidden = false; $('slink').focus(); };
+    const c = check($('slink').value), b = { url: $('slink').value, name: $('sname').value, emoji: sheet.emoji };
+    if (c.why === 'say.pdf') return err(t('say.pdf'));
+    let r = sheet.id ? E.editBookmark(list, sheet.id, b, OWN) : E.addBookmark(list, b, OWN);
+    if (r.why === 'gone') r = E.addBookmark(list, b, OWN);   // (deleted meanwhile in another tab or on another device: what's typed here is kept)
+    if (!r.ok) return err(r.why === 'same' ? t('say.same', { name: r.list[r.at].name }) : t(WHY[r.why] || 'say.bad'));
+    list = r.list; save();
+    const added = !sheet.id;
+    if (added && (backTo || screen === 'start')) marks = true;   // (the new tile shows)
+    closeSheet();
+    if (added && marks) { const x = $('grid').querySelector(`[data-id="${list[r.at].id}"]`); if (x) x.scrollIntoView({ block: 'nearest' }); }
+  });
+  $('shade').addEventListener('pointerdown', e => { if (e.target === $('shade')) closeSheet(); });
+  $('star').onclick = () => { const now = siteNow() || url; openSheet(markNow() || markOf(now), now); };
+
+  // ---------------------------------------------------------------- Buttons, keys, and the menu
+  $('back').onclick = () => step(-1); $('fwd').onclick = () => step(1); $('re').onclick = refresh;
+  $('zoom').onclick = () => enter('zoom'); $('crop').onclick = () => enter('crop');
+  $('minus').onclick = () => zoomStep(-1); $('plus').onclick = () => zoomStep(1);
+  $('pc').onclick = () => { if (kind === 'crop') { zoomTo(1); settle(); } else unzoom(); };
+  $('zreset').onclick = unzoom; $('zdone').onclick = $('cdone').onclick = leave; $('cundo').onclick = uncrop;
+  $('wtab').onclick = newTab; $('wtry').onclick = () => open(url, { anyway: true, keep: true });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Tab' && sheet) {   // (the keyboard stays in the sheet)
+      const all = Array.from($('sheet').querySelectorAll('button, input')).filter(x => !x.hidden && !x.disabled), i = all.indexOf(document.activeElement);
+      if (e.shiftKey ? i <= 0 : i === all.length - 1) { e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus(); }
+    }
+    if (e.key !== 'Escape') return;
+    if (sheet) closeSheet(); else if (mode) leave(); else if (editing) { editing = false; drawMarks(); } else if (marks) showMarks(false);
+  });
+  Board21.on('menu', id => {
+    if (sheet) closeSheet();
+    ({ marks: () => showMarks(!marks || editing), add: () => { const now = siteNow(), m = now && markNow(); openSheet(null, now && !m ? now : '', marks); }, refresh, tab: newTab, zoom: () => enter('zoom'), unzoom, crop: () => enter('crop'), uncrop,
+      bar: () => { config.bar = !config.bar; Board21.saveConfig(config.bar ? {} : { bar: false }); layout(); render(); } }[id] || (() => {}))();
+  });
+
+  // ---------------------------------------------------------------- The board
+  // A tap in the website doesn't reach this page. The keyboard focus moving into it does, so then this window comes to
+  // the front, as with any tap in a window. Only with the pointer or finger on it: a website can take the keyboard by
+  // itself, as one with a search box does when it opens.
+  let inSite = false, tapped = false;
+  function look() {
+    const now = !!frame && document.hasFocus() && document.activeElement === frame, tap = now && frame.matches(':hover');
+    if (now && !inSite) { used = true; stopTyping(); }
+    if (tap && !tapped) Board21.window.focus({ tap: true });
+    inSite = now; tapped = tap;
+  }
+  window.addEventListener('blur', () => setTimeout(look, 0));
+  setInterval(() => {
+    look();
+    if (!frame) return;
+    if (isOwn()) return putOut();
+    if (inSite) used = true;
+    if ($('back').disabled !== !canBack() || $('fwd').disabled !== !canFwd()) bar();
+  }, 300);
+  window.addEventListener('resize', resized);
+  Board21.on('resizestart', o => startDrag(o && o.edges));
+  Board21.on('resizeend', () => { if (drag) endDrag(); });
+  Board21.on('blur', () => { if (mode === 'crop') leave(); });   // (Crop ends when another window is tapped)
+  function corners(i) {
+    const c = i && i.maximized && i.corners, s = document.documentElement.style, top = c && c.top && c.top.height > 0 ? c.top : null;
+    s.setProperty('--low', (c && (c.left || c.right) ? c.height : 0) + 'px');
+    s.setProperty('--lc', (top ? top.left : 0) + 'px'); s.setProperty('--rc', (top ? top.right : 0) + 'px');
+  }
+  Board21.on('resize', corners);
+  Board21.on('lock', on => { locked = !!on; if (locked) { closeSheet(); stopTyping(); if (mode === 'crop') leave(); } helper.state(); render(); });
+  Board21.on('config', c => { config = readConfig(c); layout(); render(); });
+  window.addEventListener('online', () => { if (screen === 'offline') refresh(); else icons.clear(); });
+  // Changed in another tab, on another device, or by Go back… or Reset….
+  function take(d, first) {
+    d = d && typeof d === 'object' ? d : {};
+    const v = readView(d.view), next = typeof d.url === 'string' ? d.url : '', had = JSON.stringify([kind, want && E.saveView(want)]);
+    list = E.readBookmarks(d.bookmarks);
+    if (v.kind !== kind) low = null;   // (zoomed or cropped elsewhere, so the window's size is from there too)
+    endMode();
+    kind = v.kind; want = v.want; was = v.was;
+    if (!next || E.address(next, OWN).why) { url = ''; kind = want = was = null; dropFrame(); screen = 'start'; }
+    else if (first || E.address(next, OWN).url !== url) { url = ''; if (open(next, { keep: true, quiet: true })) { screen = 'start'; kind = want = was = null; } }
+    else if (JSON.stringify([kind, want && E.saveView(want)]) !== had) layout();
+    layout(); render();
+  }
+  Board21.on('data', d => take(d));
+  Board21.ready().then(ctx => {
+    config = readConfig(ctx.config); locked = !!ctx.locked; kiosk = !!ctx.kiosk; ready = true; helper.state();
+    corners(ctx.window);
+    take(ctx.data, true);
+  });
+})();
+</script>
+</body>
+</html>

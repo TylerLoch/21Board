@@ -1,5 +1,6 @@
 // The picture cards: the activities 21Board's widgets show as a picture and a word. The Task Timer and First/Then
-// Board load this one file, so the same activity has the same key, picture, and words in both. Any widget may load it.
+// Board load this one file, so the same activity has the same key, picture, and words in both. To Do loads it for the
+// names, while it follows a Task Timer. Any widget may load it.
 // Each card has:
 //   key    what a widget saves for it. Never change it.
 //   word   its words' key, as the words Sheet lists it
@@ -327,7 +328,7 @@ var BOARD21_CARDS = [
     uk: 'Зачекати / таймер' },
   { key: 'share', word: 'card.share', pic: '🤝', group: 'Social', note: 'Glossary: turn.',
     en: 'Take turns',
-    es: 'Tomar turnos',
+    es: 'Turnarse',
     ru: 'По очереди',
     uk: 'По черзі' },
   { key: 'high-five', word: 'card.highFive', pic: '✋', group: 'Social', note: 'Slap hands up high. The usual phrase for it.',
@@ -343,7 +344,7 @@ var BOARD21_CARDS = [
   { key: 'gentle', word: 'card.gentle', pic: '🤲', group: 'Social', note: 'Touch others gently.',
     en: 'Gentle hands',
     es: 'Tocar con cuidado',
-    ru: 'Нежные ручки',
+    ru: 'Трогать бережно',
     uk: 'Лагідні ручки' },
   { key: 'partners', word: 'card.partners', pic: '👫', group: 'Social', min: 10, note: 'Work with a partner. Glossary: partner work.',
     en: 'Partner work',
@@ -355,7 +356,7 @@ var BOARD21_CARDS = [
     en: 'Pumpkin craft',
     es: 'Manualidad de calabaza',
     ru: 'Поделка-тыква',
-    uk: 'Виріб-гарбуз' },
+    uk: 'Гарбуз із паперу' },
   { key: 'leaves', word: 'card.leaves', pic: '🍂', group: 'Seasonal', note: 'Play in fallen leaves.',
     en: 'Play in leaves',
     es: 'Jugar con hojas',

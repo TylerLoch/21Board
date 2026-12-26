@@ -153,7 +153,7 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | friend | amigo; amiga | друг; подруга | друг; подруга | ADM3-ES p3 | Zones idea "Help a friend": "Ayuda a un amigo", "Помоги другу", "Допоможи другові". |
 | group | grupo | группа | група | CAL-ES p2, CAL-RU p2, NL-2023-12-UK p7 | Plurals: ru 1 группа, 2 группы, 5 групп; uk 1 група, 2 групи, 5 груп. "Make 3 groups": "Hacer 3 grupos", "Сделать 3 группы", "Створити 3 групи". |
 | team | equipo | команда | команда | HB-ES p38, HB-RU p12, NL-2023-10-UK p2 | "Deportes de equipo", "командных видах спорта". |
-| turn | turno | ход; очередь | хід; черга | — | "Your turn": "Es tu turno", "Твой ход", "Твій хід". "Take turns": "Tomar turnos", "По очереди", "По черзі". |
+| turn | turno | ход; очередь | хід; черга | — | "Your turn": "Es tu turno", "Твой ход", "Твій хід". "Take turns": "Turnarse", "По очереди", "По черзі". |
 | absent (out today) | ausente | отсутствует; отсутствующие | немає; відсутні | — | In Picker's Absent…, a word under one student's name must fit anyone: es "Ausente", ru the verb "Отсутствует", uk "Немає", as at roll call ("відсутній" and "відсутня" have a gender). Plurals have none: "Ausentes…", "Отсутствующие…", "Відсутні…". "2 absent": "2 ausentes", "Отсутствуют: 2", "Відсутніх: 2". "Tap who's absent", to the teacher: "Toca a los ausentes", "Отметьте отсутствующих", "Позначте відсутніх". |
 | winner | ganador; ganadora | победитель; победительница | переможець; переможниця | — | Gendered in all three, and the board does not know a name's gender. Prefer a verb: "{name} wins" as "¡Gana {name}!", "Побеждает {name}!", "Перемагає {name}!". Ukrainian puts names in the vocative when you speak to someone ("Аню"); a name the teacher typed cannot be inflected, so avoid direct address with a name. |
 | name / names | nombre; nombres | имя; имени; имён | ім’я; імені; імен | — | ru 1 имя, 2 имени, 5 имён; uk 1 ім’я, 2 імені, 5 імен. "8 names": "8 nombres", "8 имён", "8 імен". |
@@ -216,9 +216,12 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | item (on a To Do list) | pendiente | дело | справа | — | "Add item": "Agregar pendiente", "Добавить дело", "Додати справу". "New item": "Nuevo pendiente", "Новое дело", "Нова справа". es, ru, and uk match the list's name, "Pendientes", "Список дел", and "Список справ". Not "tarea", which a Mexican class reads as homework. Not "задача", which sounds like work or a math problem. |
 | check; checked (a box) | marcar; marcada | отметить; отмеченный | позначити; позначений | — | "Clear checked items?": "¿Borrar los pendientes marcados?", "Удалить отмеченные дела?", "Видалити позначені справи?". Same verbs as "Mark done" (see done; finished). |
 | uncheck (a box) | desmarcar | снять отметку | зняти позначку | — | To Do's menu row Uncheck all stays English for now. When it moves: "Desmarcar todo", "Снять все отметки", "Зняти всі позначки". |
-| close (a panel or picker) | Cerrar | Закрыть | Закрити | — | The ✕ of the emoji picker (b21.emoji.close). Each widget has its own row until the SDK has a common word for it. |
-| search | Buscar | Поиск | Пошук | — | "Search emoji": "Buscar emoji", "Поиск эмодзи", "Пошук емодзі". "Search cards": "Buscar tarjetas", "Поиск карточек", "Пошук карток". "No matches": "Sin resultados", "Ничего не найдено", "Нічого не знайдено". "Search for a town": "Buscar una ciudad", "Поиск города", "Пошук міста". |
-| recent (a picker's first tab) | Recientes | Недавние | Нещодавні | — | First/Then Board's card picker and the emoji picker: the ones used last, newest first. A plural that fits cards or emoji. |
+| close (a panel or picker) | Cerrar | Закрыть | Закрити | — | The ✕ of the Symbol Picker (b21.emoji.close). Each widget has its own row until the SDK has a common word for it. |
+| search | Buscar | Поиск | Пошук | — | "Search symbols": "Buscar símbolos", "Поиск символов", "Пошук символів". "Search cards": "Buscar tarjetas", "Поиск карточек", "Пошук карток". "No matches": "Sin resultados", "Ничего не найдено", "Нічого не знайдено". "Search for a town": "Buscar una ciudad", "Поиск города", "Пошук міста". |
+| recent (a picker's first tab) | Recientes | Недавние | Нещодавні | — | First/Then Board's card picker and the Symbol Picker: the ones used last, newest first. A plural that fits cards or emoji. |
+| Symbol Picker | Galería de símbolos | Галерея символов | Галерея символів | — | Where a teacher picks an emoji or a picture of their own. Called the emoji picker until 2026.12.25-5. Named like the Widget Picker: "Galería de widgets", "Галерея виджетов", "Галерея віджетів". A symbol is an emoji or a picture: "símbolo", "символ", "символ". |
+| mine (the Symbol Picker's tab) | Mías | Мои | Мої | — | The teacher's own images. A plural that fits imágenes, картинки, and картинки. "Add image…": "Agregar imagen…", "Добавить картинку…", "Додати картинку…". |
+| signs (the Symbol Picker's last tab) | Signos | Знаки | Знаки | — | Hearts, arrows, plus, question marks, and flags. Called Symbols until 2026.12.25-6. "Search symbols" searches every tab, so no one tab is Symbols. |
 | emoji | emoji | эмодзи | емодзі | — | Spanish plural "emojis", as in "3 emojis". Russian and Ukrainian stay the same. uk "емодзі", not "емоджі". The Faces tab is "Caritas", "Смайлики", "Смайлики". |
 | next | Siguiente | Далее; следующий | Далі; наступний | HB-ES p15, HB-RU p15, NL-2023-10-UK p5 | Button: "Siguiente", "Далее", "Далі". Adjective: "el próximo año", "следующий учебный год", "наступного тижня". uk never "следующий". "Next: Art": "Siguiente: Art", "Далее: Art", "Далі: Art". |
 | previous | Anterior | Назад; предыдущий | Назад; попередній | — | "Previous month": "Mes anterior", "Предыдущий месяц", "Попередній місяць". |
@@ -478,18 +481,29 @@ uk "збудження / збуджений". Use "emocionado", "восторг"
 | group voice (voice level) | Voz de grupo | Голос в группе | Голос у групі | — | Talking in a small group. |
 | quiet check | prueba de silencio | проверка тишины | перевірка тиші | — | Five seconds of quiet that set the room's quiet. "Stay quiet for 5 seconds.": "Quédense en silencio 5 segundos.", "Посидите тихо 5 секунд.", "Посидьте тихо 5 секунд." |
 
+### Mini Browser
+
+| English | Español (MX/US) | Русский | Українська | Source | Note |
+| --- | --- | --- | --- | --- | --- |
+| website | sitio web | сайт | сайт | — | es "sitio" alone where room is short: "Dirección del sitio". uk "сайт" takes "сайту" in the genitive: "Адреса сайту". |
+| bookmark | marcador | закладка | закладка | — | A saved website, as Chrome says it. es never "favorito". "Add bookmark": "Agregar marcador", "Добавить закладку", "Додати закладку". |
+| crop (a website) | Recortar | Обрезать | Обрізати | — | Use the verb. Never uk "обрізання" or ru "обрезание". Both mean circumcision. ru "обрезка" is fine: "Отменить обрезку". uk "Undo crop" says what happens: "Показати весь сайт". |
+| zoom (a website's) | Zoom | Масштаб | Масштаб | — | Zoom in: "Acercar", "Увеличить", "Збільшити". Zoom out: "Alejar", "Уменьшить", "Зменшити". Reset zoom: "Restablecer zoom", "Сбросить масштаб", "Скинути масштаб". |
+| refresh (a website) | Recargar | Перезагрузить | Перезавантажити | — | It loads the website again, as Chrome says it. A district app's menu row is shorter in uk: "Оновити 21DocCam". |
+| tab (a browser's) | pestaña | вкладка | вкладка | — | "Open in new tab": "Abrir en otra pestaña", "Открыть в новой вкладке", "Відкрити в новій вкладці". A district app's menu row is shorter: "Открыть во вкладке", "Відкрити у вкладці". Never the screen shade's pull tab. |
+
 ### The board
 
 | English | Español (MX/US) | Русский | Українська | Source | Note |
 | --- | --- | --- | --- | --- | --- |
-| screen shade | cortina de pantalla | шторка экрана | шторка екрана | — | The board's cover, pulled down from a tab in a top corner. Board words show English for now. "Pull it down to cover the board": "Bájala para cubrir el tablero", "Потяните её вниз, чтобы скрыть доску", "Потягніть її вниз, щоб сховати дошку". |
+| screen shade | cortina de pantalla | шторка экрана | шторка екрана | — | The board's cover, pulled down from a tab in a top corner. Board words show English for now. "Pull it down to cover the board": "Bájala para cubrir el pizarrón", "Потяните её вниз, чтобы скрыть доску", "Потягніть її вниз, щоб сховати дошку". |
 
 ### Pictures and files
 
 | English | Español (MX/US) | Русский | Українська | Source | Note |
 | --- | --- | --- | --- | --- | --- |
-| show (button or heading) | Mostrar | Показать | Показати | — | The heading of an empty Picture window names what to do, like a button: "Mostrar una imagen", "Показать картинку", "Показати картинку". The Player's link box has the button "Show": "Mostrar", "Показать", "Показати". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases. Clock's Read the clock: "Mostrar la hora", "Показать время", "Показати час". |
-| picture | imagen | картинка | картинка | — | The everyday word a child reads aloud, as in picture-in-picture: "Imagen dentro de imagen", "Картинка в картинке", "Картинка в картинці". ru "изображение" and uk "зображення" are correct but formal. A pasted picture's screen reader name: "Imagen", "Картинка", "Картинка". "That picture is too large": "Esa imagen es demasiado grande", "Эта картинка слишком большая", "Ця картинка завелика". |
+| show (button or heading) | Mostrar | Показать | Показати | — | A heading that names what to do reads like a button. The Player's link box has the button "Show": "Mostrar", "Показать", "Показати". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases. Clock's Read the clock: "Mostrar la hora", "Показать время", "Показати час". |
+| picture | imagen | картинка | картинка | — | The same three words for "image", as in the Symbol Picker. The everyday word a child reads aloud, as in picture-in-picture: "Imagen dentro de imagen", "Картинка в картинке", "Картинка в картинці". ru "изображение" and uk "зображення" are correct but formal. A pasted picture's screen reader name: "Imagen", "Картинка", "Картинка". "That picture is too large": "Esa imagen es demasiado grande", "Эта картинка слишком большая", "Ця картинка завелика". |
 | photo | foto | фото | фото | — | es "foto" is feminine: "una foto HEIC… guárdala". ru and uk "фото" is neuter and never declines: "фото HEIC… сохраните его", "фото HEIC… збережіть його". |
 | file | archivo | файл | файл | — | es "archivo", not Spain's "fichero". "That file is over 25 MB": "Ese archivo pesa más de 25 MB", "Этот файл больше 25 МБ", "Цей файл більший за 25 МБ". "Choose a smaller one": "Elige uno más pequeño", "Выберите поменьше", "Виберіть менший". |
 | open (button); opening | Abrir…; Abriendo… | Открыть…; Открывается… | Відкрити…; Відкривається… | — | Keep the "…" when a file chooser opens. The status while a file opens has no "you": es the gerund, ru and uk the reflexive verb. |

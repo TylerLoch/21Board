@@ -9,3 +9,6 @@ keys.json
 *.crx
 docs/whats-new/dist/
 docs/releases/index.html
+# The key that packs the 21Board Helper, and the packed file
+*.pem
+*.crx

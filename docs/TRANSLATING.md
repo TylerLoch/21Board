@@ -127,7 +127,7 @@ It lets one “and” or “or” through in each form, such as “To leave, res
 
 Reviewers who don't edit files use the Google Sheet
 ["21Board words"](https://docs.google.com/spreadsheets/d/107RhnGYFn33v23lR9u0lvW4Zh0ePw5TJz60BoHrne-U/edit), with a tab
-for each widget, eight for the board's own words, and one for the emoji picker's School words. Edit your language's cell, tick OK, and add a comment if
+for each widget, eight for the board's own words, and one for the Symbol Picker's School words. Edit your language's cell, tick OK, and add a comment if
 you like. The words files stay the source. Edits come back to them on request.
 
 **For IT.** `node tools/words.js --sheet timer` prints the Timer's tab. `node tools/words.js --apply edits.tsv`
@@ -145,7 +145,7 @@ so they can wait.
    `IN_ENGLISH`, and `FORMS`. `FORMS` takes the forms `new Intl.PluralRules(locale).resolvedOptions().pluralCategories`
    gives.
 2. **Every other copy.** Run `node tests/words.js`. Its check, one list of languages, names each copy of the list, its
-   maps, and its counts by file and line. They're in the board, the app host, the emoji picker, the dev window, the
+   maps, and its counts by file and line. They're in the board, the app host, the Symbol Picker, the dev window, the
    tools, the registry, the widgets' manifests, and the docs.
 3. **The words.** Give the language a column in every words table, the common words, `sdk/app-words.js`, the School
    words, and the Calendar's CCSD21 days off. `node tools/words.js` names each row without it. Give it a column in

@@ -22,6 +22,7 @@ module.exports = T => {
     ok(set.backup && (await page.locator('#st-backup').textContent()).includes('never'), 'Settings has Backups with “Back up now”, as everywhere else (a kiosk can export)');
     const protect = await page.evaluate(() => [document.getElementById('st-persist').textContent, document.getElementById('st-persist-hint').textContent]);
     ok(/Protected/.test(protect[0]) || (/school’s IT/.test(protect[1]) && /Back up to a USB drive now and then\./.test(protect[1]) && !/[Ii]nstall/.test(protect[1])), `Data protection says what applies to a kiosk: IT manages it, and backups are still worth making (${protect[1]})`);
+    ok(await page.evaluate(() => document.getElementById('settings').textContent.includes('Import and Export require a USB drive.')), 'Kiosk mode’s line says Import and Export require a USB drive');
     await page.keyboard.press('Escape');
     // Export uses only the Save dialog (a download would land unseen in the kiosk's Downloads).
     await page.click('.picker-btn.left'); await page.click('[data-ctl="export"]'); await page.waitForTimeout(300);
@@ -617,7 +618,7 @@ module.exports = T => {
     ok(d && d.line === 'To unlock, hold in a top corner for 2 seconds.' && d.pad && d.role === 'img' && d.name === 'the padlock' && d.described,
       `under the title: “To unlock, hold 🔒 in a top corner for 2 seconds.”, the padlock drawn in the sentence and named “the padlock” (${d && d.line})`);
     ok(d && d.plain && d.border === '0px' && d.size === '15px' && d.color === 'rgb(107, 114, 128)', `in the dialog’s message style, with no box, so it can’t pass for a button (${d && [d.size, d.color, d.border].join(' ')})`);
-    ok(d && JSON.stringify(d.btns) === JSON.stringify([['Lock everything', 'Nothing on the board responds. Timers and videos keep going.'], ['Widgets still work', 'Widgets can’t move, but can still be used.'], ['Cancel', '']]),
+    ok(d && JSON.stringify(d.btns) === JSON.stringify([['Lock everything', 'Nothing on the board responds, but timers and videos keep going.'], ['Widgets still work', 'Widgets can’t move, but can still be used.'], ['Cancel', '']]),
       `the choices, each with its second line, then Cancel (${d && JSON.stringify(d.btns)})`);
     ok(d && d.focus === 'Lock everything', `the keyboard starts on the first choice (${d && d.focus})`);
     await page.locator('#modal').screenshot({ path: OUT + 'lock-dialog.png' });

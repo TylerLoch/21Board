@@ -4,7 +4,7 @@
 // Change any text in quotes. Keep {n} and {time} as they are. Rules: docs/TRANSLATING.md.
 Board21.words({
   window: {
-    'chip.min': { note: 'Preset buttons 1m, 2m, 3m, 5m, 10m, and 15m. They show while the timer is set. The m means minutes. In English, also the choices 1m, 2m, and 5m under Warning in the menu.', max: 6, fill: { n: '15' },
+    'chip.min': { note: 'Preset buttons 1m, 2m, 3m, 5m, 10m, and 15m. They show while the timer is set. The m means minutes. In English, also the choices 1m, 2m, 5m, and 10m under Warning in the menu.', max: 6, fill: { n: '15' },
       en: '{n}m',
       es: '{n} min',
       ru: '{n} мин',
@@ -139,8 +139,8 @@ Board21.words({
     'sound.alarm': { note: 'A loud, buzzing sound.',
       en: 'Alarm',
       es: 'Alarma',
-      ru: 'Будильник',
-      uk: 'Будильник' },
+      ru: 'Сигнал',
+      uk: 'Сигнал' },
     'sound.off': { note: 'Menu row. No sound at the end.',
       en: 'No sound',
       es: 'Sin sonido',
@@ -167,7 +167,7 @@ Board21.words({
       ru: '30 секунд',
       uk: '30 секунд' },
 
-    warn: { note: 'Menu heading over the warning choices: Off, 1m, 2m, and 5m. Also the row’s name for screen readers. In its last minutes the timer turns amber.',
+    warn: { note: 'Menu heading over the warning choices: Off, 1m, 2m, 5m, and 10m. Also the row’s name for screen readers. In its last minutes the timer turns amber.',
       en: 'Warning',
       es: 'Aviso',
       ru: 'Предупреждение',

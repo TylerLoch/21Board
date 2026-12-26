@@ -77,7 +77,7 @@
   "ru": "ход; очередь",
   "uk": "хід; черга",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "\"Your turn\": \"Es tu turno\", \"Твой ход\", \"Твій хід\". \"Take turns\": \"Tomar turnos\", \"По очереди\", \"По черзі\"."
+  "note": "\"Your turn\": \"Es tu turno\", \"Твой ход\", \"Твій хід\". \"Take turns\": \"Turnarse\", \"По очереди\", \"По черзі\"."
  },
  {
   "en": "absent (out today)",
@@ -541,7 +541,7 @@
   "ru": "Закрыть",
   "uk": "Закрити",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "The ✕ of the emoji picker (b21.emoji.close). Each widget has its own row until the SDK has a common word for it."
+  "note": "The ✕ of the Symbol Picker (b21.emoji.close). Each widget has its own row until the SDK has a common word for it."
  },
  {
   "en": "search",
@@ -549,7 +549,7 @@
   "ru": "Поиск",
   "uk": "Пошук",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "\"Search emoji\": \"Buscar emoji\", \"Поиск эмодзи\", \"Пошук емодзі\". \"Search cards\": \"Buscar tarjetas\", \"Поиск карточек\", \"Пошук карток\". \"No matches\": \"Sin resultados\", \"Ничего не найдено\", \"Нічого не знайдено\". \"Search for a town\": \"Buscar una ciudad\", \"Поиск города\", \"Пошук міста\"."
+  "note": "\"Search symbols\": \"Buscar símbolos\", \"Поиск символов\", \"Пошук символів\". \"Search cards\": \"Buscar tarjetas\", \"Поиск карточек\", \"Пошук карток\". \"No matches\": \"Sin resultados\", \"Ничего не найдено\", \"Нічого не знайдено\". \"Search for a town\": \"Buscar una ciudad\", \"Поиск города\", \"Пошук міста\"."
  },
  {
   "en": "recent (a picker's first tab)",
@@ -557,7 +557,31 @@
   "ru": "Недавние",
   "uk": "Нещодавні",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "First/Then Board's card picker and the emoji picker: the ones used last, newest first. A plural that fits cards or emoji."
+  "note": "First/Then Board's card picker and the Symbol Picker: the ones used last, newest first. A plural that fits cards or emoji."
+ },
+ {
+  "en": "Symbol Picker",
+  "es": "Galería de símbolos",
+  "ru": "Галерея символов",
+  "uk": "Галерея символів",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Where a teacher picks an emoji or a picture of their own. Called the emoji picker until 2026.12.25-5. Named like the Widget Picker: \"Galería de widgets\", \"Галерея виджетов\", \"Галерея віджетів\". A symbol is an emoji or a picture: \"símbolo\", \"символ\", \"символ\"."
+ },
+ {
+  "en": "mine (the Symbol Picker's tab)",
+  "es": "Mías",
+  "ru": "Мои",
+  "uk": "Мої",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "The teacher's own images. A plural that fits imágenes, картинки, and картинки. \"Add image…\": \"Agregar imagen…\", \"Добавить картинку…\", \"Додати картинку…\"."
+ },
+ {
+  "en": "signs (the Symbol Picker's last tab)",
+  "es": "Signos",
+  "ru": "Знаки",
+  "uk": "Знаки",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Hearts, arrows, plus, question marks, and flags. Called Symbols until 2026.12.25-6. \"Search symbols\" searches every tab, so no one tab is Symbols."
  },
  {
   "en": "emoji",
@@ -2264,12 +2288,60 @@
   "note": "Five seconds of quiet that set the room's quiet. \"Stay quiet for 5 seconds.\": \"Quédense en silencio 5 segundos.\", \"Посидите тихо 5 секунд.\", \"Посидьте тихо 5 секунд.\""
  },
  {
+  "en": "website",
+  "es": "sitio web",
+  "ru": "сайт",
+  "uk": "сайт",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "es \"sitio\" alone where room is short: \"Dirección del sitio\". uk \"сайт\" takes \"сайту\" in the genitive: \"Адреса сайту\"."
+ },
+ {
+  "en": "bookmark",
+  "es": "marcador",
+  "ru": "закладка",
+  "uk": "закладка",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "A saved website, as Chrome says it. es never \"favorito\". \"Add bookmark\": \"Agregar marcador\", \"Добавить закладку\", \"Додати закладку\"."
+ },
+ {
+  "en": "crop (a website)",
+  "es": "Recortar",
+  "ru": "Обрезать",
+  "uk": "Обрізати",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Use the verb. Never uk \"обрізання\" or ru \"обрезание\". Both mean circumcision. ru \"обрезка\" is fine: \"Отменить обрезку\". uk \"Undo crop\" says what happens: \"Показати весь сайт\"."
+ },
+ {
+  "en": "zoom (a website's)",
+  "es": "Zoom",
+  "ru": "Масштаб",
+  "uk": "Масштаб",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "Zoom in: \"Acercar\", \"Увеличить\", \"Збільшити\". Zoom out: \"Alejar\", \"Уменьшить\", \"Зменшити\". Reset zoom: \"Restablecer zoom\", \"Сбросить масштаб\", \"Скинути масштаб\"."
+ },
+ {
+  "en": "refresh (a website)",
+  "es": "Recargar",
+  "ru": "Перезагрузить",
+  "uk": "Перезавантажити",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "It loads the website again, as Chrome says it. A district app's menu row is shorter in uk: \"Оновити 21DocCam\"."
+ },
+ {
+  "en": "tab (a browser's)",
+  "es": "pestaña",
+  "ru": "вкладка",
+  "uk": "вкладка",
+  "source": "none (no CCSD21 or Amplify use found; standard usage)",
+  "note": "\"Open in new tab\": \"Abrir en otra pestaña\", \"Открыть в новой вкладке\", \"Відкрити в новій вкладці\". A district app's menu row is shorter: \"Открыть во вкладке\", \"Відкрити у вкладці\". Never the screen shade's pull tab."
+ },
+ {
   "en": "screen shade",
   "es": "cortina de pantalla",
   "ru": "шторка экрана",
   "uk": "шторка екрана",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "The board's cover, pulled down from a tab in a top corner. Board words show English for now. \"Pull it down to cover the board\": \"Bájala para cubrir el tablero\", \"Потяните её вниз, чтобы скрыть доску\", \"Потягніть її вниз, щоб сховати дошку\"."
+  "note": "The board's cover, pulled down from a tab in a top corner. Board words show English for now. \"Pull it down to cover the board\": \"Bájala para cubrir el pizarrón\", \"Потяните её вниз, чтобы скрыть доску\", \"Потягніть її вниз, щоб сховати дошку\"."
  },
  {
   "en": "show (button or heading)",
@@ -2277,7 +2349,7 @@
   "ru": "Показать",
   "uk": "Показати",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "The heading of an empty Picture window names what to do, like a button: \"Mostrar una imagen\", \"Показать картинку\", \"Показати картинку\". The Player's link box has the button \"Show\": \"Mostrar\", \"Показать\", \"Показати\". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases. Clock's Read the clock: \"Mostrar la hora\", \"Показать время\", \"Показати час\"."
+  "note": "A heading that names what to do reads like a button. The Player's link box has the button \"Show\": \"Mostrar\", \"Показать\", \"Показати\". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases. Clock's Read the clock: \"Mostrar la hora\", \"Показать время\", \"Показати час\"."
  },
  {
   "en": "picture",
@@ -2285,7 +2357,7 @@
   "ru": "картинка",
   "uk": "картинка",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "The everyday word a child reads aloud, as in picture-in-picture: \"Imagen dentro de imagen\", \"Картинка в картинке\", \"Картинка в картинці\". ru \"изображение\" and uk \"зображення\" are correct but formal. A pasted picture's screen reader name: \"Imagen\", \"Картинка\", \"Картинка\". \"That picture is too large\": \"Esa imagen es demasiado grande\", \"Эта картинка слишком большая\", \"Ця картинка завелика\"."
+  "note": "The same three words for \"image\", as in the Symbol Picker. The everyday word a child reads aloud, as in picture-in-picture: \"Imagen dentro de imagen\", \"Картинка в картинке\", \"Картинка в картинці\". ru \"изображение\" and uk \"зображення\" are correct but formal. A pasted picture's screen reader name: \"Imagen\", \"Картинка\", \"Картинка\". \"That picture is too large\": \"Esa imagen es demasiado grande\", \"Эта картинка слишком большая\", \"Ця картинка завелика\"."
  },
  {
   "en": "photo",

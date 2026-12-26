@@ -31,9 +31,15 @@
  */
 (function () {
   'use strict';
+  // A website open in a Mini Browser window sent its frame to an app: nothing runs there (sdk/board21.js does the same),
+  // and the Mini Browser empties the frame.
+  for (var up = window; up !== up.parent;) {
+    up = up.parent;
+    try { if (up.B21_MINI_BROWSER === true) { window.stop(); return; } } catch (e) { /* another site's page: look past it */ }
+  }
   // Written by tools/release.js, never by hand: the release (VERSION in sw.js) and its build, as board.js has them.
-  const APP_VERSION = '2026.12.13-4';
-  const APP_BUILD = 'dc5d1775';
+  const APP_VERSION = '2026.12.25-6';
+  const APP_BUILD = 'f01641d1';
   var me = document.currentScript;
   var ID = me && me.getAttribute('data-widget');
   var BASE = (me ? me.src : '').replace(/[?#].*$/, '').replace(/sdk\/app\.js$/, '');

@@ -139,9 +139,8 @@ module.exports = T => {
     await check('the right corner’s panel');
     await page.locator('#panel').screenshot({ path: OUT + 'widget-picker-right.png' });
     // 200% on 1366 × 768: the panel is drawn as big as the screen's height allows, and still fits on the screen. Where
-    // five columns would need four rows, it has six (since the Zones Check-In, 2026.11.20-1): a teacher's 18 tiles (with
-    // the Stopwatch and This or That, and without the Noise Meter, which is Developer mode's for now) are three rows, all
-    // in view. Developer mode's 22 are four, and the tiles scroll.
+    // five or six columns would need four rows, it has seven: a teacher's 19 tiles (without the Noise Meter, which is
+    // Developer mode's for now) are three rows, all in view. Developer mode's 22 are four, and the tiles scroll.
     await page.evaluate(() => window.__board21.setBoardScale(2)); await page.waitForTimeout(300);
     await openPicker('left');
     await check('200%');
@@ -154,7 +153,7 @@ module.exports = T => {
     await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
     await openPicker('left');
     fit = await fitNow();
-    ok(fit.ui > 1.7 && fit.top >= 0 && fit.bottom <= 768 && fit.n === await page.evaluate(() => window.__board21.catalog().filter(a => !a.devOnly && !a.dev).length) && fit.rows === 3 && !fit.scrolls, `at 200% a teacher’s ${fit.n} tiles, three rows of six, are all in view without scrolling (${fit.rows} rows; top ${Math.round(fit.top)}, controls end at ${Math.round(fit.bottom)})`);
+    ok(fit.ui > 1.7 && fit.top >= 0 && fit.bottom <= 768 && fit.n === await page.evaluate(() => window.__board21.catalog().filter(a => !a.devOnly && !a.dev).length) && fit.rows === 3 && !fit.scrolls, `at 200% a teacher’s ${fit.n} tiles, three rows of seven, are all in view without scrolling (${fit.rows} rows; top ${Math.round(fit.top)}, controls end at ${Math.round(fit.bottom)})`);
     await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
     await page.evaluate(() => window.__board21.setBoardScale(1)); await page.waitForTimeout(300);
 
@@ -213,7 +212,7 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Widget Picker: its bottom row (Help first where Paste was, closed up to ▦: both corners at 1366 × 768 with one page, and with 12 at Size 50%, 80%, and 200%, every widget in view, six columns at 200%; an iPad, ‹ Page › beside the buttons, and on a row of its own where they need the room; Help opens the Teacher Guide in a new tab; windows locked, with no way to the guide; kiosk, with no Help; a Player showing a picture with no clipboard to read; the README)', async (browser) => {
+  ['Widget Picker: its bottom row (Help first where Paste was, closed up to ▦: both corners at 1366 × 768 with one page, and with 12 at Size 50%, 80%, and 200%, every widget in view, seven columns at 200%; an iPad, ‹ Page › beside the buttons, and on a row of its own where they need the room; Help opens the Teacher Guide in a new tab; windows locked, with no way to the guide; kiosk, with no Help; a Player showing a picture with no clipboard to read; the README)', async (browser) => {
     const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').replace(/\s+/g, ' ');
     ok(/\| \*\*Paste\*\* \|/.test(readme), 'the README has a Paste row');
 
@@ -268,7 +267,7 @@ module.exports = T => {
     }
     // Help: a tap opens the Teacher Guide in a new tab, with no way back to the board (noopener), and the Widget Picker
     // closes. (Its request is aborted: nothing reaches the Internet.)
-    const GUIDE = 'https://static.ccsd21.org/21boardguide';
+    const GUIDE = 'https://static.ccsd21.org/21board/teacherguide/';
     const asked = [];
     await ctx.route(u => u.hostname === 'static.ccsd21.org', r => { asked.push(r.request().url()); return r.abort('internetdisconnected').catch(() => {}); });
     const tabs = []; ctx.on('page', t => tabs.push(t));
@@ -292,27 +291,27 @@ module.exports = T => {
         await page.evaluate(sc => window.__board21.setBoardScale(sc), sc); await page.waitForTimeout(150);
         for (const side of ['left', 'right']) {
           await openPicker(side);
-          const w = await where(side), cols = sc < 1.5 ? 5 : 6;
-          // (Sixteen tiles since the Zones Check-In, 2026.11.20-1: from 150% four rows of five don't fit, three of six do.)
+          const w = await where(side), cols = sc < 1.5 ? 5 : 7;
+          // (Nineteen tiles: from 150% four rows of five or six don't fit, three of seven do.)
           const off = misplaced(w).concat(w.cols === cols ? [] : [`${w.cols} columns`], allSeen(w) ? [] : [`${w.seen} of ${w.tiles} widgets in view${w.tilesScroll ? ', the tiles scroll' : ''}`],
             w.page === '12 of 12' ? [] : [`‹ Page › says “${w.page}”`]);
           if (off.length) bad.push(`${Math.round(sc * 100)}%, ${side}: ${off.join(', ')}`);
         }
       }
-      ok(!bad.length, `${style}, Page 12 of 12, at Size 50%, 80%, and 200% from both corners: the row placed well, five columns and six at 200%, and every widget in view (${bad.join('; ') || SIZES.length * 2 + ' cases'})`);
+      ok(!bad.length, `${style}, Page 12 of 12, at Size 50%, 80%, and 200% from both corners: the row placed well, five columns and seven at 200%, and every widget in view (${bad.join('; ') || SIZES.length * 2 + ' cases'})`);
     }
-    // Smaller screens: five columns from 600 px of room, as on ba52951, and six where four rows of five don't fit and
-    // three of six do. ‹ Page › ends the row of buttons where that row clears the other corner's ▦, else it has a row of
-    // its own. (On an iPad Air at 200%, six don't fit beside the other ▦: the fourth row of five is a scroll away. With
+    // Smaller screens: five columns from 600 px of room, as on ba52951, and seven where four rows of five or six don't
+    // fit and three of seven do. ‹ Page › ends the row of buttons where that row clears the other corner's ▦, else it has a row of
+    // its own. (On an iPad Air at 200%, seven don't fit beside the other ▦: the fourth row of five is a scroll away. With
     // Help where Paste was, ‹ Page › has a row of its own there and on an iPad upright at 125%, as it had with Paste.)
     for (const [vw, vh, sc, cols, wide, all, what] of [[1180, 820, 2, 5, false, false, 'an iPad Air, Size 200%'],
-      [1280, 1024, 2, 6, false, true, '1280 × 1024, Size 200%'], [768, 1024, 1.25, 5, false, true, 'an iPad upright, Size 125%']]) {
+      [1280, 1024, 2, 7, false, true, '1280 × 1024, Size 200%'], [768, 1024, 1.25, 5, false, true, 'an iPad upright, Size 125%']]) {
       await page.setViewportSize({ width: vw, height: vh }); await page.evaluate(sc => window.__board21.setBoardScale(sc), sc); await page.waitForTimeout(300);
       for (const side of ['left', 'right']) {
         await openPicker(side);
         const w = await where(side);
         ok(good(w) && w.cols === cols && w.narrow === !wide && (!all || allSeen(w)) && w.seen >= 10,
-          `${what}, the ${side} corner: ${cols === 6 ? 'six' : 'five'} columns, ‹ Page › ${wide ? 'beside the buttons' : 'on a row of its own'}, the row placed well, ${all ? 'every widget in view' : `${w.seen} of ${w.tiles} widgets in view`} (${JSON.stringify(w)})`);
+          `${what}, the ${side} corner: ${cols === 7 ? 'seven' : 'five'} columns, ‹ Page › ${wide ? 'beside the buttons' : 'on a row of its own'}, the row placed well, ${all ? 'every widget in view' : `${w.seen} of ${w.tiles} widgets in view`} (${JSON.stringify(w)})`);
         if (side === 'left') await page.locator('#panel').screenshot({ path: OUT + `widget-picker-row-${vw}x${vh}-${sc * 100}.png` });
       }
     }
@@ -604,10 +603,13 @@ module.exports = T => {
     const back11 = await allWins(p4.wid);
     ok(back11 === n11 && /Eli/.test(await pinNames(p4.wid)), `11. Undo: the pin and its windows are back, on both pages, with the name typed after Unpin (${back11} of ${n11}; ${await pinNames(p4.wid)})`);
 
-    // 12. Edit from the right: Settings opens on the right at Pinned.
+    // 12. Edit from the right: Settings opens on the right at Pinned, its column beside the list, with the keyboard on it.
     await openPicker('right'); await page.click('#panel [data-pin-edit]'); await page.waitForTimeout(600);
-    const ed = await B(() => { const s = document.getElementById('settings'), g = s.querySelector('[data-act="group"][data-val="pinned"]'); if (!g) return null; const r = g.getBoundingClientRect(), b = s.querySelector('.sheet-body').getBoundingClientRect(); return { right: s.classList.contains('right'), open: g.getAttribute('aria-expanded'), inView: r.top >= b.top - 1 && r.bottom <= b.bottom + 1, panel: document.getElementById('panel').classList.contains('open') }; });
-    ok(ed && ed.right && ed.open === 'true' && ed.inView && !ed.panel, `12. Edit: the picker closes, and Settings opens on the right with Pinned open and in view (${JSON.stringify(ed)})`);
+    const ed = await B(() => { const s = document.getElementById('settings'), g = s.querySelector('[data-act="group"][data-val="pinned"]'), d = document.getElementById('grp-pinned'); if (!g || !d) return null;
+      const r = g.getBoundingClientRect(), b = s.querySelector('.sheet-body').getBoundingClientRect(), c = d.closest('[role="group"]');
+      return { right: s.classList.contains('right'), open: g.getAttribute('aria-expanded'), inView: r.top >= b.top - 1 && r.bottom <= b.bottom + 1, panel: document.getElementById('panel').classList.contains('open'),
+        beside: !d.hidden && !!c && Math.abs(c.getBoundingClientRect().right - b.left) <= 1, keys: c.contains(document.activeElement) }; });
+    ok(ed && ed.right && ed.open === 'true' && ed.inView && !ed.panel && ed.beside && ed.keys, `12. Edit: the picker closes, and Settings opens on the right with Pinned’s row in view and its column beside the list, the keyboard on it (${JSON.stringify(ed)})`);
     await closeAll();
 
     // 13. A copy pin's tile.
@@ -618,7 +620,7 @@ module.exports = T => {
     await closeAll();
     await B(wid => { const W = window.__board21, x = W.pins.byWid(wid); return Promise.all(['pin', 'pdata', 'pconf'].map(k => W.writer.del(`${k}:${x.ik}`))).then(() => W.rebuildAll()); }, cw); await page.waitForTimeout(500);
 
-    // 14. No limit: with 18 pins, Pin… on another window is a normal row, and it makes pin 19. Six columns.
+    // 14. No limit: with 18 pins, Pin… on another window is a normal row, and it makes pin 19. Seven columns.
     await B(() => window.__board21.pins.make(Array.from({ length: 16 }, (_, i) => ({ widgetId: ['timer', 'notes', 'dice', 'task-timer'][i % 4], name: 'Pin ' + (i + 2) })))); await page.waitForTimeout(500);
     await openPicker(); await page.click('#panel [data-widget="notes"]'); await page.waitForTimeout(900);
     const notes = (await keys()).filter(k => k.startsWith('notes:') && +k.split(':')[1] < PIN_N).pop();
@@ -633,8 +635,8 @@ module.exports = T => {
     const rows14 = await B(() => { const ts = Array.from(document.querySelectorAll('#panel .pin-rows [data-pin]')); return { n: ts.length, lefts: new Set(ts.map(t => Math.round(t.getBoundingClientRect().left))).size, cols: document.getElementById('panel').style.getPropertyValue('--cols') }; });
     await page.screenshot({ path: OUT + 'pinned-19-1366.png' });
     await closeAll();
-    ok(n18 === 18 && row14.there && !row14.dis && !!await pinOf(dice) && rows14.n === 19 && rows14.cols === '6' && rows14.lefts === 6,
-      `14. with 18 pins, Pin… on another window is a normal row, and it makes pin 19; the picker shows 19 pins in six columns (${n18}; ${JSON.stringify(row14)}; ${JSON.stringify(rows14)})`);
+    ok(n18 === 18 && row14.there && !row14.dis && !!await pinOf(dice) && rows14.n === 19 && rows14.cols === '7' && rows14.lefts === 7,
+      `14. with 18 pins, Pin… on another window is a normal row, and it makes pin 19; the picker shows 19 pins in seven columns, where six would scroll (${n18}; ${JSON.stringify(row14)}; ${JSON.stringify(rows14)})`);
 
     // 15. Lock: no Pin… or Unpin rows; ▦ doesn't open.
     await lockBoard(page);

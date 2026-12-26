@@ -81,7 +81,7 @@ add(C, 'group', 'grupo', 'группа', 'група', ['CAL-ES p2', 'CAL-RU p2'
 add(C, 'team', 'equipo', 'команда', 'команда', ['HB-ES p38', 'HB-RU p12', 'NL-2023-10-UK p2'],
     '"Deportes de equipo", "командных видах спорта".')
 add(C, 'turn', 'turno', 'ход; очередь', 'хід; черга', [],
-    '"Your turn": "Es tu turno", "Твой ход", "Твій хід". "Take turns": "Tomar turnos", "По очереди", "По черзі".')
+    '"Your turn": "Es tu turno", "Твой ход", "Твій хід". "Take turns": "Turnarse", "По очереди", "По черзі".')
 add(C, 'absent (out today)', 'ausente', 'отсутствует; отсутствующие', 'немає; відсутні', [],
     'In Picker\'s Absent…, a word under one student\'s name must fit anyone: es "Ausente", ru the verb "Отсутствует", uk "Немає", as at roll call ("відсутній" and "відсутня" have a gender). Plurals have none: "Ausentes…", "Отсутствующие…", "Відсутні…". "2 absent": "2 ausentes", "Отсутствуют: 2", "Відсутніх: 2". "Tap who\'s absent", to the teacher: "Toca a los ausentes", "Отметьте отсутствующих", "Позначте відсутніх".')
 add(C, 'winner', 'ganador; ganadora', 'победитель; победительница', 'переможець; переможниця', [],
@@ -187,11 +187,17 @@ add(C, 'check; checked (a box)', 'marcar; marcada', 'отметить; отме�
 add(C, 'uncheck (a box)', 'desmarcar', 'снять отметку', 'зняти позначку', [],
     'To Do\'s menu row Uncheck all stays English for now. When it moves: "Desmarcar todo", "Снять все отметки", "Зняти всі позначки".')
 add(C, 'close (a panel or picker)', 'Cerrar', 'Закрыть', 'Закрити', [],
-    'The ✕ of the emoji picker (b21.emoji.close). Each widget has its own row until the SDK has a common word for it.')
+    'The ✕ of the Symbol Picker (b21.emoji.close). Each widget has its own row until the SDK has a common word for it.')
 add(C, 'search', 'Buscar', 'Поиск', 'Пошук', [],
-    '"Search emoji": "Buscar emoji", "Поиск эмодзи", "Пошук емодзі". "Search cards": "Buscar tarjetas", "Поиск карточек", "Пошук карток". "No matches": "Sin resultados", "Ничего не найдено", "Нічого не знайдено". "Search for a town": "Buscar una ciudad", "Поиск города", "Пошук міста".')
+    '"Search symbols": "Buscar símbolos", "Поиск символов", "Пошук символів". "Search cards": "Buscar tarjetas", "Поиск карточек", "Пошук карток". "No matches": "Sin resultados", "Ничего не найдено", "Нічого не знайдено". "Search for a town": "Buscar una ciudad", "Поиск города", "Пошук міста".')
 add(C, 'recent (a picker\'s first tab)', 'Recientes', 'Недавние', 'Нещодавні', [],
-    'First/Then Board\'s card picker and the emoji picker: the ones used last, newest first. A plural that fits cards or emoji.')
+    'First/Then Board\'s card picker and the Symbol Picker: the ones used last, newest first. A plural that fits cards or emoji.')
+add(C, 'Symbol Picker', 'Galería de símbolos', 'Галерея символов', 'Галерея символів', [],
+    'Where a teacher picks an emoji or a picture of their own. Called the emoji picker until 2026.12.25-5. Named like the Widget Picker: "Galería de widgets", "Галерея виджетов", "Галерея віджетів". A symbol is an emoji or a picture: "símbolo", "символ", "символ".')
+add(C, 'mine (the Symbol Picker\'s tab)', 'Mías', 'Мои', 'Мої', [],
+    'The teacher\'s own images. A plural that fits imágenes, картинки, and картинки. "Add image…": "Agregar imagen…", "Добавить картинку…", "Додати картинку…".')
+add(C, 'signs (the Symbol Picker\'s last tab)', 'Signos', 'Знаки', 'Знаки', [],
+    'Hearts, arrows, plus, question marks, and flags. Called Symbols until 2026.12.25-6. "Search symbols" searches every tab, so no one tab is Symbols.')
 add(C, 'emoji', 'emoji', 'эмодзи', 'емодзі', [],
     'Spanish plural "emojis", as in "3 emojis". Russian and Ukrainian stay the same. uk "емодзі", not "емоджі". The Faces tab is "Caritas", "Смайлики", "Смайлики".')
 add(C, 'next', 'Siguiente', 'Далее; следующий', 'Далі; наступний', ['HB-ES p15', 'HB-RU p15', 'NL-2023-10-UK p5'],
@@ -542,14 +548,22 @@ add(C, 'partner voice (voice level)', 'Voz en pareja', 'Голос в паре',
 add(C, 'group voice (voice level)', 'Voz de grupo', 'Голос в группе', 'Голос у групі', [], 'Talking in a small group.')
 add(C, 'quiet check', 'prueba de silencio', 'проверка тишины', 'перевірка тиші', [], 'Five seconds of quiet that set the room\'s quiet. "Stay quiet for 5 seconds.": "Quédense en silencio 5 segundos.", "Посидите тихо 5 секунд.", "Посидьте тихо 5 секунд."')
 
+C = 'Mini Browser'
+add(C, 'website', 'sitio web', 'сайт', 'сайт', [], 'es "sitio" alone where room is short: "Dirección del sitio". uk "сайт" takes "сайту" in the genitive: "Адреса сайту".')
+add(C, 'bookmark', 'marcador', 'закладка', 'закладка', [], 'A saved website, as Chrome says it. es never "favorito". "Add bookmark": "Agregar marcador", "Добавить закладку", "Додати закладку".')
+add(C, 'crop (a website)', 'Recortar', 'Обрезать', 'Обрізати', [], 'Use the verb. Never uk "обрізання" or ru "обрезание". Both mean circumcision. ru "обрезка" is fine: "Отменить обрезку". uk "Undo crop" says what happens: "Показати весь сайт".')
+add(C, 'zoom (a website\'s)', 'Zoom', 'Масштаб', 'Масштаб', [], 'Zoom in: "Acercar", "Увеличить", "Збільшити". Zoom out: "Alejar", "Уменьшить", "Зменшити". Reset zoom: "Restablecer zoom", "Сбросить масштаб", "Скинути масштаб".')
+add(C, 'refresh (a website)', 'Recargar', 'Перезагрузить', 'Перезавантажити', [], 'It loads the website again, as Chrome says it. A district app\'s menu row is shorter in uk: "Оновити 21DocCam".')
+add(C, 'tab (a browser\'s)', 'pestaña', 'вкладка', 'вкладка', [], '"Open in new tab": "Abrir en otra pestaña", "Открыть в новой вкладке", "Відкрити в новій вкладці". A district app\'s menu row is shorter: "Открыть во вкладке", "Відкрити у вкладці". Never the screen shade\'s pull tab.')
+
 C = 'The board'
-add(C, 'screen shade', 'cortina de pantalla', 'шторка экрана', 'шторка екрана', [], 'The board\'s cover, pulled down from a tab in a top corner. Board words show English for now. "Pull it down to cover the board": "Bájala para cubrir el tablero", "Потяните её вниз, чтобы скрыть доску", "Потягніть її вниз, щоб сховати дошку".')
+add(C, 'screen shade', 'cortina de pantalla', 'шторка экрана', 'шторка екрана', [], 'The board\'s cover, pulled down from a tab in a top corner. Board words show English for now. "Pull it down to cover the board": "Bájala para cubrir el pizarrón", "Потяните её вниз, чтобы скрыть доску", "Потягніть її вниз, щоб сховати дошку".')
 
 C = 'Pictures and files'
 add(C, 'show (button or heading)', 'Mostrar', 'Показать', 'Показати', [],
-    'The heading of an empty Picture window names what to do, like a button: "Mostrar una imagen", "Показать картинку", "Показати картинку". The Player\'s link box has the button "Show": "Mostrar", "Показать", "Показати". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases. Clock\'s Read the clock: "Mostrar la hora", "Показать время", "Показати час".')
+    'A heading that names what to do reads like a button. The Player\'s link box has the button "Show": "Mostrar", "Показать", "Показати". es takes the infinitive, like its other buttons. Keep it for the empty windows in later phases. Clock\'s Read the clock: "Mostrar la hora", "Показать время", "Показати час".')
 add(C, 'picture', 'imagen', 'картинка', 'картинка', [],
-    'The everyday word a child reads aloud, as in picture-in-picture: "Imagen dentro de imagen", "Картинка в картинке", "Картинка в картинці". ru "изображение" and uk "зображення" are correct but formal. A pasted picture\'s screen reader name: "Imagen", "Картинка", "Картинка". "That picture is too large": "Esa imagen es demasiado grande", "Эта картинка слишком большая", "Ця картинка завелика".')
+    'The same three words for "image", as in the Symbol Picker. The everyday word a child reads aloud, as in picture-in-picture: "Imagen dentro de imagen", "Картинка в картинке", "Картинка в картинці". ru "изображение" and uk "зображення" are correct but formal. A pasted picture\'s screen reader name: "Imagen", "Картинка", "Картинка". "That picture is too large": "Esa imagen es demasiado grande", "Эта картинка слишком большая", "Ця картинка завелика".')
 add(C, 'photo', 'foto', 'фото', 'фото', [],
     'es "foto" is feminine: "una foto HEIC… guárdala". ru and uk "фото" is neuter and never declines: "фото HEIC… сохраните его", "фото HEIC… збережіть його".')
 add(C, 'file', 'archivo', 'файл', 'файл', [],

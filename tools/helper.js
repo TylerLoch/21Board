@@ -1,135 +1,118 @@
 #!/usr/bin/env node
 /*
- * Writes the 21Board Helper's manifest.json, origin.js, and update.xml for one 21Board address, and checks them.
+ * Builds the 21Board Helper (helper/), a Chrome extension, for one 21Board address: manifest.json, origin.js, schema.json,
+ * and each part's rules. helper/README.md says what the Helper does.
  *
- *   node tools/helper.js --origin https://<host> --base /<path>/ [--id <extension id>] [--version 0.2.0]
- *   node tools/helper.js --check                 manifest.json and origin.js are what this would write
- *   --out <dir>        write into dir (a copy of every Helper file) instead of extension/
- *   --test             an http:// origin is allowed, origin.js says test: true, no update_url, and the link and frame
- *                      help also reach http:// sites (the tests' stand-in sites)
- *   --parts chrome     the narrow Helper: Board in Chrome alone, with access to the board's address only
+ *   node tools/helper.js             writes them again for the address and version they have, after a change to a part
+ *   node tools/helper.js --check     exit 1 if one is stale (tests/quick.js runs it)
+ *   --origin https://<host>          21Board's address
+ *   --base /<path>/                  the folder 21Board is in there. / if left out
+ *   --version 1.0.0                  the Helper's own version
+ *   --key <file.pem>                 the key that packs it: says the extension's ID, and writes update.xml. Never copied
+ *   --out <folder>                   writes a whole copy there, and leaves helper/ alone
+ *   --test                           a test build: http addresses work too, and its name says so. Needs --out
  *
- * The choices are kept in <dir>/.origin, one line, so --check knows what to compare. Never put a .pem in the folder:
- * the key that packs the Helper stays in the district's password vault.
+ * Never put a .pem in the folder. The key that packs the Helper stays in the district's password vault.
  */
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
+const crypto = require('crypto');
 
-const ROOT = path.resolve(__dirname, '..');
-const SRC = path.join(ROOT, 'extension');
-const FILES = ['format.js', 'store.js', 'frames.js', 'sw.js', 'cs.js', 'links.js', 'links-main.js', 'schema.json', 'status.html', 'status.js', 'README.md'];
+const ROOT = path.resolve(__dirname, '..'), SRC = path.join(ROOT, 'helper'), NAME = '21Board Helper';
+const Rules = require('../helper/sites/rules.js');
+
+// The parts, one row each, in files of its own. helper/sw.js loads each one's background script. scripts: into 21Board's
+// own pages. rules: a file for Chrome's declarativeNetRequest. settings: IT's, for schema.json.
+const PARTS = [{
+  name: 'sites',
+  about: 'Websites that refuse a window open in 21Board.',
+  files: ['sites/rules.js', 'sites/background.js', 'sites/early.js', 'sites/page.js', 'sites/frame.js', 'sites/widget.js'],
+  permissions: ['declarativeNetRequestWithHostAccess', 'scripting', 'storage', 'webNavigation'],
+  scripts: c => [{ matches: [`${c.origin}${c.base}widgets/mini-browser/*`], js: ['origin.js', 'sites/widget.js'], run_at: 'document_start', all_frames: true }],
+  rules: c => Rules.make(c).built(),
+  settings: {
+    on: { title: 'Open websites that refuse a window', description: 'Mini Browser opens websites that refuse to show in a window, and knows where each one is. Off, it works as it does without the Helper. Default: on.', type: 'boolean' },
+    neverSites: { title: 'Websites never helped', description: 'Hosts, such as example.org. Each covers its subdomains. They open only if they allow it themselves. Default: none.', type: 'array', items: { type: 'string' } }
+  }
+}];
+
+const fail = msg => { console.error(msg); process.exit(1); };
+const read = f => fs.readFileSync(f, 'utf8');
+const json = o => JSON.stringify(o, null, 2) + '\n';
 
 function args(argv) {
-  const o = { parts: 'all' };
+  const o = {};
   for (let i = 0; i < argv.length; i++) {
-    const a = argv[i], v = () => argv[++i];
-    if (a === '--origin') o.origin = v();
-    else if (a === '--base') o.base = v();
-    else if (a === '--id') o.id = v();
-    else if (a === '--version') o.version = v();
-    else if (a === '--out') o.out = v();
-    else if (a === '--parts') o.parts = v();
-    else if (a === '--test') o.test = true;
-    else if (a === '--check') o.check = true;
-    else fail(`Unknown option: ${a}`);
+    const a = argv[i];
+    if (a === '--check' || a === '--test') o[a.slice(2)] = true;
+    else if (/^--(origin|base|version|key|out)$/.test(a) && argv[i + 1] !== undefined) o[a.slice(2)] = argv[++i];
+    else fail(`tools/helper.js has no ${a}, or it needs a value.`);
   }
   return o;
 }
-function fail(msg) { console.error(msg); process.exit(1); }
-
+// What the files in a folder were written for.
+function had(dir) {
+  try { const box = { self: {} }; vm.runInNewContext(read(path.join(dir, 'origin.js')), box); return Object.assign({ version: JSON.parse(read(path.join(dir, 'manifest.json'))).version }, box.self.B21); } catch (e) { return {}; }
+}
 function settle(o) {
   let u;
-  try { u = new URL(o.origin); } catch (e) { fail('--origin must be an address such as https://board.example.org'); }
-  if (u.protocol !== 'https:' && !(o.test && u.protocol === 'http:')) fail('--origin must start with https:// (http:// only with --test)');
-  if (u.pathname !== '/' || u.search || u.hash) fail('--origin is the scheme and host only. Put the path in --base.');
-  let base = String(o.base || '/');
-  if (!base.startsWith('/')) base = '/' + base;
-  if (!base.endsWith('/')) base += '/';
-  if (!/^\/[A-Za-z0-9._~\-/]*$/.test(base)) fail('--base may hold only letters, digits, and . _ ~ - /');
-  if (o.parts !== 'all' && o.parts !== 'chrome') fail('--parts is all or chrome');
-  if (o.id && !/^[a-p]{32}$/.test(o.id)) fail('--id is the 32-letter extension ID');
-  const version = o.version || '0.2.0';
-  if (!/^\d+(\.\d+){0,3}$/.test(version)) fail('--version is up to four numbers, such as 0.2.0');
-  return { origin: u.origin, host: u.hostname, base, id: o.id || '', version, parts: o.parts, test: !!o.test };
+  try { u = new URL(o.origin); } catch (e) { fail('Give --origin, such as https://board.example.org'); }
+  if (u.protocol !== 'https:' && !(o.test && u.protocol === 'http:')) fail('--origin starts with https://. Only a --test build takes http://.');
+  if (u.pathname !== '/' || u.search || u.hash) fail('--origin is the scheme and the host. The path goes in --base.');
+  const base = ('/' + (o.base || '') + '/').replace(/\/+/g, '/');
+  if (!/^\/[\w.~\-/]*$/.test(base)) fail('--base is a path, such as /21Board/');
+  if (!/^\d+(\.\d+){0,3}$/.test(o.version || '')) fail('--version is up to four numbers, such as 1.0.0');
+  return { origin: u.origin, host: u.hostname, base, test: !!o.test, version: o.version };
 }
-
-function manifest(c) {
-  const sites = c.test ? ['https://*/*', 'http://*/*'] : ['https://*/*'];
-  const board = `${c.origin}${c.base}*`;
-  const m = {
-    manifest_version: 3,
-    name: c.parts === 'chrome' ? '21Board Helper: Board in Chrome (experiment)' : '21Board Helper (experiment)',
-    version: c.version,
-    description: c.parts === 'chrome' ? 'Your 21Board on any school Chromebook.' : 'Your 21Board on any school Chromebook, and more school sites inside it.',
-    minimum_chrome_version: '120'
-  };
-  if (!c.test) m.update_url = `${c.origin}${c.base}extension/update.xml`;
-  if (c.parts === 'chrome') {
-    m.permissions = ['storage', 'scripting', 'enterprise.deviceAttributes'];
-    m.host_permissions = [`${c.origin}/*`];
-    m.background = { service_worker: 'sw.js' };
-    m.content_scripts = [{ matches: [board], js: ['origin.js', 'cs.js'], run_at: 'document_start', all_frames: false }];
-  } else {
-    m.permissions = ['storage', 'scripting', 'webNavigation', 'declarativeNetRequestWithHostAccess', 'enterprise.deviceAttributes'];
-    m.host_permissions = sites.slice();
-    m.background = { service_worker: 'sw.js' };
-    m.content_scripts = [
-      { matches: [board], js: ['origin.js', 'cs.js'], run_at: 'document_start', all_frames: false },
-      { matches: sites.slice(), js: ['links-main.js'], world: 'MAIN', run_at: 'document_start', all_frames: true },
-      { matches: sites.slice(), js: ['origin.js', 'links.js'], run_at: 'document_start', all_frames: true }
-    ];
-  }
-  m.storage = { managed_schema: 'schema.json' };
-  m.options_page = 'status.html';
-  m.content_security_policy = { extension_pages: "script-src 'self'; object-src 'none'; connect-src 'none'" };
-  return JSON.stringify(m, null, 2) + '\n';
+function build(c) {
+  const all = c.test ? ['https://*/*', 'http://*/*'] : ['https://*/*'];
+  const m = { manifest_version: 3, name: c.test ? `${NAME} (test build)` : NAME, version: c.version, description: PARTS.map(p => p.about).join(' '), minimum_chrome_version: '141' };
+  if (!c.test) m.update_url = `${c.origin}${c.base}helper/update.xml`;
+  return Object.assign({
+    'manifest.json': json(Object.assign(m, {
+      permissions: Array.from(new Set(PARTS.flatMap(p => p.permissions))).sort(),
+      host_permissions: all,
+      background: { service_worker: 'sw.js' },
+      content_scripts: PARTS.flatMap(p => p.scripts(c)),
+      declarative_net_request: { rule_resources: PARTS.filter(p => p.rules).map(p => ({ id: p.name, enabled: true, path: `${p.name}/rules.json` })) },
+      storage: { managed_schema: 'schema.json' },
+      content_security_policy: { extension_pages: "script-src 'self'; object-src 'none'; connect-src 'none'" }
+    })),
+    'origin.js': `// Written by tools/helper.js. Never edited by hand.\nself.B21 = ${JSON.stringify({ origin: c.origin, host: c.host, base: c.base, test: c.test })};\n`,
+    'schema.json': json({ type: 'object', properties: Object.assign({}, ...PARTS.map(p => p.settings)) })
+  }, ...PARTS.filter(p => p.rules).map(p => ({ [`${p.name}/rules.json`]: json(p.rules(c)) })));
 }
-const originJs = c => '// Written by tools/helper.js. Never edited by hand.\n' +
-  `self.B21 = ${JSON.stringify({ origin: c.origin, base: c.base, host: c.host, test: c.test, parts: c.parts })};\n`;
-const updateXml = c => `<?xml version='1.0' encoding='UTF-8'?>
+// Chrome makes an extension's ID from its key: the first 32 digits of the public half's SHA-256, as the letters a to p.
+function idOf(key) {
+  try { return crypto.createHash('sha256').update(crypto.createPublicKey(read(key)).export({ type: 'spki', format: 'der' })).digest('hex').slice(0, 32).replace(/./g, d => 'abcdefghijklmnop'[parseInt(d, 16)]); } catch (e) { fail('--key is the .pem file that packs the Helper'); }
+}
+const updateXml = (c, id) => `<?xml version='1.0' encoding='UTF-8'?>
 <gupdate xmlns='http://www.google.com/update2/response' protocol='2.0'>
-  <app appid='${c.id}'>
-    <updatecheck codebase='${c.origin}${c.base}extension/21board-helper.crx' version='${c.version}' />
+  <app appid='${id}'>
+    <updatecheck codebase='${c.origin}${c.base}helper/21board-helper.crx' version='${c.version}' />
   </app>
 </gupdate>
 `;
-
 function problems(dir, c) {
   const out = [];
-  const want = { 'manifest.json': manifest(c), 'origin.js': originJs(c) };
-  for (const [f, text] of Object.entries(want)) {
-    let have = null;
-    try { have = fs.readFileSync(path.join(dir, f), 'utf8'); } catch (e) { /* missing */ }
-    if (have !== text) out.push(`${f} isn't what tools/helper.js writes for ${c.origin}${c.base}. Write it again.`);
-  }
-  const m = JSON.parse(want['manifest.json']);
-  const named = [m.background.service_worker, m.storage.managed_schema, m.options_page].concat(...m.content_scripts.map(s => s.js));
-  for (const f of new Set(named)) if (f !== 'origin.js' && !fs.existsSync(path.join(dir, f))) out.push(`${f} is missing.`);
-  try { JSON.parse(fs.readFileSync(path.join(dir, 'schema.json'), 'utf8')); } catch (e) { out.push('schema.json doesn’t parse.'); }
-  for (const f of fs.readdirSync(dir)) if (/\.pem$/i.test(f)) out.push(`${f}: never keep a .pem in the Helper's folder.`);
+  for (const [f, text] of Object.entries(build(c))) if (!fs.existsSync(path.join(dir, f)) || read(path.join(dir, f)) !== text) out.push(`helper/${f} is stale. Run node tools/helper.js.`);
+  for (const f of ['sw.js'].concat(...PARTS.map(p => p.files))) if (!fs.existsSync(path.join(dir, f))) out.push(`helper/${f} is missing.`);
+  const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(d, e.name)) : [e.name]));
+  for (const f of walk(dir)) if (/\.pem$/i.test(f)) out.push(`${f}: a key never goes in the Helper’s folder.`);
   return out;
 }
 
-const o = args(process.argv.slice(2));
-const dir = path.resolve(o.out || SRC);
-if (o.check) {
-  let c;
-  try { c = JSON.parse(fs.readFileSync(path.join(dir, '.origin'), 'utf8')); } catch (e) { fail(`No ${path.join(dir, '.origin')}. Run tools/helper.js with --origin first.`); }
-  const p = problems(dir, settle(c));
-  if (p.length) fail(p.join('\n'));
-  console.log(`The Helper in ${path.relative(ROOT, dir) || '.'} checks out for ${c.origin}${c.base}.`);
-  process.exit(0);
+const o = args(process.argv.slice(2)), dir = o.out ? path.resolve(o.out) : SRC, was = had(o.check ? dir : SRC);
+if (o.test && !o.out && !o.check) fail('A test build needs --out, so helper/ stays the real one.');
+if (o.key && !o.out) fail('--key needs --out, so update.xml stays out of helper/.');
+const c = settle(Object.assign({}, was, o)), id = o.key && idOf(o.key);
+if (!o.check) {
+  if (dir !== SRC) for (const f of ['sw.js'].concat(...PARTS.map(p => p.files))) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.copyFileSync(path.join(SRC, f), path.join(dir, f)); }
+  for (const [f, text] of Object.entries(build(c))) fs.writeFileSync(path.join(dir, f), text);
+  if (id) fs.writeFileSync(path.join(dir, 'update.xml'), updateXml(c, id));
 }
-if (!o.origin) fail('Give --origin, or --check.');
-const c = settle(o);
-fs.mkdirSync(dir, { recursive: true });
-if (dir !== SRC) for (const f of FILES) fs.copyFileSync(path.join(SRC, f), path.join(dir, f));
-fs.writeFileSync(path.join(dir, 'manifest.json'), manifest(c));
-fs.writeFileSync(path.join(dir, 'origin.js'), originJs(c));
-if (c.id && !c.test) fs.writeFileSync(path.join(dir, 'update.xml'), updateXml(c));
-fs.writeFileSync(path.join(dir, '.origin'), JSON.stringify({ origin: c.origin, base: c.base, id: c.id, version: c.version, parts: c.parts, test: c.test }) + '\n');
-if (/(^|\.)(github\.io|pages\.dev|netlify\.app|vercel\.app)$/.test(c.host)) console.warn(`${c.host} is a shared host. Give 21Board a host of its own. No other pages on it, on any port or on http, and no sites under it.`);
-const p = problems(dir, c);
-if (p.length) fail(p.join('\n'));
-console.log(`Wrote the Helper for ${c.origin}${c.base} in ${path.relative(ROOT, dir) || '.'}.`);
+const bad = problems(dir, c);
+if (bad.length) fail(bad.join('\n'));
+console.log(`The Helper ${c.version} ${o.check ? 'checks out' : 'is built'} for ${c.origin}${c.base}${id ? `\nIts ID is ${id}` : ''}`);

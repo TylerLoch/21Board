@@ -763,7 +763,7 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await A.c.close(); await B.c.close();
   }],
-  ['Player: a saved Picture window opens as a Player (a board at start, on two pages, open, closed and filling the board, a pin and its window; a file, Replace and Add, and a pin in it; a template; Board history’s list, Go back and Put back; nothing named image after a start; Old Picture in Developer mode)', async (browser) => {
+  ['Player: a saved Picture window opens as a Player (a board at start, on two pages, open, closed and filling the board, a pin and its window; a file, Replace and Add, and a pin in it; a template; Board history’s list, Go back and Put back; nothing named image after a start; no Old Picture, in Developer mode too; one Board Sync brings mid-session)', async (browser) => {
     const errors = [];
     const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
@@ -876,6 +876,9 @@ module.exports = T => {
       const rows = await page.$$eval('#history-detail.open .inst', els => els.map(e => [e.querySelector('b').textContent, e.querySelector('.meta span').textContent, e.querySelector('.pill').textContent]));
       ok(rows.some(([n, x, s]) => /^Player( \d+)?$/.test(n) && x === 'Map.png' && s !== 'Not on the board now') && !rows.some(([n, x]) => /Picture/.test(n) || x === 'Widget not installed'),
         `Board history lists the version’s Picture window as a Player, with its picture’s name, matched to the one on the board (${rows.map(r => r.join(' · ')).join(' | ')})`);
+      const map = await page.$$eval('#history-detail.open .minimap g', gs => gs.map(g => [(g.querySelector('text') || {}).textContent || '', g.querySelector('rect').getAttribute('stroke')]));
+      const pc = await page.evaluate(() => window.__board21.catalog().find(w => w.id === 'youtube-player').color);
+      ok(map.some(([t, c]) => /^Player( \d+)?$/.test(t) && c === pc) && !map.some(([t]) => /image|Picture/.test(t)), `and its picture of the board draws it as a Player, in the Player’s color (${JSON.stringify(map)})`);
       for (let k = 0; k < 4 && await page.locator('#settings.open, #history.open, #history-detail.open').count(); k++) { await page.keyboard.press('Escape'); await page.waitForTimeout(250); }
       // Put back: the Player gone, then put back from that version.
       await page.evaluate(ik => window.__board21.deleteInstance(ik, { history: false }), g.k); await page.waitForTimeout(600);
@@ -885,16 +888,50 @@ module.exports = T => {
       ok(!!back && await picOf(page, back.k) === url(one) && await eventually(async () => (await picLook(page, back.k)).src === url(one)), `Put back brings back that Picture window as a Player, with its picture (${ps.map(i => i.wid).join(', ')})`);
     });
 
-    await part('Old Picture in Developer mode', async () => {
+    // Old Picture is gone, in Developer mode too: no tile, no widget, and no file of it kept for offline use.
+    await part('No Old Picture', async () => {
+      const files = (/const FILES = (\{[^}]*\})/.exec(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8')) || [])[1] || '';
+      ok(files.includes("'widgets/youtube-player/index.html'") && !files.includes("'widgets/image/"), `sw.js lists no file of Old Picture (${(files.match(/'widgets\/image\/[^']*'/g) || []).join(', ')})`);
       await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
       await page.click('.picker-btn.left'); await page.waitForTimeout(300);
-      const t = page.locator('#panel [data-widget="image"]');
-      ok(await t.count() === 1 && /Old Picture/.test(await t.innerText()) && await t.locator('.devtag').count() === 1, 'in Developer mode, the Widget Picker has Old Picture, marked DEV');
-      if (await t.count()) await t.click();
-      const oldPic = () => page.evaluate(() => { const k = Array.from(window.__board21.state.insts.keys()).find(k => k.startsWith('image:')); const w = k && window.__board21.state.wins.get(k); return w && w.connected ? k : null; });
-      await eventually(oldPic);
-      const ik = await oldPic();
-      ok(!!ik && await page.frameLocator(`.win[data-ikey="${ik}"] iframe`).locator('#ask h1').textContent().catch(() => '') === 'Show a picture', 'and it opens a Picture window, as it was');
+      const got = await page.evaluate(() => ({ dev: window.__board21.state.settings.devMode === true, ids: window.__board21.catalog().map(w => w.id),
+        tiles: Array.from(document.querySelectorAll('#panel .widget-tile'), t => [t.dataset.widget || '', t.textContent.trim()]) }));
+      ok(got.dev && got.tiles.some(([id]) => id === 'youtube-player') && !got.tiles.some(([id, n]) => id === 'image' || /Old Picture/.test(n)) && !got.ids.includes('image'),
+        `in Developer mode, the Widget Picker has no Old Picture tile, and the board has no image widget (${got.tiles.map(t => t[1]).join(', ')})`);
+      await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    });
+
+    // A Picture window that Board Sync brings mid-session, from a device on an older release (its records as a merge
+    // writes them, another device's): it waits unseen with its records, as a 21Timer window does, and is a Player with
+    // its picture and fit after the next start. Meanwhile Board Sync keeps its later change, as its Player's, and Board
+    // history names it as its Player.
+    await part('Board Sync brings one mid-session', async () => {
+      const b = await page.evaluate(() => window.__board21.state.boardId), C = C1 + 9000, ik = 'image:1', was = errors.length, asked = [];
+      page.on('request', r => { if (r.url().includes('/widgets/image/')) asked.push(r.url()); });
+      const before = await page.evaluate(() => window.__board21.history.save('Before'));
+      const keys = [`inst:${b}:${ik}`, `data:${b}:${ik}`, `conf:${b}:${ik}`];
+      const vals = [{ widgetId: 'image', n: 1, open: true, rect: { x: 400, y: 150, w: 360, h: 310 }, z: 30, maximized: false, createdAt: C, wid: `image@${C}` }, PIC(one, 'Volcano.png'), { fit: 'fill' }];
+      await page.evaluate(([keys, vals]) => {
+        const B = window.__board21;
+        return B.store.tx('readwrite', s => keys.forEach((key, i) => s.put({ key, type: key.split(':')[0], rev: Date.now() + 5, updatedAt: Date.now(), by: 'x', m: 1, value: vals[i] })))
+          .then(() => B.store.getMany(keys)).then(r => B.applyMerged(keys, r));
+      }, [keys, vals]);
+      // (and a Board history version saved meanwhile names its picture, as it will its Player)
+      const mid = await page.evaluate(async ([ik, keys]) => { const B = window.__board21, r = await B.store.getMany(keys), row = B.history.winsOf(await B.buildExport('full'))[ik];
+        return { kept: r.every(x => x && x.value), held: B.state.insts.has(ik), shown: B.state.wins.has(ik) || !!document.querySelector(`.win[data-ikey="${ik}"]`), line: row ? row[5] : null,
+          later: typeof B.laterOf === 'function' ? [B.laterOf('image'), B.laterOf('21timer')] : null }; }, [ik, keys]);
+      await openSettings(page);
+      await page.click('#settings [data-act="hist-open"]'); await page.waitForSelector('#history.open .hist-row');
+      await page.locator(`#history .hist-row[data-val="${before}"]`).click(); await page.waitForSelector('#history-detail.open .hist-sum');
+      const sum = await page.$$eval('#history-detail.open .hist-sum p', els => els.map(e => e.textContent.trim()));
+      ok(sum.some(t => /^Compared with now: .*Player added/.test(t)) && !sum.some(t => /image|Picture/.test(t)), `meanwhile Board history names it as a Player (${sum.join(' | ')})`);
+      for (let k = 0; k < 4 && await page.locator('#settings.open, #history.open, #history-detail.open').count(); k++) { await page.keyboard.press('Escape'); await page.waitForTimeout(250); }
+      await page.goto(BASE + 'sw.js'); await page.goto(BASE); await boardUp(page);   // (the next start)
+      const recs = await page.evaluate(async () => Object.fromEntries((await window.__board21.store.getAll()).map(r => [r.key, r.value])));
+      const p = (await players(page)).find(i => i.wid === `youtube-player@${C}.image`), d = p && recs[`data:${b}:${p.k}`], c = p && recs[`conf:${b}:${p.k}`];
+      ok(errors.length === was && mid.kept && mid.held && !mid.shown && mid.line === 'Volcano.png' && !!mid.later && mid.later[0] === true && mid.later[1] === false && !asked.length &&
+        !!p && !!d && !!d.picture && d.picture.src === url(one) && d.picture.name === 'Volcano.png' && !!c && c.fit === 'fill',
+        `a Picture window Board Sync brings mid-session waits unseen, with its records, no page error, its picture’s name in Board history, and its Player’s later change; after the next start it is a Player with its picture and Crop to fill (${JSON.stringify({ mid, asked, p, fit: c, errors: errors.slice(was) })})`);
     });
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();

@@ -19,6 +19,7 @@ Set them in the Google Admin console. If 21Board lives at another address, use i
 | `DefaultFileSystemReadGuardSetting` and `DefaultFileSystemWriteGuardSetting` | Anything but *Block* | Board Sync needs them. So does a Player, to open a file again after a restart. Or list the site in `FileSystemReadAskForUrls` and `FileSystemWriteAskForUrls`. |
 | `VideoCaptureAllowedUrls` | `https://boardapp.ccsd21.org` and `https://doccamapp.ccsd21.org` | 21DocCam uses the camera without asking, in its window and on its own. |
 | `CookiesAllowedForUrls` | `https://[*.]google.com,https://boardapp.ccsd21.org` | Only when `BlockThirdPartyCookies` is on. Private Drive files, Slides, and Docs then show in a Player. |
+| `ExtensionInstallForcelist`, optional | The 21Board Helper's ID and `https://boardapp.ccsd21.org/helper/update.xml` | Mini Browser opens websites that refuse a window. [Its README](../helper/README.md#for-it) has the steps, its settings, and what each permission is for. |
 | `AudioCaptureAllowedUrls` | `https://boardapp.ccsd21.org` | The Noise Meter hears the room without asking. It's in Developer mode for now. |
 
 No policy grants the Board Sync folder ahead of time. Each teacher taps *Allow* once on each device.

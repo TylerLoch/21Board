@@ -501,7 +501,7 @@
       flex-shrink: 0;
     }
 
-    /* An activity's picture: tap it for the emoji picker. */
+    /* An activity's picture: tap it for the Symbol Picker. */
     .btn-emoji-picker {
       width: 48px;
       height: 48px;
@@ -680,8 +680,10 @@
     const TASK_COLORS = ['#4f8ef7', '#14b8a6', '#a78bfa', '#34d399', '#38bdf8', '#f472b6'];
     const COLOR_WORDS = ['color.blue', 'color.teal', 'color.purple', 'color.green', 'color.lightBlue', 'color.pink'];   // (their names, in order)
     const whole = (v, lo, hi, or) => Number.isInteger(v) && v >= lo && v <= hi ? v : or;
-    // An emoji, as the emoji picker gives it: a keycap (1️⃣) and a flag too.
-    const isEmoji = v => typeof v === 'string' && v.length <= 16 && /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u.test(v);
+    // An activity's picture is a pick from the Symbol Picker: an emoji, or one of the teacher's own images. A saved name
+    // starts with it, or with 🖼 for an image, which an older release shows. (board.js has a copy of OWN: OWN_PIC.)
+    const OWN = '\u{1F5BC}', leadOf = e => (e && !Board21.emojiText(e) ? OWN : e);
+    const isEmoji = v => Board21.isEmoji(v);
     // The picture cards (widgets/cards.js), shared with First/Then, by key. An activity from one saves its key as card,
     // with its emoji and English name as before, so an older release shows "🧹 Clean up". Its name shows in the window's
     // language. A name typed over it drops the card.
@@ -773,8 +775,9 @@
       if (!task || !task.name) return '';
       const em = getTaskEmoji(task);
       let n = task.name;
-      if (em && n.startsWith(em)) {
-        n = n.slice(em.length).trim();
+      const lead = leadOf(em);
+      if (lead && n.startsWith(lead)) {
+        n = n.slice(lead.length).replace(/^\uFE0F/, '').trim();
       }
       return n;
     }
@@ -786,13 +789,26 @@
     // A one-letter word (в, у, з, a…) keeps to the next word with a no-break space, whatever the window's language.
     const glue = s => String(s).replace(/(?<=^|\s)(\p{L})\s+(?=\S)/gu, '$1 ');
 
+    // An activity's emoji and name as text, for a label, the title bar, and the words over the pie: an image has no text,
+    // so its name stands alone. withName measures them in the window: PIC stands for the image there (see putWords).
+    const PIC = '🖼️', spokenName = (t, name) => `${Board21.emojiText(getTaskEmoji(t))} ${name}`.trim();
+    const withName = (t, name) => `${Board21.emojiText(getTaskEmoji(t)) || PIC} ${name}`;
+    // Words in el, with the activity's image where they start with PIC.
+    function putWords(el, text, task) {
+      const e = task && getTaskEmoji(task);
+      if (!e || Board21.emojiText(e) || !text.startsWith(PIC)) { el.textContent = text; return el; }
+      const im = document.createElement('span');
+      Board21.drawEmoji(im, e);
+      el.replaceChildren(im, text.slice(PIC.length));
+      return el;
+    }
     // An activity's emoji and name, in a span, for what screen readers hear. A typed name is marked translate="no": a
     // browser never translates it, and the pseudo language's check skips it.
     const MARK = '⁣';
     function nameSpan(task) {
       const span = document.createElement('span'), typed = typedTaskName(task);
       if (ownName(task)) span.setAttribute('translate', 'no');
-      span.textContent = `${getTaskEmoji(task)} ${typed || Board21.t('card.fallback')}`.trim();
+      span.textContent = spokenName(task, typed || Board21.t('card.fallback'));
       return span;
     }
     // Puts a row from the words table in el, with the activity where {name} goes.
@@ -823,14 +839,14 @@
 
     // Config (Board21.saveConfig): { sound, warn, warnSound, autoNext, ring }. sound: 'chime', 'beep', 'bell',
     // 'marimba', 'gentle', 'alarm', or 'off', and Chime when none is saved. warn: the warning in minutes, 0 (Off), 1,
-    // 2, or 5, and 2 when none is saved. warnSound: true for a soft tone as the warning starts, off at first. ring: how
+    // 2, 5, or 10, and 2 when none is saved. warnSound: true for a soft tone as the warning starts, off at first. ring: how
     // long the sound rings (Rings for), 0 for once, 10, or 30 seconds, and 10 when none is saved. autoNext: Keep going,
     // which starts the next activity by itself at time's up, on unless it's saved false. It's saved true as the window
     // opens, if it isn't saved yet, because an older 21Board on another device reads none as off. The menu's row and
     // the editor's checkbox both change it. A Task Timer from before has no config: each reads its default.
     // Every key is kept, and each is checked when it is read. (board.js reads warn the same way for the Traffic Light, in
     // Timers.taskWarnMin, and autoNext in Timers.keepGoing: keep them in step.)
-    const WARNS = [0, 1, 2, 5];
+    const WARNS = [0, 1, 2, 5, 10];
     const readConfig = c => (c && typeof c === 'object' && !Array.isArray(c) ? Object.assign({}, c) : {});
     const soundName = () => (config.sound === false || config.sound === 'off' ? 'off' : Object.prototype.hasOwnProperty.call(SOUNDS, config.sound) ? config.sound : 'chime');
     const warnMin = () => (WARNS.includes(config.warn) ? config.warn : 2);
@@ -1195,15 +1211,15 @@
       if (allDone()) return Board21.ui('title.done');
       if (state.alarm) return Board21.ui('title.timesUp');
       if (state.running && inWarn()) return `${fmt(secsLeft())} · ${Board21.ui('title.warn')}`;
-      const t = state.tasks[state.activeIndex], name = typedTaskName(t, true) || Board21.ui('card.fallback'), emoji = getTaskEmoji(t);
+      const t = state.tasks[state.activeIndex], name = typedTaskName(t, true) || Board21.ui('card.fallback'), emoji = Board21.emojiText(getTaskEmoji(t)), lead = emoji && emoji + ' ';
       const end = state.running ? fmt(secsLeft()) : secsLeft() !== t.minutes * 60 ? Board21.ui('title.paused') : '';
       if (!end) return '';
       const c = Board21.context || {}, room = innerWidth - 82 - barWidth((c.widgetName || '') + (c.instance > 1 && !c.pin ? ' ' + c.instance : ''), true) - (c.pin ? 22 : 0);
       const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(name), x => x.segment) : Array.from(name);
-      const text = n => `${end} · ${emoji} ${n < seg.length ? seg.slice(0, n).join('') + '…' : name}`;
+      const text = n => `${end} · ${lead}${n < seg.length ? seg.slice(0, n).join('') + '…' : name}`;
       let n = Math.min(16, seg.length);
       while (n > 0 && barWidth(text(n)) > room) n--;
-      return n ? text(n) : `${end} · ${emoji}`;
+      return n ? text(n) : emoji ? `${end} · ${emoji}` : end;
     }
 
     // --- 21Board Window Menu --- Nothing a button on the face does: Undo, Start over, Reset activity, and Edit
@@ -1233,7 +1249,7 @@
           { id: 'sound', label: Board21.ui('sound'), value: Board21.ui('sound.' + snd), sub: sounds },
           { separator: true },
           { heading: true, label: Board21.ui('warn') },
-          // Off, 1m, 2m, and 5m, as the Timer's.
+          // Off, 1m, 2m, 5m, and 10m, as the Timer's.
           { id: 'warn', label: Board21.ui('warn'), choices: WARNS.map(m => ({ id: 'warn:' + m, label: m === 0 ? Board21.ui('warn.off') : Board21.ui('warn.min', { n: m }), checked: w === m })) }
         ];
         if (w > 0 && snd !== 'off') items.push({ id: 'warnsound', label: Board21.ui('warn.sound'), checked: warnSoundOn() });
@@ -1255,7 +1271,7 @@
         if (config.sound !== 'off') playSound(SOUNDS[config.sound]);
       }
       else if (id === 'warnsound') { config.warnSound = !warnSoundOn(); keep(); }
-      else if (/^warn:\d$/.test(id) && WARNS.includes(+id.slice(5))) { config.warn = +id.slice(5); keep(); }
+      else if (/^warn:\d+$/.test(id) && WARNS.includes(+id.slice(5))) { config.warn = +id.slice(5); keep(); }
       else if (/^ring:\d+$/.test(id) && RINGS.includes(+id.slice(5))) { config.ring = +id.slice(5); keep(); }   // (a sound set ahead is set again: plan)
     }
 
@@ -1696,7 +1712,7 @@
       return out;
     }
     // (bare: the name alone, under its picture in the column)
-    const nextName = bare => { const t = shownTask(), n = typedTaskName(t) || Board21.t('card.fallback'); return bare ? n : `${getTaskEmoji(t)} ${n}`; };
+    const nextName = bare => { const t = shownTask(), n = typedTaskName(t) || Board21.t('card.fallback'); return bare ? n : withName(t, n); };
     const headText = (id, bare) => (id === 'up' ? Board21.t('timesUp') : id === 'next' ? nextName(bare) : Board21.t('almost'));
     const doneText = () => '🎉 ' + Board21.t('allDone');   // (All done! and 🎉 before it, measured together)
     const HEAD_MOST = { stacked: { up: 0.075, next: 0.06, almost: 0.055 }, side: { up: 0.15, next: 0.11, almost: 0.09 } };
@@ -1728,7 +1744,7 @@
       const lines = () => h.lines.map((l, i) => `<span>${esc(i < h.lines.length - 1 ? l + ' ' : l)}</span>`).join('<br>');
       if (h.id === 'up') e.innerHTML = ICON.bell + lines();
       else if (h.id === 'next') {
-        const t = shownTask(), line = text => { const sp = document.createElement('span'); sp.textContent = text; return sp; };
+        const t = shownTask(), line = text => putWords(document.createElement('span'), text, t);
         e.replaceChildren(...h.lines.map((l, i) => line(i < h.lines.length - 1 ? l + ' ' : l)));
         if (ownName(t)) e.setAttribute('translate', 'no'); else e.removeAttribute('translate');
         e.style.color = inkOf(t.color);
@@ -2134,7 +2150,7 @@
         put(cheer, sx, y, sw, cpF * INK);
         y += cpF * INK + gap;
       } else if (cpF) {
-        show(np, true); np.textContent = getTaskEmoji(shownTask()); np.style.fontSize = cpF + 'px'; np.style.lineHeight = (cpF * INK) + 'px';
+        show(np, true); Board21.drawEmoji(np, getTaskEmoji(shownTask())); np.style.fontSize = cpF + 'px'; np.style.lineHeight = (cpF * INK) + 'px';
         put(np, sx, y, sw, cpF * INK);
         G.cp = { F: cpF, x: sx + sw / 2 };
         if (k === 'paused') {   // a ⏸ badge on its upper right, half its size
@@ -2182,7 +2198,7 @@
         } else {
           const t = it.t, e = document.createElement('button'), nm = document.createElement('span');
           e.type = 'button'; e.className = 'name-tile' + (it.now ? ' now' : '') + (it.done ? ' done' : ''); e.dataset.i = it.i;
-          e.setAttribute('aria-label', Board21.t('pie.label', { name: `${getTaskEmoji(t)} ${getCleanTaskName(t)}`, n: t.minutes }));
+          e.setAttribute('aria-label', Board21.t('pie.label', { name: spokenName(t, getCleanTaskName(t)), n: t.minutes }));
           if (off) e.setAttribute('aria-disabled', 'true');
           nm.className = 'name'; nm.style.fontSize = R.f + 'px';
           if (it.typed) nm.setAttribute('translate', 'no');
@@ -2282,7 +2298,7 @@
       $('btn-plus').disabled = !canAddMinute();
       // The pie, for screen readers: the activity and its minutes left (rounded up), Time's up with what's next, All done,
       // or empty.
-      const named = x => `${getTaskEmoji(x)} ${getCleanTaskName(x)}`;
+      const named = x => spokenName(x, getCleanTaskName(x));
       const label = k === 'empty' ? Board21.t('empty') : k === 'done' ? Board21.t('allDone') : k === 'alarm' ? Board21.t('say.timesUp', { name: named(t) })
         : Board21.t('pie.label', { name: named(t), n: Math.ceil(left / 60) });
       if (label !== pieLabel) { pieLabel = label; $('pie').setAttribute('aria-label', label); }
@@ -2314,6 +2330,14 @@
       const [x0, y0] = P(cx, cy, R, a0), [x1, y1] = P(cx, cy, R, a1);
       return `M ${cx} ${cy} L ${x0} ${y0} A ${R} ${R} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1} ${y1} Z`;
     }
+    // A slice's image, kept from one drawing to the next, so it never blinks.
+    const pieImages = new Map();
+    function pieImage(i, src, attrs, parent) {
+      let e = pieImages.get(i);
+      if (!e || e.getAttribute('href') !== src) pieImages.set(i, e = el('image', { href: src, preserveAspectRatio: 'xMidYMid meet' }));
+      for (const a in attrs) e.setAttribute(a, attrs[a]);
+      parent.append(e);
+    }
     // Time used is gray, through the current slice too, so the color is always the time left. Done slices are gray, with a
     // ✓. At time's up the next activity's slice is current, full. In the warning the pie's edge is amber: a ring in the room
     // around it, and the current slice's outline.
@@ -2340,9 +2364,12 @@
       };
       const pictures = (g, s) => {
         if (s.drawn) {
-          const f = r2(s.pic.b / INK), tx = el('text', { x: r2(r + s.pic.x), y: r2(r + s.pic.y - INK_DY * f), 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': f,
-            class: 'pic' + (s.done ? ' done' : ''), 'data-cx': r2(r + s.pic.x), 'data-cy': r2(r + s.pic.y), 'data-box': r2(f * INK) }, g);
-          tx.textContent = getTaskEmoji(s.t);
+          const f = r2(s.pic.b / INK), pic = getTaskEmoji(s.t), src = Board21.emojiImage(pic), b = r2(f * INK);
+          // (one of the teacher's own images: in the same square, in its own shape)
+          if (src) pieImage(s.i, src, { x: r2(r + s.pic.x - b / 2), y: r2(r + s.pic.y - b / 2), width: b, height: b,
+            class: 'pic' + (s.done ? ' done' : ''), 'data-cx': r2(r + s.pic.x), 'data-cy': r2(r + s.pic.y), 'data-box': b }, g);
+          else el('text', { x: r2(r + s.pic.x), y: r2(r + s.pic.y - INK_DY * f), 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': f,
+            class: 'pic' + (s.done ? ' done' : ''), 'data-cx': r2(r + s.pic.x), 'data-cy': r2(r + s.pic.y), 'data-box': b }, g).textContent = Board21.emojiText(pic) || PIC;
         }
         if (s.tick) {
           const q = r2(s.tick.b), x = r + s.tick.x, y = r + s.tick.y;
@@ -2652,7 +2679,8 @@
         card.style.setProperty('--c', task.color);
 
         const main = make('div', { class: 'task-row-main' });
-        const emojiBtn = make('button', { type: 'button', class: 'btn-emoji-picker', id: 'emoji-btn-' + index, title: Board21.t('card.emoji'), 'aria-label': Board21.t('card.emoji') }, getTaskEmoji(task));
+        const emojiBtn = make('button', { type: 'button', class: 'btn-emoji-picker', id: 'emoji-btn-' + index, title: Board21.t('card.emoji'), 'aria-label': Board21.t('card.emoji') });
+        Board21.drawEmoji(emojiBtn, getTaskEmoji(task));
         emojiBtn.onclick = () => askEmoji(index);
         const name = make('input', { type: 'text', class: 'task-name', value: typedTaskName(task), maxlength: 80, placeholder: Board21.t('card.name'), 'aria-label': Board21.t('card.name') });
         if (ownName(task)) name.setAttribute('translate', 'no');
@@ -2696,7 +2724,7 @@
         const task = state.tasks[i];
         if (all) {
           card.dataset.emoji = getTaskEmoji(task);
-          card.querySelector('.btn-emoji-picker').textContent = getTaskEmoji(task);
+          Board21.drawEmoji(card.querySelector('.btn-emoji-picker'), getTaskEmoji(task));
           card.style.setProperty('--c', task.color);
           put(card.querySelector('.task-name'), typedTaskName(task));
           put(card.querySelector('.task-mins'), task.minutes);
@@ -2741,7 +2769,7 @@
         const emoji = card.dataset.emoji || getTaskEmoji(was) || '⭐';
         const rawName = card.querySelector('.task-name').value.trim().slice(0, 80);
         const c = cardOf(was), keepCard = !!c && (!rawName || rawName === typedTaskName(was).trim());
-        const name = keepCard ? `${emoji} ${Board21.ui(c.word)}` : `${emoji} ${rawName}`.trim();
+        const name = `${leadOf(emoji)} ${keepCard ? Board21.ui(c.word) : rawName}`.trim();
         const minutes = wholeIn(card.querySelector('.task-mins'), 1, MAX_MINUTES) || was.minutes || 15;
 
         if (i === state.activeIndex) {
@@ -2810,7 +2838,7 @@
 
     // ---- The sheet: Type a name first, then the class activities. Tap several, each showing its turn, then Done adds
     // them in that order, each with its picture and minutes. Type a name adds them too, then a row of its own, its name box
-    // ready: its emoji follows its name, and Enter there opens the emoji picker.
+    // ready: its emoji follows its name, and Enter there opens the Symbol Picker.
     let chosen = [];
     function openSheet() {
       chosen = [];
@@ -2964,7 +2992,7 @@
       persistState(edited(before));
     }
 
-    // ---- An activity's emoji, from the emoji picker the board draws beside the window (Board21.pickEmoji): its picture
+    // ---- An activity's emoji, from the Symbol Picker the board draws beside the window (Board21.pickEmoji): its picture
     // tapped, Enter or a tap away in Type a name's row, or Done asking. Its search starts with the activity's name, when
     // the name has words. A pick saves at once, and a card's row keeps its card. Closed with none (✕, Escape, or a tap
     // outside), nothing changes. close: Done asked, so the editor closes next, whatever the answer. Asked again before an
@@ -2993,7 +3021,7 @@
         const before = snapshot(true);
         follows.delete(t);
         at.dataset.emoji = ch;
-        at.querySelector('.btn-emoji-picker').textContent = ch;
+        Board21.drawEmoji(at.querySelector('.btn-emoji-picker'), ch);
         readEditForm(false);
         persistState(edited(before));
       }
@@ -3014,7 +3042,7 @@
         c.dataset.followed = text;
         if (c.dataset.emoji === e) continue;
         c.dataset.emoji = e;
-        c.querySelector('.btn-emoji-picker').textContent = e;
+        Board21.drawEmoji(c.querySelector('.btn-emoji-picker'), e);
         changed = true;
       }
       if (changed) saveEdits();

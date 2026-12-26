@@ -51,6 +51,8 @@
  *                first one in the left half where three don't fit across.
  *   clash        'later' = when two devices change the same window at once, Board Sync keeps the later change.
  *                Use it when the content is only a setting, such as a timer's time. Otherwise both are kept, one as a copy.
+ *   typed        Optional. The config keys that hold the teacher's own words, such as a question. A Blank template
+ *                leaves them out. Better: keep typed words in the content, which a template never has.
  *   external     true = one of the district's own apps, loaded from its own site. `entry` is its https address
  *                and `files` is empty. The app keeps its own work, and its own offline copy once it has one.
  *                21Board saves only where its window is. No SDK. See README, "District apps".
@@ -213,6 +215,7 @@ self.BOARD21_WIDGETS = [
     color: '#c2410c',
     icon: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 4v16"/><path d="M5.6 15.5l1.9-6.5 1.9 6.5"/><path d="M6.3 13.3h2.4"/><path d="M14.8 9h1.9a1.6 1.6 0 0 1 0 3.2h-1.9zM14.8 12.2h2.2a1.65 1.65 0 0 1 0 3.3h-2.2z"/></svg>',
     window: { width: 540, height: 360, minWidth: 280, minHeight: 200 }, // Edit and Ideas grow the window while open (setMinSize)
+    typed: ['question', 'a', 'b'],   // a template keeps the ready-made pair and the colors, not the teacher's question, words, and emoji
     permissions: []
   },
   {
@@ -288,23 +291,22 @@ self.BOARD21_WIDGETS = [
     permissions: []
   },
   {
-    // Old Picture: the Picture widget, whose work the Player took in 2026.12.01-12. Every saved Picture window opens as a
-    // Player (board.js, Merge.MOVED). It stays, in Developer mode only, so that a Picture window Board Sync brings from a
-    // device on an older release still opens until 21Board next starts and makes it a Player.
-    id: 'image',
-    name: 'Old Picture',
-    sortAs: 'Player 2',   // (its tile right after the Player's)
-    description: 'Try the Picture as it was.',
+    // Shows a website a teacher picks, in a frame of its own, over https only and never 21Board's own pages (engine.js,
+    // address). Only the bookmarks, the website opened, and its zoom or crop are saved. sites.js lists the ones that
+    // refuse to open in a window. It reads links with the Player's video-links.js. Its least size is a crop's. With a
+    // whole website, the widget raises it to 320 × 260 (Board21.window.setMinSize).
+    id: 'mini-browser',
+    name: 'Mini Browser',
+    description: 'Open a website and keep your bookmarks.',
     version: '1.0.0',
-    entry: 'widgets/image/index.html',
-    files: ['widgets/image/index.html', 'widgets/image/words.js'],
+    entry: 'widgets/mini-browser/index.html',
+    files: ['widgets/mini-browser/index.html', 'widgets/mini-browser/words.js', 'widgets/mini-browser/engine.js', 'widgets/mini-browser/sites.js', 'widgets/mini-browser/helper.js', 'widgets/youtube-player/video-links.js'],
     languages: ['en', 'es', 'ru', 'uk'],
-    color: '#86198f',
-    icon: '<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.8" cy="9.8" r="1.7"/><path d="M3.5 17.5l5.2-5.2 3.8 3.8 2.6-2.6 5.4 5.4"/></svg>',
-    window: { width: 480, height: 360, minWidth: 160, minHeight: 120 },
-    clash: 'later',   // its content is which picture, a choice (Board history keeps the other)
-    permissions: [],
-    devOnly: true   // (listed in Developer mode only, with the DEV tag)
+    color: '#06b6d4',
+    icon: '<svg viewBox="0 0 24 24"><rect x="2.25" y="3.75" width="19.5" height="16.5" rx="3.5"/><rect x="5.25" y="6.75" width="13.5" height="6" rx="3"/></svg>',
+    window: { width: 1040, height: 700, minWidth: 200, minHeight: 120 },
+    clash: 'later',   // a website opened on two devices is no clash worth a copy: the later change wins, with the bookmarks of both (Merge.joinMarks), and Board history keeps the other
+    permissions: []
   },
   {
     // Teach's canvas and steps, its keys, and History drawn as Desmos draws its lines. Desmos's math, through its

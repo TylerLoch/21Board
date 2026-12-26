@@ -1,4 +1,4 @@
-The emoji picker's data (emoji.json and the words files) comes from emojibase-data 18.0.0, whose names and search
+The Symbol Picker's data (emoji.json and the words files) comes from emojibase-data 18.0.0, whose names and search
 words are Unicode CLDR's. Both licenses follow. school.json is 21Board's own (LICENSE).
 
 --------------------------------------------------------------------------------

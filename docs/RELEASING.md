@@ -105,8 +105,8 @@ node tools/build-sdk.js && node tools/release.js --urgent
 
 A board on an older release then installs it after 10 minutes untouched, even in full screen. It still waits for
 unsaved work, a running timer, a video, an open dialog, and another 21Board tab. It also waits while 21Sketch, 21DocCam,
-or a Google file or Form is open. The board can't hear a tap in them. Later stamps keep the mark, so a board two
-releases behind still gets the fix fast. It helps only boards already on 2026.12.11-4 or later.
+a website in Mini Browser, or a Google file or Form is open. The board can't hear a tap in them. Later stamps keep the
+mark, so a board two releases behind still gets the fix fast. It helps only boards already on 2026.12.11-4 or later.
 
 If the release gets a new VERSION, stamp it with `--urgent` again. A plain stamp keeps the mark at the old name, and
 says so.
@@ -229,4 +229,4 @@ To update PDF.js:
    `node tools/vendor.js --check` passes.
 4. Run `node tests/run.js pdf`.
 
-A newer emojibase-data is a new release of the emoji picker. `tools/emoji.js` has the steps.
+A newer emojibase-data is a new release of the Symbol Picker. `tools/emoji.js` has the steps.

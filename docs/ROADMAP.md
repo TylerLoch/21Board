@@ -28,7 +28,6 @@ Done:
 
 Next:
 - More sources in the row under the link box.
-- Old Picture goes once no device runs a release from before 2026.12.01-12.
 - Check PDFs and Google files on a classroom Chromebook, an iPad, and a panel, signed in to a school account.
 
 ## Noise Meter

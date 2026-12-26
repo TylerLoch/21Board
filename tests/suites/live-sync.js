@@ -35,6 +35,11 @@ module.exports = T => {
     await d.p.waitForFunction(() => /\S{4} \S{4}/.test((document.querySelector('#live-card .lv-code') || {}).textContent || ''), null, { timeout: 8000 });
     return (await d.p.locator('#live-card .lv-code').innerText()).trim();
   };
+  // A window's content, set as its widget has it (as sdk.js does).
+  const seedWin = async (p, ik, d) => {
+    await p.evaluate(async ([ik, d]) => { const B = window.__board21; B.state.data.set(ik, d); await B.writer.put(`data:${B.state.boardId}:${ik}`, 'data', d); B.state.wins.get(ik).post('data', { data: d, reason: 'remote' }); }, [ik, d]);
+    await p.waitForTimeout(400);
+  };
   const cardSays = (d, words, ms = 8000) => eventually(async () => (await cardText(d.p)).includes(words), ms);
 
   return [
@@ -443,6 +448,41 @@ module.exports = T => {
     ok(await liveState(C.p) !== 'live' && await liveState(D.p) !== 'live' && await live(C.p, () => window.__board21.live.stats.got) === 0 && await live(D.p, () => window.__board21.live.stats.got) === 0, 'neither is live, and nothing crossed');
     ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
     for (const d of [C, D]) await d.c.close();
+  }],
+
+  // The teacher's own images (board.js, MyImages): pins no one sees, whose files the other device asks for by name.
+  ['Live sync: the teacher’s own images, with no folder (added, renamed, and deleted on either device, a small one too, and one in To Do)', async (browser) => {
+    const errors = [], server = matchServer({ codes: ['K7QX'] });
+    const A = await liveDev(browser, 'Room 12 laptop', errors, server), B = await liveDev(browser, 'Room 12 iPad', errors, server, { ipad: true });
+    const png = async (w, h, o) => 'data:image/png;base64,' + (await T.drawPic(A.p, w, h, 'image/png', o)).toString('base64');
+    const add = (d, src, name) => d.p.evaluate(([s, n]) => window.__board21.images.add(s, n), [src, name]);
+    const mine = d => d.p.evaluate(() => window.__board21.images.list().map(x => `${x.id.slice(4, 10)} ${x.name}`).sort().join(', '));
+    const both = async (names, ms = 8000) => { const is = async () => { const a = await mine(A); return a === await mine(B) && a.replace(/[0-9a-f]{6} /g, '').split(', ').filter(Boolean).sort().join() === names; }; return await eventually(is, ms) || (console.log(`    (${await mine(A)} | ${await mine(B)})`), false); };
+    const bus = await png(300, 200, { noise: 255 }), src = (d, id) => d.p.evaluate(id => (window.__board21.images.byId(id) || {}).src || '', id);
+    const busId = await add(A, bus, 'Bus'), ik = await T.addWin(A.p, 'todo');
+    // (picked in To Do, as a teacher does)
+    await seedWin(A.p, ik, { title: '', items: [{ id: 'a', name: 'Bus', emoji: '', done: false }] });
+    await A.p.frameLocator(`.win[data-ikey="${ik}"] iframe`).locator('#list .emoji').first().click();
+    await A.p.locator('#emoji-sheet .b21ep-tab[data-tab="mine"]').click(); await A.p.locator(`#emoji-sheet .b21ep-cell[data-ch="${busId}"]`).click();
+    const wid = await A.p.evaluate(ik => window.__board21.state.insts.get(ik).wid, ik);
+    await pairLive(A, B);
+    ok(await both('Bus'), 'an image added before they meet is on both');
+    ok(bus.length > 32768 && await src(B, busId) === bus, `and it’s the same image, byte for byte (${Math.round(bus.length / 1024)} KB)`);
+    const shows = async d => { const k = await ikOf(d.p, wid); return !!k && await d.p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('img[data-b21-img]').first().evaluate(i => i.naturalWidth > 0).catch(() => false); };
+    ok(await eventually(() => shows(B), 8000), 'To Do shows it on the iPad');
+    const plantId = await add(A, await png(24, 24), 'Plant');
+    ok(await both('Bus,Plant'), 'a small one added while live is too');
+    await add(B, await png(200, 300, { noise: 255 }), 'Goat');
+    ok(await both('Bus,Goat,Plant'), 'and one added on the iPad');
+    await B.p.evaluate(id => window.__board21.images.rename(id, 'School bus'), busId);
+    ok(await both('Goat,Plant,School bus'), 'a new name goes across');
+    await A.p.evaluate(id => window.__board21.images.remove(id), plantId);
+    ok(await both('Goat,School bus'), 'one deleted goes from both');
+    await A.p.waitForTimeout(2500);   // (rounds go on for a while: it must not come back)
+    ok(await both('Goat,School bus', 500), 'and stays gone');
+    ok(await B.p.evaluate(() => window.__board21.pins.shown().length === 0 && window.__board21.state.insts.size === 1), 'no pin or window comes of them');
+    ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
+    for (const d of [A, B]) await d.c.close();
   }],
 
   ['Live sync: safety and the rest (a message before the proof, an older build, a middle box, two tabs, Lock, and the matching service restarting)', async (browser) => {

@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "21Board Helper",
+  "version": "1.0.1",
+  "description": "Websites that refuse a window open in 21Board.",
+  "minimum_chrome_version": "141",
+  "update_url": "https://boardapp.ccsd21.org/helper/update.xml",
+  "permissions": [
+    "declarativeNetRequestWithHostAccess",
+    "scripting",
+    "storage",
+    "webNavigation"
+  ],
+  "host_permissions": [
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "sw.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://boardapp.ccsd21.org/widgets/mini-browser/*"
+      ],
+      "js": [
+        "origin.js",
+        "sites/widget.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "sites",
+        "enabled": true,
+        "path": "sites/rules.json"
+      }
+    ]
+  },
+  "storage": {
+    "managed_schema": "schema.json"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none'"
+  }
+}

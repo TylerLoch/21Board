@@ -1,0 +1,18 @@
+{
+  "type": "object",
+  "properties": {
+    "on": {
+      "title": "Open websites that refuse a window",
+      "description": "Mini Browser opens websites that refuse to show in a window, and knows where each one is. Off, it works as it does without the Helper. Default: on.",
+      "type": "boolean"
+    },
+    "neverSites": {
+      "title": "Websites never helped",
+      "description": "Hosts, such as example.org. Each covers its subdomains. They open only if they allow it themselves. Default: none.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

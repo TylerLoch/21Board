@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<!--
+  Coinflip: a stand-in for a widget a teacher made with an AI tool, for the Teacher Guide's "Build your own widget"
+  pictures. The scene uploads it in Developer mode (scenes.js, build-dev). __HEADS__ and __TAILS__ become the penny's two
+  pictures from widgets/dice/penny.js. Not a 21Board widget: it's in no registry and ships nowhere.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script src="../../../sdk/board21.js"></script>
+<script type="application/json" id="board21-widget">
+  {"id": "coinflip", "name": "Coinflip", "version": "1.0.0", "languages": ["en"], "window": {"width": 420, "height": 460, "minWidth": 240, "minHeight": 260}}
+</script>
+<script>
+Board21.words({
+  window: {
+    tap: { note: 'The hint under the penny before the first flip.', en: 'Tap the penny to flip it' },
+    heads: { note: 'The result.', en: 'Heads!' },
+    tails: { note: 'The result.', en: 'Tails!' }
+  }
+});
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coinflip</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--b21-bg); color: var(--b21-text); font-family: var(--b21-font); display: grid; place-items: center; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  .stage { display: grid; justify-items: center; gap: 4vmin; }
+  .coin { width: 62vmin; height: 62vmin; position: relative; transform-style: preserve-3d; cursor: pointer; border: 0; padding: 0; background: none; perspective: 1200px; }
+  .flip { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 1.4s cubic-bezier(.2, .7, .2, 1); }
+  .face { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 50%; background-size: cover; box-shadow: 0 1.2vmin 3vmin rgba(0, 0, 0, .25); }
+  .tails { transform: rotateY(180deg); }
+  #say { font-size: 8vmin; font-weight: 800; min-height: 1.3em; }
+  #say.hint { font-size: 5vmin; font-weight: 600; color: var(--b21-muted, #6b7280); }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <button class="coin" id="coin" aria-label="Flip the penny"><span class="flip" id="flip"><span class="face heads" style="background-image:url('__HEADS__')"></span><span class="face tails" style="background-image:url('__TAILS__')"></span></span></button>
+    <div id="say" class="hint" data-t="tap">Tap the penny to flip it</div>
+  </div>
+<script>
+  let turns = 0, busy = false;
+  const flip = document.getElementById('flip'), say = document.getElementById('say');
+  document.getElementById('coin').onclick = () => {
+    if (busy) return;
+    busy = true;
+    const heads = crypto.getRandomValues(new Uint8Array(1))[0] % 2 === 0;
+    turns += 6 + (heads === (turns % 2 === 0) ? 0 : 1);   // (whole turns, plus a half when the face changes)
+    flip.style.transform = `rotateY(${turns * 180}deg)`;
+    say.className = ''; say.textContent = '';
+    setTimeout(() => { say.textContent = Board21.t(heads ? 'heads' : 'tails'); busy = false; }, 1400);
+  };
+</script>
+</body>
+</html>

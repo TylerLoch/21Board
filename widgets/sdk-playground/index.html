@@ -263,15 +263,20 @@
   Board21.words(EXAMPLE_WORDS);
 
   // ---- Events, and what a handler gets.
-  const EVENTS = ['data', 'config', 'theme', 'resize', 'resizestart', 'resizeend', 'focus', 'blur', 'menu', 'beforeclose', 'lock', 'motion', 'file', 'timers', 'ring'];
-  const SIGNATURES = { data: '(data, { reason })', config: '(config, { reason })', theme: '(theme, palette)', resize: '(info)', resizestart: '()', resizeend: '()', focus: '()', blur: '()', menu: '(id, item)', beforeclose: '()', lock: '(locked)', motion: '(lessMotion)', file: '(file, { reason })', timers: '(timers)', ring: '(ring)' };
+  const EVENTS = ['data', 'config', 'theme', 'resize', 'resizestart', 'resizeend', 'focus', 'blur', 'menu', 'beforeclose', 'lock', 'motion', 'file', 'timers', 'schedule', 'ring'];
+  const SIGNATURES = { data: '(data, { reason })', config: '(config, { reason })', theme: '(theme, palette)', resize: '(info)', resizestart: '()', resizeend: '()', focus: '()', blur: '()', menu: '(id, item)', beforeclose: '()', lock: '(locked)', motion: '(lessMotion)', file: '(file, { reason })', timers: '(timers)', schedule: '(schedule)', ring: '(ring)' };
 
-  // ---- Every call. args: [name, kind, default, nullable]. prop: a value read, not called.
+  // ---- Every call. args: [name, kind, default, nullable]. prop: a value read, not called. button: it's called on Pick
+  // emoji's button.
   const json = v => JSON.stringify(v, null, 2);
   const GROUPS = [
     ['Emoji', 'The emoji follows the name until you pick one.', [
       { call: 'Board21.pickEmoji', args: [['options', 'json', json({ value: '⭐', title: 'Pick emoji' })]] },
-      { call: 'Board21.suggestEmoji', args: [['text', 'text', 'Story time']] }
+      { call: 'Board21.suggestEmoji', args: [['text', 'text', 'Story time']] },
+      { call: 'Board21.drawEmoji', args: [['value', 'text', '🐐']], button: true },
+      { call: 'Board21.isEmoji', args: [['value', 'text', '🐐']] },
+      { call: 'Board21.emojiText', args: [['value', 'text', '🐐']] },
+      { call: 'Board21.emojiImage', args: [['value', 'text', '🐐']] }
     ], true],
     ['Saving', null, [
       { call: 'Board21.save', args: [['data', 'json', json({ count: 1 })]] },
@@ -287,6 +292,7 @@
       { call: 'Board21.window.setResizable', args: [['resizable', 'bool', 'false']] },
       { call: 'Board21.window.setDragFromContent', args: [['on', 'bool', 'true']] },
       { call: 'Board21.window.setBottomBar', args: [['height', 'num', '36', true]] },
+      { call: 'Board21.window.setCropping', args: [['room', 'json', json({ left: 80, top: 60, right: 80, bottom: 60 })], ['options', 'json', json({ undo: false })]] },
       { call: 'Board21.window.setTitle', args: [['text', 'text', 'Running']] },
       { call: 'Board21.window.requestAttention' },
       { call: 'Board21.window.focus' },
@@ -312,7 +318,8 @@
       { call: 'Board21.embedded', prop: true },
       { call: 'Board21.theme', prop: true },
       { call: 'Board21.lessMotion', prop: true },
-      { call: 'Board21.version', prop: true }
+      { call: 'Board21.version', prop: true },
+      { call: 'Board21.followTasks' }
     ]],
     ['Words', 'Open this page with #b21-bare&b21-lang=es to try Spanish.', [
       { call: 'Board21.words', args: [['table', 'json', json(EXAMPLE_WORDS)]] },
@@ -367,17 +374,18 @@
     const btn = h('button', { type: 'button', class: 'emoji', id: 'emoji-btn', 'aria-label': 'Pick emoji', title: 'Pick emoji' }, '⭐');
     const name = h('input', { type: 'text', id: 'emoji-name', placeholder: 'Activity name', 'aria-label': 'Activity name', spellcheck: 'false' });
     const got = h('output', { id: 'emoji-got', 'aria-live': 'polite' });
-    let picked = false, wait = 0;
+    let picked = false, wait = 0, now = '⭐';
+    const show = e => { now = e; Board21.drawEmoji(btn, e); };   // (one of the teacher's own images too)
     name.addEventListener('input', () => {
       clearTimeout(wait);
       if (picked) return;
-      wait = setTimeout(async () => { const e = await Board21.suggestEmoji(name.value); if (!picked) btn.textContent = e || '⭐'; }, 400);
+      wait = setTimeout(async () => { const e = await Board21.suggestEmoji(name.value); if (!picked) show(e || '⭐'); }, 400);
     });
     btn.onclick = async () => {
-      const code = `Board21.pickEmoji(${js({ value: btn.textContent, title: 'Pick emoji' })});`;
+      const code = `Board21.pickEmoji(${js({ value: now, title: 'Pick emoji' })});`;
       const entry = Log.add({ kind: 'call', text: code });
-      const e = await Board21.pickEmoji({ value: btn.textContent, title: 'Pick emoji' });
-      if (e) { picked = true; btn.textContent = e; }
+      const e = await Board21.pickEmoji({ value: now, title: 'Pick emoji' });
+      if (e) { picked = true; show(e); }
       got.textContent = pretty(e);
       entry.result = pretty(e); Log.update(entry);
     };
@@ -447,6 +455,7 @@
       vals.push(r.value); codes.push(r.code);
     }
     if (c.def.handler) { vals.push(handlers[vals[0]]); codes.push('handler'); }
+    if (c.def.button) { vals.unshift($('#emoji-btn')); codes.unshift('button'); }
     return { vals, code: c.def.prop ? c.def.call : `${c.def.call}(${codes.join(', ')});` };
   }
   function update(c) {
@@ -546,7 +555,7 @@
   wide.addEventListener('change', () => { showTab(current); if (wide.matches) Log.toEnd(); });
 
   // ---- State: content, config, window info and the context, as they are now.
-  const CONTEXT_KEYS = ['widgetId', 'widgetName', 'widgetVersion', 'instance', 'theme', 'palette', 'locale', 'language', 'uiLanguage', 'uiLocale', 'devMode', 'boardVersion', 'sdkProtocol', 'host', 'kiosk', 'locked', 'lessMotion', 'emojiSheet', 'timers', 'ring', 'standalone'];   // (on the board, only the Traffic Light and Clock get timers: — here; only the Timer gets ring)
+  const CONTEXT_KEYS = ['widgetId', 'widgetName', 'widgetVersion', 'instance', 'theme', 'palette', 'locale', 'language', 'uiLanguage', 'uiLocale', 'devMode', 'boardVersion', 'sdkProtocol', 'host', 'kiosk', 'locked', 'lessMotion', 'emojiSheet', 'myImages', 'timers', 'schedule', 'ring', 'standalone'];   // (on the board, only the Traffic Light and Clock get timers: — here; only To Do gets schedule, and only the Timer gets ring)
   const WINDOW_KEYS = ['width', 'height', 'x', 'y', 'maximized', 'focused', 'zoom', 'board', 'corners', 'tab'];
   const SECTIONS = { data: 'Content', config: 'Config' };
   function row(attr, key, label, derived) {

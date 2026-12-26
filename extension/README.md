@@ -8,13 +8,14 @@ A Chrome extension for school Chromebooks, set up by IT. It has three parts.
 | **School sites** | Lets sites on IT's list open in 21Board's windows, even when they refuse to be shown inside other sites. | Nothing | `frameSites` | None |
 | **New-tab links** | A link in a website inside 21Board that would open a new tab opens in the same window. | Nothing | `keepLinks` | On |
 
-This is an experiment. It lives on the `labs` branch and never reaches 21Board's production site.
+This is an experiment. It lives on the `labs` branch and never reaches 21Board's production site. The Helper teachers
+use with Mini Browser is another extension, in [`helper/`](../helper/README.md). Test one at a time.
 
 ## Files
 
 | File | What |
 | --- | --- |
-| `manifest.json`, `origin.js` | Written by `node tools/helper.js` for one 21Board address. Never edited by hand. |
+| `manifest.json`, `origin.js` | Written by `node tools/labs-helper.js` for one 21Board address. Never edited by hand. |
 | `sw.js` | The service worker. The only part that reads Chrome Sync. |
 | `store.js` | Board in Chrome's rules: what's kept, the budget, and IT's switches. Runs in the worker and in Node. |
 | `format.js` | Keys, gzip, base64, chunks, and the hash. |
@@ -28,8 +29,8 @@ This is an experiment. It lives on the `labs` branch and never reaches 21Board's
 ## Build it
 
 ```sh
-node tools/helper.js --origin https://<test host> --base /<path>/ --id <extension id> --version 0.2.0
-node tools/helper.js --check
+node tools/labs-helper.js --origin https://<test host> --base /<path>/ --id <extension id> --version 0.2.0
+node tools/labs-helper.js --check
 ```
 
 The folder as committed is built for `https://board.example.org/21Board/`, which is no real site. Build it for the

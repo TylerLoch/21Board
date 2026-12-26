@@ -1,7 +1,7 @@
 // To Do: every word it shows, in English, Spanish, Russian, and Ukrainian.
 // window: inside the window. It follows the window's language.
 // board: menu rows. All four languages, shown in English for now.
-// The names a teacher types stay as typed.
+// The names a teacher types stay as typed. While following a Task Timer, a picture card’s name is in widgets/cards.js.
 // Move up, Move down, More, Delete, and Choose emoji are the Task Timer's.
 // Change any text in quotes. Keep {name} and {n} as they are. Rules: docs/TRANSLATING.md.
 Board21.words({
@@ -36,7 +36,7 @@ Board21.words({
       es: 'Título',
       ru: 'Заголовок',
       uk: 'Заголовок' },
-    emoji: { note: 'Screen reader name and tooltip of an item’s emoji button, and the emoji picker’s name for screen readers. It opens the emoji picker. The Task Timer’s words.', to: 'teacher',
+    emoji: { note: 'Screen reader name and tooltip of an item’s emoji button, and the Symbol Picker’s name for screen readers. It opens the Symbol Picker. The Task Timer’s words.', to: 'teacher',
       en: 'Choose emoji',
       es: 'Elegir emoji',
       ru: 'Выбрать эмодзи',
@@ -93,6 +93,11 @@ Board21.words({
       es: 'Emojis',
       ru: 'Эмодзи',
       uk: 'Емодзі' },
+    'menu.follow': { note: 'Menu row with a check. The list shows the Task Timer’s activities and checks each one as it ends. The row shows while a Task Timer has an activity, or while this list follows. Like the Clock’s Follow timers, with the Task Timer’s word for schedule.',
+      en: 'Follow Task Timer',
+      es: 'Seguir el horario del temporizador',
+      ru: 'Следить за расписанием таймера',
+      uk: 'Стежити за розкладом таймера' },
     'menu.uncheck': { note: 'Menu row. Every checked item goes back to unchecked.',
       en: 'Uncheck all',
       es: 'Desmarcar todo',

@@ -1,13 +1,13 @@
 # Privacy
 
 For a district review. Your work is stored only on the device, and in the teacher's school Google Drive folder when
-Board Sync is on. 21Board has no servers and no accounts.
+Board Sync is on. 21Board has no servers to store data and does not store accounts.
 
 ## Where it lives
 
-- **This device.** The board, every page, and Board history live in the browser's storage for 21Board's address.
-- **The Google Drive folder,** with Board Sync on. 21Board writes files to a folder the teacher picks in Google Drive ›
-  My Drive. ChromeOS syncs that folder. 21Board never talks to Google itself.
+- **This device.** The board, every page, and Board history live in the browser's storage for 21Board.
+- **The Google Drive folder,** when Board Sync is on. 21Board writes files to a folder the teacher picks in Google
+  Drive › My Drive, and ChromeOS syncs that folder.
 - **Chrome Sync,** with Board in Chrome, on the labs build only. The 21Board Helper keeps a copy of the board in the
   teacher's school Google account. Pictures stay on each device. See [Board in Chrome](../README.md#board-in-chrome-experiment).
 - **The other device,** with Live sync, on the labs build only. The board goes straight from one device to the other,
@@ -22,11 +22,12 @@ Board Sync is on. 21Board has no servers and no accounts.
 
 - **Names.** Picker, To Do, Notes, Calendar marks such as birthdays, and the names of pins and pages.
 - **How the class feels.** Zones Check-In keeps a count for each zone, with no names.
-- **Photos.** Pictures in a Player, a First/Then Board's My cards, the board's background photo, and the Photos folder
-  inside the Drive folder.
+- **Photos.** Pictures in a Player, a First/Then Board's My cards, every picture added to the Symbol Picker, the board's
+  background photo, and the Photos folder inside the Drive folder.
 
-A *Blank template* leaves out content, pins, and the background photo. It keeps page names and settings, such as a
-This or That question. Share the Drive folder only with people who should see it.
+A *Blank template* leaves out content, pins, and the background photo. It keeps page names, settings, and every picture
+added to the Symbol Picker, with its name. A picture may show a student. Share the Drive folder only with people who
+should see it.
 
 ## How long it stays
 
@@ -45,7 +46,7 @@ This or That question. Share the Drive folder only with people who should see it
 
 ## Sites 21Board contacts
 
-Each site sees the device's Internet address. None gets the board.
+Each site sees the device's Internet address, but cannot see your board.
 
 | Site | When | What it sees |
 | --- | --- | --- |
@@ -56,6 +57,7 @@ Each site sees the device's Internet address. None gets the board.
 | `www.youtube.com` | A Player shows a YouTube video or its title | The video's ID, the board's address, and the signed-in Google account. YouTube's player also contacts Google's ad servers. |
 | `player.vimeo.com` and `vimeo.com` | A Player shows a Vimeo video or its title | The video's ID, the board's address, and any signed-in Vimeo account. The player is asked not to track. |
 | `drive.google.com` and `docs.google.com` | A Player shows a Drive file, Slides, a Doc, a Sheet, a Drawing, or a Form | The file's ID and the signed-in Google account. |
+| Any website a teacher opens in Mini Browser, such as `www.google.com`, `scratch.mit.edu`, and `www.youtube-nocookie.com` | A Mini Browser window shows it, or its icon | It sees the board's address, and what it would in any browser tab. Its icon comes from the website itself. |
 | `www.googleapis.com` | A Calendar window reads a public `calendar.google.com` link, every 6 hours while it shows | The calendar's ID, 21Board's key, and the board's address. |
 | `calendar.google.com` | A teacher taps *Download it* when a Calendar window can't read a Google calendar | It opens in a new tab. |
 | Any calendar site a teacher pastes | A Calendar window reads its `.ics` link, every 6 hours while it shows | The link and the board's address. |
@@ -68,7 +70,7 @@ A link a teacher taps in Notes or To Do opens in a new tab, like any link.
 ## Never
 
 - No accounts, sign-in, analytics, or ads of its own.
-- No translation services, on the device or online.
+- No online translation services are used.
 - No location. Weather uses the place the teacher picks.
 - No recording. The Noise Meter turns each moment of sound into one loudness number and keeps none of it. Only
   21DocCam's window gets the camera.

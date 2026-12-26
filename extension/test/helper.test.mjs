@@ -1,4 +1,4 @@
-// N6. tools/helper.js: refuses http without --test, warns on a shared host, --check catches a hand-edited manifest,
+// N6. tools/labs-helper.js: refuses http without --test, warns on a shared host, --check catches a hand-edited manifest,
 // --test reaches http sites (D7), and --parts chrome writes the narrow manifest.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const run = (...args) => spawnSync(process.execPath, [path.join(ROOT, 'tools', 'helper.js'), ...args], { encoding: 'utf8' });
+const run = (...args) => spawnSync(process.execPath, [path.join(ROOT, 'tools', 'labs-helper.js'), ...args], { encoding: 'utf8' });
 const made = [];
 const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'b21helper-')); made.push(d); return d; };
 after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }); });

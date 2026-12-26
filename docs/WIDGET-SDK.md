@@ -68,8 +68,8 @@ The template also has a words table, so its window comes in four languages. See 
 ## Rules for widgets
 
 1. **No Internet.** No CDNs, web fonts, analytics, or APIs. Keep everything in your folder, so the widget works
-   offline and student work stays on the teacher's devices. The Player, Weather, and the Calendar's links are the only
-   exceptions. The Calendar reads Google Calendar links through Google's Calendar API with the key in `keys.json`, which
+   offline and student work stays on the teacher's devices. The Player, Mini Browser, Weather, and the
+   Calendar's links are the only exceptions. The Calendar reads Google Calendar links through Google's Calendar API with the key in `keys.json`, which
    is never part of a release.
 2. **No direct storage.** Don't use IndexedDB, `localStorage`, cookies, or `sessionStorage`.
    Use `Board21.save()` / `Board21.saveConfig()`. That's what makes export/import, templates,
@@ -134,7 +134,9 @@ The **context**:
   locked: false,             // the board is locked (Lock in the Widget Picker): hold back editing
   lessMotion: false,         // Reduce motion is on, or the device asks for less motion (see Reduce motion)
   emojiSheet: true,          // the board draws Board21.pickEmoji()'s picker beside the window (see Emoji)
+  myImages: true,            // 21Board's own widgets only: suggestEmoji() can find a teacher's own image by name
   timers: [ ... ],           // the built-in Traffic Light and Clock only (see Events); [] standalone
+  schedule: { items, done } | null,      // the built-in To Do only (see Events)
   ring: { device, smartboard } | null,   // the built-in Timer and Task Timer only (see Events)
   standalone: false
 }
@@ -167,10 +169,11 @@ Sizes are the **content area**, the iframe, without the 40px title bar.
 | `Board21.window.setDragFromContent(bool)` | Whether the window can be dragged from anywhere inside it right now (see [Moving windows from inside](#moving-windows-from-inside)). |
 | `Board21.window.setTitle(text)` | Short status shown after the widget name in the title bar, e.g. `"Running"`. Hidden in narrow windows. An app's title bar shows its name only. Screen readers still hear it. |
 | `Board21.window.requestAttention()` | Pulse the title bar, such as when a timer ends. With Reduce motion, the title bar turns the accent color for 5 seconds. |
-| `Board21.window.focus()` | Select the window and bring it to the front. |
+| `Board21.window.focus({ tap })` | Select the window and bring it to the front. With `{ tap: true }`, an open menu closes too, as when the window is tapped. It's for a tap in another site's page inside your window, which neither your page nor the board can see. An older 21Board leaves `tap` out. |
+| `Board21.window.setCropping(room, { undo })` | Crop, as Mini Browser has it. While it's on, the window's ring, handles, and title bar are black on a light board and white on a dark one, and nothing snaps. `room` is `{ left, top, right, bottom }`: how far out each edge can go from where it is, in CSS px. Give it again after each drag. `null` ends it, and with nothing cropped the window goes back as it was. With `{ undo: true }`, the window goes back to its place and size from when Crop began. A window that fills the board becomes a window as big as the board. `resizestart` says which edges move. It does nothing on a locked board. An older 21Board ignores it. |
 | `Board21.window.maximize()` / `restore()` | *Zoom to fill* / *Zoom back out*. |
 | `Board21.window.close()` | Close the window. Its data is kept. |
-| `Board21.window.getInfo()` | Promise of `{ width, height, x, y, maximized, focused, zoom, board, corners, tab }`. `zoom` is how much bigger the board draws the window than its CSS size. On the 16:9 board it is the board's Size times how much the screen enlarges the board: 0.57 at Size 80% on a 1366×768 Chromebook, 1.5 at Size 150% on a 1920×1080 panel. On the *Fill* board shape it is the Size. For sharp lines and letters, a canvas uses `devicePixelRatio × zoom` pixels per CSS px, capped at about 3. An older 21Board doesn't send `zoom`: treat a missing one as 1. `board` is the board's own size in the window's CSS px, `{ width, height }`, the same on every screen that shows the board. Text sized as a share of `board.width` reads the same from across the room on any screen. An older 21Board doesn't send `board`. To Do then works out the board's width from the screen's size and `zoom`. `corners` is sent while the window fills the board, and to any other window the board's own buttons sit over: `{ left, right, height }`, how far ▦ and the clock beside one reach in from the window's left and right edges and up from its bottom, in its CSS px. The clock shows only in full screen by default, so `corners` changes as 21Board enters and leaves full screen. Keep buttons and text out of those corners. An older 21Board doesn't send `corners`. A 21Board before 2026.11.24-4 sends it only while the window fills the board. `corners.top` does the same for the padlocks in the top corners while the board is locked, and for the screen shade's pull tabs while they show, measured down from the top of the content. With neither, it's all 0. A 21Board before 2026.11.18-18 doesn't send it. One before 2026.12.13-1 sends it only for the padlocks. `tab` comes only in an app of its own. |
+| `Board21.window.getInfo()` | Promise of `{ width, height, x, y, maximized, focused, zoom, board, corners, restored, tab }`. `zoom` is how much bigger the board draws the window than its CSS size. On the 16:9 board it is the board's Size times how much the screen enlarges the board: 0.57 at Size 80% on a 1366×768 Chromebook, 1.5 at Size 150% on a 1920×1080 panel. On the *Fill* board shape it is the Size. For sharp lines and letters, a canvas uses `devicePixelRatio × zoom` pixels per CSS px, capped at about 3. An older 21Board doesn't send `zoom`: treat a missing one as 1. `board` is the board's own size in the window's CSS px, `{ width, height }`, the same on every screen that shows the board. Text sized as a share of `board.width` reads the same from across the room on any screen. An older 21Board doesn't send `board`. To Do then works out the board's width from the screen's size and `zoom`. `corners` is sent while the window fills the board, and to any other window the board's own buttons sit over: `{ left, right, height }`, how far ▦ and the clock beside one reach in from the window's left and right edges and up from its bottom, in its CSS px. The clock shows only in full screen by default, so `corners` changes as 21Board enters and leaves full screen. Keep buttons and text out of those corners. An older 21Board doesn't send `corners`. A 21Board before 2026.11.24-4 sends it only while the window fills the board. `corners.top` does the same for the padlocks in the top corners while the board is locked, and for the screen shade's pull tabs while they show, measured down from the top of the content. With neither, it's all 0. A 21Board before 2026.11.18-18 doesn't send it. One before 2026.12.13-1 sends it only for the padlocks. `restored` comes only while the window fills the board: `{ width, height }`, its content size once zoomed back out. An older 21Board doesn't send it. `tab` comes only in an app of its own. |
 
 While the board is locked (*Lock* in the Widget Picker), `maximize()`, `restore()`, and `close()` do nothing. `setSize()` on a window that fills the board only sets the size it returns to when restored. Other calls work as usual. A widget's own menu rows stay. Use `context.locked` to hold back editing, as the Calendar does. Hold back links that open a tab too, as Notes does.
 
@@ -298,7 +301,7 @@ closes the menu after every tap.
 | `config` | `(config, { reason })` | Same, for config. |
 | `theme` | `(theme, palette)` | The theme or accent color changed. The CSS variables are already updated. |
 | `resize` | `(info)` | The window's content size, maximized or focused state, `zoom`, `corners`, or `tab` changed. Also fires again once the board's font has loaded, so text can be fitted again. Native `resize` events fire too when the size changes. On the 16:9 board, `zoom` changes at almost every step while the browser window is resized, so keep this handler light, or wait about 150 ms for it to stop. |
-| `resizestart` / `resizeend` | — | The teacher started or stopped dragging a corner or edge of the window. `resize` still fires at each step in between. Save heavy layout work for the end, so the drag stays smooth. *Zoom to fill* and other changes of size fire neither. An older 21Board doesn't send them. |
+| `resizestart` / `resizeend` | `({ edges })` / — | The teacher started or stopped dragging a corner or edge of the window. `edges` names what moves, such as `'n'` or `'se'`. An older 21Board leaves it out. `resize` still fires at each step in between. Save heavy layout work for the end, so the drag stays smooth. *Zoom to fill* and other changes of size fire neither. An older 21Board doesn't send them. |
 | `focus` / `blur` | — | The window was selected or deselected. Selecting a window brings it to the front. **`blur` also fires when the teacher taps the empty board to deselect everything, and the window stays in front and visible.** So `blur` doesn't mean the window is covered. Don't pause a timer on blur. |
 | `menu` | `(id, item)` | One of your menu items was tapped. |
 | `beforeclose` | — | The window is about to close. Save anything pending *synchronously* (call `save()`). |
@@ -306,6 +309,7 @@ closes the menu after every tap.
 | `motion` | `(lessMotion)` | `Board21.lessMotion` changed: Reduce motion was turned on or off, or the device's own setting changed. |
 | `file` | `(file, { reason })` | A picture or a link to a video or slides pasted or dropped on the board, for the window the board opened for it. An empty Player that's selected, or whose title bar a picture is dropped on, gets the picture too. A link comes as a `text/uri-list` file. `reason` is `'paste'` or `'drop'`. Only the built-in Player gets it. |
 | `timers` | `(timers)` | The Timers on the page shown that are running, paused, or done, each Task Timer there by its current activity, the Timers running on other pages, and the Task Timers there that are running or done, each `{ id, endsAt, remaining, warnMs, endedAt }`. With Keep going, a Task Timer on another page gives the activity running now. After its last end, it's done, with `endedAt` that end. `endsAt` is the end while running, else `null`. `remaining` is the time left while paused, `0` when done, else `null`. `warnMs` is the warning, or `0`. `endedAt` is when a done one's time ran out, else `null`. A 21Board before 2026.12.01-26 doesn't send it. Times are in ms. A time's up from before today isn't listed. Fires when the list changes. `context.timers` has it from the start. Only the built-in Traffic Light and Clock get it. |
+| `schedule` | `(schedule)` | The Task Timer a To Do can follow: `{ items: [{ name, emoji, card? }], done }`, or `null` while none has an activity. `items` are its activities in order. `card` is a picture card's key. `done` is how many have ended, always the first ones. The board picks one Task Timer from every page and pin, open or closed: one that's running, then one open on the page shown, then any other. In each, one partway, at time's up, or at All done today comes first, then one on the page shown, then an open one, then the lowest number. Fires when it changes, never on a tick. `context.schedule` has it from the start. Only the built-in To Do gets it. |
 | `ring` | `(ring)` | Board Sync's ring device: `{ device, smartboard }`, this device's key and the smartboard's in the folder, or `null` without Board Sync. One device rings a Timer or a Task Timer: the smartboard, else the one where Start was tapped. Fires when it changes. `context.ring` has it from the start. Only the built-in Timer and Task Timer get it. |
 
 ### Other
@@ -313,6 +317,7 @@ closes the menu after every tap.
 | Call | Description |
 | --- | --- |
 | `Board21.toast(text)` | Show a short message at the bottom of the board. |
+| `Board21.followTasks()` | Bring forward the To Do on the page that follows the Task Timer, or open it again if it was closed. With none, open a new one beside your window. Only the built-in To Do can, and never on a locked board. From any other widget, it does nothing. |
 
 Tapping anywhere in your widget brings its window to the front.
 
@@ -329,26 +334,42 @@ mode, and in the dev window. To show a menu of your own, listen for `contextmenu
 
 ### Emoji
 
-One emoji picker for every widget. Call it from your own button, such as the emoji beside a name.
+One Symbol Picker for every widget. Call it from your own button, such as the emoji beside a name.
 
 ```js
 const emoji = await Board21.pickEmoji({ value: task.emoji, title: Board21.t('emoji'), search: task.name });
-if (emoji) { task.emoji = emoji; Board21.save(state); }
+if (emoji) { task.emoji = emoji; Board21.drawEmoji(button, emoji); Board21.save(state); }
 ```
+
+A pick is a short string: an emoji, or one of the teacher's own images. Save it, and show it with `drawEmoji`.
 
 | Call | Description |
 | --- | --- |
-| `Board21.pickEmoji(options)` | Opens the picker. `options.value`: the emoji you have now, marked in the picker. `options.title`: its name for screen readers, in the window's language. `options.search`: words to start the search with, such as the name the teacher typed. Resolves with the emoji picked, or `null` when it's closed. The keyboard goes back to your button. On a locked board it gives `null`. |
-| `Board21.suggestEmoji(text)` | The emoji for a name the teacher types, such as `'Story time'` 📖, or `null`. Whole words only, from 3 letters on. Wait until typing stops, and stop suggesting once the teacher picks one. |
+| `Board21.pickEmoji(options)` | Opens the picker. `options.value`: the emoji you have now, marked in the picker. `options.title`: its name for screen readers, in the window's language. `options.search`: words to start the search with, such as the name the teacher typed. `options.file`: an image to add, such as one pasted on your button. The picker opens on its name. Only in 21Board's own widgets. Resolves with the pick, or `null` when it's closed. The keyboard goes back to your button. On a locked board it gives `null`. |
+| `Board21.drawEmoji(el, value)` | Shows a pick in `el`: the emoji as text, or the image, as big as the emoji would be and in its own shape. Size it with the font size. An image that isn't here shows 🖼️. |
+| `Board21.isEmoji(value)` | Whether `value` is a pick. Check saved content with it, since it can come from a file. |
+| `Board21.emojiText(value)` | A pick as text, for a label or the title bar. `''` for an image. |
+| `Board21.emojiImage(value)` | An image's `data:` URL, for a canvas or an SVG. `''` for an emoji. |
+| `Board21.suggestEmoji(text)` | The emoji for a name the teacher types, such as `'Story time'` 📖, or `null`. Whole words only, from 3 letters on. Wait until typing stops, and stop suggesting once the teacher picks one. In 21Board's own widgets, an image comes first when its whole name is in the text, such as Mr. Goat in "Read to Mr. Goat". |
 
 - **Where it opens.** Inside 21Board, the board draws it as a sheet beside your window, at the size of its menus, or
   over the window when there's no room. A small window never squeezes it. In a 21Board app, the dev window, your
   widget on its own, or an older board without `context.emojiSheet`, the SDK draws the same picker in your page, with
   48 px targets on that screen. It fills a small page.
-- **What it has.** The School tab first, with class pictures and our own names for them. Then Faces, Nature, Food,
-  Places, Play, Objects, and Symbols. Recent picks, search in all four languages and parts of words, and one skin tone
-  that sticks. Each device shows its own emoji, and one it can't draw stays hidden. The rude hand, cigarettes,
-  alcohol, the 18+ sign, a slot machine, and a biting lip are left out.
+- **What it has.** Recent, with the picks of every widget, newest first. Mine, with the teacher's own images. School,
+  with class pictures and our own names for them. Then Faces, Nature, Food, Places, Play, Objects, and Signs. It opens
+  on Recent once something was picked, else on School. Search works in all four languages and on parts of words. Every
+  emoji is the yellow one. Each device shows its own emoji, and one it can't draw stays hidden. The rude hand,
+  cigarettes, alcohol, the 18+ sign, a slot machine, and a biting lip are left out.
+- **The teacher's own images.** *Add image…*, a paste, or a drop on the picker adds one, with a name a search finds.
+  It's a WebP of 512 × 512 at most, see-through where it was. Only the board's picker has them. A 21Board app, the dev
+  window, and a widget on its own have no Mine, but show the images already in their content.
+- **An image goes with your content.** A pick is `'img:'` and 24 digits that name its bytes. When you save content or
+  config with one anywhere in it, the SDK saves the image too, in a field of its own, `b21pics`. It takes the field off
+  before you see the content again. So an export, a template, a pin, and Board Sync keep every image your window shows.
+  Save an object, not a list: only an object can carry them.
+- **Your file gets only the pick.** A widget uploaded in Developer mode never learns which images a teacher has, or
+  their names.
 - **Search from a name.** Pass the row's name as `search` whenever it has words, so emoji like it show first. The
   picker opens with those words in its search box, their results showing, and your emoji marked when it's among them.
   When the words find nothing together, as in Clean up your desk, each word is searched on its own, and the emoji most
@@ -356,10 +377,12 @@ if (emoji) { task.emoji = emoji; Board21.save(state); }
   teacher types replaces the words, and ✕ clears them. Escape closes the picker at once while only your words are
   there. Words that find nothing open the picker as usual, with an empty search box. An older 21Board ignores `search`.
   To Do, the Task Timer, and First/Then pass the name of the item, activity, or card.
-- **What you save.** The emoji itself, such as `'🧑🏽‍🏫'`. Never the name shown. Every language shows the same picture.
+- **What you save.** The pick itself, such as `'📖'`. Never the name shown. Every language shows the same picture. Your
+  labels say your item's name, never the picture's.
 - **Its words** are the common words `b21.emoji.*`, in the window's language. You add none.
-- **Stored on the device only.** Recent picks and the skin tone are shared by every widget on the device. Never in a
-  board, Board Sync, or online. Its code and data are in `sdk/emoji/`, loaded the first time it opens, and kept offline.
+- **Where it's kept.** Recent picks stay on the device, shared by every widget there. Never in a board, Board Sync, or
+  online. The teacher's images are part of the board, as pins are. The picker's code and data are in `sdk/emoji/`, loaded
+  the first time it opens, and kept offline.
 
 ### Words
 
@@ -390,7 +413,8 @@ Each window (instance) has two separate saved values:
 
 Templates are how teachers share layouts, so **anything that could identify a student must be
 content, never config.** The Picker keeps its list in content for this reason. The Calendar keeps marks and
-imported dates in content for the same reason.
+imported dates in content for the same reason. A built-in widget that also keeps typed words in its config names those
+keys in `typed` in `widgets/registry.js`, and a template leaves them out.
 
 ---
 
@@ -532,7 +556,7 @@ It holds one call. Three of the Timer's rows:
 ```js
 Board21.words({
   window: {
-    'chip.min': { note: 'Preset buttons 1m, 2m, 3m, 5m, 10m, and 15m. They show while the timer is set. The m means minutes. In English, also the choices 1m, 2m, and 5m under Warning in the menu.', max: 6, fill: { n: '15' },
+    'chip.min': { note: 'Preset buttons 1m, 2m, 3m, 5m, 10m, and 15m. They show while the timer is set. The m means minutes. In English, also the choices 1m, 2m, 5m, and 10m under Warning in the menu.', max: 6, fill: { n: '15' },
       en: '{n}m',
       es: '{n} min',
       ru: '{n} мин',
@@ -573,8 +597,8 @@ manifest: `<script>Board21.words({ … });</script>`. An uploaded file can't loa
 ### Picture cards
 
 The picture cards are activities as a picture and a word, such as 🧹 Clean up, in one file every widget can share:
-`widgets/cards.js`. The Task Timer and First/Then load it, so the same activity looks the same in both. Load it after
-your own words, with a relative path:
+`widgets/cards.js`. The Task Timer and First/Then load it, so the same activity looks the same in both. To Do loads it
+for the names. Load it after your own words, with a relative path:
 
 ```html
 <script src="../../sdk/board21.js"></script>
@@ -597,18 +621,18 @@ card's word. The words Sheet lists them in a tab of their own, `cards`.
 ### Pictures from a file
 
 The Player's picture code is one file every widget can share: `widgets/pictures.js`. The Player shows pictures with it,
-and First/Then makes its teachers' photos with it. Load it after the SDK, with a relative path:
+and the board makes the Symbol Picker's own images with it. Load it after the SDK, with a relative path:
 
 ```html
 <script src="../pictures.js"></script>
 ```
 
 It adds `BOARD21_PICTURES`. `prepare(file)` takes a File or Blob and resolves with `{ src, w, h, bytes }`, where `src`
-is a `data:` URL ready to save. It checks a file by its bytes, never its name. Small stills stay as they are. Others
-are drawn again as a WebP, 2560 px at most on the long side, and animations are kept as they are.
-`prepare(file, { side: 512, still: true })` draws every picture again as a still, 512 px at most on its long side and
-never larger. When a file can't be used, it fails with an Error whose `why` is `big`, `heic`, `type`, `pixels`, `anim`,
-`svgBig`, `svgBroken`, or `broken`. Say each in your own words, from your words table.
+is a `data:` URL ready to save. It checks a file by its bytes, never its name. Small stills stay as they are. Others are
+drawn again as a WebP, 2560 px at most on the long side, and animations are kept as they are. `prepare(file, { side:
+512, still: true })` draws every picture again as a still, 512 px at most on its long side and never larger. Add
+`quality`, from 0 to 1, to choose the WebP's. When a file can't be used, it fails with an Error whose `why` is `big`,
+`heic`, `type`, `pixels`, `anim`, `svgBig`, `svgBroken`, or `broken`. Say each in your own words, from your words table.
 
 Save a picture in a top-level field of your content, or one field down. One of 32,768 characters or more is kept once
 in Board history and in Board Sync's `Photos/` folder (DATA-FORMAT.md). The board keeps `pictures.js` for offline use,
@@ -757,7 +781,7 @@ Add an entry to `widgets/registry.js`:
 
 `clash: 'later'` is for a widget whose content is only a setting or scratch work: the Timer's time, the Stopwatch's
 run and records, the Clock's set time and mark, the Chance window's dice, coin, and counts, the Traffic Light's light, the Player's video, slides, or
-picture and its History, the Calculator's problem and History, and the forecast a Weather
+picture and its History, the Calculator's problem and History, Mini Browser's website, and the forecast a Weather
 window saved. When Board Sync finds a window's content changed on two devices at once, it keeps the later change, and
 Board history keeps the other. Without `clash`, it keeps both, the other as a labeled copy beside the window. Leave it
 out when the content holds anything typed, such as notes or names, so nothing anyone typed is lost.
@@ -770,6 +794,9 @@ another way, such as by Board Sync, a file, or a pin, still opens. The widget sa
 To Do takes `clash: 'later'` anyway. Its boxes get checked all day, often on two devices, and a copy for each clash
 would crowd the board. A name typed while a box is checked on another device can lose. The device that lost it offers
 Undo, and its Board history keeps the name.
+
+Mini Browser takes it for the website open. Its bookmarks are typed, so the merge keeps those of both devices
+(`joinMarks` in `board.js`).
 
 Then **change `VERSION` in `sw.js` and run `node tools/release.js`** so installed copies download the new
 files (see README, "Deploying"). Devices save a release for offline use only as a whole. A widget file
@@ -843,7 +870,7 @@ folder by hand. `node tools/apps.js --check` finds a stale one, and `node tools/
 - `host` is `'app'`, and `instance` is 2001 and up, one for each window. Each window keeps its own content and config
   in the app's own database.
 - The window is always `maximized`, with every corner 0. `setSize`, `setMaxSize`, `setResizable`,
-  `setDragFromContent`, `setBottomBar`, `maximize`, and `restore` do nothing. The teacher owns the window.
+  `setDragFromContent`, `setBottomBar`, `setCropping`, `maximize`, and `restore` do nothing. The teacher owns the window.
 - `tab` is how far the app's name tab reaches down over the widget, in its CSS px. Keep buttons and text below it.
   With the title bar or the strip, and in a mini window, it's 0. An older 21Board doesn't send it.
 - `setMinSize` and `setAspectRatio` lay the widget out, without `extra`. A window smaller than its minimum draws it
@@ -857,7 +884,8 @@ folder by hand. `node tools/apps.js --check` finds a stale one, and `node tools/
   another row, under the heading's words, as 21Timer's Rings for. Settings is one column. A row there that ends in "…"
   turns the window back over first. Any other row acts in place, and Settings stays. With no first rows and no Mini
   window, the name ⌄ opens Settings.
-- `paste` and `drop` do nothing. The app never sends `lock`, `pin`, `motion`, `timers`, `ring`, or `file`.
+- `paste` and `drop` do nothing. The app never sends `lock`, `pin`, `motion`, `timers`, `schedule`, `ring`, or
+  `file`.
   `Board21.lessMotion` follows the device.
 
 ---

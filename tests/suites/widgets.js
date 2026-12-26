@@ -4,7 +4,8 @@ module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, driveDevice, linkFolder, addWin, heard, eventually,
     release, stamped, STAMPED, boardUp, endWelcome, contrast, wordsOf, pictureCards, setLanguage, fillNote, leftovers, BASE, setCornerClock, lockBoard, unlockBoard,
-    drawPic, picFile, copyPic, copyText, sendFiles, picWins, syncDev, deliver, exchange, readPhotos, ownJSON, ikOf, saveData, skip, copiesOf, CH_AUDIO, CH_WATCH, frameNamed, keepMenu
+    drawPic, picFile, copyPic, copyText, sendFiles, picWins, syncDev, deliver, exchange, readPhotos, ownJSON, ikOf, saveData, skip, copiesOf, syncWaits, hear, CH_AUDIO, CH_WATCH, frameNamed, keepMenu,
+    ttIn, ttUp, ttPlan, ttRun
   } = T;
   // A window's menu as one line: a line as —, a heading in [ ], a row of swatches in { }, ✓ where ticked, (off) where greyed.
   // (A no-break space reads as a space.)
@@ -113,6 +114,34 @@ module.exports = T => {
     await eventually(async () => { const s = await p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate(() => innerWidth + ' × ' + innerHeight); const same = s === was; was = s; return s === `${w} × ${h}` || (same && w === 'fill') || (same && s.startsWith(w + ' ')); }, 4000);
     await p.mouse.move(1, 1); await p.waitForTimeout(200);
   };
+  // The card sheet of a First/Then window (New card, or a card's pencil) as it shows: its heading, the picture (▣ width ×
+  // height for an image, or the emoji, faded or not), the name, Done on or off, Delete card, and what has the keyboard.
+  const ftSheet = (p, k) => p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate(() => {
+    const $ = id => document.getElementById(id), vis = e => !!e && e.getClientRects().length > 0, e = $('card-pic').querySelector('.e'), im = e.querySelector('img');
+    return vis($('card-sheet')) ? { title: vis($('card-title')) ? $('card-title').textContent : '', pic: im ? `▣${im.naturalWidth}×${im.naturalHeight}` : e.textContent, faded: +getComputedStyle(e).opacity < 1, label: $('card-pic').getAttribute('aria-label'),
+      name: $('card-name').value, done: !$('card-done').disabled, del: vis($('card-delete')), ask: vis($('card-ask')) ? $('card-ask-line').textContent : '', at: (document.activeElement || {}).id || '' } : null;
+  }).catch(() => null);
+  // Add image… in the emoji picker, opened from the card sheet: a file, its name (name: another one), then Add. Resolves
+  // with the name it had there.
+  const ftAddImage = async (p, k, file, name) => {
+    const S = sel => p.locator('#emoji-sheet ' + sel);
+    await p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('#card-pic').click();
+    await S('.b21ep-cell').first().waitFor({ timeout: 5000 });
+    const [fc] = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), S('.b21ep-add').click()]);
+    await fc.setFiles(file);
+    return ftNameImage(p, name);
+  };
+  const ftNameImage = async (p, name) => {
+    const S = sel => p.locator('#emoji-sheet ' + sel);
+    await S('.b21ep-step').waitFor({ timeout: 10000 });
+    const was = await S('.b21ep-name').inputValue();
+    if (name !== undefined) await S('.b21ep-name').fill(name);
+    await S('.b21ep-yes').click();
+    await S('.b21ep').waitFor({ state: 'detached', timeout: 5000 });
+    return was;
+  };
+  // Mine in the emoji picker: each image's name and id, newest first.
+  const ftMine = p => p.evaluate(() => window.__board21.images.list().map(x => ({ id: x.id, name: x.name, src: x.src })));
   // Today on this computer, as '2026-12-01', and n days from it.
   const ftDay = (n = 0) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   // To Do. The 🎉s a window has shown, counted in its frame: window.__party, and the most sparks at once, window.__sparks.
@@ -204,6 +233,32 @@ module.exports = T => {
     const shown = !!n && n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden' && !!n.textContent.trim(), q = shown ? n.getBoundingClientRect() : null;
     return { n: shown ? n.textContent.trim() : '', left: q ? q.left : null, right: q ? q.right : null, boxL: b.left, inCheck: !!n && c.contains(n), label: c.getAttribute('aria-label'), name: r.querySelector('.name').textContent };
   }));
+  // ---- To Do following a Task Timer. Three activities: a typed one, a picture card, and one with no name.
+  const TF_TASKS = [['📚', 'Buddy read', 20, '#4f8ef7'], ['🧹', 'Clean up', 5, '#14b8a6', 'clean-up'], ['⭐', '', 10, '#a78bfa']];
+  const TF_FOUR = [['📚', 'Reading', 20, '#4f8ef7'], ['✏️', 'Writing', 15, '#14b8a6'], ['🔢', 'Math', 10, '#a78bfa'], ['🧹', 'Tidy', 5, '#34d399']];
+  const TF_OTHER = [['🎨', 'Paint', 20, '#4f8ef7'], ['🎵', 'Sing', 15, '#14b8a6']];
+  // A Task Timer's content, saved by its own window.
+  const tfSet = async (p, tt, data) => {
+    await ttIn(p, tt, d => Board21.save(d), data);
+    await p.evaluate(([k, d]) => window.__board21.state.wins.get(k).post('data', { data: d, reason: 'remote' }), [tt, data]);
+  };
+  // A new Task Timer at the board's top left, with this content (none: empty). The To Do goes to its right.
+  const tfTimer = async (p, k, data) => {
+    const tt = await addWin(p, 'task-timer'); await ttUp(p, tt);
+    await p.evaluate(([tt, k]) => { const B = window.__board21; B.setRect(tt, { x: 40, y: 40, w: 760, h: 620 }); if (k) { B.setRect(k, { x: 1000, y: 40, w: 640, h: 520 }); B.focusWin(k); } }, [tt, k]);
+    if (data) await tfSet(p, tt, data);
+    return tt;
+  };
+  const tfHas = (p, k) => p.evaluate(k => window.__board21.state.wins.get(k).menuItems.some(i => i.id === 'follow'), k);
+  // Follow Task Timer, tapped in To Do ⌄ once the row is there.
+  const tfFollow = async (p, k) => { if (!await eventually(() => tfHas(p, k))) throw new Error('To Do ⌄ has no Follow Task Timer row'); await tdChoose(p, k, 'follow'); };
+  // The list as it shows, one line: ✓ or · for each box, its emoji, and its name. tfIs waits for it.
+  const tfList = async (p, k) => (await tdLook(p, k)).rows.map(r => `${r.done ? '✓' : '·'}${r.emoji} ${r.name}`.trim()).join(' | ');
+  const tfIs = (p, k, want, ms) => eventually(async () => await tfList(p, k) === want, ms);
+  const tfSay = (checks, tasks = TF_FOUR) => tasks.map(([emoji, name], i) => `${checks[i]}${emoji} ${name}`.trim()).join(' | ');
+  const tfBox = async (p, k, i) => { await ftTap(p, k, tdBox(i)); await p.waitForTimeout(450); };   // (a second tap within 350 ms is the same tap)
+  // The To Dos on the page: each its key, open or not, its config, its language, and whether it's in front.
+  const tfAll = p => p.evaluate(() => { const S = window.__board21.state; return [...S.insts].filter(([, i]) => i.widgetId === 'todo').map(([k, i]) => ({ k, open: i.open, conf: S.conf.get(k) || null, language: i.language || 'en', front: S.focused === k })); });
   // ---- Chance (widgets/dice): Dice, a coin, and a D20 in one window. Its helpers.
   const chF = (p, k) => p.frameLocator(`.win[data-ikey="${k}"] iframe`);
   // Runs fn(arg) in the window's page, found by its frame's name (with or without a language).
@@ -2796,14 +2851,16 @@ module.exports = T => {
     const F = (pg = p, ik = k) => pg.frameLocator(`.win[data-ikey="${ik}"] iframe`);
     const saved = (pg = p, ik = k) => pg.evaluate(k => window.__board21.state.data.get(k) || null, ik);
     const mineOf = s => (s && Array.isArray(s.mine) ? s.mine : []);
-    const picsOf = s => Object.keys(s || {}).filter(x => x.startsWith('pic:'));
+    // (an image in the content: b21pics, by its id. A photo field of an earlier release would be "pic:<key>")
+    const picsOf = s => Object.keys((s && s.b21pics) || {}).concat(Object.keys(s || {}).filter(x => x.startsWith('pic:')));
+    const imgOf = (s, key) => { const c = mineOf(s).find(x => x.key === key), id = c && String(c.emoji).slice(4); return (id && (s.b21pics || {})[id]) || ''; };
     // (a menu that stays open after a pick closes with Escape)
     const choose = async id => { await p.click(`.win[data-ikey="${k}"] .win-label`); await p.waitForSelector('#menu.open'); await p.click(`#menu [data-id="${id}"]`); await p.waitForTimeout(400); if (await p.locator('#menu.open').count()) await p.keyboard.press('Escape'); };
     // A picture as the page decodes it: its type, width, and height.
     const picSize = src => p.evaluate(async src => { const i = new Image(); i.src = src; await i.decode(); return { type: /^data:([^;,]+)/.exec(src)[1], w: i.naturalWidth, h: i.naturalHeight }; }, src);
     // The picker as it shows: open or not, its tabs ([ ] on the one shown), its cards in order (+ New card, or each card's
-    // key, its picture as ▣ width×height for a photo or its emoji, and its name), the line that says 12 is the most, and
-    // the card sheet: its heading, picture, name, Done on or off, Delete card, its question, and what it says.
+    // key, its picture as ▣ width×height for an image or its emoji, and its name), the line that says 12 is the most, and
+    // the card sheet: its heading, picture, name, Done on or off, Delete card, and its question.
     const look = (pg = p, ik = k) => F(pg, ik).locator('html').evaluate(() => {
       const $ = id => document.getElementById(id), vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
       const m = $('picker-modal'), s = $('card-sheet');
@@ -2812,8 +2869,8 @@ module.exports = T => {
         tabs: [...m.querySelectorAll('.filter-tab-btn')].filter(vis).map(t => t.classList.contains('active') ? `[${t.textContent}]` : t.textContent),
         tiles: [...m.querySelectorAll('#aac-grid .aac-tile-btn')].map(b => b.id === 'mine-new' ? '+ ' + b.textContent.trim() : `${b.dataset.key} ${picOf(b.querySelector('.aac-tile-icon'))} ${b.querySelector('.aac-tile-label').textContent}`.trim()),
         full: vis($('mine-full')) ? $('mine-full').textContent : '',
-        sheet: vis(s) ? { title: vis($('card-title')) ? $('card-title').textContent : '', pic: picOf($('card-pic')), name: $('card-name').value, done: !$('card-done').disabled,
-          del: vis($('card-delete')), ask: vis($('card-ask')) ? $('card-ask-line').textContent : '', said: $('card-say').textContent } : null };
+        sheet: vis(s) ? { title: vis($('card-title')) ? $('card-title').textContent : '', pic: picOf($('card-pic').querySelector('.e') || $('card-pic')), name: $('card-name').value, done: !$('card-done').disabled,
+          del: vis($('card-delete')), ask: vis($('card-ask')) ? $('card-ask-line').textContent : '' } : null };
     }).catch(() => ({ tabs: [], tiles: [], sheet: null }));
     // The two cards on the face: each its picture (▣ width×height for a photo, as it shows: its shape kept), its name, what
     // a screen reader hears, now or done, the photo faded, and the check on the photo's lower right.
@@ -2833,51 +2890,42 @@ module.exports = T => {
     const photoFor = (w, h, o = {}) => drawPic(p, w, h, o.type || 'image/jpeg', Object.assign({ noise: 15, q: 0.9 }, o));
     let A = '', B = '';   // the photo card's key, and the emoji card's
 
-    // ---- 1. My cards follows Recent (none yet: it comes first), and starts with New card. New card asks for a picture
-    // and a name: Done waits for a picture. A photo from Open… is saved as a WebP, 512 × 512 at most, in its own shape.
-    await part('New card with a photo', async () => {
+    // ---- 1. My cards follows Recent (none yet: it comes first), and starts with New card. An image added in the emoji
+    // picker, from the card's picture, is saved as the teacher's own, 512 × 512 at most, and goes with the window.
+    await part('New card with an image', async () => {
       await pen('first');
       const a = await look();
       await tab('Mine');
       const b = await look();
       await F().locator('#mine-new').click();
       await sheetOpen();
-      const c = await look();
-      await F().locator('#card-file').setInputFiles(picFile('Sensory room.jpg', await photoFor(1600, 1200), 'image/jpeg'));
+      const c = await ftSheet(p, k);
+      await p.keyboard.type('Sensory room');
+      const given = await ftAddImage(p, k, picFile('photo.jpg', await photoFor(1600, 1200), 'image/jpeg'));
       let d = null;
-      await eventually(async () => /^▣/.test(((d = await look()).sheet || {}).pic || ''), 10000);
-      await F().locator('#card-name').fill('Sensory room');
+      await eventually(async () => (d = await ftSheet(p, k)).pic === '▣512×384');
       await sheetDone();
       let s = null, e = null;
-      await eventually(async () => { s = await saved(); e = await look(); return mineOf(s).length === 1 && !!s['pic:' + mineOf(s)[0].key]; });
+      await eventually(async () => { s = await saved(); e = await look(); return mineOf(s).length === 1; });
       A = (mineOf(s)[0] || {}).key || '';
-      const size = s && s['pic:' + A] ? await picSize(s['pic:' + A]) : {};
+      const src = imgOf(s, A), size = src ? await picSize(src) : {}, all = await ftMine(p);
       ok(a.tabs[0] === EN.t('cat.mine') && a.tabs[1] === `[${EN.t('cat.all')}]` && b.tabs[0] === `[${EN.t('cat.mine')}]` && b.tiles.join(' | ') === '+ ' + EN.t('mine.new') &&
-        c.sheet && c.sheet.title === EN.t('mine.new') && c.sheet.pic === '' && !c.sheet.done && !c.sheet.del && d && d.sheet.done && d.sheet.pic === '▣512×384',
-        `My cards comes first while there’s no Recent, with New card alone; New card has no picture yet, Done waits for one, and a photo from Open… shows (${JSON.stringify([a.tabs.slice(0, 2), b.tiles, c.sheet, d && d.sheet])})`);
-      ok(/^mine-[a-z0-9]+$/.test(A) && JSON.stringify(mineOf(s)) === JSON.stringify([{ key: A, name: 'Sensory room' }]) && size.type === 'image/webp' && size.w === 512 && size.h === 384 &&
-        e.tiles.join(' | ') === `+ ${EN.t('mine.new')} | ${A} ▣512×384 Sensory room`,
-        `the card is saved as its key and its name, its photo as a WebP of 512 × 384, its own field, and its tile follows New card (${JSON.stringify(mineOf(s))}; ${JSON.stringify(size)}; ${e.tiles.join(' | ')})`);
+        !!c && c.title === EN.t('mine.new') && c.pic === '✨' && c.faded && c.at === 'card-name' && !c.done && !c.del && !!d && d.done && !d.faded,
+        `My cards comes first while there’s no Recent, with New card alone. New card has a faded ✨, the keyboard in the name, and Done off, and an image from Add image… shows (${JSON.stringify([a.tabs.slice(0, 2), b.tiles, c, d])})`);
+      ok(/^mine-[a-z0-9]+$/.test(A) && JSON.stringify(mineOf(s)) === JSON.stringify([{ key: A, name: 'Sensory room', emoji: all[0].id, picked: true }]) && picsOf(s).length === 1 && size.type === 'image/webp' && size.w === 512 && size.h === 384 &&
+        given === 'Sensory room' && all.length === 1 && all[0].name === 'Sensory room' && all[0].src === src && e.tiles.join(' | ') === `+ ${EN.t('mine.new')} | ${A} ▣512×384 Sensory room`,
+        `the card is saved as its key, its name, and its image, a WebP of 512 × 384 that’s in Mine too, with the card’s name, and its tile follows New card (${JSON.stringify(mineOf(s))}; ${JSON.stringify(size)}; ${given}; ${e.tiles.join(' | ')})`);
     });
 
-    // ---- 2. A picture dropped on New card is its photo, and opens no Player behind it. Then an emoji, from the board's
-    // emoji sheet beside the window, takes its place: the last picture chosen wins. With no name, the card is only its
-    // picture.
+    // ---- 2. An emoji, from the board's emoji sheet beside the window. With no name, the card is only its picture.
     await part('New card with an emoji', async () => {
       await F().locator('#mine-new').click();
       await sheetOpen();
-      const players = (await picWins(p)).length, at = await F().locator('#card-pic').evaluate(e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
-      await sendFiles(p, k, 'drop', [picFile('Bus.png', await drawPic(p, 300, 300, 'image/png'), 'image/png')], at);
-      let d = null;
-      await eventually(async () => ((d = await look()).sheet || {}).pic === '▣300×300', 6000);
-      await p.waitForTimeout(400);
-      const opened = (await picWins(p)).length - players;
-      ok(!!d && !!d.sheet && d.sheet.pic === '▣300×300' && opened === 0, `a picture dropped on New card is its photo, and no Player opens (${JSON.stringify({ sheet: d && d.sheet, opened })})`);
-      await F().locator('#card-emoji').click();
+      await F().locator('#card-pic').click();
       const up = await p.locator('#emoji-sheet .b21ep').waitFor({ timeout: 5000 }).then(() => true, () => false);
       await p.waitForTimeout(300);
       const w = await p.locator(`.win[data-ikey="${k}"]`).boundingBox(), es = up ? await p.locator('#emoji-sheet .b21ep').boundingBox() : null;
-      if (up) await p.locator('#emoji-sheet .b21ep-cell[data-ch="📚"]').first().click();
+      if (up) { await p.locator('#emoji-sheet .b21ep-tab[data-tab="school"]').click(); await p.locator('#emoji-sheet .b21ep-cell[data-ch="📚"]').first().click(); }
       let a = null;
       await eventually(async () => ((a = await look()).sheet || {}).pic === '📚');
       await sheetDone();
@@ -2885,9 +2933,9 @@ module.exports = T => {
       await eventually(async () => { s = await saved(); b = await look(); return mineOf(s).length === 2; });
       B = (mineOf(s)[1] || {}).key || '';
       ok(up && !!es && (es.x >= w.x + w.width - 1 || es.x + es.width <= w.x + 1) && a.sheet && a.sheet.done && a.sheet.name === '',
-        `Choose emoji opens the board’s emoji sheet beside the window, clear of New card, and a pick shows; Done takes no name (${JSON.stringify({ win: w, sheet: es, card: a && a.sheet })})`);
-      ok(JSON.stringify(mineOf(s)[1]) === JSON.stringify({ key: B, name: '', emoji: '📚' }) && !s['pic:' + B] && b.tiles[2] === `${B} 📚`,
-        `it is saved as its key, no name, and its emoji, with no photo, and its tile is only its picture (${JSON.stringify(mineOf(s))}; ${b.tiles.join(' | ')})`);
+        `a tap on the picture opens the board’s emoji sheet beside the window, clear of New card, and a pick shows; Done takes no name (${JSON.stringify({ win: w, sheet: es, card: a && a.sheet })})`);
+      ok(JSON.stringify(mineOf(s)[1]) === JSON.stringify({ key: B, name: '', emoji: '📚', picked: true }) && picsOf(s).length === 1 && b.tiles[2] === `${B} 📚`,
+        `it is saved as its key, no name, and its emoji, with no image, and its tile is only its picture (${JSON.stringify(mineOf(s))}; ${b.tiles.join(' | ')})`);
     });
 
     // ---- 3. A teacher's card on the face, done with its check on the photo, in Recent, and in a pair.
@@ -2949,8 +2997,7 @@ module.exports = T => {
       await tab('Recent');
       await F().locator('#mine-new').click();
       await sheetOpen();
-      await F().locator('#card-file').setInputFiles(picFile('Lunch.png', await drawPic(p, 300, 300, 'image/png'), 'image/png'));
-      await eventually(async () => /^▣/.test(((await look()).sheet || {}).pic || ''), 10000);
+      await ftAddImage(p, k, picFile('Lunch.png', await drawPic(p, 300, 300, 'image/png'), 'image/png'));
       await F().locator('#card-name').fill('Lunch');
       await F().locator('#card-done').press('Enter');
       await eventually(async () => !(await look()).sheet);
@@ -2971,31 +3018,32 @@ module.exports = T => {
       await eventually(async () => JSON.stringify(mineOf(await saved())) === JSON.stringify(mineOf(back)));
     });
 
-    // ---- 4. A tile's pencil: a new name, and a new picture from Paste. A small picture is never made larger.
+    // ---- 4. A tile's pencil: a new name, and a new image, pasted. A small one is never made larger.
     await part('a new name and a new picture', async () => {
       await pen('first'); await tab('Mine');
       await F().locator(`.mine-edit[data-key="${A}"]`).click();
       await sheetOpen();
       const a = await look();
       await copyPic(p, await drawPic(p, 300, 200, 'image/png'));
-      await F().locator('#card-paste').click();
+      await p.keyboard.press('Control+V');
+      await ftNameImage(p);
       let b = null;
       await eventually(async () => ((b = await look()).sheet || {}).pic === '▣300×200', 10000);
       await F().locator('#card-name').fill('Quiet corner');
       await sheetDone();
       let s = null;
       await eventually(async () => { s = await saved(); return ((mineOf(s)[0]) || {}).name === 'Quiet corner'; });
-      const size = await picSize(s['pic:' + A]);
+      const size = await picSize(imgOf(s, A));
       await close();
       const f = await faceOf();
       ok(a.sheet && a.sheet.title === '' && a.sheet.del && a.sheet.name === 'Sensory room' && a.sheet.pic === '▣512×384' && b.sheet.pic === '▣300×200',
-        `the pencil opens the card with its name and photo, and Delete card (${JSON.stringify([a.sheet, b && b.sheet])})`);
+        `the pencil opens the card with its name and image, and Delete card (${JSON.stringify([a.sheet, b && b.sheet])})`);
       ok(mineOf(s).length === 2 && mineOf(s)[0].key === A && size.type === 'image/webp' && size.w === 300 && size.h === 200 && f[0].pic === '▣300×200' && f[0].name === 'Quiet corner',
-        `the new name and the pasted picture are saved, a WebP of 300 × 200, no larger, and the face shows them (${JSON.stringify([mineOf(s)[0], size, f[0].pic, f[0].name])})`);
+        `the new name and the pasted image are saved, a WebP of 300 × 200, no larger, and the face shows them (${JSON.stringify([mineOf(s)[0], size, f[0].pic, f[0].name])})`);
     });
 
     // ---- 5. Delete card asks first. Cancel keeps the card; Delete card takes it out of My cards, Recent, the pairs, and
-    // Undo, with its photo, and First shows Classwork in its place.
+    // Undo, with its image, and First shows Classwork in its place.
     await part('Delete asks first', async () => {
       await pen('first'); await tab('Mine');
       await F().locator(`.mine-edit[data-key="${A}"]`).click();
@@ -3016,7 +3064,7 @@ module.exports = T => {
       const f = await faceOf(), all = JSON.stringify(s);
       ok(a.sheet.ask === EN.t('mine.ask') && kept === 2 && b.sheet.name === 'Quiet corner', `Delete card asks “${a.sheet.ask}”, and Cancel keeps the card (${kept} cards; ${JSON.stringify(b.sheet)})`);
       ok(mineOf(s)[0].key === B && !picsOf(s).length && !all.includes(A) && s.first.id === 'classwork' && s.then.id === B && f[0].name === 'Classwork' && c.tiles.length === 2,
-        `Delete card takes it out with its photo, from Recent, the pairs, and Undo too, and First shows Classwork (${JSON.stringify({ mine: s.mine, recent: s.recent, pairs: s.pairs, first: s.first.id })})`);
+        `Delete card takes it out with its image, from Recent, the pairs, and Undo too, and First shows Classwork (${JSON.stringify({ mine: s.mine, recent: s.recent, pairs: s.pairs, first: s.first.id })})`);
     });
 
     // ---- 6. Twelve is the most: New card says so, and opens nothing.
@@ -3084,33 +3132,32 @@ module.exports = T => {
         `a crafted file: the first 12 good cards, a photo that isn’t a picture left out, and a card that isn’t there shows Classwork (${b.tiles.slice(0, 3).join(' | ')} … ${b.tiles[12]})`);
     });
 
-    // ---- 9. A template keeps no content: no teacher's cards, no photos.
+    // ---- 9. A template keeps no content: no teacher's cards. Their photos are in Mine, which every export has.
     await part('a template', async () => {
       const photo = await photoFor(400, 300, { type: 'image/webp', q: 0.85 });
       const src = 'data:image/webp;base64,' + photo.toString('base64');
       await ftPut(p, k, { first: { id: 'mine-tpl1', label: 'Reading nook', icon: '', category: 'Mine' }, then: { id: 'free-play' }, firstDone: false, thenDone: false, undo: [], day: null, recent: ['mine-tpl1'], pairs: [], mine: [{ key: 'mine-tpl1', name: 'Reading nook' }], 'pic:mine-tpl1': src });
       await eventually(async () => (await faceOf())[0].name === 'Reading nook');
-      const tpl = await p.evaluate(() => window.__board21.buildExport('template')), one = tpl.instances.find(i => i.widgetId === 'first-then-board'), text = JSON.stringify(tpl);
-      ok(!!one && one.data === null && !text.includes('mine-tpl1') && !text.includes('Reading nook') && !text.includes(photo.toString('base64').slice(0, 200)), `a template keeps the window but none of its content: no teacher’s card, name, or photo (${one ? JSON.stringify(one.data) : 'no window'})`);
+      await eventually(async () => (await ftMine(p)).some(x => x.name === 'Reading nook'));
+      const tpl = await p.evaluate(() => window.__board21.buildExport('template')), one = tpl.instances.find(i => i.widgetId === 'first-then-board'), text = JSON.stringify(tpl.instances);
+      ok(!!one && one.data === null && !text.includes('mine-tpl1') && !text.includes('Reading nook') && !text.includes(photo.toString('base64').slice(0, 200)) && tpl.pinned.instances.some(e => e.name === 'Reading nook' && e.data.src === src), `a template keeps the window but none of its cards, and has the photo as it has all of Mine (${one ? JSON.stringify(one.data) : 'no window'})`);
     });
 
-    // ---- 10. Layout, with a photo card and twelve cards of long names, two of them in Recent: Recent, My cards and its
-    // line, the card sheet, and its question, in Українська at the smallest window, and in Русский filling the panel's
-    // board at Size 200%. Each button and the name box 48 px or more, the sheet's inside the window, no words under 14 px,
-    // every word whole, every name inside its card and level with the others in its row, a whole row of cards, a photo
-    // clear of its pencil, and a picture's message under Open… and Paste.
+    // ---- 10. Layout, with an image card and twelve cards of long names, two of them in Recent: Recent, and My cards and
+    // its line, in Українська at the smallest window, and in Русский filling the panel's board at Size 200%. Each button
+    // 48 px or more, no words under 14 px, every word whole, every name inside its card and level with the others in its
+    // row, a whole row of cards, and an image clear of its tile's pencil. (The card sheet has a suite of its own.)
     const sheetLook = (pg, ik) => F(pg, ik).locator('html').evaluate(() => {
       const R = e => e.getBoundingClientRect(), bad = [], vis = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
       const whole = e => { const g = document.createRange(); g.selectNodeContents(e); const r = R(e); return e.scrollWidth <= e.clientWidth + 1 && [...g.getClientRects()].every(q => q.left >= r.left - 0.5 && q.right <= r.right + 0.5); };
-      for (const e of [...document.querySelectorAll('#card-sheet button, #card-name, #aac-grid button')].filter(vis)) {
-        const r = R(e), what = e.id || e.textContent.trim() || e.className;
-        if (r.height < 47.5 || r.width < 47.5) bad.push(`${what} ${r.width.toFixed(0)} × ${r.height.toFixed(0)}`);
-        if (e.closest('#card-sheet') && (r.left < -0.5 || r.right > innerWidth + 0.5 || r.top < -0.5 || r.bottom > innerHeight + 0.5)) bad.push(`${what} outside`);
+      for (const e of [...document.querySelectorAll('#aac-grid button')].filter(vis)) {
+        const r = R(e);
+        if (r.height < 47.5 || r.width < 47.5) bad.push(`${e.id || e.textContent.trim() || e.className} ${r.width.toFixed(0)} × ${r.height.toFixed(0)}`);
       }
-      for (const e of [...document.querySelectorAll('#card-sheet button, #card-title, #card-name, #card-say, #card-ask-line, #mine-full, #aac-grid .aac-tile-label')].filter(vis)) {
+      for (const e of [...document.querySelectorAll('#mine-full, #aac-grid .aac-tile-label')].filter(vis)) {
         const fs = parseFloat(getComputedStyle(e).fontSize);
-        if (fs < 13.95) bad.push(`${e.textContent.trim() || e.placeholder} at ${fs} px`);
-        if (!e.matches('#card-name') && e.textContent.trim() && !whole(e)) bad.push('cut: ' + e.textContent.trim());
+        if (fs < 13.95) bad.push(`${e.textContent.trim()} at ${fs} px`);
+        if (e.textContent.trim() && !whole(e)) bad.push('cut: ' + e.textContent.trim());
       }
       // (each card's name inside its card, and level with the names beside it; the cards whole in the grid's view)
       const g = R(document.getElementById('aac-grid')), tiles = [...document.querySelectorAll('#aac-grid .aac-tile-btn')].filter(vis), rows = new Map();
@@ -3120,15 +3167,12 @@ module.exports = T => {
         const row = Math.round(rb.top); rows.set(row, (rows.get(row) || []).concat(Math.round(rl.top)));
       }
       for (const tops of rows.values()) if (Math.max(...tops) - Math.min(...tops) > 1) bad.push(`names not level: ${tops.join(', ')}`);
-      // (a photo clear of its card's pencil; a picture's message under the picture's buttons, not under the name)
+      // (an image clear of its tile's pencil)
       const apart = (a, b) => a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5;
       for (const c of document.querySelectorAll('#aac-grid .mine-cell')) {
         const im = c.querySelector('.aac-tile-icon img'), chip = c.querySelector('.mine-edit .chip');
-        if (im && chip && vis(im) && !apart(R(im), R(chip))) bad.push('pencil on the photo: ' + c.querySelector('.aac-tile-label').textContent.trim());
+        if (im && chip && vis(im) && !apart(R(im), R(chip))) bad.push('pencil on the image: ' + c.querySelector('.aac-tile-label').textContent.trim());
       }
-      const say = document.getElementById('card-say');
-      if (vis(say) && say.textContent.trim()) { const s = R(say), b = R(document.getElementById('card-paste')), n = R(document.getElementById('card-name'));
-        if (s.top < b.bottom - 0.5 || !apart(s, { left: n.left, right: n.right, top: n.bottom, bottom: Infinity })) bad.push('the message not under Open… and Paste: ' + say.textContent.trim()); }
       const cards = tiles.filter(b => { const r = R(b); return r.top >= g.top - 0.5 && r.bottom <= g.bottom + 0.5; }).length;
       return { size: innerWidth + ' × ' + innerHeight, bad, cards };
     });
@@ -3143,19 +3187,8 @@ module.exports = T => {
       await F(pg, ik).locator('#mine-new').click();
       await eventually(async () => !!(await look(pg, ik)).full);
       seen.push(['My cards', await sheetLook(pg, ik)]);
-      await F(pg, ik).locator('.mine-edit[data-key="mine-photo1"]').click();
-      await eventually(async () => !!(await look(pg, ik)).sheet);
-      // (a file that isn't a picture: its message shows, and the photo stays)
-      await F(pg, ik).locator('#card-file').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('notes') });
-      await eventually(async () => !!((await look(pg, ik)).sheet || {}).said);
-      seen.push(['the card', await sheetLook(pg, ik)]);
-      await F(pg, ik).locator('#card-delete').click();
-      await eventually(async () => !!((await look(pg, ik)).sheet || {}).ask);
-      seen.push(['its question', await sheetLook(pg, ik)]);
-      await F(pg, ik).locator('#card-ask-cancel').click();
-      await F(pg, ik).locator('#card-cancel').click();
       ok(seen.every(([, x]) => !x.bad.length) && seen[0][1].cards >= 1 && seen[1][1].cards >= 1,
-        `${where}: Recent, My cards, the card sheet, and its question show whole, with a whole row of cards, each name inside its card and level, a photo clear of its pencil, a message under Open… and Paste, 48 px targets, nothing under 14 px (${seen.map(([w, x]) => `${w} ${x.size}, ${x.cards} whole cards: ${x.bad.join(', ') || 'fine'}`).join('; ')})`);
+        `${where}: Recent and My cards show whole, with a whole row of cards, each name inside its card and level, an image clear of its pencil, 48 px targets, nothing under 14 px (${seen.map(([w, x]) => `${w} ${x.size}, ${x.cards} whole cards: ${x.bad.join(', ') || 'fine'}`).join('; ')})`);
     };
     await part('Українська at the smallest window', async () => {
       const name = 'Сенсорна кімната з мʼякими кріслами';
@@ -3201,7 +3234,7 @@ module.exports = T => {
       // with its 12 cards and the photo)
       const kept = await p.evaluate(async () => { const H = window.__board21.history; await H.reload(); const out = [];
         for (const m of H.metas.filter(m => m.keepUntil > Date.now())) { const i = ((await H.get(m.id)).body.exp.instances || []).find(x => x.widgetId === 'first-then-board'), d = (i && i.data) || {};
-          out.push({ reason: m.reason, cards: Array.isArray(d.mine) ? d.mine.length : 0, photo: !!d['pic:mine-photo1'] }); }
+          out.push({ reason: m.reason, cards: Array.isArray(d.mine) ? d.mine.length : 0, photo: Object.keys(d.b21pics || {}).length === 1 }); }
         return out; });
       const f = await faceOf();
       await pen('first');
@@ -3214,25 +3247,253 @@ module.exports = T => {
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await ctx.close();
 
-    // ---- 12. Board Sync: the photo goes to the Photos folder once; the device file names it in its place; and the other
+    // ---- 12. Board Sync: the image goes to the Photos folder once; the device file names it in its place; and the other
     // device shows it on the face.
     const errs = [];
     const D1 = await syncDev(browser, 'the laptop', errs), D2 = await syncDev(browser, 'the smartboard', errs);
     try {
       const photo = await drawPic(D1.p, 512, 384, 'image/webp', { noise: 63, q: 0.85 }), src = 'data:image/webp;base64,' + photo.toString('base64');
       const ik = await addWin(D1.p, 'first-then-board');
-      await saveData(D1.p, ik, { first: { id: 'mine-sync1', label: 'Sensory room', icon: '', category: 'Mine' }, then: { id: 'free-play', label: 'Free choice', icon: '🧩', category: 'Reward' }, firstDone: false, thenDone: false, undo: [], day: null, recent: ['mine-sync1'], pairs: [], mine: [{ key: 'mine-sync1', name: 'Sensory room' }], 'pic:mine-sync1': src });
+      const id = await D1.p.evaluate(s => window.__board21.images.add(s, 'Sensory room'), src);
+      await ftPut(D1.p, ik, { first: { id: 'mine-sync1', label: 'Sensory room', icon: id, category: 'Mine' }, then: { id: 'free-play', label: 'Free choice', icon: '🧩', category: 'Reward' }, firstDone: false, thenDone: false, undo: [], day: null, recent: ['mine-sync1'], pairs: [], mine: [{ key: 'mine-sync1', name: 'Sensory room', emoji: id, picked: true }], b21pics: { [id.slice(4)]: src } });
       await linkFolder(D1.p); await deliver(D1.p, D2.p); await linkFolder(D2.p); await exchange(D1, D2);
       const ph = await readPhotos(D1.p) || {}, j = await ownJSON(D1.p) || {}, name = Object.keys(ph)[0];
       const inst = (j.instances || (j.pages || []).flatMap(pg => pg.instances || [])).find(i => i.widgetId === 'first-then-board') || {};
       const wid = await D1.p.evaluate(ik => window.__board21.state.insts.get(ik).wid, ik), ik2 = await ikOf(D2.p, wid);
       let f = null;
       await eventually(async () => !!ik2 && (f = await faceOf(D2.p, ik2))[0].src === src);
-      ok(ph[name] === photo.toString('base64') && Object.keys(ph).length === 1 && JSON.stringify((inst.data || {})['pic:mine-sync1']) === JSON.stringify({ b21photo: name }) && !JSON.stringify(j).includes(photo.toString('base64').slice(0, 200)),
-        `the photo is in the Photos folder once, as ${name}, and the laptop’s file names it in its place (${Object.keys(ph).join(', ')}; ${JSON.stringify((inst.data || {})['pic:mine-sync1'])})`);
-      ok(!!f && f[0].src === src && f[0].name === 'Sensory room', `the smartboard shows the teacher’s card with its photo (${f ? f[0].pic + ' ' + f[0].name : 'no window'})`);
+      ok(ph[name] === photo.toString('base64') && Object.keys(ph).length === 1 && JSON.stringify(Object.values((inst.data || {}).b21pics || {})) === JSON.stringify([{ b21photo: name }]) && !JSON.stringify(j).includes(photo.toString('base64').slice(0, 200)),
+        `the image is in the Photos folder once, as ${name}, and the laptop’s file names it in its place (${Object.keys(ph).join(', ')}; ${JSON.stringify((inst.data || {}).b21pics)})`);
+      ok(!!f && f[0].src === src && f[0].name === 'Sensory room', `the smartboard shows the teacher’s card with its image (${f ? f[0].pic + ' ' + f[0].name : 'no window'})`);
     } finally { await D1.c.close(); await D2.c.close(); }
     ok(errs.length === 0, 'no page errors on the two devices' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  }],
+  ['First/Then Board: on a touch screen, a name waits for a tap, and typing goes in at once (New card, a card’s pencil, and an image’s name in the emoji picker)', async (browser) => {
+    const errors = [], { ctx, p, k } = await ftBoard(browser, errors, false, true);
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(BASE).origin });
+    const F = p.frameLocator(`.win[data-ikey="${k}"] iframe`), S = sel => p.locator('#emoji-sheet ' + sel);
+    const cards = () => p.evaluate(k => (window.__board21.state.data.get(k) || {}).mine || [], k);
+    const touch = async sel => { const at = await ftAt(p, k, sel); await p.touchscreen.tap(at.x, at.y); await p.waitForTimeout(500); };
+    // The name box: whether the keyboard is in it (on a touch screen, that brings the on-screen one), its outline, and its words.
+    const box = el => el.evaluate(e => { const cs = getComputedStyle(e); return { in: e.getRootNode().activeElement === e, ring: cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2 || cs.boxShadow.includes('2px'), name: e.value }; });
+    const card = () => box(F.locator('#card-name'));
+    const goat = await p.evaluate(s => window.__board21.images.add(s, 'Mr. Goat'), 'data:image/png;base64,' + (await drawPic(p, 80, 80, 'image/png')).toString('base64'));
+    await touch('.pen[data-pen="first"]'); await touch('.filter-tab-btn[data-cat="Mine"]');
+
+    // ---- New card: outlined, with no keyboard. Typing goes in the name from the first letter, and Enter saves.
+    await touch('#mine-new'); const a = await card();
+    await p.keyboard.type('Story time'); const b = await card(), pic = await eventually(async () => (await ftSheet(p, k)).pic === '📖');
+    await p.keyboard.press('Enter'); const saved = await eventually(async () => (await cards()).length === 1), first = (await cards())[0];
+    ok(!a.in && a.ring && b.name === 'Story time' && pic && saved && first.name === 'Story time' && first.emoji === '📖', `New card waits with its name outlined, and typing goes in from the first letter (${JSON.stringify([a, b, first])})`);
+
+    // ---- A card's pencil: the same, and the first letter takes the old name's place. After the picture, typing goes on
+    // where it was. A delete and pasted words go in too, and a space still presses the button that has the keyboard.
+    await touch('.mine-edit'); const c = await card();
+    await p.keyboard.type('Snack'); await touch('#card-pic'); await S('.b21ep-cell').first().waitFor({ timeout: 5000 }); await p.keyboard.press('Escape'); await S('.b21ep').waitFor({ state: 'detached' });
+    await p.keyboard.type(' time'); const d = await card();
+    await touch('#card-cancel'); await touch('.mine-edit');
+    await p.keyboard.press('Backspace'); const e = await card();
+    await touch('#card-cancel'); await touch('.mine-edit');
+    await p.evaluate(() => navigator.clipboard.writeText('Quiet reading')); await p.keyboard.press('Control+V'); await p.waitForTimeout(200); const f = await card();
+    await touch('#card-cancel'); await touch('.mine-edit'); await touch('#card-name'); const g = await card();
+    ok(!c.in && c.ring && c.name === 'Story time' && d.name.replace(/\s+/g, ' ') === 'Snack time' && e.name === '' && f.name === 'Quiet reading' && g.in && g.name === 'Story time', `a card's pencil waits too: a letter, a delete, or a paste goes in its name, and a tap on it brings the keyboard (${JSON.stringify([c, d, e, f, g])})`);
+
+    // ---- An image's name in the picker, from its pencil on Mine, the same way.
+    await touch('#card-pic'); await S('.b21ep-tab[data-tab="mine"]').tap(); await S('.b21ep-edit').tap();
+    const step = async () => { await S(`.b21ep-cell[data-ch="${goat}"]`).tap(); await S('.b21ep-step').waitFor(); await p.waitForTimeout(200); return box(S('.b21ep-name')); };
+    const h = await step();
+    await p.keyboard.type('Ms. Goat'); const i = await box(S('.b21ep-name')); await p.keyboard.press('Enter');
+    const named = await eventually(async () => (await ftMine(p))[0].name === 'Ms. Goat');
+    await step(); await p.evaluate(() => navigator.clipboard.writeText('Goat')); await p.keyboard.press('Control+V'); await p.waitForTimeout(200); const j = await box(S('.b21ep-name'));
+    await S('.b21ep-name').tap(); const l = await box(S('.b21ep-name'));
+    ok(!h.in && h.ring && h.name === 'Mr. Goat' && i.name === 'Ms. Goat' && named && j.name === 'Goat' && l.in, `an image’s name waits for a tap, and typing goes in at once (${JSON.stringify([h, i, named, j, l])})`);
+    ok(!errors.length, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+  ['First/Then Board: a card’s picture follows its name until the teacher picks one (an emoji, then an image by its name, a pick that stays, a card saved before, a paste and a drop with no Player, Escape, and the card sheet at every size in four languages and the pseudo language)', async (browser) => {
+    const errors = [], { ctx, p, k } = await ftBoard(browser, errors);
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(BASE).origin });
+    const EN = wordsOf('first-then-board', 'en'), F = p.frameLocator(`.win[data-ikey="${k}"] iframe`), S = sel => p.locator('#emoji-sheet ' + sel), sheet = () => ftSheet(p, k);
+    const cards = () => p.evaluate(k => (window.__board21.state.data.get(k) || {}).mine || [], k), wins = () => p.evaluate(() => window.__board21.state.wins.size);
+    const shows = async (pic, ms) => eventually(async () => (await sheet() || {}).pic === pic, ms);
+    const newCard = async () => { await F.locator('#mine-new').click(); return eventually(async () => !!await sheet()); };
+    const edit = async i => { await F.locator('.mine-edit').nth(i).click(); return eventually(async () => !!await sheet()); };
+    // (Done, and the board has the card: the content it had is another one now)
+    const done = async () => { const was = JSON.stringify(await cards()); await F.locator('#card-done').click(); return eventually(async () => !await sheet() && JSON.stringify(await cards()) !== was); };
+    const png = (w, h) => drawPic(p, w, h, 'image/png');
+    const goat = await p.evaluate(s => window.__board21.images.add(s, 'Mr. Goat'), 'data:image/png;base64,' + (await png(120, 80)).toString('base64'));
+    await ftTap(p, k, '.pen[data-pen="first"]'); await F.locator('.filter-tab-btn[data-cat="Mine"]').click();
+
+    // ---- Typing: an emoji for the name, then the image whose name is in it, once typing stops. Nothing typed: a faded ✨.
+    // A name nothing matches: ✨. Done right after typing still gets the name's picture.
+    await newCard();
+    await p.keyboard.type('Story time');
+    const early = (await sheet()).pic, story = await shows('📖'), a = await sheet();
+    await F.locator('#card-name').fill('Feed Mr. Goat'); const image = await shows('▣120×80');
+    await F.locator('#card-name').fill('Zzyzx'); const none = await shows('✨') && !(await sheet()).faded;
+    await F.locator('#card-name').fill(''); await p.waitForTimeout(100); const empty = await sheet();
+    // (the empty picture's dashed edge, against the card around it)
+    const edge = contrast(...await F.locator('#card-pic').evaluate(e => { const g = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d'), rgb = c => { g.fillStyle = c; g.fillRect(0, 0, 1, 1); return `rgb(${[...g.getImageData(0, 0, 1, 1).data].slice(0, 3)})`; };
+      return [rgb(getComputedStyle(e.closest('.card-box')).backgroundColor), rgb(getComputedStyle(e).borderTopColor)]; }));
+    await F.locator('#card-name').fill('Feed Mr. Goat'); await done();
+    const first = await cards();
+    ok(early === '✨' && story && a.done && !a.faded && a.label === EN.t('mine.change', { card: 'Story time' }) && image && none && empty.faded && !empty.done && edge >= 2, `the picture follows the name: 📖 for Story time, the image named Mr. Goat for Feed Mr. Goat, ✨ for no match, and a faded ✨ with no name, in an edge that shows (2 to 1 or more), when Done waits (${JSON.stringify([early, a, image, none, empty, edge.toFixed(2)])})`);
+    ok(first.length === 1 && first[0].emoji === goat && first[0].picked === false && first[0].name === 'Feed Mr. Goat', `Done at once after typing saves the name’s picture (${JSON.stringify(first)})`);
+
+    // ---- Edit: this card still follows its name. A picked one stays, whatever is typed, and so does one saved before
+    // cards said which it was. A card with a name and no picture, as an older release can leave one, gets its name's.
+    await edit(0); await F.locator('#card-name').fill('Story time'); const again = await shows('📖');
+    await F.locator('#card-pic').click(); await S('.b21ep-cell').first().waitFor({ timeout: 5000 });
+    await S('.b21ep-search input').fill('bus'); await S('.b21ep-cell[data-ch="🚌"]').click(); await shows('🚌');
+    await F.locator('#card-name').fill('Snack time'); await p.waitForTimeout(1200);   // (well past the 0.4 s a name's picture takes)
+    const kept = (await sheet()).pic; await done();
+    const picked = (await cards())[0];
+    await edit(0); await F.locator('#card-name').fill('Recess'); await p.waitForTimeout(1200); const still = (await sheet()).pic; await F.locator('#card-cancel').click();
+    ok(again && kept === '🚌' && picked.emoji === '🚌' && picked.picked === true && picked.name === 'Snack time' && still === '🚌', `a card whose picture followed its name goes on following it. A picked one stays (${JSON.stringify([again, kept, picked, still])})`);
+    await ftPut(p, k, Object.assign({}, await p.evaluate(k => window.__board21.state.data.get(k), k), { mine: [{ key: 'mine-before1', name: 'Art', emoji: '🎨' }, { key: 'mine-before2', name: 'Story time' }] }));
+    await F.locator('.mine-edit[data-key="mine-before1"]').waitFor();
+    await edit(0); await F.locator('#card-name').fill('Snack time'); await done();
+    await edit(1); const got = await shows('📖'); await done();
+    ok(got && JSON.stringify(await cards()) === JSON.stringify([{ key: 'mine-before1', name: 'Snack time', emoji: '🎨', picked: true }, { key: 'mine-before2', name: 'Story time', emoji: '📖', picked: false }]), `a card saved before counts as picked, and one with no picture gets its name’s when it opens (${got}; ${JSON.stringify(await cards())})`);
+
+    // ---- An image pasted or dropped on the card: the picker at its name step, the card's name in it. No Player. Words
+    // copied with a picture of them are words. Escape closes the picker, then the card, and saves nothing.
+    const before = await wins(), had = (await ftMine(p)).length;
+    await newCard(); await p.keyboard.type('Class plant');
+    await copyPic(p, await png(90, 60)); await p.keyboard.press('Control+V');
+    const pasted = await ftNameImage(p), one = await shows('▣90×60');
+    await done();
+    await newCard();
+    const at = await F.locator('#card-pic').evaluate(e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await sendFiles(p, k, 'drop', [picFile('school-bus.png', await png(70, 70), 'image/png')], at);
+    const dropped = await ftNameImage(p, 'Bus'), two = await shows('▣70×70');
+    await F.locator('#card-name').focus();
+    await p.evaluate(async () => { const c = document.createElement('canvas'); c.width = 80; c.height = 20; await navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob(['Bus line'], { type: 'text/plain' }), 'image/png': await new Promise(r => c.toBlob(r)) })]); });
+    await p.keyboard.press('Control+V'); await p.waitForTimeout(400);
+    const words = [(await sheet()).name, await S('.b21ep').count()];
+    await F.locator('#card-pic').click(); await S('.b21ep-cell').first().waitFor({ timeout: 5000 }); await p.keyboard.press('Escape'); await S('.b21ep').waitFor({ state: 'detached' });
+    const open = !!await sheet(); await p.keyboard.press('Escape'); const shut = await eventually(async () => !await sheet());
+    const names = (await ftMine(p)).slice(0, 2).map(x => x.name), last = await cards();
+    ok(pasted === 'Class plant' && one && dropped === 'School bus' && two && names.join() === 'Bus,Class plant' && (await ftMine(p)).length === had + 2 && await wins() === before && last.length === 3 && last[2].name === 'Class plant' && last[2].picked === true,
+      `an image pasted or dropped on the card gets its name in the picker, shows on the card, and is in Mine, with no Player (${JSON.stringify([pasted, one, dropped, two, names, last])})`);
+    ok(words[0] === 'Bus line' && words[1] === 0 && open && shut && last.length === 3, `words copied with a picture go in the name, and Escape closes the picker, then the card, which isn’t saved (${JSON.stringify([words, open, shut])})`);
+    await p.keyboard.press('Escape');
+
+    // ---- The card sheet, new and changed, and its question: every word whole and every target 48 px or more, inside the
+    // window, at the smallest window and the whole board. (The picker makes the smallest window the size of the usual one.)
+    const cut = () => F.locator('html').evaluate(() => {
+      const bad = [], vis = e => e.getClientRects().length > 0, R = e => e.getBoundingClientRect();
+      for (const e of [...document.querySelectorAll('#card-sheet :is(button, input, h2, p)')].filter(vis)) {
+        const r = R(e), what = e.textContent.trim() || e.id, g = document.createRange(); g.selectNodeContents(e);
+        if (e.matches('button, input') && (r.width < 47.5 || r.height < 47.5)) bad.push(`${what} is ${Math.round(r.width)} × ${Math.round(r.height)}`);
+        if (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) bad.push(`${what} is past the edge`);
+        if (e.scrollWidth > e.clientWidth + 1 || [...g.getClientRects()].some(q => q.left < r.left - 0.5 || q.right > r.right + 0.5)) bad.push(`${what} is cut`);
+      }
+      const box = document.querySelector('.card-box'); if (box.scrollHeight > box.clientHeight + 1) bad.push('the card scrolls');
+      const im = document.querySelector('#card-pic'); if (R(im).height < 95.5) bad.push('the picture is small');
+      // (the gray words in the empty name box, in its own font)
+      const n = document.getElementById('card-name'), cs = getComputedStyle(n), c = document.createElement('canvas').getContext('2d'); c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      if (c.measureText(n.placeholder).width > n.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) bad.push(n.placeholder + ' is cut');
+      return bad;
+    });
+    const bad = [];
+    await openSettings(p, ['advanced']); await p.click('#settings [data-act="devmode"]'); await p.keyboard.press('Escape');   // (the pseudo language needs Developer mode)
+    for (const lang of ['en', 'es', 'ru', 'uk', 'qps']) {
+      if (lang === 'qps') { await p.evaluate(k => window.__board21.pseudo(k, true), k); if (!await eventually(async () => frameNamed(p, k).name().endsWith(';qps'))) bad.push('no pseudo language'); } else if (lang !== 'en') await setLanguage(p, k, lang);
+      await p.waitForFunction(k => (window.__board21.state.wins.get(k) || {}).connected, k); await p.waitForTimeout(400);
+      for (const size of [[280, 200], ['fill']]) {
+        await ftSize(p, k, ...size);
+        await p.evaluate(k => window.__board21.state.wins.get(k).post('menu', { id: 'change' }), k);   // (the smallest window has no room for its pencils)
+        await F.locator('.filter-tab-btn[data-cat="Mine"]').click(); await newCard(); await p.waitForTimeout(250);
+        const mark = async what => { for (const x of await cut()) bad.push(`${lang}, ${size.join(' × ')}, ${what}: ${x}`); };
+        await mark('New card'); await F.locator('#card-cancel').click(); await edit(1); await mark('its card'); await F.locator('#card-delete').click(); await mark('Delete'); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
+        await F.locator('#picker-modal').waitFor({ state: 'hidden' });
+      }
+    }
+    ok(!bad.length, `the card sheet shows whole at the smallest window and the whole board, in four languages and the pseudo language (${bad.slice(0, 12).join(' | ') || 'nothing cut'})`);
+    ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    await ctx.close();
+  }],
+  // The content is a window's own export from 2026.12.25-1, made by that release: a photo, a see-through one saved as a
+  // PNG, an emoji card, and a photo with no name, with two on the face, in Recent, in Undo, and as a pair.
+  ['First/Then Board: photos from an older release move to the teacher’s own images (every card as it was, Mine, a second open that saves nothing, one deleted from Mine, one that can’t be moved, a locked board, Import, Board history, and two Board Sync devices at once)', async (browser) => {
+    const errors = [], FILE = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/first-then-2026.12.25-1.json'), 'utf8')), OLD = FILE.instances[0].data, k = 'first-then-board:1';
+    const photos = OLD.mine.map(c => OLD['pic:' + c.key] || c.emoji), NAMES = OLD.mine.map(c => c.name);
+    const { ctx, p } = await ftBoard(browser, errors);
+    const saved = (pg = p, ik = k) => pg.evaluate(k => window.__board21.state.data.get(k) || null, ik);
+    const old = s => Object.keys(s || {}).filter(x => x.startsWith('pic:')).length;
+    const moved = (pg = p, ik = k) => eventually(async () => { const s = await saved(pg, ik); return !!s && !old(s) && Object.keys(s.b21pics || {}).length === 3; });
+    // Each card in the picker, in order: its image's bytes, or its emoji, and its name. And the face's two.
+    const seen = (pg = p, ik = k) => pg.frameLocator(`.win[data-ikey="${ik}"] iframe`).locator('html').evaluate(async () => {
+      const pic = async e => { const im = e.querySelector('img'); if (!im) return e.textContent; await im.decode(); return im.src; };
+      const wait = () => new Promise(r => setTimeout(r, 200)), $ = s => document.querySelector(s);
+      const face = [await pic($('#first .glyph .e')), await pic($('#then .glyph .e'))], big = [...document.querySelectorAll('.glyph img')].every(im => { const r = im.getBoundingClientRect(), s = im.closest('.pic').getBoundingClientRect(); return Math.abs(r.width / r.height - im.naturalWidth / im.naturalHeight) < 0.03 && (r.height > s.height * 0.7 || r.width > s.width * 0.7); });
+      return { face, big, names: [$('#first .name').textContent, $('#then .name').textContent] };
+    }).catch(() => ({ face: [], names: [] }));
+    const tiles = async () => { await ftTap(p, k, '.pen[data-pen="first"]'); const F = p.frameLocator(`.win[data-ikey="${k}"] iframe`); await F.locator('.filter-tab-btn[data-cat="Mine"]').click();
+      const l = await F.locator('#aac-grid .aac-tile-btn.mine').evaluateAll(l => l.map(b => [(b.querySelector('img') || {}).src || b.querySelector('.aac-tile-icon').textContent, b.querySelector('.aac-tile-label').textContent]));
+      await F.locator('#picker-close').click(); return l; };
+    const revs = () => p.evaluate(() => window.__board21.store.getAll().then(l => l.filter(r => /^(data|conf|pin|pdata|inst):/.test(r.key)).map(r => r.key + r.rev).join()));
+    const mineNames = async pg => (await ftMine(pg)).map(x => x.name).join('|');
+
+    // ---- An import of it: every card and the face as they were, the old fields gone, Undo as it was, and Mine has them.
+    await p.evaluate(j => window.__board21.applyImport(j, 'replace'), FILE);
+    const went = await moved(), s = await saved(), all = await tiles(), f = await seen(), M = await ftMine(p);
+    ok(went && all.every(([pic, name], i) => pic === photos[i] && name === NAMES[i]) && all.length === 4 && f.big && f.face[0] === photos[0] && f.face[1] === photos[1] && f.names.join() === NAMES.slice(0, 2).join(),
+      `each card has its own picture and name, and the face its two photos, big and in their own shapes (${all.map(([p, n]) => p.slice(0, 20) + ' ' + n).join(' | ')}; ${f.big} ${f.names})`);
+    ok(old(s) === 0 && ['undo', 'recent', 'pairs', 'firstDone', 'day'].every(x => JSON.stringify(s[x]) === JSON.stringify(OLD[x])) && s.mine.every((c, i) => c.key === OLD.mine[i].key && (i === 2 ? !('picked' in c) && c.emoji === '📚' : c.picked === true && s.b21pics[c.emoji.slice(4)] === photos[i])),
+      `the photos are images now, their bytes as they were, and nothing else changed, Undo too (${JSON.stringify(s.mine)})`);
+    ok(M.length === 3 && M.map(x => x.name).join('|') === '|Class plant|Sensory room' && M.every(x => photos.includes(x.src)), `Mine has the three photos, with the cards’ names (${M.map(x => x.name).join('|')})`);
+
+    // ---- A second open saves nothing. One deleted from Mine stays with its card, and never comes back, not even when the
+    // same content does.
+    await p.waitForTimeout(500); const r0 = await revs();
+    await p.reload(); await boardUp(p); await p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('#first .glyph img').waitFor(); await p.waitForTimeout(1500);   // (long enough for a save to show)
+    const r1 = await revs(), f2 = await seen();
+    ok(r0 === r1 && JSON.stringify(f2) === JSON.stringify(f), 'opened again, it looks the same and nothing is saved');
+    await p.evaluate(id => window.__board21.images.remove(id), s.mine[0].emoji);
+    await ftPut(p, k, OLD); const back = await moved(), f3 = await seen();
+    ok(back && await mineNames(p) === '|Class plant' && f3.face[0] === photos[0], `deleted from Mine, a photo stays on its card and never comes back there, though the old content does (${await mineNames(p)})`);
+
+    // ---- One with no room for its image shows as it is, on a locked board too, and moves the next time the window opens,
+    // into Mine too. (A new photo: the browser refuses every image's bytes, as when storage is nearly full.)
+    const fresh = 'data:image/png;base64,' + (await drawPic(p, 200, 150, 'image/png', { noise: 20 })).toString('base64'), NEWER = Object.assign({}, OLD, { ['pic:' + OLD.mine[0].key]: fresh });
+    await p.evaluate(() => { const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (v, ...a) { if (/^pdata:/.test(v.key || '')) throw new DOMException('full', 'QuotaExceededError'); return put.call(this, v, ...a); }; });
+    await ftPut(p, k, NEWER); await p.waitForTimeout(1200);   // (longer than a save takes, and the tries after it)
+    const stuck = [old(await p.evaluate(k => window.__board21.store.getAll().then(l => l.find(r => r.key === 'data:1:' + k).value), k)), (await seen()).face[0] === fresh, await mineNames(p)];
+    await lockBoard(p, 'all'); await p.reload(); await boardUp(p);
+    await p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('#first .glyph img').waitFor();
+    const locked = await seen(), late = await moved(); await unlockBoard(p);
+    ok(stuck.join() === '3,true,|Class plant' && locked.face[0] === fresh && locked.face[1] === photos[1] && late && await mineNames(p) === 'Sensory room||Class plant', `a photo with no room for its image keeps its old field and shows. The next open, on a locked board, shows and moves it, into Mine too (${stuck}; ${late}; ${await mineNames(p)})`);
+
+    // ---- Board history's Go back to a version with the old photos moves them too, and Mine has each once.
+    const at = await p.evaluate(async ([k, d]) => { const B = window.__board21; B.state.data.set(k, d); await B.writer.put(`data:${B.state.boardId}:${k}`, 'data', d); return B.history.capture('manual', { label: 'Old photos' }); }, [k, OLD]);
+    await ftPut(p, k, { first: { id: 'math' }, then: { id: 'snack' }, firstDone: false, thenDone: false, undo: [], day: null, recent: [], pairs: [] }); await p.waitForTimeout(400);
+    const emptyNow = !(await saved()).mine; await p.evaluate(id => window.__board21.history.restore(id, {}), at);
+    const again = await moved(), f4 = await seen();
+    ok(emptyNow && again && f4.face[0] === photos[0] && await mineNames(p) === 'Sensory room||Class plant', `Go back brings the cards back, and their photos move (${again}; ${await mineNames(p)})`);
+    ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    await ctx.close();
+
+    // ---- Two Board Sync devices with the same window, not moved on either yet, each open it: no clash, no copy, no
+    // message, the same content, and one of each photo in Mine.
+    const errs = [], D1 = await syncDev(browser, 'the laptop', errs), D2 = await syncDev(browser, 'the smartboard', errs);
+    try {
+      for (const D of [D1, D2]) await D.p.evaluate(() => { window.__board21.images.can = () => false; });   // (as an older release, which moves none)
+      const ik = await addWin(D1.p, 'first-then-board');
+      await ftPut(D1.p, ik, OLD); await D1.p.waitForTimeout(400);
+      await linkFolder(D1.p); await deliver(D1.p, D2.p); await linkFolder(D2.p); await exchange(D1, D2);
+      const wid = await D1.p.evaluate(ik => window.__board21.state.insts.get(ik).wid, ik), ik2 = await ikOf(D2.p, wid), before = [old(await saved(D1.p, ik)), old(await saved(D2.p, ik2))];
+      for (const D of [D1, D2]) { await D.p.reload(); await boardUp(D.p); await syncWaits(D.p); await hear(D.p); }
+      const each = [await moved(D1.p, ik), await moved(D2.p, ik2)];
+      for (const D of [D1, D2]) await linkFolder(D.p);   // (the stand-in folder is picked again after a reload)
+      await exchange(D1, D2); await exchange(D1, D2);
+      const file = await ownJSON(D1.p), wrote = !!file && JSON.stringify(file).includes('"moved":1') && file.sync.v === 5;
+      const [a, b] = [await saved(D1.p, ik), await saved(D2.p, ik2)], copies = (await copiesOf(D1.p)).length + (await copiesOf(D2.p)).length, said = (await heard(D1.p)).concat(await heard(D2.p)), mine = [await mineNames(D1.p), await mineNames(D2.p)];
+      ok(before.join() === '3,3' && each.every(Boolean) && wrote && !copies && JSON.stringify(a) === JSON.stringify(b) && !old(a), `each device moves the same window, with no copy and the same content (${before}; ${each}; ${wrote}; ${copies} copies)`);
+      ok(mine[0] === '|Class plant|Sensory room' && mine[1].split('|').sort().join() === mine[0].split('|').sort().join() && !said.length, `Mine has one of each photo on both, and neither device says anything (${mine.join(' / ')}; ${said.join(' | ') || 'nothing said'})`);
+    } finally { await D1.c.close(); await D2.c.close(); }
+    ok(!errs.length, 'no page errors on the two devices' + (errs.length ? ': ' + errs.join(' | ') : ''));
   }],
   ['First/Then Board: the student chooses Then (Choices in the picker, small pictures on Then, the choices across the window, a double touch, Start over, Clear each day, Undo, a pair, a locked board, older content, every size and language, and Board Sync)', async (browser) => {
     const errors = [];
@@ -3713,7 +3974,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     ok(!!frameOf(page, '21doccam') && await frameOf(page, '21doccam').title() === '21DocCam stand-in' && await focused() === '21doccam:1', '“Refresh 21DocCam” in its menu loads it again once the site answers');
 
     // ---- Settings says the app keeps its own work; deleting the window leaves that work alone.
-    await openSettings(page, ['saved', 'advanced']);
+    await openSettings(page, ['saved']);
     const row = await page.locator('#settings .inst', { hasText: '21Sketch' }).first().innerText();
     ok(/21Sketch keeps its own work on this device/.test(row) && !/\d B|saved/.test(row), 'Settings’ window list says 21Sketch keeps its own work on this device (no size, no “saved”): ' + row.replace(/\n/g, ' '));
     await page.locator('#settings .inst', { hasText: '21DocCam' }).locator('[data-act="inst-delete"]').click(); await page.waitForTimeout(300);
@@ -3722,6 +3983,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     await page.locator('#modal.open .btn', { hasText: 'Cancel' }).click(); await page.waitForTimeout(200);
     // Erase everything and Export don't reach the apps' work, and say so.
     const allNamed = t => Object.values(APPS).every(([name]) => t.includes(name));
+    await openSettings(page, ['advanced']);
     await page.click('#settings [data-act="erase"]'); await page.waitForTimeout(300);
     let said = await page.locator('#modal.open').innerText();
     ok(allNamed(said) && /Work in 21Sketch and 21DocCam isn’t erased here\. Clear it in each app\./.test(said), 'Erase everything says the apps keep their own work, which it doesn’t erase: ' + said.replace(/\n/g, ' '));
@@ -4030,7 +4292,7 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
         [card('w-name-picker'), 'Names are stored only on your devices and in your school Google account.'],   // (the promise line on labs)
         [card('w-zones-check-in'), 'Counts are stored only on your devices and in your school Google account.'],
         [guide, 'Board Sync keeps one board on all your devices, through a folder in your school Google Drive.'],
-        [guide, 'With Board Sync, 21Board keeps it in a folder you choose, in your school Google Drive.'],
+        [guide, 'With Board Sync, 21Board keeps it in a folder you choose in your school Google Drive.'],
         [guide, 'Settings › Advanced › Back up now saves every page in one .21board file. Keep it in your school Google Drive or on a USB drive.']];
       for (const [where, line] of lines) ok(where.includes(line), `the Teacher Guide: “${line}”`);
       ok(!OWN.test(guide), 'the Teacher Guide never says “your own Google Drive” or “your Google Drive”');
@@ -4990,6 +5252,247 @@ parent.postMessage({ b21: 1, type: 'window', op: 'maximize', args: [] }, '*');
     });
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await ctx.close();
+  }],
+  ['To Do: Follow Task Timer (its row in To Do ⌄, the list and its boxes, edits to the schedule, and off)', async (browser) => {
+    const errors = [];
+    const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
+    const { ctx, p, k } = await tdBoard(browser, errors);
+    const ROW = (wordsOf('todo', 'en').table.board['menu.follow'] || {}).en;
+    let tt = null;
+
+    // ---- 1. The row: only while a Task Timer has an activity, open or closed.
+    await part('the menu row', async () => {
+      const none = await tfHas(p, k);
+      tt = await tfTimer(p, k);
+      const empty = await tfHas(p, k);
+      await tfSet(p, tt, ttPlan(TF_TASKS));
+      const some = await eventually(() => tfHas(p, k)), menu = await ftMenuOf(p, k);
+      ok(!none && !empty && some && menu.includes(` | ✓ Emoji symbols | ${ROW} | — | Uncheck all (off) | `), `${ROW} shows once a Task Timer has an activity, after Emoji symbols and above the line (no Task Timer ${none}, an empty one ${empty}; ${menu})`);
+      await p.evaluate(k => window.__board21.closeWin(k), tt); await p.waitForTimeout(500);
+      const closed = await tfHas(p, k);
+      await p.evaluate(() => window.__board21.openWidget('task-timer')); await ttUp(p, tt);
+      await tfSet(p, tt, ttPlan([])); const gone = await eventually(async () => !await tfHas(p, k));
+      await tfSet(p, tt, ttPlan(TF_TASKS)); await eventually(() => tfHas(p, k)) || ok(false, 'the row comes back');
+      await lockBoard(p, 'widgets'); const locked = await ftMenuOf(p, k); await unlockBoard(p);
+      ok(closed && gone && locked.includes(`${ROW} (off)`), `it stays with the Task Timer closed, goes once its activities do, and is greyed on a locked board (closed ${closed}, emptied ${gone}; ${locked})`);
+    });
+
+    // ---- 2. An empty To Do follows: the schedule's emoji, names, and order, and nothing to edit.
+    await part('an empty list follows', async () => {
+      await tfFollow(p, k);
+      const want = tfSay('···', TF_TASKS), got = await tfIs(p, k, want), L = await tdLook(p, k), c = await tdConf(p, k), menu = await ftMenuOf(p, k);
+      ok(got && !L.add && !L.more && L.rows.every(r => !r.editable) && c.follow === true, `the list is the schedule, with no Add item, no ⋯, and no typing (${await tfList(p, k)}; Add item ${L.add}, ${L.more} ⋯; ${JSON.stringify(c)})`);
+      await tfBox(p, k, 0);
+      const checked = await ftMenuOf(p, k);
+      await tfBox(p, k, 0);
+      ok(menu.includes(`✓ ${ROW}`) && /Uncheck all \(off\) \| Clear checked… \(off\)/.test(checked), `the row is checked, and Uncheck all and Clear checked… stay greyed with a box checked (${checked})`);
+      await setLanguage(p, k, 'es');
+      const es = [['📚', 'Buddy read'], ['🧹', wordsOf('todo', 'es').t('card.cleanUp')], ['⭐', '']];
+      ok(await tfIs(p, k, tfSay('···', es)), `in a Spanish window, a picture card’s name is in Spanish, and a typed one stays as typed (${await tfList(p, k)})`);
+      await setLanguage(p, k, 'en');
+    });
+
+    // ---- 3. The boxes: each activity is checked once it ends. A tap still works.
+    const step = async (checks, what) => ok(await tfIs(p, k, tfSay(checks)), `${what}: ${checks} (${await tfList(p, k)})`);
+    const next = async () => { await ftTap(p, tt, '#btn-next'); };
+    await part('the boxes', async () => {
+      await tfSet(p, tt, ttRun(1200000, 0, TF_FOUR));
+      await step('····', 'a schedule that has just started');
+      await next(); await step('✓···', 'Next checks the first');
+      await tfBox(p, k, 2); await step('✓·✓·', 'a tap checks a box early');
+      await next(); await step('✓✓✓·', 'Next checks the second, and the box checked early stays checked');
+      await tfBox(p, k, 0); await step('·✓✓·', 'a tap unchecks a box');
+      await next(); await step('·✓✓·', 'Next checks only what just ended');
+      await tdChoose(p, tt, 'start_over'); await step('····', 'Start over clears every box');
+      await tdChoose(p, tt, 'undo'); await step('✓✓✓·', 'Undo brings the checks back');
+      await tdChoose(p, tt, 'autoNext');   // (Keep going off: time's up waits)
+      await tfSet(p, tt, ttRun(1500, 0, TF_FOUR)); await step('····', 'the first activity again');
+      await step('✓···', 'time’s up checks the current one');
+      const party = (await tdLook(p, k)).party;
+      await tfSet(p, tt, ttRun(1500, 3, TF_FOUR)); await step('✓✓✓·', 'the last activity runs');
+      await step('✓✓✓✓', 'All done checks them all');
+      const after = (await tdLook(p, k)).party, f0 = (await tdSettle(p, k)).f;
+      await p.reload(); await boardUp(p);
+      const again = await tfIs(p, k, tfSay('✓✓✓✓')), f1 = (await tdSettle(p, k)).f;
+      ok(again && Math.abs(f1 - f0) <= 1, `after a reload the list is the same, at the same size (${await tfList(p, k)}; ${f0} and ${f1} px)`);
+      ok(party === 0 && after === 1 && (await tdLook(p, k)).party === 0, `the 🎉 shows as the last activity ends, and never as the window opens (${party}, then ${after}; after a reload ${(await tdLook(p, k)).party})`);
+    });
+
+    // ---- Edits to the schedule: a box checked early keeps its activity.
+    await part('edits', async () => {
+      await tfSet(p, tt, ttRun(1200000, 1, TF_FOUR)); await step('✓···', 'the second activity runs');
+      await tfBox(p, k, 3);
+      const E = [['📚', 'Reading', 20, '#4f8ef7'], ['✏️', 'Spelling', 15, '#14b8a6'], ['🧹', 'Tidy', 5, '#34d399'], ['🔢', 'Math', 10, '#a78bfa'], ['🎨', 'Paint', 5, '#38bdf8']];
+      await tfSet(p, tt, ttRun(1200000, 1, E));
+      ok(await tfIs(p, k, tfSay('✓·✓··', E)), `renamed, moved, and added activities show, and the box checked early goes with its activity (${await tfList(p, k)})`);
+      await tfSet(p, tt, ttRun(1200000, 0, E.slice(1)));
+      ok(await tfIs(p, k, tfSay('·✓··', E.slice(1))), `a deleted activity goes, and the others keep their boxes (${await tfList(p, k)})`);
+    });
+
+    // ---- Title still works. Enter there ends the typing, as the names take none.
+    await part('the title', async () => {
+      const was = await tfList(p, k);
+      await tdChoose(p, k, 'title'); await ftTap(p, k, '#title'); await p.keyboard.type('Today'); await p.keyboard.press('Enter'); await p.keyboard.type('zz'); await p.waitForTimeout(300);
+      const s = await tdSaved(p, k), at = await p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate(() => document.activeElement.id || document.activeElement.tagName);
+      ok(s.title === 'Today' && at === 'BODY' && await tfList(p, k) === was && (await tdConf(p, k)).follow === true, `with Title on, Enter in the title ends the typing, and the list still follows (“${s.title}”; the keyboard is in ${at}; ${await tfList(p, k)})`);
+    });
+
+    // ---- 7. Off: the list stays, and it's an ordinary To Do again.
+    await part('off', async () => {
+      const was = await tfList(p, k);
+      await tfFollow(p, k); await p.waitForTimeout(300);
+      const L = await tdLook(p, k), c = await tdConf(p, k), now = await tfList(p, k);
+      await ftTap(p, k, '#list .row:nth-child(1) .name'); await p.keyboard.press('End'); await p.keyboard.type(' words'); await p.keyboard.press('Escape');
+      await tfSet(p, tt, ttRun(1200000, 1, TF_FOUR)); await p.waitForTimeout(500);
+      ok(now === was && L.add && L.more === 4 && !c.follow && (await tfList(p, k)).startsWith('·✏️ Spelling words | ✓🧹 Tidy'), `turned off, the items and their checks stay and can be edited, and the schedule changes nothing (${await tfList(p, k)}; Add item ${L.add}; ${JSON.stringify(c)})`);
+    });
+    ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    await ctx.close();
+  }],
+  ['To Do: Follow Task Timer with a list already there (a new To Do follows, and nothing typed is ever replaced)', async (browser) => {
+    const errors = [];
+    const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
+    const { ctx, p, k } = await tdBoard(browser, errors);
+    let tt = null, f = null;
+
+    // ---- 4. This window stays exactly as it is. A new one follows, near it, in its language, with its Numbers.
+    await part('a new To Do', async () => {
+      const old = await addWin(p, 'todo');
+      await ftPut(p, old, TD_LIST({ title: 'Old jobs' })); await p.waitForTimeout(300);
+      await p.evaluate(k => window.__board21.closeWin(k), old); await p.waitForTimeout(300);
+      tt = await tfTimer(p, k, ttPlan(TF_FOUR));
+      await ftPut(p, k, TD_LIST({ title: 'Jobs', done: [0] })); await tdChoose(p, k, 'numbers'); await setLanguage(p, k, 'ru');
+      const all = q => p.evaluate(k => { const S = window.__board21.state; return JSON.stringify([S.data.get(k), S.conf.get(k), S.insts.get(k).rect]); }, q);
+      const was = [await all(k), await all(old)];
+      await tfFollow(p, k);
+      const opened = await eventually(async () => !!(f = ((await tfAll(p)).find(x => x.k !== k && x.k !== old) || {}).k));
+      const list = opened && await tfIs(p, f, tfSay('····')), T = await tfAll(p), n = T.find(x => x.k === f) || {};
+      ok(list && T.length === 3 && n.language === 'ru' && n.conf.numbers === true && n.conf.follow === true && n.front, `a new To Do follows, in front, in this window’s language with its Numbers (${JSON.stringify(T)})`);
+      ok(await all(k) === was[0] && await all(old) === was[1] && !T.find(x => x.k === old).open, `the list that was there, and a closed one, don’t change at all (${await all(k)})`);
+    });
+    await part('a second pick', async () => {
+      await p.evaluate(k => window.__board21.focusWin(k), k);
+      await tfFollow(p, k);
+      const pulse = await p.locator(`.win[data-ikey="${f}"].attention`).count(), T = await tfAll(p);
+      ok(T.length === 3 && T.find(x => x.k === f).front && pulse === 1, `a second pick brings that one to the front with a pulse, and opens no other (${T.length} To Dos, ${pulse} pulsing)`);
+      await p.evaluate(k => window.__board21.closeWin(k), f); await p.waitForTimeout(300);
+      await tfFollow(p, k);
+      const back = await eventually(async () => (await tfAll(p)).some(x => x.k === f && x.open && x.front)), T2 = await tfAll(p);
+      ok(back && T2.length === 3 && await tfIs(p, f, tfSay('····')), `closed and picked again, the same one opens, and no other (${JSON.stringify(T2.map(x => [x.k, x.open]))})`);
+    });
+    // The message that opens one: only from To Do, and never on a locked board.
+    await part('the message', async () => {
+      await p.evaluate(k => window.__board21.deleteInstance(k), f); await p.waitForTimeout(300);
+      const n = (await tfAll(p)).length, note = await addWin(p, 'notes');
+      for (const q of [note, tt]) await ttIn(p, q, () => parent.postMessage({ b21: 1, type: 'followTasks' }, '*'));
+      await lockBoard(p, 'widgets');
+      await ttIn(p, k, () => parent.postMessage({ b21: 1, type: 'followTasks' }, '*')); await p.waitForTimeout(500);
+      await unlockBoard(p);
+      const kept = (await tfAll(p)).length;
+      await ttIn(p, k, () => parent.postMessage({ b21: 1, type: 'followTasks' }, '*'));
+      ok(kept === n && await eventually(async () => (await tfAll(p)).length === n + 1), `another widget, or a locked board, opens none, and To Do on an unlocked one does (${n}, ${kept}, then ${(await tfAll(p)).length})`);
+    });
+
+    // ---- 9. A board made from a template: an empty To Do that follows nothing yet. An item added there turns it off.
+    await part('a template', async () => {
+      for (const typed of [false, true]) {
+        const tpl = await p.evaluate(() => window.__board21.buildExport('template')), one = tpl.instances.filter(i => i.widgetId === 'task-timer' || (i.config && i.config.follow));
+        await p.evaluate(j => window.__board21.applyImport(j, 'replace'), Object.assign(tpl, { instances: one })); await p.waitForTimeout(800);
+        const T = await tfAll(p), q = T[0].k, t2 = await p.evaluate(() => [...window.__board21.state.insts.keys()].find(x => x.startsWith('task-timer:')));
+        await ttUp(p, t2);
+        const L = await tdLook(p, q);
+        if (typed) { await ftTap(p, q, '#add'); await p.keyboard.type('Bring glue'); await p.keyboard.press('Escape'); await p.waitForTimeout(300); }
+        await tfSet(p, t2, ttPlan(TF_OTHER));
+        if (typed && !await eventually(() => tfHas(p, q))) ok(false, 'the schedule reaches it');
+        const got = await tfIs(p, q, tfSay('··', TF_OTHER), typed ? 600 : 3000), c = await tdConf(p, q);
+        if (typed) ok(L.add && !L.rows.length && !got && /^·\S* Bring glue$/.test(await tfList(p, q)) && !c.follow, `an item typed there turns following off, and the schedule never replaces it (${await tfList(p, q)}; ${JSON.stringify(c)})`);
+        else ok(one.length === 2 && one.every(i => i.data === null) && T.length === 1 && L.add && !L.rows.length && got && c.follow === true, `from a template, To Do is empty with Add item, then follows once the Task Timer has activities (Add item ${L.add}; ${await tfList(p, q)})`);
+      }
+    });
+    ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    await ctx.close();
+  }],
+  ['To Do: Follow Task Timer with two Task Timers, on another page, and in two tabs', async (browser) => {
+    const errors = [];
+    const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
+    const { ctx, p, k } = await tdBoard(browser, errors);
+    let one = null, two = null;
+
+    // ---- 5. The one that's running wins, and starting the other switches the list.
+    await part('two Task Timers', async () => {
+      two = await tfTimer(p, k, ttPlan(TF_FOUR));
+      one = await tfTimer(p, k, ttPlan(TF_OTHER));
+      await tfFollow(p, k);
+      const idle = await tfIs(p, k, tfSay('····'));
+      await tfSet(p, one, ttRun(1200000, 1, TF_OTHER));
+      const ran = await tfIs(p, k, tfSay('✓·', TF_OTHER));
+      await tfSet(p, one, ttPlan(TF_OTHER, { activeIndex: 1, secondsLeft: 60 })); await tfSet(p, two, ttRun(1200000, 0, TF_FOUR));
+      ok(idle && ran && await tfIs(p, k, tfSay('····')), `the first Task Timer’s list, then the running one’s, then the other’s once it starts (${idle}, ${ran}; ${await tfList(p, k)})`);
+      await p.evaluate(k => window.__board21.deleteInstance(k), one);
+    });
+
+    // ---- 8. Two tabs: one move, the same list in both, and no saves after it settles.
+    await part('two tabs', async () => {
+      const B = await ctx.newPage(); B.on('pageerror', e => errors.push(e.message));
+      await B.goto(BASE); await boardUp(B);
+      for (const q of [p, B]) await q.evaluate(k => { const W = window.__board21.writer, put = W.put; window.__puts = 0; W.put = function (key, ...a) { if (key.startsWith('data:') && key.endsWith(':' + k)) window.__puts++; return put.call(this, key, ...a); }; }, k);
+      const puts = async () => await p.evaluate(() => window.__puts) + await B.evaluate(() => window.__puts);
+      await tfIs(B, k, tfSay('····')) || ok(false, 'the other tab shows the list');
+      await tfBox(B, k, 3);
+      const early = await tfIs(p, k, tfSay('···✓'));
+      await ftTap(p, two, '#btn-next');
+      const both = await tfIs(p, k, tfSay('✓··✓')) && await tfIs(B, k, tfSay('✓··✓'));
+      await p.waitForTimeout(600); const n = await puts();
+      await p.waitForTimeout(3000);   // (longer than a list that's behind waits to catch up)
+      const more = await puts() - n, same = await tdSaved(p, k), other = await tdSaved(B, k);
+      ok(early && both && n <= 3 && more === 0 && JSON.stringify(same) === JSON.stringify(other), `a tap in one tab and Next in the other: both show it, and neither saves again (${n} saves, then ${more}; ${await tfList(B, k)})`);
+      await B.close();
+    });
+
+    // ---- 6. A Task Timer on another page, with Keep going: the list moves on as it does there.
+    await part('another page', async () => {
+      await p.evaluate(() => window.__board21.pages.create({ end: true, name: 'Two' })); await p.waitForTimeout(800);
+      const q = await addWin(p, 'todo'); await tfFollow(p, q);
+      const there = await tfIs(p, q, tfSay('✓···'));
+      const b1 = await p.evaluate(() => window.__board21.pages.ids()[0]);
+      await p.evaluate(([b, k, d]) => window.__board21.writer.put(`data:${b}:${k}`, 'data', d), [b1, two, ttRun(6000, 1, TF_FOUR)]);
+      ok(there && await tfIs(p, q, tfSay('✓✓··'), 12000), `it follows a Task Timer on another page, and moves on with it (${there}; ${await tfList(p, q)})`);
+      // One open on this page comes before one at All done, or partway, on another. Closed, it doesn't.
+      await p.evaluate(([b, k, d]) => window.__board21.writer.put(`data:${b}:${k}`, 'data', d), [b1, two, ttPlan(TF_FOUR, { activeIndex: 3, secondsLeft: 0, endedAt: Date.now() })]);
+      const over = await tfIs(p, q, tfSay('✓✓✓✓')), here = await tfTimer(p, q, ttPlan(TF_OTHER)), own = await tfIs(p, q, tfSay('··', TF_OTHER));
+      await p.evaluate(k => window.__board21.closeWin(k), here);
+      ok(over && own && await tfIs(p, q, tfSay('✓✓✓✓')), `a ready Task Timer open on this page comes before one at All done on another, and a closed one doesn’t (${over}, ${own}; ${await tfList(p, q)})`);
+    });
+    ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    await ctx.close();
+  }],
+  ['To Do: Follow Task Timer with Board Sync settles on one list, and saves nothing more', async (browser) => {
+    const errs = [];
+    const D1 = await syncDev(browser, 'the laptop', errs), D2 = await syncDev(browser, 'the smartboard', errs);
+    try {
+      const k = await addWin(D1.p, 'todo');
+      const tt = await tfTimer(D1.p, k, ttRun(1200000, 0, TF_FOUR));
+      await tfFollow(D1.p, k); await tfIs(D1.p, k, tfSay('····')) || ok(false, 'the laptop’s list follows');
+      await D1.p.waitForTimeout(500);
+      await linkFolder(D1.p); await deliver(D1.p, D2.p); await linkFolder(D2.p); await exchange(D1, D2);
+      const on = async ik => ikOf(D2.p, await D1.p.evaluate(ik => window.__board21.state.insts.get(ik).wid, ik));
+      const k2 = await on(k), tt2 = await on(tt);
+      ok(!!k2 && !!tt2 && await ttUp(D2.p, tt2) && await tfIs(D2.p, k2, tfSay('····')), `the smartboard shows the list (${k2 ? await tfList(D2.p, k2) : 'no window'})`);
+      await ftTap(D2.p, tt2, '#btn-next'); await tfIs(D2.p, k2, tfSay('✓···')) || ok(false, 'Next on the smartboard checks the first there');
+      await exchange(D1, D2);
+      const back = await tfIs(D1.p, k, tfSay('✓···'));
+      // A box checked on one, and Next on the other, before they meet.
+      await tfBox(D1.p, k, 3); await ftTap(D2.p, tt2, '#btn-next'); await tfIs(D2.p, k2, tfSay('✓✓··')) || ok(false, 'Next on the smartboard checks the second there');
+      await exchange(D1, D2); await exchange(D1, D2);
+      const saved = async () => JSON.stringify([await tdSaved(D1.p, k), await tdSaved(D2.p, k2)]);
+      const met = await eventually(async () => { const a = await tfList(D1.p, k); return a === await tfList(D2.p, k2) && a.startsWith('✓📚 Reading | ✓✏️ Writing | ·🔢 Math'); });
+      await D1.p.waitForTimeout(2500);   // (longer than a list that's behind waits to catch up)
+      await exchange(D1, D2);
+      const s1 = await saved(); await exchange(D1, D2); const s2 = await saved(), [a, b] = JSON.parse(s2);
+      const lists = [(await tfAll(D1.p)).length, (await tfAll(D2.p)).length];
+      ok(back && met && s1 === s2 && JSON.stringify(a) === JSON.stringify(b) && lists.join() === '1,1', `a change on each device: both settle on one list, in one window each (${back}, ${await tfList(D1.p, k)}; ${await tfList(D2.p, k2)}; ${lists.join(' and ')} To Dos)`);
+    } finally { await D1.c.close(); await D2.c.close(); }
+    ok(errs.length === 0, 'no page errors on the two devices' + (errs.length ? ': ' + errs.join(' | ') : ''));
   }],
   ];
 };

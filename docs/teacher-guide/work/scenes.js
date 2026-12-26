@@ -181,7 +181,7 @@ SCENES.heroDark = async () => {
   await ctx.close();
 };
 
-// ---- 3. picker.jpg: the Widget Picker, all 18 tiles
+// ---- 3. picker.jpg: the Widget Picker, all 19 tiles
 SCENES.picker = async () => {
   const { ctx, p } = await newBoard();
   await pickerOpen(p, 'left');
@@ -293,6 +293,33 @@ for (const [name, set] of Object.entries(CHANCE)) {
   };
 }
 
+// ---- w-dice-coin.gif: two pennies flipped, for What's New's Chance card. Three flips first, off film, so it ends on the
+// still's Heads 5, Tails 3 (w-dice-coin.jpg): then a finger taps Flip, for Heads Tails. (It loops, so one flip is enough.)
+SCENES['w-dice-coin-anim'] = async () => {
+  const { ctx, p } = await newBoard();
+  const ik = await addWin(p, 'dice'), r = W.dice.r;
+  await setRect(p, ik, Object.assign({ x: Math.round((2400 - r.w) / 2), y: Math.round((1290 - r.h) / 2) }, r));
+  await wait(p, 800);
+  await chancePick(p, ik, 'mode:coin'); await chancePick(p, ik, 'coins:2');
+  const f = frame(p, ik);
+  for (const pair of [[0, 0], [0, 1], [1, 0]]) { await draws(p, ik, pair); await f.locator('#roll').click(); await wait(p, 2200); }   // (a flip lands within 2 s)
+  await deselect(p);
+  await selectWin(p, ik); await wait(p, 600);
+  const F = await finger(p);
+  // (At 1.5 times, not 2: the pennies are photos, and every frame of a flip changes most of them.)
+  const cam = await film(p, await around(p, ik, 24), 'w-dice-coin.gif', { scale: 1.5 });
+  await wait(p, 900);
+  for (const pair of [[0, 1]]) {
+    await draws(p, ik, pair);
+    await F.tap(...await mid(f.locator('#roll')));
+    await wait(p, 2600);   // (it lands within 2 s, then rests)
+  }
+  await wait(p, 1200);
+  await cam.stop();
+  log('  coin', await f.locator('#said').textContent(), await f.locator('#counts').textContent());
+  await ctx.close();
+};
+
 // ---- 4a. w-youtube-player-pdf.jpg and w-youtube-player-sheet.jpg: the Player card. The water cycle PDF from the tests,
 // through Select file…, on Whole page with its page toolbar. Then a Sheet's link, pasted on the window, at Text size 150%.
 // The Sheet's page is a stand-in (work/sheet.html): nothing reaches Google.
@@ -367,6 +394,52 @@ SCENES['w-youtube-player-menu'] = async () => {
   await shot(p, 'w-youtube-player-menu.jpg', padded(b, 24));
   await ctx.close();
 };
+
+// ---- w-mini-browser*.jpg: a website open from its bookmark, the bookmarks, and Crop partway through. The websites are made
+// up, at .example addresses answered here: work/sites/planets.html, and an icon for each. Nothing reaches a real one.
+const siteIcon = (bg, d) => `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 48 48"><rect width="48" height="48" fill="${bg}"/>${d}</svg>`;
+const SITE_ICONS = {
+  planets: siteIcon('#1f2a56', '<circle cx="24" cy="24" r="10" fill="#edd38c"/><ellipse cx="24" cy="24" rx="19" ry="5" fill="none" stroke="#fff" stroke-width="3" transform="rotate(-18 24 24)"/>'),
+  fractions: siteIcon('#d9480f', '<path d="M24 24V9a15 15 0 1 1-13 22.5z" fill="#ffc078"/>'),
+  maps: siteIcon('#2f7d5b', '<path d="M24 39s-11-10.5-11-19a11 11 0 0 1 22 0c0 8.500-11 19-11 19z" fill="#fff"/><circle cx="24" cy="20" r="4.500" fill="#2f7d5b"/>'),
+  music: siteIcon('#7c3aed', '<path d="M19 33V14l16-3v19" fill="none" stroke="#fff" stroke-width="3.500"/><circle cx="15" cy="33" r="5" fill="#fff"/><circle cx="31" cy="30" r="5" fill="#fff"/>'),
+  sky: siteIcon('#0ea5e9', '<circle cx="19" cy="19" r="7" fill="#ffd43b"/><path d="M15 35h18a6.500 6.500 0 0 0 0-13 9 9 0 0 0-17 3 5 5 0 0 0-1 10z" fill="#fff"/>')
+};
+const SITE_MARKS = [['Planet Pages', 'planets'], ['Fraction Kitchen', 'fractions'], ['Map Room', 'maps'], ['Music Lab', 'music'], ['Sky Watch', 'sky'], ['Story Shelf', 'stories'], ['Class Pet Camera', 'petcam', '🐹']]
+  .map(([name, h, emoji], i) => Object.assign({ id: 'b' + i, url: `https://${h}.example/`, name }, emoji ? { emoji } : {}));
+const MINI = {
+  'w-mini-browser': async (p, ik) => { await frame(p, ik).locator('#ribbon').click(); await frame(p, ik).locator('.tile', { hasText: 'Planet Pages' }).click(); await wait(p, 900); await deselect(p); },
+  'w-mini-browser-bookmarks': async (p, ik) => { await frame(p, ik).locator('#ribbon').click(); await wait(p, 700); await deselect(p); },
+  // (Around the picture of the planets: the top, the bottom, and both sides dragged in. A tap on the board would end it.)
+  'w-mini-browser-crop': async (p, ik) => {
+    await frame(p, ik).locator('#ribbon').click(); await frame(p, ik).locator('.tile', { hasText: 'Planet Pages' }).click(); await wait(p, 900);
+    await frame(p, ik).locator('#crop').click(); await wait(p, 400);
+    for (const [h, dx, dy] of [['n', 0, 112], ['s', 0, -138], ['w', 142, 0], ['e', -168, 0]]) {
+      const b = await p.locator(`.win[data-ikey="${ik}"] .grip.${h}`).boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / (h === 'n' ? 3 : 2);
+      await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + dx, y + dy, { steps: 12 }); await p.mouse.up(); await wait(p, 300);
+    }
+    await p.mouse.move(3, 400); await wait(p, 300);
+  }
+};
+for (const [name, set] of Object.entries(MINI)) {
+  SCENES[name] = async () => {
+    const { ctx, p, blocked } = await newBoard();
+    await ctx.route(/^https:\/\/[^/]*\.example\//, r => {
+      const u = new URL(r.request().url()), icon = SITE_ICONS[u.hostname.split('.')[0]];
+      if (/\.(png|ico)$/.test(u.pathname)) return r.fulfill(icon ? { status: 200, contentType: 'image/svg+xml', body: icon } : { status: 404, body: '' });
+      return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: require('fs').readFileSync(path.join(HERE, 'sites', 'planets.html')) });
+    });
+    await p.evaluate(d => window.__board21.state.data.set('mini-browser:1', d), { bookmarks: SITE_MARKS, url: '', view: null });
+    const ik = await addWin(p, 'mini-browser');
+    await setRect(p, ik, { x: 680, y: 300, w: 1040, h: 740 });   // (the size it opens at)
+    await wait(p, 600);
+    await set(p, ik);
+    await wait(p, 300);
+    await shot(p, `${name}.jpg`, await around(p, ik, 24));
+    if (blocked.length) log('  blocked', JSON.stringify(blocked.slice(0, 10)));
+    await ctx.close();
+  };
+}
 
 // ---- 4a. w-timer-keypad.jpg: the Timer card. The dial pad tapped and 7 3 0 typed, in the window w-timer.jpg shows.
 // (The window stays chosen: the keypad closes when another window is.)
@@ -478,6 +551,144 @@ SCENES['w-todo'] = async () => {
   await shot(p, 'w-todo.jpg', await around(p, ik, 24));
   await ctx.close();
 };
+// ---- 4a. w-todo-follow.jpg: the To Do card, and What's New. A Task Timer partway through Math, beside a To Do that follows
+// it (Follow Task Timer), with Reading and Writing checked.
+SCENES['w-todo-follow'] = async () => {
+  const { ctx, p } = await newBoard();
+  const tt = await addWin(p, 'task-timer'), td = await addWin(p, 'todo');
+  await setRect(p, tt, { x: 380, y: 300, w: 940, h: 700 });
+  await setRect(p, td, { x: 1360, y: 300, w: 660, h: 700 });
+  await wait(p, 800);
+  await taskSchedule(p, tt, [{ card: 'reading', min: 20 }, { card: 'writing', min: 15 }, { card: 'math', min: 20 }, { card: 'clean-up', min: 5 }]);
+  await choose(p, td, 'Follow Task Timer', { exact: true });
+  await frame(p, tt).locator('#btn-playpause').click();
+  await wait(p, 600);
+  await S.later(p, 20 * 60000); await wait(p, 1200);
+  await S.later(p, 23 * 60000); await wait(p, 2500);
+  await p.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(t => t.remove()));
+  await setRect(p, td, { x: 1360, y: 300, w: 660, h: 700 });
+  await deselect(p);
+  await wait(p, 11000);   // (Time's up! shows for 10 seconds)
+  log('  items', JSON.stringify(await frame(p, td).locator('#list .row').evaluateAll(rs => rs.map(r => (r.classList.contains('done') ? '✓ ' : '') + r.querySelector('.name').textContent))));
+  await shot(p, 'w-todo-follow.jpg', await around(p, [tt, td], 24));
+  await ctx.close();
+};
+// ---- Moving pictures for What's New: a finger's soft shadow shows each touch, only while it touches. The board is
+// driven with the mouse, parked out of the way between touches so nothing shows hover. Frames are taken as fast as
+// Chromium gives them and played at 25 fps (gif.js).
+const PARK = [683, 5];
+async function finger(p) {
+  await p.evaluate(() => {
+    const d = document.createElement('div');
+    // (A popover, so it sits in the top layer, over the windows.)
+    d.id = '__touch'; d.setAttribute('popover', 'manual');
+    d.style.cssText = 'position:fixed;inset:auto;left:0;top:0;width:46px;height:46px;margin:-23px 0 0 -23px;padding:0;border:0;overflow:visible;border-radius:50%;pointer-events:none;opacity:0;transform:scale(.6);' +
+      'background:radial-gradient(circle,rgba(30,41,59,.46) 0,rgba(30,41,59,.40) 55%,rgba(30,41,59,.30) 100%);box-shadow:0 0 0 2px rgba(255,255,255,.75),0 3px 12px rgba(15,23,42,.32);' +
+      'transition:opacity 120ms ease-out,transform 160ms cubic-bezier(.2,.9,.3,1.2)';
+    document.body.appendChild(d); d.showPopover();
+    window.__touch = { at(x, y) { d.style.left = x + 'px'; d.style.top = y + 'px'; }, down() {
+        d.hidePopover(); d.showPopover();   // (last in the top layer, over anything opened since)
+        d.style.transition = 'none'; d.style.opacity = '0'; d.style.transform = 'scale(.6)'; void d.offsetWidth;
+        d.style.transition = 'opacity 90ms ease-out,transform 140ms cubic-bezier(.2,.9,.3,1.2)'; d.style.opacity = '1'; d.style.transform = 'scale(1)';
+      },
+      up() { d.style.transition = 'opacity 260ms ease-in,transform 260ms ease-out'; d.style.opacity = '0'; d.style.transform = 'scale(1.18)'; } };
+  });
+  const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  let fx = 0, fy = 0;
+  const touchAt = (x, y) => p.evaluate(([x, y]) => window.__touch.at(x, y), [x, y]);
+  const park = () => p.mouse.move(...PARK);
+  const F = {
+    park,
+    async down(x, y) { fx = x; fy = y; await touchAt(x, y); await p.mouse.move(x, y); await p.evaluate(() => window.__touch.down()); await p.mouse.down(); },
+    async up() { await p.mouse.up(); await p.evaluate(() => window.__touch.up()); await park(); },
+    async glide(x, y, ms) {
+      const x0 = fx, y0 = fy, t0 = Date.now();
+      for (;;) {
+        const k = Math.min(1, (Date.now() - t0) / ms), e = ease(k), nx = x0 + (x - x0) * e, ny = y0 + (y - y0) * e;
+        await Promise.all([p.mouse.move(nx, ny), touchAt(nx, ny)]);
+        if (k >= 1) break;
+        await wait(p, 12);
+      }
+      fx = x; fy = y;
+    },
+    async tap(x, y) { await F.down(x, y); await wait(p, 110); await F.up(); }
+  };
+  return F;
+}
+const mid = async loc => { const b = await loc.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+// The window selected, as a touch leaves it: its frame shows from the start, not from the first touch.
+async function selectWin(p, ik) { const b = await rectOf(p, ik); await p.mouse.click(b.x + 40, b.y + 8); await p.mouse.move(...PARK); }
+// Frames of the clip, as fast as they come, with when each was asked for. stop() writes the GIF to shots/.
+async function film(p, clip, name, { scale = 2, fps = 25 } = {}) {   // (scale: screen pixels for each board px on screen)
+  const { makeGif } = require('./gif.js');
+  const fs = require('fs');
+  const cdp = await p.context().newCDPSession(p);
+  const frames = [];
+  let rec = true;
+  const taking = (async () => {
+    while (rec) {
+      const t = Date.now();
+      const r = await cdp.send('Page.captureScreenshot', { format: 'png', clip: Object.assign({ scale }, clip), optimizeForSpeed: true });
+      frames.push({ t, png: Buffer.from(r.data, 'base64') });
+    }
+  })();
+  return {
+    async stop() {
+      rec = false; await taking;
+      const span = frames[frames.length - 1].t - frames[0].t;
+      log(`  ${frames.length} frames in ${(span / 1000).toFixed(1)} s, ${(frames.length / span * 1000).toFixed(1)} a second`);
+      const gif = makeGif(frames, { fps, dip: 0.5, log });
+      fs.writeFileSync(path.join(S.SHOTS, name), gif);
+      log(`  wrote ${name} (${gif.length} bytes) clip ${JSON.stringify(clip)}`);
+    }
+  };
+}
+
+// ---- w-todo.gif: a teacher puts the morning in order and checks two off, for What's New's To Do card.
+SCENES['w-todo-anim'] = async () => {
+  const { ctx, p } = await newBoard();
+  const ik = await addWin(p, 'todo');
+  const rect = { x: Math.round((2400 - TODO_R.w) / 2), y: Math.round((1290 - TODO_R.h) / 2), w: TODO_R.w, h: TODO_R.h };
+  await setRect(p, ik, rect);
+  await wait(p, 800);
+  // The list, out of order: Reading, Unpack, Clean up, Morning work, Line up.
+  const f = frame(p, ik);
+  await choose(p, ik, 'Title', { exact: true });
+  await f.locator('#title').click(); await p.keyboard.type('Morning jobs'); await wait(p, 300);
+  await f.locator('#add').click(); await wait(p, 300);
+  const names = ['Reading', 'Unpack', 'Clean up', 'Morning work', 'Line up'];
+  for (let i = 0; i < names.length; i++) { if (i) await p.keyboard.press('Enter'); await p.keyboard.type(names[i]); await wait(p, 900); }
+  await p.keyboard.press('Escape'); await wait(p, 600);
+  await setRect(p, ik, rect); await wait(p, 800);
+  await deselect(p);
+  await selectWin(p, ik); await wait(p, 600);
+  const F = await finger(p);
+  const row = n => f.locator('#list .row', { has: f.locator('.name', { hasText: new RegExp('^' + n + '$') }) });
+  async function drag(nameFrom, nameTo) {
+    const [mx, my] = await mid(row(nameFrom).locator('.more'));
+    const toBox = await row(nameTo).boundingBox(), fromBox = await row(nameFrom).boundingBox();
+    const ty = my + (toBox.y - fromBox.y);
+    await F.down(mx, my); await wait(p, 160);
+    await F.glide(mx, my - 6, 60);
+    await F.glide(mx + 2, ty, 750);
+    await wait(p, 220);
+    await F.up();
+  }
+  const cam = await film(p, await around(p, ik, 24), 'w-todo.gif');
+  await wait(p, 900);
+  await drag('Unpack', 'Reading');                       // Unpack to the top
+  await wait(p, 650);
+  await drag('Morning work', 'Reading');                 // Morning work up under it
+  await wait(p, 700);
+  await F.tap(...await mid(row('Unpack').locator('.check')));
+  await wait(p, 750);
+  await F.tap(...await mid(row('Morning work').locator('.check')));
+  await wait(p, 2400);
+  await cam.stop();
+  log('  items', JSON.stringify(await f.locator('#list .row').evaluateAll(rs => rs.map(r => (r.classList.contains('done') ? '✓ ' : '') + r.querySelector('.name').textContent))));
+  await ctx.close();
+};
+
 SCENES['w-todo-search'] = async () => {
   const { ctx, p } = await newBoard();
   const ik = await addWin(p, 'todo');
@@ -489,6 +700,33 @@ SCENES['w-todo-search'] = async () => {
   await p.waitForSelector('#emoji-sheet'); await wait(p, 900);
   log('  search', JSON.stringify(await p.locator('#emoji-sheet').evaluate(h => { const r = h.shadowRoot; const i = r.querySelector('.b21ep-search input'), c = r.querySelector('.b21ep-cell[aria-current]'); return [i && i.value, c && c.dataset.ch, Array.from(r.querySelectorAll('.b21ep-cell')).slice(0, 8).map(x => x.dataset.ch).join('')]; })));
   await shot(p, 'w-todo-search.jpg', padded(union(await rectOf(p, ik), await p.locator('#emoji-sheet').boundingBox()), 24));
+  await ctx.close();
+};
+// ---- 4a. w-todo-images.jpg: the To Do card, and What's New. A To Do titled Class jobs with three items typed in, two of
+// them named for the teacher's own images (work/images.js), so those show by themselves. Then a tap on the goat: the picker
+// beside the window, on Mine.
+SCENES['w-todo-images'] = async () => {
+  const { ctx, p } = await newBoard();
+  await p.evaluate(async list => {
+    const I = window.__board21.images;
+    for (const [file, name, svg] of list) { const x = await I.prepare(new File([svg], file, { type: 'image/svg+xml' })); await I.add(x.src, name); }
+  }, require('./images.js'));
+  const ik = await addWin(p, 'todo'), f = frame(p, ik), sheet = p.locator('#emoji-sheet');
+  const rect = { x: 420, y: Math.round((1290 - TODO_R.h) / 2), w: TODO_R.w, h: TODO_R.h };
+  await setRect(p, ik, rect);
+  await wait(p, 800);
+  await choose(p, ik, 'Title', { exact: true });
+  await f.locator('#title').click(); await p.keyboard.type('Class jobs'); await wait(p, 300);
+  await f.locator('#add').click(); await wait(p, 300);
+  const names = ['Feed Mr. Goat', 'Water the class plant', 'Clean up'];
+  for (let i = 0; i < names.length; i++) { if (i) await p.keyboard.press('Enter'); await p.keyboard.type(names[i]); await wait(p, 900); }
+  await p.keyboard.press('Escape'); await wait(p, 600);
+  await setRect(p, ik, rect); await wait(p, 800);
+  log('  items', JSON.stringify(await f.locator('#list .row').evaluateAll(rs => rs.map(r => (r.querySelector('.emoji img') ? '(image)' : r.querySelector('.emoji').textContent) + ' ' + r.querySelector('.name').textContent))));
+  await f.locator('#list .row:nth-child(1) .emoji').click();
+  await sheet.waitFor(); await wait(p, 900);
+  await sheet.locator('.b21ep-clear').click(); await sheet.locator('.b21ep-tab[data-tab="mine"]').click(); await wait(p, 600);
+  await shot(p, 'w-todo-images.jpg', padded(union(await rectOf(p, ik), await sheet.boundingBox()), 24));
   await ctx.close();
 };
 
@@ -566,6 +804,48 @@ SCENES['w-name-picker-bracket'] = async () => {
   await ctx.close();
 };
 
+// ---- 4d2. w-name-picker-bracket-swap.jpg: the guide's eight names in a bracket before the first match. The mouse drags
+// Ava down onto Eli and holds there: Ava lifted, Eli lit under her, Ava's own spot dashed, and the hint in the status
+// line. The window's left part only, for the card's Good to know, and What's New.
+SCENES['w-name-picker-bracket-swap'] = async () => {
+  const { ctx, p } = await newBoard();
+  const ik = await addWin(p, 'name-picker');
+  await setRect(p, ik, { x: 750, y: 295, w: 900, h: 700 });   // (the wheel's size and place: W['name-picker'])
+  await wait(p, 800);
+  await addNames(p, ik);
+  await choose(p, ik, 'Bracket', { exact: true });
+  // The same bracket every time: the fair draw takes this random number.
+  await frame(p, ik).locator('html').evaluate(() => { crypto.getRandomValues = a => { a[0] = 1; return a; }; });
+  await pickName(p, ik, 5000);
+  await deselect(p);
+  // Where a name is on the screen: across and down its spot, as a share of it.
+  const spotAt = (name, fx, fy) => p.evaluate(([ik, name, fx, fy]) => {
+    const f = document.querySelector(`.win[data-ikey="${ik}"] iframe`), r = f.getBoundingClientRect(), k = r.width / f.clientWidth;
+    const e = [...f.contentDocument.querySelectorAll('.bracket-spot[data-first]')].find(x => x.textContent === name).getBoundingClientRect();
+    return { x: r.left + (e.left + e.width * fx) * k, y: r.top + (e.top + e.height * fy) * k };
+  }, [ik, name, fx, fy]);
+  // (Ava is grabbed near her top, and the mouse stops on Eli's lower edge: Ava sits where she was grabbed, over the edge,
+  // and Eli shows whole above her.)
+  const from = await spotAt('Ava', 0.5, 0.2), to = await spotAt('Eli', 0.5, 1.05);
+  await p.mouse.move(from.x, from.y); await p.mouse.down();
+  for (let i = 1; i <= 12; i++) { await p.mouse.move(from.x + (to.x - from.x) * i / 12, from.y + (to.y - from.y) * i / 12); await wait(p, 30); }
+  await wait(p, 400);
+  log('  lifted', JSON.stringify(await frame(p, ik).locator('html').evaluate(() => ({ up: (document.querySelector('.bracket-up') || {}).textContent, lit: (document.querySelector('.bracket-over') || {}).textContent }))));
+  log('  foot', JSON.stringify(await frame(p, ik).locator('.foot').innerText()));
+  // (The window's left part, so the names and the line beside Shuffle again read in the card: from above Ben to below the
+  // foot, and across to just past the right half's last spot before the champion's.)
+  const win = await around(p, ik, 24);
+  const cut = await p.evaluate(ik => {
+    const f = document.querySelector(`.win[data-ikey="${ik}"] iframe`), r = f.getBoundingClientRect(), k = r.width / f.clientWidth;
+    const at = s => f.contentDocument.querySelector(`.bracket-spot[data-spot="${s}"]`).getBoundingClientRect();
+    return { top: r.top + at(8).top * k, right: r.left + (at(3).right + 4) * k };
+  }, ik);
+  const top = Math.round(cut.top - 24);
+  await shot(p, 'w-name-picker-bracket-swap.jpg', { x: win.x, y: top, width: Math.round(cut.right - win.x), height: win.y + win.height - top });
+  await p.mouse.up();
+  await ctx.close();
+};
+
 // ---- 4e. w-name-picker-absent.jpg: Absent… with the same 24 names, Ben, Dana, and Omar tapped absent, under the bracket in
 // the card.
 SCENES['w-name-picker-absent'] = async () => {
@@ -581,6 +861,25 @@ SCENES['w-name-picker-absent'] = async () => {
   await wait(p, 400);
   log('  absent', JSON.stringify(await f.locator('html').evaluate(() => [...document.querySelectorAll('.tile[aria-pressed="true"]')].map(t => t.innerText.replace(/\s+/g, ' ')))));
   await shot(p, 'w-name-picker-absent.jpg', await around(p, ik, 24));
+  await ctx.close();
+};
+
+// ---- 4f. w-name-picker-breaks.jpg: the wheel with a list of brain breaks, not names, for What's New's Picker card.
+const BREAKS = ['Stretch', 'Dance party', 'Jumping jacks', 'Simon says', 'Freeze', 'Yoga pose', 'Deep breaths', 'Air guitar'];
+SCENES['w-name-picker-breaks'] = async () => {
+  const { ctx, p } = await newBoard();
+  const ik = await addWin(p, 'name-picker');
+  await setRect(p, ik, { x: 750, y: 295, w: 900, h: 700 });   // (the wheel's size and place: W['name-picker'])
+  await wait(p, 800);
+  await addNames(p, ik, BREAKS);
+  await choose(p, ik, 'Spinning wheel', { exact: true });
+  // The wheel lands on Dance party every time: the fair draw takes this random number.
+  await frame(p, ik).locator('html').evaluate(() => { crypto.getRandomValues = a => { a[0] = 1; return a; }; });
+  await pickName(p, ik);
+  await deselect(p);
+  await wait(p, 300);
+  log('  foot', JSON.stringify(await frame(p, ik).locator('.foot').innerText()));
+  await shot(p, 'w-name-picker-breaks.jpg', await around(p, ik, 24));
   await ctx.close();
 };
 
@@ -826,6 +1125,39 @@ SCENES.settingsLook = async () => {
   await ctx.close();
 };
 
+// ---- build-dev.jpg and build-board.jpg: Build your own widget's last step. Settings › Advanced with Developer mode on,
+// cropped to its Developer rows, then Coinflip (work/coinflip.html, a stand-in for a widget a teacher made with Gemini)
+// uploaded with Upload file… and flipped once, landing on Heads.
+SCENES['build-dev'] = async () => {
+  const fs = require('fs'), os = require('os');
+  const penny = fs.readFileSync(path.join(S.ROOT, 'widgets', 'dice', 'penny.js'), 'utf8');
+  const pic = side => new RegExp(side + ":\\s*'([^']+)'").exec(penny)[1];
+  const file = path.join(os.tmpdir(), 'Coinflip.html');
+  fs.writeFileSync(file, fs.readFileSync(path.join(HERE, 'coinflip.html'), 'utf8').split('__HEADS__').join(pic('heads')).split('__TAILS__').join(pic('tails')));
+  const { ctx, p } = await newBoard();
+  await openSettings(p, ['advanced']);
+  await p.click('#settings [data-act="devmode"]'); await wait(p, 600);
+  const rows = p.locator('#settings .row', { has: p.locator('[data-act="devmode"], [data-act="dev-upload"]') });
+  await p.locator('#settings [data-act="dev-upload"]').scrollIntoViewIfNeeded(); await wait(p, 400);   // (the last rows of Advanced)
+  const boxes = []; for (let i = 0; i < await rows.count(); i++) boxes.push(await rows.nth(i).boundingBox());
+  const head = await p.locator('#settings h4', { hasText: /^Developer$/ }).boundingBox();
+  await shot(p, 'build-dev.jpg', padded(union(head, ...boxes), 16));
+  const chooser = await Promise.all([p.waitForEvent('filechooser'), p.click('#settings [data-act="dev-upload"]')]).then(([c]) => c);
+  await chooser.setFiles(file);
+  await p.waitForFunction(() => Array.from(window.__board21.state.wins.values()).some(w => w.widget.dev && w.connected), null, { timeout: 8000 });
+  await p.keyboard.press('Escape'); await wait(p, 500);
+  if (await p.locator('#settings.open').count()) { await p.click('#settings .level-1 [data-close]'); await wait(p, 500); }
+  const ik = await p.evaluate(() => Array.from(window.__board21.state.wins.values()).find(w => w.widget.dev).ikey);
+  await setRect(p, ik, { x: 700, y: 260, w: 1000, h: 640 }); await wait(p, 900);
+  const f = frame(p, ik);
+  await f.locator('html').evaluate(() => { crypto.getRandomValues = a => { a[0] = 0; return a; }; });   // (Heads)
+  await f.locator('#coin').click(); await wait(p, 2000);
+  log('  coinflip', JSON.stringify(await f.locator('#say').textContent()), JSON.stringify(await p.locator(`.win[data-ikey="${ik}"] .win-label`).textContent()));
+  await deselect(p);
+  await shot(p, 'build-board.jpg', await around(p, ik, 24));
+  await ctx.close();
+};
+
 // ---- 7. pages.jpg: three pages, the Pages menu open above ‹ Page ›
 SCENES.pages = async () => {
   const { ctx, p } = await newBoard();
@@ -866,8 +1198,37 @@ SCENES.pinned = async () => {
   await ctx.close();
 };
 
-// ---- 8. history.jpg: Board history beside Settings, with a version open. The story: the board was set up at 7:45,
-// saved by hand, then a curious student closed every window at 8:05. At 8:20 the teacher opens Board history.
+// ---- 7c. pinned-many.jpg: for What's New. A middle school teacher's forty-two pins fill the Widget Picker, open from the
+// right. Pinned scrolls on its own, with its pill on the band's line saying how many more are below.
+SCENES['pinned-many'] = async () => {
+  const { ctx, p } = await newBoard();
+  const list = [];
+  for (let n = 1; n <= 7; n++) list.push({ widgetId: 'name-picker', name: `Period ${n}` });
+  list.push({ widgetId: 'task-timer', name: 'Morning routine' }, { widgetId: 'timer', name: 'Transition' }, { widgetId: 'timer', name: 'Clean up' },
+    { widgetId: 'name-picker', name: 'Class jobs' }, { widgetId: 'name-picker', name: 'Brain breaks' }, { widgetId: 'todo', name: 'Morning jobs' },
+    { widgetId: 'this-or-that', name: 'Lunch vote' }, { widgetId: 'notes', name: 'Agenda' }, { widgetId: 'first-then-board', name: 'Math stations' },
+    { widgetId: 'stopwatch', name: 'Fluency' }, { widgetId: 'traffic-light', name: 'Voice level' }, { widgetId: 'dice', name: 'Game dice' },
+    { widgetId: 'zones-check-in', name: 'Check-in' }, { widgetId: 'name-picker', name: 'Spelling words' }, { widgetId: 'name-picker', name: 'Line leader' },
+    { widgetId: 'name-picker', name: 'Reading groups' }, { widgetId: 'timer', name: 'Science lab' }, { widgetId: 'timer', name: 'Quiz' },
+    { widgetId: 'this-or-that', name: 'Exit ticket' }, { widgetId: 'todo', name: 'Homework' }, { widgetId: 'notes', name: 'Bell work' },
+    { widgetId: 'timer', name: 'Recess' }, { widgetId: 'task-timer', name: 'Pack up' });
+  for (let n = 1; n <= 4; n++) list.push({ widgetId: 'timer', name: `Station ${n}` });
+  list.push({ widgetId: 'timer', name: 'Partner talk' }, { widgetId: 'name-picker', name: 'Read aloud' }, { widgetId: 'notes', name: 'Word of the day' },
+    { widgetId: 'name-picker', name: 'Helpers' }, { widgetId: 'name-picker', name: 'Snack' }, { widgetId: 'traffic-light', name: 'Hallway' },
+    { widgetId: 'stopwatch', name: 'Fact race' }, { widgetId: 'todo', name: 'Field trip' });
+  await p.evaluate(l => window.__board21.pins.make(l), list);
+  await wait(p, 800);
+  await pickerOpen(p, 'right');
+  await wait(p, 800);
+  log('  pins', (await p.$$('#panel [data-pin]')).length, 'pill', JSON.stringify(await p.locator('#panel [data-pin-below="pins"]').evaluate(e => e.hidden ? null : e.innerText.trim())));
+  const b = union(await p.locator('#panel').boundingBox(), await p.locator('.picker-btn.right').boundingBox());
+  await shot(p, 'pinned-many.jpg', padded(b, 24));
+  await ctx.close();
+};
+
+// ---- 8. history.jpg: Board history inside Settings, beside the list, with a version open. The story: the board was
+// set up at 7:45, saved by hand, then a curious student closed every window at 8:05. At 8:20 the teacher opens Board
+// history.
 async function untilQuiet(p, ms = 30000) { for (const end = Date.now() + ms; Date.now() < end; await wait(p, 500)) if (!(await S.toastsShown(p)).length) return true; return false; }
 SCENES.history = async () => {
   const { ctx, p } = await newBoard({ at: S.MORNING - 35 * 60000 });   // 7:45 AM
@@ -888,7 +1249,7 @@ SCENES.history = async () => {
   await p.click('#settings [data-act="hist-open"]'); await wait(p, 1200);
   await p.click('#history [data-act="save"]'); await p.waitForSelector('#modal.open input');
   await p.fill('#modal.open input', 'Friday setup'); await p.click('#modal.open .btn.primary'); await wait(p, 800);
-  await p.keyboard.press('Escape'); await wait(p, 300); await p.keyboard.press('Escape'); await wait(p, 300);
+  await p.keyboard.press('Escape'); await wait(p, 300);
   await untilQuiet(p);
   // 8:05: everything closed (Settings → Close all)
   await S.later(p, 20 * 60000);
@@ -913,13 +1274,14 @@ SCENES.history = async () => {
 };
 
 // ---- 9b. appearance.jpg: a photo behind the board and a Purple accent, with Settings › Appearance › Background open
+// beside the list. The windows sit to the right of both columns, so their purple title bars show.
 SCENES.appearance = async () => {
   const { ctx, p } = await newBoard();
   const ik = {};
   for (const id of ['clock', 'notes', 'timer']) ik[id] = await addWin(p, id);
-  await setRect(p, ik.clock, { x: 1000, y: 120, w: 640, h: 400 });
-  await setRect(p, ik.notes, { x: 1000, y: 560, w: 820, h: 620 });
-  await setRect(p, ik.timer, { x: 1700, y: 120, w: 620, h: 400 });
+  await setRect(p, ik.clock, { x: 1380, y: 120, w: 520, h: 400 });
+  await setRect(p, ik.notes, { x: 1380, y: 560, w: 820, h: 620 });
+  await setRect(p, ik.timer, { x: 1940, y: 120, w: 420, h: 400 });
   await wait(p, 800);
   await choose(p, ik.clock, 'Digital', { exact: true });
   await choose(p, ik.clock, 'Analog', { exact: true });   // (digital alone)
@@ -929,10 +1291,20 @@ SCENES.appearance = async () => {
   await deselect(p);
   await openSettings(p, ['bg']);
   await p.click('#settings [data-act="accent"][data-val="purple"]'); await wait(p, 1200);
-  // Scroll Settings so Appearance starts at the top: Theme, every background color, the photo, and Accent color.
-  await p.evaluate(() => { const r = document.querySelector('#settings [data-act="theme"]').closest('.row'), b = r.closest('.sheet-body');
+  // Scroll Settings so Appearance starts at the top: Theme, every background color, the photo, and Accent color. When
+  // the list can't scroll that far, it stops as near as it can with no row or heading cut off at its top or bottom.
+  log('  list', JSON.stringify(await p.evaluate(() => {
+    const r = document.querySelector('#settings [data-act="theme"]').closest('.row'), b = r.closest('.sheet-body');
     const h = r.previousElementSibling && /Appearance/.test(r.previousElementSibling.textContent) ? r.previousElementSibling : r;
-    b.scrollTop += h.getBoundingClientRect().top - b.getBoundingClientRect().top - 8; });
+    const k = b.getBoundingClientRect().height / b.offsetHeight, H = b.clientHeight, max = b.scrollHeight - H;   // (k: the Size it's drawn at)
+    const y = e => (e.getBoundingClientRect().top - b.getBoundingClientRect().top) / k + b.scrollTop;   // (where it sits in the list)
+    const all = [...b.querySelectorAll('.row, h3')].filter(e => e.getClientRects().length), parts = all.map(e => [y(e), y(e) + e.getBoundingClientRect().height / k]);
+    const cut = at => parts.some(([t, u]) => t < at - 0.5 && u > at + 0.5), clean = s => s >= 0 && s <= max && !cut(s) && !cut(s + H);
+    const want = Math.min(max, y(h) - 8), at = parts.flat().flatMap(e => [e, e - H]).filter(s => s <= want && clean(s));
+    b.scrollTop = clean(want) || !at.length ? want : Math.max(...at);
+    const seen = all.filter(e => { const q = e.getBoundingClientRect(), bb = b.getBoundingClientRect(); return q.bottom > bb.top && q.top < bb.bottom; }).map(e => (e.querySelector('.lbl') || e).textContent.trim());
+    return [seen[0], seen[seen.length - 1]];
+  })));
   await wait(p, 500);
   await shot(p, 'appearance.jpg');
   await ctx.close();
@@ -984,6 +1356,7 @@ SCENES.lock = async () => {
 // ---- shade.jpg: the hero's board on a school morning, the screen shade held about halfway down from the left pull tab
 SCENES.shade = async () => {
   const { ctx, p } = await newBoard();
+  await p.waitForSelector('.shade-tab.left:not([hidden])', { timeout: 3000 });
   const ik = {};
   for (const id of ['clock', 'calendar', 'notes', 'name-picker', 'traffic-light', 'timer']) ik[id] = await addWin(p, id);
   await setRect(p, ik.clock, { x: 60, y: 50, w: 470, h: 510 });
@@ -1007,6 +1380,51 @@ SCENES.shade = async () => {
   log('  shade', JSON.stringify(await p.evaluate(() => window.__board21.shade.state())));
   await shot(p, 'shade.jpg');
   await p.mouse.up();
+  await ctx.close();
+};
+
+// ---- shade.gif: for What's New's Screen shade card. The same board as shade.jpg. A finger pulls the left pull tab down
+// past the middle and lets go, and the shade keeps going down. The class sees a plain board. Then a finger pushes it up
+// from its bottom corner, lets go, and the board is back. (Filmed at 1 screen pixel for each board px: the shade's move
+// changes most of the picture.)
+SCENES['shade-anim'] = async () => {
+  const { ctx, p } = await newBoard();
+  await p.waitForSelector('.shade-tab.left:not([hidden])', { timeout: 3000 });
+  const ik = {};
+  for (const id of ['clock', 'calendar', 'notes', 'name-picker', 'traffic-light', 'timer']) ik[id] = await addWin(p, id);
+  await setRect(p, ik.clock, { x: 60, y: 50, w: 470, h: 510 });
+  await setRect(p, ik.calendar, { x: 60, y: 600, w: 470, h: 600 });
+  await setRect(p, ik.notes, { x: 570, y: 50, w: 820, h: 1150 });
+  await setRect(p, ik['name-picker'], { x: 1430, y: 690, w: 910, h: 510 });
+  await setRect(p, ik.timer, { x: 1430, y: 50, w: 620, h: 470 });
+  await setRect(p, ik['traffic-light'], { x: 2090, y: 50, w: 250, h: 599 });
+  await wait(p, 800);
+  await typeNote(p, ik.notes, AGENDA_LONG);
+  await addNames(p, ik['name-picker']);
+  await light(p, ik['traffic-light'], 'green');
+  await startTimer(p, ik.timer);
+  await wait(p, 800);   // (the Timer's Start selects its window a moment later: then the tap away)
+  await deselect(p);
+  await p.mouse.move(...PARK); await wait(p, 400);
+  const F = await finger(p);
+  const face = async () => { const b = await p.locator('.shade-tab.left .face').boundingBox(); if (!b) throw new Error('no pull tab'); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const cam = await film(p, { x: 0, y: 0, width: 1366, height: 768 }, 'shade.gif', { scale: 1 });
+  await wait(p, 1000);
+  // Down: press the pull tab, pull past the middle, let go. It keeps going down.
+  let [x, y] = await face();
+  await F.down(x, y); await wait(p, 140);
+  await F.glide(x, 768 * 0.62, 700);
+  await F.up();
+  await wait(p, 2200);
+  log('  down', JSON.stringify(await p.evaluate(() => window.__board21.shade.state())));
+  // Up: press the pull tab at the bottom corner, push it up past the middle, let go. The board is back.
+  [x, y] = await face();
+  await F.down(x, y); await wait(p, 140);
+  await F.glide(x, 768 * 0.36, 650);
+  await F.up();
+  await wait(p, 1800);
+  await cam.stop();
+  log('  up', JSON.stringify(await p.evaluate(() => window.__board21.shade.state())));
   await ctx.close();
 };
 

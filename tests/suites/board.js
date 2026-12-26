@@ -175,7 +175,8 @@ module.exports = T => {
     const shrunk = await page.evaluate(() => Array.from(document.querySelectorAll('.win')).map(e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }));
     ok(shrunk.every(r => r.x >= -0.5 && r.y >= -0.5 && r.x + r.w <= 800 + 0.5 && r.y + r.h <= 600 + 0.5), 'windows fit inside a smaller view (on screen)');
     await page.setViewportSize({ width: 1400, height: 860 }); await page.waitForTimeout(400);
-    ok(JSON.stringify(await wins(page)) === JSON.stringify(afterReload), 'growing the view restores original positions');
+    const grown = await wins(page);
+    ok(JSON.stringify(grown) === JSON.stringify(afterReload), 'growing the view restores original positions'); if (JSON.stringify(grown) !== JSON.stringify(afterReload)) console.log(JSON.stringify(afterReload), '\n', JSON.stringify(grown));
 
     // ---- maximize via double-tap on title bar
     const tb = (await wins(page))['timer:1'];
@@ -1399,9 +1400,9 @@ module.exports = T => {
     const want = { timer: 'Count down with presets and an alarm.', 'task-timer': 'Count down a schedule of activities on a pie, with an alarm.', calendar: 'See the month, mark days, and count down.',
       clock: 'Show the time, analog or digital, and the date.', notes: 'Write directions, reminders, or the day’s agenda.', 'name-picker': 'Pick names or anything else at random, or make groups and brackets.',
       'first-then-board': 'Pick a First card and a Then card, and mark each one done.', dice: 'Roll dice, flip a coin, or roll a D20.', 'traffic-light': 'Show voice levels or work time in red, yellow, and green.',
-      'youtube-player': 'Show a video, a Google file, a picture, or a PDF.', image: 'Try the Picture as it was.', '21sketch': 'Draw with the district’s whiteboard app.',
+      'youtube-player': 'Show a video, a Google file, a picture, or a PDF.', '21sketch': 'Draw with the district’s whiteboard app.',
       '21doccam': 'Show work with the district’s document camera app.', 'zones-check-in': 'Check in on how your class feels.',
-      'this-or-that': 'Ask the class to pick one of two.', weather: 'See the weather and what to wear.' };
+      'this-or-that': 'Ask the class to pick one of two.', weather: 'See the weather and what to wear.', 'mini-browser': 'Open a website and keep your bookmarks.' };
     const offTips = Object.keys(want).filter(id => tips[id] !== want[id]);
     ok(!offTips.length, `each widget’s tooltip says what it does in one sentence that starts with a verb${offTips.length ? ': ' + offTips.map(id => `${id} “${tips[id]}”`).join(', ') : ''}`);
     const guideTiles = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs', 'teacher-guide', 'tiles.json'), 'utf8')), offGuide = guideTiles.filter(t => t.description !== tips[t.id]);
@@ -1528,7 +1529,8 @@ module.exports = T => {
     await page.focus('[data-ctl="settings"]'); await page.keyboard.press('Enter');
     await page.waitForSelector('#settings.open [data-act="group"][data-val="saved"]');
     await page.focus('#settings [data-act="group"][data-val="saved"]'); await page.keyboard.press('Enter');   // (This page → Windows opens)
-    ok((await at()).act === 'group' && await page.locator('#settings [data-val="saved"][aria-expanded="true"]').count() === 1, 'a group in Settings opens by keyboard, and the keyboard stays on its row');
+    const inCol = await page.evaluate(() => { const c = document.getElementById('grp-saved').closest('[role="group"]'); return !!c && c.contains(document.activeElement); });
+    ok(inCol && await page.locator('#settings [data-val="saved"][aria-expanded="true"]').count() === 1, 'a group in Settings opens by keyboard, with the keyboard in its column');
     await page.waitForSelector('#settings.open [data-act="inst-delete"]');
     await page.focus('#settings [data-act="inst-delete"]'); await page.keyboard.press('Enter'); await open();
     ok(await page.getByRole('dialog', { name: 'Delete Notes?', exact: true }).count() === 1, 'a dialog is announced by its title (“Delete Notes?”)');
@@ -2113,14 +2115,14 @@ module.exports = T => {
     const texts = [];   // { where, text }
     const add = (where, text) => texts.push({ where, text: String(text || '') });
     for (const w of await B(() => window.__board21.catalog().map(w => ({ id: w.id, d: w.description })))) add(`the registry, ${w.id}`, w.d);
-    // Settings, with Developer mode on and every group open (About too; not the license texts, which aren't ours).
+    // Settings, with Developer mode on: the list, then each group opened in turn, and its column's words (About too; not
+    // the license texts, which aren't ours).
     await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]'); await page.waitForTimeout(300);
-    for (let i = 0; i < 40; i++) {
-      const g = page.locator('#settings [data-act="group"][aria-expanded="false"]:not([data-val$="-license"])').first();
-      if (!await g.count()) break;
-      await g.click(); await page.waitForTimeout(150);
+    for (const g of await page.evaluate(() => [...document.querySelectorAll('#settings .sheet-body [data-act="group"]:not([data-val$="-license"])')].map(b => b.dataset.val))) {
+      await openSettings(page, [g]);
+      add(`Settings › ${g}`, await page.locator(`#grp-${g}`).innerText());
     }
-    add('Settings', await page.locator('#settings').innerText());
+    add('Settings', await page.locator('#settings .sheet-body').innerText());
     add('Settings (tooltips)', (await page.locator('#settings').evaluate(r => Array.from(r.querySelectorAll('[title], [aria-label], [aria-description], [placeholder]'), e => ['title', 'aria-label', 'aria-description', 'placeholder'].map(a => e.getAttribute(a) || '').join('\n')))).join('\n'));
     await page.keyboard.press('Escape'); await page.waitForTimeout(300);
     // The Widget Picker: its text and tooltips.

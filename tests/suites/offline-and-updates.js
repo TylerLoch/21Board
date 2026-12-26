@@ -148,7 +148,9 @@ module.exports = T => {
     const B = fn => page.evaluate(fn);
     const stored = async () => JSON.stringify(await storedRecords(page));
     const noteShown = () => page.locator('.save-note.left:visible').count();
-    const settingsText = async () => { await openSettings(page, ['saved', 'advanced', 'about']); const t = await page.locator('#settings .sheet-body').innerText(); await page.keyboard.press('Escape'); return t; };
+    // (Settings' words: the list, then Windows, Advanced, and About, each opened in turn, from its column)
+    const settingsText = async () => { const t = []; for (const g of ['saved', 'advanced', 'about']) { await openSettings(page, [g]); t.push(await page.locator(`#grp-${g}`).innerText()); }
+      t.unshift(await page.locator('#settings .sheet-body').innerText()); await page.keyboard.press('Escape'); return t.join('\n'); };
     const toastGone = text => page.waitForFunction(text => !Array.from(document.querySelectorAll('#toasts .toast')).some(t => t.textContent.includes(text)), text, { timeout: 15000 });
     // The database disappears behind the open board (as when the browser throws its damaged storage away).
     const loseDatabase = () => page.evaluate(() => new Promise(res => { const r = indexedDB.deleteDatabase('21Board'); r.onsuccess = r.onerror = r.onblocked = () => res(); }));
@@ -228,7 +230,7 @@ module.exports = T => {
 
     // ---- start-up throws: a page from another version than board.js (here: from before Board history)
     await faults(null);
-    await page.route(BASE, r => r.fulfill({ contentType: 'text/html', body: fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').replace(/<section id="history"[\s\S]*?<\/section>/, '') }));
+    await page.route(BASE, r => r.fulfill({ contentType: 'text/html', body: fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').replace(/<div id="history" [\s\S]*?<div class="level-body"[^>]*><\/div>\s*<\/div>/, '') }));
     await page.reload(); await failed();
     ok(/couldn’t start/.test(await page.locator('#startup h3').innerText()) && await page.locator('#startup [data-go]').count() === 1, 'if start-up throws, 21Board says it couldn’t start, with Try again');
     await B(() => { window.__board21.openWidget('notes'); window.__board21.setBoardShape('16:9'); });
@@ -914,7 +916,7 @@ module.exports = T => {
       await b.waitForSelector('#modal.open');
       const warn = await b.locator('#modal.open').innerText();
       await b.locator('#modal.open .btn', { hasText: 'Later' }).click();
-      ok(/Update 21Board now\?/.test(warn) && warn.includes('Your latest changes aren’t saved yet. Update now and they’ll be lost.') && await b.evaluate(() => window.__same === 1), 'Update there first says the changes would be lost; Later leaves the board as it is');
+      ok(/Update 21Board now\?/.test(warn) && warn.includes('Your latest changes aren’t saved yet. If you update now they’ll be lost.') && await b.evaluate(() => window.__same === 1), 'Update there first says the changes would be lost; Later leaves the board as it is');
       await b.evaluate(() => { window.__failPut = null; });
       await b.locator('#settings [data-act="update"]').click();
       await b.waitForFunction(() => window.__rel === 'v4' && !window.__same, null, { timeout: 15000 }); await boardUp(b);
@@ -1095,7 +1097,10 @@ module.exports = T => {
     const tried = async (p, site, file) => {
       site.asked.length = 0;
       await updateCheck(p);
-      for (const t0 = Date.now(); !site.asked.includes(file) && Date.now() - t0 < 10000;) await p.waitForTimeout(50);
+      // (On a busy computer, a check made while the download before it is still ending can bring no new one: once more
+      // every 3 s, as the device would at its next look.)
+      let again = Date.now() + 3000;
+      for (const t0 = Date.now(); !site.asked.includes(file) && Date.now() - t0 < 10000;) { await p.waitForTimeout(50); if (Date.now() > again) { await updateCheck(p); again = Date.now() + 3000; } }
       await idle(p); await p.waitForTimeout(300);
       return site.asked.includes(file);
     };
@@ -1159,15 +1164,17 @@ module.exports = T => {
       // ---- a release that doesn't download whole (one of the files it changed; the rest come from the copy)
       const s4 = deploy('kiosk', { version: 'TEST-4', change: marked('v4') });
       s4.fault['widgets/dice/index.html'] = res => { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<html>Sign in to this network</html>'); return true; };
-      const portal = await tried(page, s4, 'widgets/dice/index.html') && !(await page.evaluate(() => window.__board21.state.sw.updateReady));
+      const taken = async () => !await tried(page, s4, 'widgets/dice/index.html') ? 'never asked for' : await page.evaluate(() => window.__board21.state.sw.updateReady) ? 'offered' : 'not offered';
+      const portal = await taken();
       s4.fault['widgets/dice/index.html'] = res => { res.destroy(); return true; };
-      const dropped = await tried(page, s4, 'widgets/dice/index.html') && !(await page.evaluate(() => window.__board21.state.sw.updateReady));
+      const dropped = await taken();
       await ctx.setOffline(true);
       await page.reload(); await boardUp(page);
       await page.evaluate(() => window.__board21.openWidget('notes'));
       await page.waitForFunction(() => { const w = window.__board21.state.wins.get('notes:1'); return w && w.connected; });
-      ok(portal && dropped && await parts(page) === 'v2 v2 v2 v2' && await page.evaluate(() => caches.keys().then(k => k.length)) === 1,
-        'a release with one file that doesn’t arrive right (a sign-in page in its place, then a dropped connection) is not taken: no prompt, and offline the device still runs the whole old release');
+      const held = await parts(page), kept = await page.evaluate(() => caches.keys());
+      ok(portal === 'not offered' && dropped === 'not offered' && held === 'v2 v2 v2 v2' && kept.length === 1,
+        `a release with one file that doesn’t arrive right (a sign-in page in its place, then a dropped connection) is not taken: no prompt, and offline the device still runs the whole old release (sign-in page: ${portal}; dropped: ${dropped}; ${held}; ${kept.join(', ')})`);
       await ctx.setOffline(false);
       delete s4.fault['widgets/dice/index.html'];
       await updateCheck(page); await offered(page);
@@ -1291,7 +1298,7 @@ module.exports = T => {
       ok(online && tested, 'offline, a widget under test (Developer mode, uploaded as a file) opens and connects: its file is kept on this device, and the SDK put into it comes from the copy');
       // A page of the site that isn't in the copy, shown in a frame (as when a widget's window goes to one).
       const unlisted = await page.evaluate(() => new Promise(res => { const f = document.createElement('iframe'); f.onload = () => { try { res(f.contentDocument.body.innerText.replace(/\n/g, ' / ')); } catch (e) { res(String(e)); } }; f.src = 'widgets/not-in-the-copy/index.html'; document.body.appendChild(f); setTimeout(() => res('(not loaded)'), 8000); }));
-      ok(unlisted === 'This widget needs a connection / Only the widgets in 21Board’s own list are kept for offline use.',
+      ok(unlisted === 'This widget needs a connection / Only built-in widgets are kept for offline use.',
         'offline, a page of the site that isn’t in the copy says in its window that it needs a connection, not that connecting once will save it: ' + unlisted);
       const faces = await page.evaluate(() => new Promise(res => { const f = document.createElement('iframe'); f.onload = async () => { try { await f.contentDocument.fonts.ready; res(Array.from(f.contentDocument.fonts).filter(x => x.family.replace(/"/g, '') === 'Inter').map(x => x.status).join()); } catch (e) { res(String(e)); } }; f.src = 'widgets/not-in-the-copy/again.html'; document.body.append(f); }));
       ok(/loaded/.test(faces), `and says it in Inter, from the copy (${faces || 'no Inter face'})`);
@@ -1793,8 +1800,13 @@ module.exports = T => {
     await eventually(async () => { lic = (await a.locator('#grp-code-license').innerText()).trim(); return lic !== 'Loading…'; }, 5000);
     const pics = await a.evaluate(() => [...document.querySelectorAll('#grp-about img')].map(i => i.complete && i.naturalWidth > 0));
     ok(pics.length === 2 && pics.every(Boolean) && lic === 'Can’t show the license here. See the LICENSE file.', `and its two pictures, and for the license “${lic.slice(0, 60)}”`);
-    // (Opening Docs draws Settings again: Code shows that at once, and isn't read again.)
-    const again = await a.evaluate(() => { document.querySelector('#settings [data-act="group"][data-val="docs-license"]').click(); return document.getElementById('grp-code-license').innerText.trim(); });
+    // (A window opening draws Settings again, Code still open: Code shows that at once, and isn't read again.)
+    const again = await a.evaluate(() => new Promise(res => {
+      const old = document.getElementById('grp-code-license'), mo = new MutationObserver(() => { const d = document.getElementById('grp-code-license'); if (d && d !== old) { mo.disconnect(); res(d.innerText.trim()); } });
+      mo.observe(document.getElementById('settings'), { childList: true, subtree: true });
+      window.__board21.openWidget('dice');
+      setTimeout(() => res('not drawn again'), 5000);   // (Settings is drawn again as the window opens)
+    }));
     ok(again === 'Can’t show the license here. See the LICENSE file.', `drawn again, it shows that at once, with no “Loading…” (“${again}”)`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();

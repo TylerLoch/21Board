@@ -24,6 +24,12 @@
  */
 (() => {
   'use strict';
+  // A website open in a Mini Browser window sent its frame to 21Board. A second 21Board in there would open the same saved
+  // boards. So before anything saved is read, it stops, and the Mini Browser empties the frame (widgets/mini-browser).
+  for (let up = window; up !== up.parent;) {
+    up = up.parent;
+    try { if (up.B21_MINI_BROWSER === true) { document.documentElement.hidden = true; window.stop(); return; } } catch (e) { /* another site's page: look past it */ }
+  }
 
   // =====================================================================
   // 1. Constants, icons, helpers
@@ -32,8 +38,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.13-4';
-  const BOARD_BUILD = 'dc5d1775';
+  const BOARD_VERSION = '2026.12.25-6';
+  const BOARD_BUILD = 'f01641d1';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -597,6 +603,7 @@
       // Board Sync: content changed on two devices at once keeps the later (a Timer's, Chance's, Traffic light's content is
       // only a setting); otherwise both are kept, the other as a labelled copy (section 13d).
       clash: a.clash === 'later' ? 'later' : null,
+      typed: Array.isArray(a.typed) ? a.typed.filter(k => typeof k === 'string') : [],   // its settings that hold the teacher's own words: a template leaves them out (blankConf)
       // A district app from its own site (registry only: a test widget never is). Its address comes from the
       // registry and nowhere else. It has no SDK: the board sends it nothing and takes nothing from it.
       external: a.external === true && !extra.dev && /^https:\/\//i.test(a.entry),
@@ -637,6 +644,10 @@
     }
   }
   const getWidget = id => catalog.get(id) || null;
+  // The widget a window reads as: its own, or for a Picture window still waiting for the next start, the Player it
+  // becomes (Merge.MOVED). Board history names it so, and Board Sync keeps its later change, as its Player's (laterOf).
+  const readAs = id => !getWidget(id) && Merge.isMoved(id) && Merge.MOVED[id].keep ? Merge.MOVED[id].to : id;
+  const laterOf = id => (getWidget(readAs(id)) || {}).clash === 'later';
   // A tile's name, as markup. A short hyphenated word stays on one line, so a name wraps as "Zones / Check-In", not
   // "Zones Check- / In" (index.html, .widget-name .nobr). A longer one may still break anywhere, to fit its tile.
   // Only a built-in widget's: an uploaded copy's name ends in " (test)", which a word kept whole would push out of view.
@@ -1065,6 +1076,15 @@
     // (Before the stored board has been read there is nothing to save a change against: see Startup.)
     // opts.undo: the Undo of a merge (u, so other devices can say so).
     put(key, type, value, opts = {}) { if (!Store.loaded) return Promise.resolve(false); this.pending.set(key, this.based(key, { type, value: clone(value), u: opts.undo ? 1 : 0 })); return this.kick(key); },
+    // The board's own move of First/Then's old photos, no change of anyone's (mv, see Merge's MOVE): of, the fingerprint of
+    // the content it moved, or 1 for a new image. It stands in for what it moved: the stored record (see write), or a change
+    // to it still waiting here.
+    move(key, type, value, of) {
+      if (!Store.loaded) return Promise.resolve(false);
+      const was = this.pending.get(key), op = { type, value: clone(value), u: 0, mv: of };
+      this.pending.set(key, was && !was.del ? Object.assign(op, { base: was.base, u: was.u }) : Object.assign(op, { base: Raced.missed.has(key) ? Raced.missed.get(key) : Known.get(key) || 0, over: 1 }));
+      return this.kick(key);
+    },
     del(key) { if (!Store.loaded) return Promise.resolve(false); this.pending.set(key, this.based(key, { del: true })); return this.kick(key); },
     // Some keys of a record (settings), put over the stored value when written, with deletedBoards changed as set
     // operations: a tab with an old copy of the settings never writes its old lists over newer ones (Merge.patchSettings).
@@ -1136,6 +1156,12 @@
               const rec = { key, type: op.type, rev: Math.max(((g.result && g.result.rev) || 0) + 1, Date.now()), updatedAt: Date.now(), by: TAB_ID, value };
               if (typeof op.base === 'number') rec.base = op.base;
               if (op.u) rec.u = 1;
+              if (op.mv) {
+                rec.mv = op.mv;
+                // (the record it moved, when it's still the one stored: its time, its base, and whether it undid a merge)
+                const r0 = op.over && g.result && g.result.rev === op.base ? g.result : null;
+                if (r0) { rec.updatedAt = r0.updatedAt; if (!r0.m) { if (typeof r0.base === 'number') rec.base = r0.base; else delete rec.base; } if (r0.u) rec.u = 1; }
+              }
               // (A put the browser refuses outright ends the whole batch: keep its reason.)
               try { s.put(rec); out.push(rec); } catch (err) { thrown = thrown || err; try { s.transaction.abort(); } catch (e) { /* already ended */ } }
             };
@@ -1882,6 +1908,10 @@
     return l && typeof l.w === 'number' && typeof l.h === 'number' && l.w >= 200 && l.h >= 150 && l.w < 20000 && l.h < 20000 ? { w: Math.round(l.w), h: Math.round(l.h) } : null;
   }
 
+  // A sheet's width in its own px (Settings, Board history, and each column in them), less on a narrow screen: index.html's
+  // --sheet-w, read once.
+  let sheetWidth = 0;
+  const sheetW = () => sheetWidth || (sheetWidth = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sheet-w')));
   // Menus and the rest drawn at the board's size sc, as they fit this screen.
   const uiAt = sc => Math.max(0.4, Math.min(sc, (window.innerWidth || Zoom.vw) / UI_FIT_W, (window.innerHeight || Zoom.vh) / UI_FIT_H));
   // How much bigger than its CSS size a resize handle is drawn (CSS --zi), so it stays touchable where the board is drawn small.
@@ -1926,7 +1956,7 @@
     ShapeHint.update();
     BoardPhoto.place();
     CornerClock.place();   // section 12b: beside a Widget Picker button, at --ui
-    HistorySheet.place();  // section 13c: Board history's columns, at --ui
+    Settings.place();      // section 12: Settings' columns and Board history's, at --ui
     EmojiSheet.place();    // section 11a: beside its window, at --ui
     Shade.resized();       // section 12b: a pull is cut off, and the shade and its pull tabs drawn again
   }
@@ -2214,6 +2244,8 @@
 
     const maxW = Math.min(c.maxW, view.w), maxH = Math.min(c.maxH, view.h);
     const minW = Math.min(c.minW, maxW), minH = Math.min(c.minH, maxH);
+    // Crop (setCropping): each edge stops where the website ends.
+    if (c.crop) { left = Math.max(left, s.x - c.crop.l); top = Math.max(top, s.y - c.crop.t); right = Math.min(right, s.x + s.w + c.crop.r); bottom = Math.min(bottom, s.y + s.h + c.crop.b); }
     if (E || W) { const w = clamp(right - left, minW, maxW); if (W) left = right - w; else right = left + w; }
     if (N || So) { const h = clamp(bottom - top, minH, maxH); if (N) top = bottom - h; else bottom = top + h; }
 
@@ -2446,7 +2478,7 @@
     reload(left = false) {
       Inter.forget(this, true);
       EmojiSheet.forget(this);
-      this.rt = {}; this.menuItems = []; this.subtitle = ''; this.connected = false; this.lastInfo = ''; this.left = left;
+      this.rt = {}; this.cropFrom = null; this.el.classList.remove('cropping'); this.menuItems = []; this.subtitle = ''; this.connected = false; this.lastInfo = ''; this.left = left;
       if (Menu.win === this) Menu.close();
       this.renderTitle();
       this.createFrame();
@@ -2509,6 +2541,7 @@
         maxH: (rt.maxH || w.maxHeight || Infinity) + TITLE_H,
         ratio: rt.ratio !== undefined ? rt.ratio : w.aspectRatio,
         extra: rt.ratio ? rt.extra || 0 : 0,
+        crop: rt.crop || null,
         resizable: rt.resizable !== undefined ? rt.resizable : w.resizable
       };
     }
@@ -2576,6 +2609,9 @@
       // looks the same on every screen that shows it.
       const b = boundsRect();
       i.board = { width: Math.round(b.w), height: Math.round(b.h) };
+      // restored: the content size of a window that fills the board, once zoomed back out. After Undo crop, the Mini
+      // Browser gives it back.
+      if (i.maximized) { const r = fitRect(this.inst.rect, this.constraints(), b); i.restored = { width: Math.round(r.w), height: Math.round(r.h - TITLE_H) }; }
       // corners: the room the board's own buttons and clock take over its bottom corners (and, while locked, the padlocks
       // over its top ones: corners.top). Always for a window that fills the board; for any other, only while one of them
       // is over it.
@@ -2587,7 +2623,7 @@
     notifyInfo() {
       if (!this.connected) return;
       const i = this.info(), c = i.corners;
-      const sig = [i.width, i.height, i.maximized, i.focused, i.zoom, i.board.width, i.board.height, c ? [c.left, c.right, c.height, c.top.left, c.top.right, c.top.height].join('/') : ''].join();
+      const sig = [i.width, i.height, i.maximized, i.focused, i.zoom, i.board.width, i.board.height, c ? [c.left, c.right, c.height, c.top.left, c.top.right, c.top.height].join('/') : '', i.restored ? i.restored.width + '/' + i.restored.height : ''].join();
       if (sig === this.lastInfo) return;
       this.lastInfo = sig;
       this.post('window', { info: i });
@@ -2596,9 +2632,11 @@
     post(type, payload) {
       if (!this.connected && type !== 'init') return;
       const msg = Object.assign({ b21: SDK_PROTOCOL, type }, payload || {});
+      if ((type === 'data' || type === 'config') && msg[type]) msg[type] = MyImages.fill(this, msg[type]);
       if (LAB) LabBridge.log('out', this, msg);
       // (A sealed-off frame's origin is opaque: '*', which still reaches only this window's frame.)
       try { this.iframe.contentWindow.postMessage(msg, this.widget.sealed ? '*' : ORIGIN); } catch (e) { /* frame gone */ }
+      if (type === 'init' || type === 'data') MyImages.movePhotos(this);   // (First/Then's photos from an older release)
     }
 
     ack(reqId, ok, result, error) {
@@ -2631,7 +2669,7 @@
             sdkProtocol: SDK_PROTOCOL, boardVersion: BOARD_VERSION,
             widgetId: this.widget.id, widgetName: this.widget.name, widgetVersion: this.widget.version, instance: inst.n,
             // (a window that shows a pin: the pin's content and config, and its wid)
-            data: clone(winData(this.ikey)), config: clone(winConf(this.ikey)), pin: (this.inst.pin && Pins.byWid(this.inst.pin)) ? this.inst.pin : null,
+            data: MyImages.fill(this, clone(winData(this.ikey))), config: MyImages.fill(this, clone(winConf(this.ikey))), pin: (this.inst.pin && Pins.byWid(this.inst.pin)) ? this.inst.pin : null,
             theme, palette: paletteFor(theme), window: this.info(),
             // The window's language, exactly as its frame's name gave it (frameLang): never worked out again here. Its
             // locale for dates, where the widget has languages; else the device's, as before.
@@ -2643,8 +2681,10 @@
             lessMotion: lessMotion(),     // Reduce motion is on, or the device asks for less motion (the motion message keeps it current)
             emojiSheet: !LAB              // Board21.pickEmoji() asks the board for its sheet (section 11a), an uploaded file's too
           };
+          if (!LAB && !this.widget.sealed && !this.widget.external) context.myImages = true;   // Board21.suggestEmoji() asks for the teacher's own images by name (MyImages.named)
           if (Timers.follows(this)) context.timers = Timers.forInit(this);   // (the Traffic Light and the Clock only)
           if (Timers.rings(this)) { context.ring = Timers.ringInfo(); this.ringSig = JSON.stringify(context.ring); }   // (Board Sync's ring device: the Timer and the Task Timer)
+          if (Timers.isToDo(this)) context.schedule = Timers.scheduleForInit(this);   // (the Task Timer a To Do can follow)
           this.post('init', { context });
           this.loadingEl.classList.add('done');
           Pictures.deliver(this);   // (a picture pasted or dropped on the board, for this new window: section 15c)
@@ -2653,7 +2693,7 @@
         case 'activate': touched(); focusWin(this.ikey); closePopups(); if (!Timers.rings(this)) Timers.tapped(); break;   // (a Timer or a Task Timer stops a ring itself)
         // A paste or drop the widget didn't take, as if on the board (section 15c). Not from a widget uploaded in
         // Developer mode: it is sealed off, and opens nothing.
-        case 'paste': case 'drop': if (!this.widget.sealed && Array.isArray(m.files)) Pictures.fromWin(this, m.files, m.type, m.text); break;
+        case 'paste': case 'drop': if (Array.isArray(m.files) && EmojiSheet.take(m.files)) break; if (!this.widget.sealed && Array.isArray(m.files)) Pictures.fromWin(this, m.files, m.type, m.text); break;
         case 'key': touched(); if (m.key === 'Escape') closePopups(); break;   // (a key or the wheel: someone is there)
         case 'save': this.saveContent('data', m.data, m.reqId); break;
         case 'saveConfig': this.saveContent('conf', m.config, m.reqId); break;
@@ -2704,6 +2744,8 @@
           break;
         case 'toast': toast(String(m.text || '').slice(0, 200)); break;
         case 'emoji': EmojiSheet.open(this, m); break;
+        case 'emojiName': MyImages.named(this, m.text).catch(() => null).then(r => this.ack(m.reqId, true, r)); break;   // (a name matched to one of the teacher's own images)
+        case 'followTasks': if (Timers.isToDo(this)) followTasks(this); break;   // (the built-in To Do only)
         case 'devLog': if (LAB) LabBridge.post('log', { level: String(m.level || 'error'), text: String(m.text || '').slice(0, 4000) }); break;
       }
     }
@@ -2723,7 +2765,7 @@
       let p;
       if (v === null) { map.delete(this.ikey); p = Writer.del(key); }
       else { map.set(this.ikey, v); p = Writer.put(key, kind, v); }
-      if (kind === 'data') unlabel(this.ikey);   // (a copy whose content is changed is an ordinary window now)
+      if (kind === 'data') { unlabel(this.ikey); MyImages.movePhotos(this); }   // (a copy whose content is changed is an ordinary window now)
       Timers.soon();   // (a Timer's content or config)
       p.then(ok => { if (ok === false) this.ack(reqId, false, null, 'Not saved yet'); else { stored(); this.ack(reqId, true); } });   // (not saved: the board keeps it and tries again)
     }
@@ -2772,9 +2814,32 @@
         case 'setMinSize': this.rt.minW = posOrNull(args[0]) || undefined; this.rt.minH = posOrNull(args[1]) || undefined; this.refit(); break;
         case 'setMaxSize': this.rt.maxW = posOrNull(args[0]) || undefined; this.rt.maxH = posOrNull(args[1]) || undefined; this.refit(); break;
         case 'setResizable': this.rt.resizable = args[0] !== false; this.layout(); break;
+        // Crop (the Mini Browser): black edges on a light board, white on a dark one (index.html, .cropping), nothing
+        // snaps, and each edge stops at its room (computeResize). The window starts from the size it shows, not a saved one
+        // smaller than its minimum, so the least size a crop needs changes nothing. One that fills the board becomes a
+        // window as big as the board, so it has edges to drag. Undo puts back the place, size, and fill from before, and so
+        // does the end when nothing was cropped. (cropFrom: the window's own place, whether it filled the board, and the
+        // place Crop began with.)
+        case 'setCropping': {
+          const o = args[0] && typeof args[0] === 'object' && !Lock.on() ? args[0] : null, from = this.cropFrom, d = this.disp || inst.rect;
+          const undo = !!(args[1] && args[1].undo === true) && !!from && !Lock.on();
+          let next = null;
+          if (o && !from) {
+            const began = inst.maximized ? Object.assign({}, boundsRect()) : { x: d.x, y: d.y, w: d.w, h: d.h };
+            this.cropFrom = { rect: inst.maximized ? inst.rect : began, maximized: !!inst.maximized, began };
+            next = { rect: began, maximized: false };
+          } else if (undo || (from && !o && !inst.maximized && sameJSON(inst.rect, from.began))) next = o ? { rect: from.began, maximized: false } : { rect: from.rect, maximized: from.maximized };
+          if (o) this.rt.crop = { l: posOrNull(o.left) || 0, t: posOrNull(o.top) || 0, r: posOrNull(o.right) || 0, b: posOrNull(o.bottom) || 0 };
+          else { this.rt.crop = null; this.cropFrom = null; }
+          this.el.classList.toggle('cropping', !!o);
+          if (next && (next.maximized !== !!inst.maximized || !sameJSON(next.rect, inst.rect))) { saveInst(this.ikey, Object.assign({}, inst, next)); Pins.setSize(this.ikey); }
+          this.layout();
+          break;
+        }
         case 'setDragFromContent': this.rt.dragFromContent = args[0] !== false; break;
         case 'setTitle': this.subtitle = String(args[0] == null ? '' : args[0]).slice(0, 80); this.renderTitle(); break;
-        case 'focus': focusWin(this.ikey); break;
+        // (tap: a tap in a website the window shows, which the board can't see. As 'activate', it closes an open menu.)
+        case 'focus': if (args[0] && args[0].tap === true) { touched(); closePopups(); } focusWin(this.ikey); break;
         case 'maximize': setMaximized(this.ikey, true); break;
         case 'restore': setMaximized(this.ikey, false); break;
         case 'close': closeWin(this.ikey); break;
@@ -2837,6 +2902,7 @@
   // time's up comes to the front (front), a new Timer takes the sound settings of the last one changed (seedConf), one
   // closed at time's up opens ready (fresh), Board Sync's one ring device goes to each Timer and Task Timer window (ring),
   // and a Timer or Task Timer on a page that isn't shown still ends here (away).
+  // A To Do gets the schedule of the one Task Timer it can follow, wherever that is (schedule).
   // ---------------------------------------------------------------------
   const TIMER_FOLLOWERS = new Set(['traffic-light', 'clock']);
   // A Timer's sounds, for one on another page, and a Task Timer's: a copy of widgets/timer/index.html's SOUNDS (keep the
@@ -2850,6 +2916,9 @@
     alarm:   { notes: [0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75].map((t, i) => [t, i % 2 ? 660 : 880, 0.22, 'square', 0.12]) }
   };
   const TIMER_LATE_MS = 60000, TIMER_RING_MS = 30000;   // (a sound this late doesn't ring; the longest a Timer rings, its Rings for)
+  // A Task Timer activity's name starts with its emoji, or with 🖼 when that's one of the teacher's own images, which an
+  // older release shows as it is.
+  const OWN_PIC = /^\u{1F5BC}\uFE0F?\s*/u;
   const Timers = {
     t: 0,
     follows: w => TIMER_FOLLOWERS.has(w.widget.id) && !w.widget.sealed,
@@ -2857,9 +2926,9 @@
     isTask: w => !!w && w.widget.id === 'task-timer' && !w.widget.sealed,
     // The windows that ring at an end, by Board Sync's one ring and one at a time: the Timer's and the Task Timer's.
     rings(w) { return this.isTimer(w) || this.isTask(w); },
-    // The Timer's warning in minutes: 0, 1, 2, or 5; missing or unknown is 1. The Timer's own rules
+    // The Timer's warning in minutes: 0, 1, 2, 5, or 10; missing or unknown is 1. The Timer's own rules
     // (widgets/timer/index.html: warnMin, readState, render): keep the two in step.
-    warnMin: c => (c && [0, 1, 2, 5].includes(c.warn) ? c.warn : 1),
+    warnMin: c => (c && [0, 1, 2, 5, 10].includes(c.warn) ? c.warn : 1),
     // A time's up from before today (its endedAt, or an end that has passed): over. The Timer opens ready (TM2-7).
     stale(d, now) {
       const midnight = new Date(now); midnight.setHours(0, 0, 0, 0);
@@ -2887,18 +2956,26 @@
     // partway. warnMs is its warning, 0 for an activity no longer than twice the warning. Ready at its full time, empty, a
     // time's up with no endedAt, and one from before today give none. The Task Timer's own rules
     // (widgets/task-timer/index.html: warnMin, readState, inWarn): keep the two in step.
-    taskWarnMin: c => (c && [0, 1, 2, 5].includes(c.warn) ? c.warn : 2),
+    taskWarnMin: c => (c && [0, 1, 2, 5, 10].includes(c.warn) ? c.warn : 2),
     ofTask(id, d, c, now) {
-      const tasks = d && typeof d === 'object' && Array.isArray(d.tasks) ? d.tasks.slice(0, 50) : [];
-      if (!tasks.length) return null;
-      const i = Number.isInteger(d.activeIndex) && d.activeIndex >= 0 && d.activeIndex < tasks.length ? d.activeIndex : 0, t = tasks[i];
-      const full = (t && Number.isInteger(t.minutes) && t.minutes >= 1 && t.minutes <= 720 ? t.minutes : 5) * 60000;
-      const W = this.taskWarnMin(c) * 60000, warnMs = full > 2 * W ? W : 0, midnight = new Date(now).setHours(0, 0, 0, 0);
-      if (d.running === true && typeof d.endsAt === 'number' && isFinite(d.endsAt) && d.endsAt - now <= full + 3601000) return d.endsAt < midnight ? null : { id, endsAt: d.endsAt, remaining: null, warnMs, endedAt: null };
+      const a = this.taskAt(d, now);
+      if (!a) return null;
+      const W = this.taskWarnMin(c) * 60000, warnMs = a.full > 2 * W ? W : 0, midnight = new Date(now).setHours(0, 0, 0, 0);
+      if (a.running) return d.endsAt < midnight ? null : { id, endsAt: d.endsAt, remaining: null, warnMs, endedAt: null };
       const ended = typeof d.endedAt === 'number' && isFinite(d.endedAt) && d.endedAt >= midnight && d.endedAt <= now + 1000 ? d.endedAt : null;
+      if (a.up) return ended === null ? null : { id, endsAt: null, remaining: 0, warnMs, endedAt: ended };
+      return a.left > 0 && a.left !== a.full ? { id, endsAt: null, remaining: a.left, warnMs, endedAt: null } : null;
+    },
+    // Where a Task Timer's content is, for ofTask and schedule: its activities, the current one (i), its full time and time
+    // left in ms, whether it's running, and up, at time's up or All done. null with no activity.
+    taskAt(d, now) {
+      const tasks = d && typeof d === 'object' && Array.isArray(d.tasks) ? d.tasks.slice(0, 50) : [], n = tasks.length;
+      if (!n) return null;
+      const i = Number.isInteger(d.activeIndex) && d.activeIndex >= 0 && d.activeIndex < n ? d.activeIndex : 0, t = tasks[i];
+      const full = (t && Number.isInteger(t.minutes) && t.minutes >= 1 && t.minutes <= 720 ? t.minutes : 5) * 60000;
+      const running = d.running === true && typeof d.endsAt === 'number' && isFinite(d.endsAt) && d.endsAt - now <= full + 3601000;
       const left = Number.isInteger(d.secondsLeft) && d.secondsLeft >= 0 ? d.secondsLeft * 1000 : full;
-      if (d.alarm === true || (i === tasks.length - 1 && left === 0)) return ended === null ? null : { id, endsAt: null, remaining: 0, warnMs, endedAt: ended };
-      return left > 0 && left !== full ? { id, endsAt: null, remaining: left, warnMs, endedAt: null } : null;
+      return { tasks, i, full, left, running, up: !running && (d.alarm === true || (i === n - 1 && left === 0)) };
     },
     list() {
       const now = Date.now(), out = [];
@@ -2910,14 +2987,72 @@
       return out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     },
     forInit(w) { const l = this.list(); w.timersSig = JSON.stringify(l); return l; },
+
+    // ---- The schedule a To Do follows (Follow Task Timer): { items: [{ name, emoji, card? }], done }, one Task Timer's
+    // activities, and how many have ended, always the first ones. null while none has an activity. It goes to every To
+    // Do window, as the SDK event 'schedule' and in its init context, and again whenever it changes. The To Do checks its
+    // own boxes from it.
+    isToDo: w => !!w && w.widget.id === 'todo' && !w.widget.sealed,
+    // Does this To Do follow? Not one with items of the teacher's own. (widgets/todo/index.html: tracking. Keep the two in
+    // step.)
+    follower(ikey) {
+      const c = winConf(ikey), d = winData(ikey);
+      return !!c && c.follow === true && (!d || !Array.isArray(d.items) || !d.items.length || Number.isInteger(d.ended));
+    },
+    // Which Task Timer: of every one with an activity, on any page or pinned, open or closed, the first by rank: running,
+    // then open on the page shown, then any other. In each, one partway, at time's up, or at All done today, then one on
+    // the page shown, then an open one, then the lowest number. Two pages can have the same number, so then the page's
+    // place and the window's wid. Every tab on a page picks the same one. Each is read where it is now, as on another page
+    // (taskNow).
+    schedule() {
+      const now = Date.now(), gone = Pages.gone(), order = Pages.ids();
+      let top = null;
+      const add = (inst, pin, b, data, conf) => {
+        const src = pin ? pin.data : data, c = pin ? pin.conf : conf, d = this.taskNow(src, c, now), a = this.taskAt(d, now);
+        if (!a) return;
+        const e = this.ofTask('', d, c, now), ended = a.running ? d.endsAt <= now : a.up, here = b === S.boardId;
+        const rank = [a.running && !ended ? 0 : here && inst.open ? 1 : 2, e || (!a.running && !a.up && a.i > 0) ? 0 : 1, here ? 0 : 1, inst.open ? 0 : 1, pin ? PIN_N + pin.inst.n : inst.n, order.indexOf(b), pin ? pin.inst.wid : inst.wid || ''];
+        const k = top ? rank.findIndex((v, j) => v !== top.rank[j]) : 0;
+        if (k >= 0 && (!top || rank[k] < top.rank[k])) top = { rank, tasks: a.tasks, done: a.i + (ended ? 1 : 0), next: a.running && !ended ? d.endsAt : 0, pics: src && src.b21pics };
+      };
+      for (const [ik, i] of S.insts) if (i.widgetId === 'task-timer') add(i, Pins.ofWin(ik), S.boardId, S.data.get(ik), S.conf.get(ik));
+      for (const [key, r] of Pages.held) {
+        const k = Keys.parse(key), v = r.value, of = kind => (Pages.held.get(Keys[kind](k.board, k.ikey)) || {}).value;
+        if (k.kind === 'inst' && k.widgetId === 'task-timer' && v && !gone.has(k.board)) add(Object.assign({}, v, { n: k.n }), v.pin ? Pins.byWid(v.pin) : null, k.board, of('data'), of('conf'));
+      }
+      for (const p of Pins.all()) if (p.inst.widgetId === 'task-timer') add(p.inst, p, 0);   // (a pin with no window)
+      this.turn = top ? top.next : 0;
+      if (!top) return null;
+      // (with the teacher's own images they show, as a window's content has them: the SDK takes b21pics off)
+      const items = top.tasks.map(t => this.taskItem(t)), pics = {};
+      for (const x of items) { const id = /^img:/.test(x.emoji) ? x.emoji.slice(4) : '', src = id && top.pics && top.pics[id]; if (typeof src === 'string') pics[id] = src; }
+      return Object.assign({ items, done: top.done }, Object.keys(pics).length ? { b21pics: pics } : {});
+    },
+    // What a schedule is, to tell a change: an image's id says which it is, so its bytes are left out.
+    scheduleKey: s => JSON.stringify(s && s.b21pics ? [s.items, s.done, Object.keys(s.b21pics)] : s),
+    turn: 0,   // when the activity running in that schedule ends: the board looks again then (plan)
+    // An activity's emoji, its name without it, and its picture card's key, as its window reads them
+    // (widgets/task-timer/index.html: readTask and typedTaskName).
+    taskItem(t) {
+      const s = t && typeof t.name === 'string' ? t.name.trim().slice(0, 100) : '';
+      if (t && /^img:[0-9a-f]{24}$/.test(t.emoji)) return Object.assign({ name: s.replace(OWN_PIC, ''), emoji: t.emoji }, typeof t.card === 'string' && t.card ? { card: t.card.slice(0, 40) } : {});
+      const emoji = t && typeof t.emoji === 'string' && t.emoji.length <= 16 && t.emoji.trim() ? t.emoji.trim() : (/\p{Extended_Pictographic}/u.exec(s) || ['⭐'])[0];
+      return Object.assign({ name: s.startsWith(emoji) ? s.slice(emoji.length).trim() : s, emoji }, t && typeof t.card === 'string' && t.card ? { card: t.card.slice(0, 40) } : {});
+    },
+    scheduleForInit(w) { const s = this.schedule(); w.scheduleSig = this.scheduleKey(s); this.soon(); return s; },   // (soon: it wakes at that schedule's next end)
     // Whatever may have changed the list: once the change has landed, each follower whose list changed gets it.
     soon() { if (!this.t) this.t = setTimeout(() => { this.t = 0; this.send(); }, 0); },
     send() {
-      let list = null, sig = '';
+      let list = null, sig = '', tasks = null, tsig = '';
       const ring = this.ringInfo(), rsig = JSON.stringify(ring);
+      this.turn = 0;
       for (const w of S.wins.values()) {
         if (!w.connected) continue;
         if (this.rings(w) && w.ringSig !== rsig) { w.ringSig = rsig; w.post('ring', { ring }); }
+        if (this.isToDo(w)) {
+          if (!tsig) { tasks = this.schedule(); tsig = this.scheduleKey(tasks); }
+          if (w.scheduleSig !== tsig) { w.scheduleSig = tsig; w.post('schedule', { schedule: tasks }); }
+        }
         if (!this.follows(w)) continue;
         if (!list) { list = this.list(); sig = JSON.stringify(list); }
         if (w.timersSig !== sig) { w.timersSig = sig; w.post('timers', { timers: list }); }
@@ -3027,11 +3162,11 @@
     },
     told: new Set(), awayT: 0,
     // Each end that has passed, once (told), and not more than a minute late: of several, the last rings. Then wakes at
-    // the next end, and the ones that follow see it.
+    // the next end, and the ones that follow see it. (turn: a To Do's schedule too, in a closed Task Timer or a pin.)
     plan() {
       clearTimeout(this.awayT);
       const now = Date.now();
-      let next = Infinity;
+      let next = this.turn > now ? this.turn : Infinity;
       for (const a of this.away()) {
         let due = null;
         for (const e of a.task ? this.taskEnds(a.d, a.c, now) : [{ at: a.d.endsAt, last: false }]) {
@@ -3215,10 +3350,25 @@
     }
   }
 
+  // To Do's Follow Task Timer, picked in a window with a list in it: that window doesn't change. One on the page that
+  // follows already comes to the front with a pulse, or opens again if it was closed. Otherwise a new one opens near it and
+  // follows, in its language, with its Numbers and Emoji symbols. A closed one with the teacher's own list stays closed.
+  // Never on a locked board.
+  function followTasks(w) {
+    if (Lock.on() || !w.inst) return;
+    const on = Array.from(S.wins.values()).filter(x => x !== w && Timers.isToDo(x) && Timers.follower(x.ikey)).sort((a, b) => (b.inst.z || 0) - (a.inst.z || 0))[0];
+    if (on) { focusWin(on.ikey); on.attention(); return; }
+    const shut = Array.from(S.insts).filter(([k, i]) => i.widgetId === 'todo' && !i.open && !i.copyOf && !(i.pin && Pins.byWid(i.pin)) && Timers.follower(k)).sort((a, b) => a[1].n - b[1].n)[0];
+    if (shut) { openSpecific(shut[0]); return; }
+    const c = winConf(w.ikey) || {};
+    openWidget('todo', { fresh: true, at: w.middle(), language: winLang(w), config: { title: false, numbers: c.numbers === true, emoji: c.emoji !== false, follow: true } });
+  }
+
   // Open a widget: reopen its lowest-numbered closed instance (restoring its data),
   // or create the next instance number if every existing one is already open.
   // opts.fresh: always a new window (a picture pasted on the board: a closed Player keeps its own, section 15c);
-  // opts.at: near this point (layout px) instead of the middle of the board.
+  // opts.at: near this point (layout px) instead of the middle of the board;
+  // opts.language and opts.config: a new window's, instead of the usual ones (followTasks).
   function openWidget(widgetId, opts = {}) {
     const widget = getWidget(widgetId);
     if (!widget || !Store.loaded) return null;   // (not before the stored board has been read: its windows aren't known yet)
@@ -3256,10 +3406,10 @@
       // wid: which window this is on every device (Board Sync)
       inst = { widgetId, n, open: true, rect, z: maxZ() + 1, maximized: false, createdAt, wid: Merge.newWid(widgetId, createdAt, new Set(Array.from(S.insts.values(), i => i.wid))) };
       // Settings › Classroom › Default widget language, where the widget has it. (A window opened again keeps its own.)
-      const d = S.settings.widgetLanguage;
+      const d = opts.language || S.settings.widgetLanguage;
       if (d && d !== 'en' && widget.languages.includes(d)) inst.language = d;
       // (a new Timer or Player: some settings of the one changed last here)
-      const seed = seedConf(widgetId);
+      const seed = opts.config || seedConf(widgetId);
       if (seed) { S.conf.set(ikey, seed); Writer.put(Keys.conf(S.boardId, ikey), 'conf', seed); }
     }
     S.deselected = false;
@@ -3375,8 +3525,9 @@
     entry(ik) { const e = S.pins.get(ik); return e && e.inst ? { ik, inst: e.inst, data: e.data === undefined ? null : e.data, conf: e.conf === undefined ? null : e.conf } : null; },
     byWid(wid) { if (!wid) return null; for (const [ik, e] of S.pins) if (e.inst && e.inst.wid === wid) return this.entry(ik); return null; },
     ofWin(ikey) { const i = S.insts.get(ikey); return i && i.pin ? this.byWid(i.pin) : null; },
-    // Every pin here, in the order pinned; the ones whose widget is installed (the Pinned section's).
-    all() { return Array.from(S.pins.keys()).map(ik => this.entry(ik)).filter(Boolean).sort((a, b) => (a.inst.createdAt - b.inst.createdAt) || (a.inst.wid < b.inst.wid ? -1 : a.inst.wid > b.inst.wid ? 1 : 0)); },
+    // Every pin here, in the order pinned, without the teacher's own images (MyImages); the ones whose widget is installed
+    // (the Pinned section's).
+    all() { return Array.from(S.pins.keys()).map(ik => this.entry(ik)).filter(p => p && p.inst.widgetId !== Merge.IMAGES).sort((a, b) => (a.inst.createdAt - b.inst.createdAt) || (a.inst.wid < b.inst.wid ? -1 : a.inst.wid > b.inst.wid ? 1 : 0)); },
     shown() { return this.all().filter(p => getWidget(p.inst.widgetId)); },
     // The windows of a pin on the page shown (ikeys), and on every page this tab holds ({b, ikey, inst}).
     wins(wid) { return wid ? Array.from(S.insts.entries()).filter(([, i]) => i.pin === wid).map(([k]) => k) : []; },
@@ -3405,6 +3556,7 @@
       if (e.inst || e.data !== undefined || e.conf !== undefined) S.pins.set(k.ikey, e); else S.pins.delete(k.ikey);
       const wid = (e.inst || was || {}).wid;
       if (!wid) return;
+      if (slot === 'inst' && was && !e.inst && Merge.isImage(wid)) MyImages.noteDeleted(wid);
       if (slot === 'inst') {
         // (a pin here now, or gone: its windows show it, or their own; renamed: their titles; another language: they start again)
         const there = !!e.inst !== !!was;
@@ -3445,7 +3597,7 @@
     reload(wid) { for (const ik of this.wins(wid)) { const w = S.wins.get(ik); if (w) w.reload(); } },
     // Something Settings or the Widget Picker shows of the pins changed.
     changed() { Picker.render(); if (Settings.isOpen) Settings.refresh(); },
-    // What a pin never keeps of a window's content, by widget: First/Then's own cards and their photos. With some, Pin…
+    // What a pin never keeps of a window's content, by widget: First/Then's own cards and their images. With some, Pin…
     // says so, and Board history keeps a version first.
     leaves: { 'first-then-board': d => !!d && Array.isArray(d.mine) && d.mine.length > 0 },
     leavesOut(ikey) { const i = S.insts.get(ikey), f = i && this.leaves[i.widgetId]; return !!f && S.data.has(ikey) && f(S.data.get(ikey)); },
@@ -3793,7 +3945,7 @@
     same(e, pin) { return !!pin && hash53(JSON.stringify(e.data === undefined ? null : e.data)) === hash53(JSON.stringify(pin.data)) && hash53(JSON.stringify(e.conf === undefined ? null : e.conf)) === hash53(JSON.stringify(pin.conf)); },
     listed(now = Date.now()) {
       return Array.from(S.unpinned.entries()).map(([key, value]) => ({ key, value }))
-        .filter(x => x.value && (now - num(x.value.at, 0) < UNPIN_KEEP_MS) && !this.same(x.value, this.byWid(x.value.wid)))
+        .filter(x => x.value && x.value.widgetId !== Merge.IMAGES && (now - num(x.value.at, 0) < UNPIN_KEEP_MS) && !this.same(x.value, this.byWid(x.value.wid)))
         .sort((a, b) => num(b.value.at, 0) - num(a.value.at, 0));
     },
     prune(now = Date.now()) { for (const [key, v] of Array.from(S.unpinned)) if (!v || now - num(v.at, 0) >= UNPIN_KEEP_MS) { S.unpinned.delete(key); Writer.del(key); } },
@@ -3819,7 +3971,8 @@
     },
     // ---- Board history: pins named by an action, into a version's pinned (with their content).
     addTo(exp, wids) {
-      const list = wids === 'all' ? this.all() : (wids || []).map(w => this.byWid(w)).filter(Boolean);
+      // ('all': the teacher's own images too)
+      const list = (wids === 'all' ? Array.from(S.pins.keys()).map(ik => this.entry(ik)) : (wids || []).map(w => this.byWid(w))).filter(Boolean);
       if (!list.length) return;
       const out = (exp.pinned = exp.pinned || { instances: [] }).instances;
       for (const p of list) {
@@ -3989,7 +4142,8 @@
         it.win.keepAt = null;   // (moved by hand: no longer kept where a picture opened it, section 15c)
         // A corner or edge drag: the widget hears when it starts and ends (Board21.on('resizestart'), 'resizeend'). Any
         // other change of size, such as Zoom to fill, a page, or the browser, sends neither.
-        if (it.kind === 'resize') it.win.post('resizestart');
+        if (it.kind === 'resize') it.win.post('resizestart', { edges: it.handle });
+        it.hold = it.kind === 'resize' && !!it.win.rt.crop;   // (step)
         document.body.classList.add('busy');
         // Mouse only: let the pointer pass over widget iframes. Touch and pen stay with their element anyway,
         // and other people can keep using (and dragging) the other windows.
@@ -4014,23 +4168,28 @@
       this.raf = 0;
       const view = boundsRect();
       const brk = S.settings.snapping ? screenPx(RESISTANCE[S.settings.resistance] || RESISTANCE.normal) : 0;
+      let again = false;
       for (const it of this.map.values()) {
         if (!it.moved) continue;
+        // Crop: the first step waits a frame, so the widget has heard which edge moves and holds the website still.
+        if (it.hold) { it.hold = false; again = true; continue; }
         // Pointer movement in layout space (stays right even if the zoom changes mid-drag).
         const dx = (it.x - Zoom.ox) / Zoom.s - it.lx0, dy = (it.y - Zoom.oy) / Zoom.s - it.ly0;
         const obs = obstacles(it.win);
         const r = it.kind !== 'resize'
           ? resolveMove({ x: it.start.x + dx, y: it.start.y + dy, w: it.start.w, h: it.start.h }, obs, view, brk, S.settings.snapping)
+          : it.win.rt.crop ? computeResize(it.start, it.handle, dx, dy, it.win.constraints(), view, [], 0, false)
           : computeResize(it.start, it.handle, dx, dy, it.win.constraints(), view, obs, brk, S.settings.snapping);
         it.result = r;
         it.win.applyRect(r);
       }
+      if (again && !this.raf) this.raf = requestAnimationFrame(() => this.step());
     },
 
     end(e, cancelled) {
       const it = this.map.get(e.pointerId);
       if (!it) return;
-      if (this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; this.step(); }
+      if (this.raf) { it.hold = false; cancelAnimationFrame(this.raf); this.raf = 0; this.step(); }
       this.map.delete(e.pointerId);
       if (it.refused) cancelled = true;   // (a refused drag is no tap either)
       if (it.el) it.el.classList.remove('dragging');
@@ -4361,7 +4520,7 @@
   // =====================================================================
   // Help, first in the row of buttons, opens the Teacher Guide in a new tab. Not in kiosk mode (a kiosk can't open a tab),
   // and never while the board is locked: ▦ doesn't open, and no control works (control).
-  const GUIDE_URL = 'https://static.ccsd21.org/21boardguide';
+  const GUIDE_URL = 'https://static.ccsd21.org/21board/teacherguide/';
   // What's new?, a link on both update messages (section 15) and beside the version in Settings › About (aboutSettings),
   // opens this page in a new tab. Not in kiosk mode, and not while the board is locked (toast).
   const WHATS_NEW_URL = 'https://static.ccsd21.org/21board/whatsnew/';
@@ -4466,10 +4625,10 @@
       const pins = this.pinned, modern = !!this.pills().widgets;
       // The panel is drawn at Zoom.ui. Five columns where the screen has room for them, else four or three, with
       // ‹ Page › on a row of its own above the controls (narrow). With five, ‹ Page › ends the controls' row where that
-      // row clears the other corner's ▦ button (fitRow). Six where five rows wouldn't all fit and six do (fitCols).
+      // row clears the other corner's ▦ button (fitRow). Six or seven where five don't all fit and they do (fitCols).
       const room = window.innerWidth / Zoom.ui, cols = room >= 600 ? 5 : room < 440 ? 3 : 4;
       this.el.style.setProperty('--cols', String(cols));
-      this.el.classList.remove('six');
+      this.el.classList.remove('six', 'seven');
       this.el.classList.toggle('narrow', cols < 5);
       this.fitRow();
       const g = $('.panel-widgets', this.el), tiles = widgets.map(a => {
@@ -4575,25 +4734,24 @@
       if (l) l.scrollBy({ top: Math.max(104, l.clientHeight - 104), behavior: lessMotion() ? 'auto' : 'smooth' });
     },
 
-    // Five columns where something scrolls (a large size on a short screen): six, a little closer together (index.html,
-    // .panel.six), where nothing scrolls then: not the tiles, the pins, or the widgets. Else five, and they scroll.
-    // Measured as drawn, so only while the panel is open.
+    // Five columns where something scrolls (a large size on a short screen): six, a little closer together, or seven,
+    // closer still (index.html, .panel.six and .panel.seven), whichever comes first where nothing scrolls: not the
+    // tiles, the pins, or the widgets. Else five, and they scroll. Measured as drawn, so only while the panel is open.
     fitCols() {
       const P = this.el;
       if (!P || !P.classList.contains('open') || P.style.getPropertyValue('--cols') !== '5') return;
       const g = $('.panel-widgets', P);
       const fits = () => this.lists().every(l => l.scrollHeight <= l.clientHeight + 1) && g.scrollWidth <= g.clientWidth + 1 && P.scrollWidth <= P.clientWidth + 1;
-      const six = on => { P.style.setProperty('--cols', on ? '6' : '5'); P.classList.toggle('six', on); this.fitRow(); };
-      // (With pins: six with more than 15 of them, so they take fewer rows, and six wherever five don't fit, even where
-      // six still scroll: fewer rows to scroll past.)
+      const cols = n => { P.style.setProperty('--cols', String(n)); P.classList.toggle('six', n === 6); P.classList.toggle('seven', n === 7); this.fitRow(); };
+      // (With pins: six with more than 15 of them, so they take fewer rows, and six wherever none of them fit: fewer rows
+      // to scroll past.)
       const pins = $$('.pin-rows .pin-tile', P).length;
-      if (pins > 15) { six(true); return; }
-      if (fits()) return;
-      six(true);
-      if (!fits() && !pins) six(false);
+      if (pins <= 15 && fits()) return;
+      for (const n of [6, 7]) { cols(n); if (fits()) return; }
+      cols(pins ? 6 : 5);
     },
 
-    // Five or six columns: ‹ Page › at the end of the controls' row where the panel then clears the other corner's ▦
+    // Five columns or more: ‹ Page › at the end of the controls' row where the panel then clears the other corner's ▦
     // (and fits the screen), else on a row of its own (narrow). Measured as drawn, so only while the panel is open, in
     // the panel's own px: offsetLeft and offsetWidth leave out its zoom and its opening animation.
     fitRow() {
@@ -5166,7 +5324,7 @@
   }
 
   // =====================================================================
-  // 11a. The emoji sheet: one emoji picker for the whole board
+  // 11a. The emoji sheet: one Symbol Picker for the whole board
   // ---------------------------------------------------------------------
   // A widget's Board21.pickEmoji() asks for it (the SDK's 'emoji' message). The board draws sdk/emoji/picker.js's picker
   // beside the window, on its right, else its left, else over it, at the size of its menus (--ui): a small window never
@@ -5176,7 +5334,8 @@
   // words b21.emoji.*), shown only as text, as its menu's are; an uploaded file's too, since the sheet is drawn here, in
   // the board's page, and the file only gets an emoji back. Words to start the search with, such as a row's name, go in
   // the search box as text. Not in the dev window: there the SDK draws it in the
-  // widget's page (init context.emojiSheet). Recent picks and the skin tone are the picker's, on this device only.
+  // widget's page (init context.emojiSheet). Recent picks are the picker's, on this device only. The teacher's own images
+  // are MyImages', below. An image pasted or dropped while it's open is added there, and no Player opens (section 15c).
   const EmojiSheet = {
     win: null,      // the window it's open for
     req: null,      // { win, reqId }: the widget's request, from asking until it's answered
@@ -5232,21 +5391,31 @@
       this.handle = E.open({
         mount: box, kind: 'board', lang, locale: LANG_LOCALES[lang], words: this.words(m.words), keyboard: m.keyboard === true,
         value: typeof m.value === 'string' ? m.value.slice(0, 32) : null, title: String(m.title || '').slice(0, 80),
-        search: typeof m.search === 'string' ? m.search.slice(0, 80) : '', calm: lessMotion(), done: (ch, how) => this.done(req, ch, how)
+        search: typeof m.search === 'string' ? m.search.slice(0, 80) : '', calm: lessMotion(), done: (ch, how, src) => this.done(req, ch, how, src),
+        image: id => (id === m.value && MyImages.good(m.pic) ? m.pic : ''), mine: MyImages.can() ? MyImages : null
       });
       this.place();
       document.addEventListener('pointerdown', this.away, true);
+      // (an image pasted or dropped on the widget's own button, from one of 21Board's own widgets: its name comes first)
+      if (m.file instanceof Blob && !win.widget.sealed && !win.widget.external) this.take([m.file]);
     },
     // A tap outside it, on the board (a tap in a window's widget closes it through closePopups).
     away: e => { if (EmojiSheet.host && !EmojiSheet.host.contains(e.target)) EmojiSheet.close(); },
-    done(req, ch, how) {
+    // src: the picked image's bytes, as the picker showed it. Another tab or device may have deleted it since.
+    done(req, ch, how, src) {
       document.removeEventListener('pointerdown', this.away, true);
       if (this.host) this.host.remove();
       this.host = this.handle = this.win = null;
       if (this.req === req) this.req = null;
       const back = how !== 'outside', w = req.win;
       if (back && S.wins.get(w.ikey) === w && w.iframe) { try { w.iframe.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
-      w.ack(req.reqId, true, { emoji: typeof ch === 'string' ? ch : null, focus: back });
+      w.ack(req.reqId, true, Object.assign({ emoji: typeof ch === 'string' ? ch : null, focus: back }, MyImages.good(src) ? { pic: src } : {}));
+    },
+    // Files pasted or dropped while it's open, wherever the keyboard is: its picker's. False with none open.
+    take(files) {
+      if (!this.handle || !files || !files.length || !MyImages.can()) return false;
+      this.handle.take(files);
+      return true;
     },
     // Closed with nothing picked; the keyboard stays where it went.
     close() {
@@ -5266,6 +5435,162 @@
       host.style.width = W + 'px'; host.style.height = H + 'px';
       host.style.left = x / zoom + 'px'; host.style.top = y / zoom + 'px';
       if (this.handle && this.handle.fit) this.handle.fit();
+    }
+  };
+
+  // ---------------------------------------------------------------------
+  // The teacher's own images, in the Symbol Picker (its Mine tab, Add image…, and its search). Each is a WebP of 512 × 512
+  // at most, and its id is 'img:' and the first 24 hex digits of the SHA-256 of its bytes, so the same image has the same
+  // id on every device. One is kept as a pin of a widget no one has, my-image (Merge.IMAGES), on no page: its name is the
+  // pin's, 🖼️ for none, its content is { src }, and its wid is my-image@<those 24 digits>. So Board Sync merges, brings
+  // back, and collects them as it does pins, the same image added on two devices is one, a later name wins, every export has
+  // them, and their files are in Photos. They are never shown as pins: Pins.all() and all that lists or counts pins leave
+  // them out. A window that uses one has its own copy (the SDK's b21pics), so deleting one here changes no window.
+  const MyImages = {
+    SRC: /^data:image\/(png|jpeg|gif|webp|avif);base64,/, NO_NAME: '🖼️',
+    good(src) { return typeof src === 'string' && src.length < 4e6 && this.SRC.test(src.slice(0, 40)); },
+    can() { return !LAB && Store.loaded && !!(window.crypto && crypto.subtle); },
+    wid: id => `${Merge.IMAGES}@${String(id).slice(4)}`,
+    pin(id) { return /^img:[0-9a-f]{24}$/.test(id) ? Pins.byWid(this.wid(id)) : null; },
+    of(p) {
+      const h = p && p.inst.widgetId === Merge.IMAGES && /^my-image@([0-9a-f]{24})$/.exec(p.inst.wid), src = h && p.data && p.data.src;
+      return h && this.good(src) ? { id: 'img:' + h[1], name: p.inst.name === this.NO_NAME ? '' : p.inst.name, src, at: p.inst.createdAt } : null;
+    },
+    list() { return Array.from(S.pins.keys()).map(ik => this.of(Pins.entry(ik))).filter(Boolean).sort((a, b) => b.at - a.at || (a.id < b.id ? -1 : 1)); },
+    byId(id) { return this.of(this.pin(id)); },
+    async idOf(src) { return 'img:' + (await Link.digest(await (await fetch(src)).arrayBuffer())).slice(0, 24); },
+    // A file made ready (widgets/pictures.js, loaded when the first one is added): { src, id }, or an error whose why says
+    // what's wrong.
+    script: null,
+    pictures() {
+      if (window.BOARD21_PICTURES) return Promise.resolve(window.BOARD21_PICTURES);
+      if (!this.script) {
+        this.script = new Promise((resolve, reject) => {
+          const el = document.createElement('script');
+          el.charset = 'utf-8'; el.src = 'widgets/pictures.js';
+          el.onload = () => (window.BOARD21_PICTURES ? resolve(window.BOARD21_PICTURES) : reject(new Error('widgets/pictures.js did not load')));
+          el.onerror = () => reject(new Error('widgets/pictures.js did not load'));
+          document.head.appendChild(el);
+        });
+        this.script.catch(() => { this.script = null; });
+      }
+      return this.script;
+    },
+    async prepare(file) {
+      const out = await (await this.pictures()).prepare(file, { side: 512, still: true, quality: 0.6 });
+      return { src: out.src, id: await this.idOf(out.src) };
+    },
+    name(name) { return Merge.normName(String(name || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 40)) || this.NO_NAME; },
+    // Added, or renamed when it's here already. Its number comes from its id, so two tabs adding images at once never take
+    // the same one.
+    async add(src, name) {
+      if (!this.good(src) || !Store.loaded) return null;
+      const id = await this.idOf(src);
+      if (this.byId(id)) this.rename(id, name); else this.put(id, src, name);
+      return id;
+    },
+    // Into Mine. moved: by movePhotos, which waits for it. Its bytes are saved first, so a moved one is never there without
+    // them. False: there was no room, and it isn't there. (A pin whose bytes never got saved: written over.)
+    async put(id, src, name, moved) {
+      const was = this.pin(id);
+      let n = was ? was.inst.n : parseInt(id.slice(4, 12), 16) + 1;
+      while (!was && (S.pins.get(`${Merge.IMAGES}:${n}`) || {}).inst) n++;
+      const ik = `${Merge.IMAGES}:${n}`, at = Math.max(Date.now(), ...this.list().slice(0, 1).map(x => x.at + 1));   // (newest first, also when two come in the same moment)
+      const inst = { widgetId: Merge.IMAGES, n, wid: this.wid(id), name: this.name(name), rect: { x: 0, y: 0, w: 400, h: 340 }, open: false, z: 0, maximized: false, createdAt: at };
+      const pin = Keys.pin(ik), pdata = Keys.pdata(ik), had = S.pins.get(ik);
+      S.pins.set(ik, { inst, data: { src } });
+      if (!moved) { Writer.put(pin, 'pin', inst); Writer.put(pdata, 'pdata', { src }); return true; }
+      if (await Writer.move(pdata, 'pdata', { src }, 1) && (!this.pin(id) || await Writer.move(pin, 'pin', inst, 1))) return true;   // (deleted again meanwhile: it stays deleted)
+      Writer.drop(pdata); Writer.drop(pin);
+      if (had) S.pins.set(ik, had); else S.pins.delete(ik);
+      return false;
+    },
+    rename(id, name) { const p = this.pin(id), next = this.name(name); if (p && p.inst.name !== next) Pins.putInst(p.ik, Object.assign({}, p.inst, { name: next })); },
+    // Deleted from Mine. A window or a pin, on any page, that shows it without having it (see fill) keeps it first.
+    remove(id) {
+      const p = this.pin(id);
+      if (!p) return;
+      const keep = (value, widgetId, save) => { const w = getWidget(widgetId), v = w && (w.sealed || w.external) ? value : this.withPics(value, id); if (v !== value) save(v); };
+      for (const kind of ['data', 'conf']) {
+        const map = kind === 'data' ? S.data : S.conf, slot = kind === 'data' ? 'pdata' : 'pconf';
+        for (const [ik, value] of Array.from(map)) keep(value, ik.split(':')[0], v => { map.set(ik, v); Writer.put(Keys[kind](S.boardId, ik), kind, v); });
+        for (const [ik, e] of Array.from(S.pins)) keep(e[kind], ik.split(':')[0], v => { e[kind] = v; Writer.put(Keys[slot](ik), slot, v); });
+      }
+      for (const [key, r] of Array.from(Pages.held)) { const k = Keys.parse(key); if (k.kind === 'data' || k.kind === 'conf') keep(r.value, k.widgetId, v => { Writer.put(key, k.kind, v); }); }
+      Pins.takePin(p);
+      this.noteDeleted(p.inst.wid);
+    },
+    // The last 200 images deleted from Mine here, or by a merge, by their ids: a photo that moves later (movePhotos) never
+    // brings one back.
+    noteDeleted(wid) {
+      const id = 'img:' + wid.slice(Merge.IMAGES.length + 1), was = Array.isArray(S.settings.deletedImages) ? S.settings.deletedImages : [];
+      if (!was.includes(id)) updateSettings({ deletedImages: was.concat(id).slice(-200) }, true);
+    },
+    // ---- First/Then's photos from before 2026.12.25-3. Each was a field of its window's content, "pic:<key>", for the card
+    // of My cards with that key. Once its window opens, or shows such content again (Board history, an import, a device on
+    // an older release), each becomes the card's emoji, an image like any other, its bytes as they are, and goes into Mine
+    // with the card's name. One in Mine already keeps its name there, and one deleted from Mine stays deleted. It's no
+    // change of anyone's (Merge's MOVE), and every device makes the same content. The images are saved first: with no room for
+    // one, or one that can't be moved, the window's photos stay as they are, show, and are tried again when it next opens.
+    async movePhotos(win) {
+      const ikey = win.ikey, now = () => (S.wins.get(ikey) === win && !Pins.ofWin(ikey) ? this.oldPhotos(S.data.get(ikey)) : []);
+      const deleted = id => Array.isArray(S.settings.deletedImages) && S.settings.deletedImages.includes(id);
+      if (win.widget.id !== 'first-then-board' || win.moving || !this.can() || !now().length) return;
+      win.moving = true;
+      const ids = new Map();   // (by its bytes. The window goes on meanwhile: what it holds is read again after each round)
+      let full = false;
+      try {
+        for (let l; !full && (l = now().filter(x => !ids.has(x.src))).length;) {
+          for (const x of l) ids.set(x.src, await this.idOf(x.src));
+          full = (await Promise.all(l.map(x => { const id = ids.get(x.src); return !!this.byId(id) || deleted(id) || this.put(id, x.src, x.name, true); }))).includes(false);
+        }
+      } catch (e) { return; } finally { win.moving = full; }   // (no room: not again until the window next opens)
+      const list = now();
+      if (full || !list.length) return;
+      const d = S.data.get(ikey), of = new Map(list.map(x => [x.key, ids.get(x.src)])), pics = Object.assign({}, d.b21pics), next = {};
+      for (const [k, v] of Object.entries(d)) if (k !== 'b21pics' && !(k.startsWith('pic:') && of.has(k.slice(4)))) next[k] = v;
+      next.mine = d.mine.map(c => (c && of.has(c.key) ? Object.assign({}, c, { emoji: of.get(c.key), picked: true }) : c));
+      for (const slot of ['first', 'then']) if (next[slot] && of.has(next[slot].id)) next[slot] = Object.assign({}, next[slot], { icon: of.get(next[slot].id) });
+      for (const x of list) pics[of.get(x.key).slice(4)] = x.src;
+      next.b21pics = Object.fromEntries(Object.keys(pics).sort().map(id => [id, pics[id]]));   // (as the SDK writes them)
+      S.data.set(ikey, next);
+      Writer.move(Keys.data(S.boardId, ikey), 'data', next, hash53(JSON.stringify(d)));
+      win.post('data', { data: next, reason: 'window' });
+    },
+    // The photos in such content, [{ key, name, src }], for the cards the widget takes (its readMine).
+    oldPhotos(d) {
+      const out = [], seen = new Set();
+      for (const c of d && typeof d === 'object' && Array.isArray(d.mine) ? d.mine : []) {
+        if (seen.size >= 12) break;
+        if (!c || typeof c !== 'object' || typeof c.key !== 'string' || !/^mine-[a-z0-9]{4,24}$/.test(c.key) || seen.has(c.key) || (c.name !== undefined && typeof c.name !== 'string')) continue;
+        seen.add(c.key);
+        const src = d['pic:' + c.key];
+        if (this.good(src) && Merge.picType(src, 0)) out.push({ key: c.key, name: c.name, src });
+      }
+      return out;
+    },
+    // A window's content or settings, on its way to its widget, with every image it names. An older release drops b21pics
+    // when a window that has it is changed there, so an image that's still here is put back.
+    fill(win, value) { return win.widget.sealed || win.widget.external || !this.list().length ? value : this.withPics(value); },
+    // The value with each image of Mine it names (only: that one) but doesn't have, or the value itself.
+    withPics(value, only) {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+      const own = value.b21pics && typeof value.b21pics === 'object' ? value.b21pics : {}, add = {};
+      const walk = v => {
+        if (typeof v === 'string') { const x = v.length === 28 && v.startsWith('img:') && (!only || v === only) && !own[v.slice(4)] && this.byId(v); if (x) add[v.slice(4)] = x.src; }
+        else if (v && typeof v === 'object' && v !== own) Object.values(v).forEach(walk);
+      };
+      walk(value);
+      return Object.keys(add).length ? Object.assign({}, value, { b21pics: Object.assign({}, own, add) }) : value;
+    },
+    // A name typed in one of 21Board's own widgets (the SDK's suggestEmoji): the image whose whole name is in it, or null.
+    // Never for an uploaded file or a district app: neither learns that an image is here, nor its name.
+    async named(win, text) {
+      if (win.widget.sealed || win.widget.external || LAB) return null;
+      const all = this.list().filter(x => x.name);
+      if (!all.length || typeof text !== 'string') return null;
+      const E = await EmojiSheet.load(), x = E.named(all, text.slice(0, 400));
+      return x ? { emoji: x.id, pic: x.src } : null;
     }
   };
 
@@ -5715,7 +6040,7 @@
   //   (banners: a save problem, a new version ready)
   //   Board Sync   (Chrome and Edge: section 13b) the folder and how syncing is going (Change…, Unlink), this
   //                device's name, history copies in the folder
-  //   Classroom    Go back to an earlier version (Board history, as a column beside Settings: section 13c), Close all
+  //   Classroom    Go back to an earlier version (Board history, as a column of Settings: section 13c), Close all
   //                windows, Stay awake
   //   This page    Windows ▸
   //   Appearance   Theme, Background ▸, Accent color, Board shape
@@ -5723,9 +6048,9 @@
   //                and storage, Developer mode
   //   About ▸      the 21 gear, the team's line, the release and where the work is stored, License, Credits, the goat
   //                (aboutSettings)
-  // ▸ is a group shown as one row with its value, that opens in place (settingsGroup; Settings.groups). A group that
-  // is closed is still in the page, hidden, so whatever looks for its parts (refreshStatus, the clock's fit note)
-  // finds them.
+  // ▸ is a group shown as one row with its value, that opens beside the list as a column (settingsGroup; Settings.path).
+  // A group that is closed is still in the page, hidden, so whatever looks for its parts (refreshStatus, the clock's fit
+  // note) finds them. Open, its parts are in its column, still inside #settings.
   // Settings → Appearance → Background: one set of choices (the theme's, colors, Custom…, the photo). It's this
   // page's background (board.background, and its photo in media:<b>:background*).
   // =====================================================================
@@ -5788,7 +6113,7 @@
   function pinnedAct(act, val) {
     if (!/^pinned-(rename|unpin|back)$/.test(act)) return false;
     if (Lock.on()) return true;   // (locked meanwhile: nothing)
-    const keyTo = sel => { if (!Settings.isOpen) return; Settings.render(true); const b = $(sel, Settings.body); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest' }); } };
+    const keyTo = sel => { if (!Settings.isOpen) return; Settings.render(true); const b = $(sel, Settings.el); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest' }); } };
     if (act === 'pinned-rename') { const p = Pins.byWid(val); if (p) Pins.askRename(p); }
     else if (act === 'pinned-unpin') {
       // (a window of it open here keeps everything, the one on top; else it asks, and Recently unpinned keeps it, in view)
@@ -6256,8 +6581,8 @@
   //   spots, in CORNER_TOP), never the shade.
   // - Only a hand, a key, or a lock raises it. A lock raises it at once (locked), and the padlocks take the pull tabs'
   //   place. A locked board shows no pull tabs.
-  // - Each browser tab keeps its own, in sessionStorage, through a reload only (init). The three settings belong to this
-  //   device (DEFAULT_SETTINGS, "Classroom features"). Not in the widget dev window.
+  // - Each browser tab keeps its own, in sessionStorage, through a reload only (init, restore). The three settings belong
+  //   to this device (DEFAULT_SETTINGS, "Classroom features"). Not in the widget dev window.
   const SHADE_KEY = '21board-shade';
   const SHADE_MS = 320;   // the slide, as index.html's transition
   // Letting go: the speed that counts as moving (screens a second, the last move's quickest tenth of a second), and what
@@ -6265,7 +6590,10 @@
   const SHADE_TUNE = { gentle: { min: 0.04, still: 'near' }, firm: { min: 0.30, still: 'near' }, back: { min: 0.04, still: 'back' } };
   // The last move is the last run of 2% of the screen or more one way. A hand that rests 0.4 s after it is still.
   const SHADE_MOVE = 0.02, SHADE_REST = 400;
-  const shadeOn = () => !LAB && S.settings.shade !== 'off';
+  // Whether the shade exists: everything that shows, places, or takes it asks this first. Every board but the widget
+  // dev window's.
+  const shadeAllowed = () => !LAB;
+  const shadeOn = () => shadeAllowed() && S.settings.shade !== 'off';
   const shadeColor = () => (S.settings.shadeColor === 'black' ? 'black' : 'board');
   const shadeRelease = () => (Object.prototype.hasOwnProperty.call(SHADE_TUNE, S.settings.shadeRelease) ? S.settings.shadeRelease : 'gentle');
   // The hand's last move, from samples { t, y } (y: the shade's lower edge, screen px; t: ms): its way (1 down, -1 up),
@@ -6312,6 +6640,7 @@
     eat: false, pressId: null, eatT: 0,   // the browser's click after a press, as for the padlocks
     geo: null,        // the faces' middles at rest, up and down, on the screen: { up, down, ui, sc, vw, vh }
     ty: 0,            // how far the pull tabs are moved now (their own px)
+    restoring: false, // a reload found this tab's down: decided once the settings are read (restore)
 
     init() {
       if (this.ready || LAB) return;
@@ -6360,8 +6689,8 @@
       inset.style.cssText = 'position:fixed;top:0;left:0;width:env(safe-area-inset-top,0px);height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
       document.body.append(inset);
       if (window.ResizeObserver) new ResizeObserver(() => this.insets()).observe(inset);
-      // The Widget Picker, Settings, and Board history coming and going (and growing to their full size): a pull tab they
-      // cover hides (cover).
+      // The Widget Picker, Settings, and Board history coming and going (and growing to their full size, or Settings to
+      // hold a group: transitionend): a pull tab they cover hides (cover).
       if (window.MutationObserver) {
         const mo = new MutationObserver(() => this.cover());
         for (const id of ['panel', 'settings', 'history', 'history-detail']) {
@@ -6369,18 +6698,27 @@
           if (!x) continue;
           mo.observe(x, { attributes: true, attributeFilter: ['class', 'style'] });
           x.addEventListener('animationend', () => this.cover());
+          x.addEventListener('transitionend', e => { if (e.target === x) this.cover(); });
         }
       }
-      // A reload keeps it down. Any other start shows the board: a new tab, or one the browser duplicated, reopened, or
-      // restored with this tab's storage. (A lock drops it at start too, once the settings are read: locked.)
+      // A reload keeps it down, in Developer mode (restore). Any other start shows the board: a new tab, or one the
+      // browser duplicated, reopened, or restored with this tab's storage. (A lock raises it at start too: locked.)
       let saved = null;
       try { saved = sessionStorage.getItem(SHADE_KEY); } catch (e) { /* none: it starts up */ }
       const nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
-      if (saved === 'down' && nav.type === 'reload') { this.at = this.to = 1; this.covering = true; }
-      else this.keep(false);
+      this.restoring = saved === 'down' && nav.type === 'reload';
+      if (!this.restoring) this.keep(false);
       this.label();
       this.draw();
       this.sync();
+    },
+    // A reload with this tab's down saved: down again, before the board first shows. Once, with the first settings read
+    // (applyShade, in the first applySettings).
+    restore() {
+      if (!this.restoring || (!Store.loaded && !Known.has(Keys.settings))) return;
+      this.restoring = false;
+      this.at = this.to = 1; this.covering = true;
+      this.label(); this.draw(); this.sync();
     },
     // The words init sets, and boardPseudo again: each pull tab's name and tooltip, and whether it's down.
     label() {
@@ -6396,7 +6734,7 @@
     active() { return this.at > 0 || this.to > 0 || this.sliding || !!(this.pull && this.pull.moved); },
     // Moving or down: nothing opens over it (Picker.toggle, Menu.open, Settings.open and the rest), and paste, drops,
     // and files opened with 21Board do nothing.
-    blocks() { return this.ready && (this.at > 0 || this.to > 0 || this.sliding || !!(this.pull && this.pull.moved)); },
+    blocks() { return this.ready && shadeAllowed() && (this.at > 0 || this.to > 0 || this.sliding || !!(this.pull && this.pull.moved)); },
     down() { return this.ready && this.covering; },
     state() {
       const d = this.pull;
@@ -6458,7 +6796,7 @@
       const locked = Lock.on(), act = this.active();
       let changed = false, lost = null;
       for (const side of ['left', 'right']) {
-        const b = this.tabs[side], show = !locked && !Lock.keep && !Picker.btns[side].hidden && (shadeOn() || act);
+        const b = this.tabs[side], show = shadeAllowed() && !locked && !Lock.keep && !Picker.btns[side].hidden && (shadeOn() || act);
         if (b.hidden === !show) continue;
         if (!show && document.activeElement === b) lost = side;
         if (!show && this.pull && this.pull.side === side) this.cut();   // (its side turned off: the pull is cut off)
@@ -6513,7 +6851,7 @@
       if (!e.isTrusted) return;   // (a script's press is no pull)
       this.eat = true; this.pressId = e.pointerId; clearTimeout(this.eatT);
       closePopups();
-      if (this.pull || Lock.on() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (this.pull || Lock.on() || !shadeAllowed() || (e.pointerType === 'mouse' && e.button !== 0)) return;
       try { this.tabs[side].setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       this.begin(side, e.clientX, e.clientY, e.timeStamp, e.pointerType, e.pointerId);
     },
@@ -6650,7 +6988,7 @@
     },
     clicked(e, side) {
       if (this.eat) { this.eat = false; e.preventDefault(); return; }
-      if (!e.isTrusted || this.pull || Lock.on()) return;
+      if (!e.isTrusted || this.pull || Lock.on() || !shadeAllowed()) return;
       this.used = side;
       closePopups();
       this.go(this.to ? 0 : 1, { kind: 'click' });
@@ -6660,7 +6998,7 @@
       const k = e.key, drop = k === 'ArrowDown' || k === 'End', raise = k === 'ArrowUp' || k === 'Home';
       if (!drop && !raise) { if (this.pull && (k === 'Enter' || k === ' ')) e.preventDefault(); return; }
       e.preventDefault();
-      if (this.pull || Lock.on()) return;
+      if (this.pull || Lock.on() || !shadeAllowed()) return;
       this.used = side;
       closePopups();
       this.go(drop ? 1 : 0, { kind: 'key' });
@@ -6672,6 +7010,7 @@
   function applyShade() {
     Shade.init();
     if (!Shade.ready) return;
+    Shade.restore();
     if (Lock.on()) Shade.locked();
     Shade.look();
     Shade.place();
@@ -6688,7 +7027,7 @@
 
   // Settings › Appearance, after Background: Screen shade, and its Color while it's on. This device only.
   function shadeSettings(sw, seg) {
-    if (LAB) return '';
+    if (!shadeAllowed()) return '';
     const on = shadeOn();
     return `<div class="row"><div><div class="lbl">${ui.html('shade.title')}</div>${deviceOnly() ? `<div class="hint">${deviceOnly()}</div>` : ''}<div class="hint">${ui.html('shade.hint')}</div></div>${sw('shade', on, ui('shade.title'))}</div>` +
       (on ? `<div class="row"><div class="lbl">${ui.html('shade.color')}</div>${seg('shade-color', shadeColor(), [['black', ui.html('look.bg.black')], ['board', ui.html('shade.board')]], false, ui('shade.color'))}</div>` : '');
@@ -6696,7 +7035,7 @@
   // Settings › Advanced, after Widget Picker, while Screen shade is on: which way it goes when let go, with the chosen
   // one's line. A trial: a later release keeps the one Tyler picks and removes the row.
   function shadeReleaseSettings(seg) {
-    if (LAB || !shadeOn()) return '';
+    if (!shadeOn()) return '';
     const v = shadeRelease(), line = { gentle: ui.html('shade.release.gentleHint'), firm: ui.html('shade.release.firmHint'), back: ui.html('shade.release.backHint') }[v];
     return `<div class="row"><div><div class="lbl">${ui.html('shade.title')}</div>${deviceOnly() ? `<div class="hint">${deviceOnly()}</div>` : ''}<div class="hint" id="set-shade-release">${line}</div></div>
       ${seg('shade-release', v, [['gentle', ui.html('shade.release.gentle')], ['firm', ui.html('shade.release.firm')], ['back', ui.html('shade.release.back')]], false, ui('shade.title'), 'set-shade-release')}</div>`;
@@ -6770,10 +7109,10 @@
     // stays where it is on the screen (it sits in the middle of its row, beside the line).
     paint() {
       if (!Settings.isOpen) return;
-      const line = $('#set-awake-status', Settings.body);
+      const line = $('#set-awake-status', Settings.el);
       const html = this.statusHTML();   // (only when it changes: a screen reader reads the line out again)
       if (!line || line.innerHTML === html) return;
-      const sw = $('[data-act="awake"]', Settings.body), spot = sw && Settings.shows(sw) ? Settings.spot(sw) : null;
+      const sw = $('[data-act="awake"]', Settings.el), spot = sw && Settings.shows(sw) ? Settings.spot(sw) : null;
       line.innerHTML = html; line.hidden = !html;
       if (spot) Settings.keep(spot);
     }
@@ -6932,7 +7271,7 @@
     },
     // Settings, if open, says what doesn't fit (the clock came or went, or the window changed).
     note() {
-      const note = Settings.isOpen && $('#set-clock-fit', Settings.body);
+      const note = Settings.isOpen && $('#set-clock-fit', Settings.el);
       if (note) note.textContent = this.fitNote();
     },
     // How far in from its edge the clock reaches (CSS px at the board's size, with a gap), or 0 if it doesn't fit:
@@ -7089,12 +7428,11 @@
   // (describedBy: the id of a line a screen reader reads with the switch, such as a warning that comes with it on.)
   const switchHTML = (act, on, label, disabled, describedBy) => `<button class="switch${on ? ' on' : ''}" role="switch" aria-checked="${!!on}" aria-label="${esc(label)}"${describedBy ? ` aria-describedby="${describedBy}"` : ''} data-act="${act}"${disabled ? ' disabled' : ''}></button>`;
 
-  // A group in Settings: one row (a button) with its name and what it's set to, that opens the group in place, below
-  // it. Nothing scrolls as it opens or closes: the row stays where it is on the screen, and the group may run past the
-  // bottom, for the teacher to scroll to. (Closed near the end, the sheet may get too short to stay where it was: the
-  // browser then pulls it down as far as it must.) Which groups are open is Settings.groups: it lasts while Settings
-  // stays open (Settings is drawn again on every change), and every group starts closed each time Settings opens. A
-  // closed group is still in the page, hidden.
+  // A group in Settings: one row (a button) with its name and what it's set to, that opens the group beside the column
+  // the row is in, as a column of its own (Settings.lend and Settings.place). Nothing scrolls as it opens or closes: the
+  // row stays where it is on the screen. What's open is Settings.path: it lasts while Settings stays open (Settings is
+  // drawn again on every change), and every group starts closed each time Settings opens. A closed group is still in
+  // the page, hidden under its row.
   // opts: sub (a grey line under the name), preview (HTML before the value), valueId, warn (an amber dot, shown while
   // true: something inside needs a look; warnLabel, what a screen reader says for it), inset (drawn indented, with a
   // line beside it), link ({ label, href }: a link at the end of the grey line, opened in a new tab).
@@ -7102,7 +7440,7 @@
   // (.row-link), laid out as the row is, with all but the link hidden, and only the link takes taps. The grey line
   // keeps the link's room (.hint-link), so the two wrap alike. A tap anywhere else is the row's.
   function settingsGroup(key, label, value, content, opts = {}) {
-    const open = Settings.groups.has(key), id = 'grp-' + key, link = opts.sub && opts.link;
+    const open = Settings.path.includes(key), id = 'grp-' + key, link = opts.sub && opts.link;
     return `<button class="row disc" data-act="group" data-val="${key}" aria-expanded="${open}" aria-controls="${id}">` +
       `<span class="txt"><span class="lbl">${label}</span>${opts.sub ? `<span class="hint">${opts.sub}${link ? `<span class="hint-link" data-link="${esc(link.label)}" aria-hidden="true"></span>` : ''}</span>` : ''}</span>` +
       `<span class="val">${'warn' in opts ? `<span class="status-dot warn" id="${id}-warn" role="img" aria-label="${opts.warnLabel || ui.html('settings.needsLook')}"${opts.warn ? '' : ' hidden'}></span>` : ''}${opts.preview || ''}` +
@@ -7210,7 +7548,7 @@
   const ABOUT_FONTS = [['Inter', { row: 'about.credit.inter' }, OFL],
     ['Excalifont', { row: 'about.credit.excalifont' }, OFL], ['Crayon Libre', { row: 'about.credit.crayonLibre' }, 'CC0 1.0'],
     [{ row: 'about.credit.weatherData' }, { row: 'about.credit.openMeteo' }, 'CC BY 4.0'], [{ row: 'about.credit.weatherData' }, { row: 'about.credit.nws' }, { row: 'about.credit.publicDomain' }],
-    [{ row: 'about.credit.emojiData' }, { row: 'about.credit.emojibase' }, 'MIT'], [{ row: 'about.credit.emojiNames' }, { row: 'about.credit.cldr' }, 'Unicode License v3']];   // (the fonts, the Weather widget's two sources, then the emoji picker's data: sdk/emoji/LICENSE.txt)
+    [{ row: 'about.credit.emojiData' }, { row: 'about.credit.emojibase' }, 'MIT'], [{ row: 'about.credit.emojiNames' }, { row: 'about.credit.cldr' }, 'Unicode License v3']];   // (the fonts, the Weather widget's two sources, then the Symbol Picker's data: sdk/emoji/LICENSE.txt)
   // #endregion
   const aboutText = x => (typeof x === 'string' ? x : ui.html(x.row));
   function aboutSettings(note) {
@@ -7333,10 +7671,14 @@
 
   const Settings = {
     el: null,
-    body: null,
+    body: null,          // the list's scroll area (its groups' columns are .level-body)
+    levels: [],          // the list's column, then a group's column, then a license's (index.html). Board history's
+                         // two columns are in the panel too (HistorySheet).
     side: 'left',
     isOpen: false,
-    groups: new Set(),   // the groups open now (settingsGroup): none each time Settings opens
+    path: [],            // what's open: each group a level deeper than the one before, such as ['about', 'code-license']
+    width: 0,            // the panel's width, in its own px, as place last set it
+    moving: null,        // while a path changes (go, show): the columns new to it
     linkShown: '',       // the Board Sync section as last drawn
     drawn: '',           // all of Settings as last drawn (see refresh)
     syncingOff: 0,       // "Syncing…" goes in a moment (see putStatus)
@@ -7348,7 +7690,7 @@
     // place, so a screen reader, a tap and a name being typed aren't disturbed; anything else draws Settings again.
     linkRefresh() {
       if (!this.linkChanged()) return;
-      const html = linkSettings(switchHTML), el = $('#set-link-status', this.body);
+      const html = linkSettings(switchHTML), el = $('#set-link-status', this.el);
       if (el && noStatus(html) === noStatus(this.linkShown)) { this.putStatus(el); this.linkShown = html; return; }
       this.render();
     },
@@ -7363,16 +7705,16 @@
       const t = document.createElement('template');
       t.innerHTML = html;
       for (const b of t.content.querySelectorAll('[data-act="theme"], [data-act="accent"], [data-act="accent-custom"], [data-act="widget-language"], [data-act="accent-custom"] > .dot, [data-act="motion"]')) {
-        const el = b.matches('.dot') ? $('[data-act="accent-custom"] > .dot', this.body) : b.dataset.val === undefined ? $(`[data-act="${b.dataset.act}"]`, this.body)
-          : $(`[data-act="${b.dataset.act}"][data-val="${CSS.escape(b.dataset.val)}"]`, this.body);
+        const el = b.matches('.dot') ? $('[data-act="accent-custom"] > .dot', this.el) : b.dataset.val === undefined ? $(`[data-act="${b.dataset.act}"]`, this.el)
+          : $(`[data-act="${b.dataset.act}"][data-val="${CSS.escape(b.dataset.val)}"]`, this.el);
         if (!el) continue;
         for (const a of ['class', 'style', 'aria-checked']) if (el.getAttribute(a) !== b.getAttribute(a)) { if (b.hasAttribute(a)) el.setAttribute(a, b.getAttribute(a)); else el.removeAttribute(a); }
         const tick = $(':scope > .tick', b), had = $(':scope > .tick', el);   // (the color or language that is ticked)
         if (tick && !had) el.appendChild(tick.cloneNode(true)); else if (!tick && had) had.remove();
       }
-      const ci = $('#set-accent-custom', t.content), ci0 = $('#set-accent-custom', this.body);   // (where the picker opens next)
+      const ci = $('#set-accent-custom', t.content), ci0 = $('#set-accent-custom', this.el);   // (where the picker opens next)
       if (ci && ci0 && ci0.value !== ci.getAttribute('value')) ci0.value = ci.getAttribute('value');
-      const lv = $('[data-act="group"][data-val="widget-language"] .v', t.content), lel = $('[data-act="group"][data-val="widget-language"] .v', this.body);
+      const lv = $('[data-act="group"][data-val="widget-language"] .v', t.content), lel = $('[data-act="group"][data-val="widget-language"] .v', this.el);
       if (lv && lel && lel.innerHTML !== lv.innerHTML) lel.innerHTML = lv.innerHTML;
     },
     // Accent color › Custom…: a color picked. The board, its widgets and Custom…'s dot follow at once. Settings isn't
@@ -7396,7 +7738,7 @@
     putStatus(el) {
       const t = Link.status();
       if (el.textContent !== t) el.textContent = t;   // (only a change: nothing for a screen reader to notice otherwise)
-      const s = $('#set-link-syncing', this.body);
+      const s = $('#set-link-syncing', this.el);
       if (!s) return;
       // "Syncing…" shows at once, and goes only once nothing has been on its way for a moment: a write is followed at
       // once by a change of its own (when the last backup was), which would make it blink.
@@ -7408,9 +7750,14 @@
     init() {
       this.el = $('#settings');
       this.body = $('.sheet-body', this.el);
+      this.levels = $$('.level-1, .level-2, .level-3', this.el);
       const closeBtn = $('[data-close]', this.el);
       closeBtn.innerHTML = svg('close');
       closeBtn.addEventListener('click', () => this.close(true));
+      // ‹ at the top of a column that covers the one before it: closes the column it's in (go).
+      this.levels.forEach((c, i) => { const bk = $('[data-level-back]', c); if (bk) bk.addEventListener('click', () => this.go(this.path.slice(0, i - 1))); });
+      this.el.addEventListener('transitionend', e => { if (e.target === this.el && e.propertyName === 'width') this.settle(); });
+      this.el.addEventListener('keydown', e => { if (e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.metaKey) this.tab(e); });
       // A group's link (settingsGroup) opens in a new tab, and nothing else happens. One tab at a time: a second tap,
       // middle click, or Enter within a second opens nothing more, as after a hurried double tap.
       let tabAt = -Infinity;
@@ -7418,16 +7765,16 @@
         if (e.type === 'auxclick' && e.button !== 1) return;
         if (performance.now() - tabAt < 1000) e.preventDefault(); else tabAt = performance.now();
       };
-      this.body.addEventListener('auxclick', e => { if (e.target.closest('a[data-act="new-tab"]')) newTab(e); });
-      this.body.addEventListener('click', e => {
+      this.el.addEventListener('auxclick', e => { if (e.target.closest('a[data-act="new-tab"]')) newTab(e); });
+      this.el.addEventListener('click', e => {
         const b = e.target.closest('[data-act]');
-        if (!b || b.disabled) return;
+        if (!b || b.disabled || this.hist(b)) return;   // (Board history's columns answer their own: HistorySheet.act)
         if (b.dataset.act === 'new-tab') return newTab(e);
         // (Where it was before anything changed: Size changes the page before Settings is drawn again.)
         this.tapped = this.spot(b);
         try { this.act(b.dataset.act, b.dataset.val, b); } finally { this.tapped = null; }
       });
-      this.body.addEventListener('change', e => {
+      this.el.addEventListener('change', e => {
         if (e.target.id === 'set-link-label') {
           // (Saved once the keyboard has gone on: Tab moves it as the field is left, and Settings, drawn again, puts
           // it back on the control it went to.)
@@ -7438,27 +7785,27 @@
           if (e.target.id === 'set-accent-custom') this.customAccent(e.target);   // (some browsers send only this)
           this.picking = false;
           this.render(true);
-          const b = $(`[data-act="${e.target.id === 'set-bg-custom' ? 'bg-custom' : 'accent-custom'}"]`, this.body);
+          const b = $(`[data-act="${e.target.id === 'set-bg-custom' ? 'bg-custom' : 'accent-custom'}"]`, this.el);
           if (b && (!document.activeElement || document.activeElement === document.body)) b.focus({ preventScroll: true });
         }
       });
-      this.body.addEventListener('input', e => {
+      this.el.addEventListener('input', e => {
         if (e.target.id === 'set-bg-custom') {
           // While the color picker is open: the board, the preview and the name follow (rebuilding Settings would
           // close it). A color picked hides the photo, as the other colors do (it's kept: see backgroundSettings).
           const color = e.target.value;
           updateBoard({ background: Object.assign({}, S.board.background, { color }) });
           if ((BoardPhoto.settings() || {}).on) BoardPhoto.update({ on: false });
-          const pv = $('#bg-preview', this.body);
+          const pv = $('#bg-preview', this.el);
           if (pv) { pv.style.backgroundColor = color; const ph = $('.ph', pv); if (ph) ph.remove(); }
-          const nm = $('#bg-color-name', this.body); if (nm) nm.textContent = bgColorName(color);
+          const nm = $('#bg-color-name', this.el); if (nm) nm.textContent = bgColorName(color);
           const dot = e.target.parentNode.querySelector('.dot'); if (dot) dot.style.background = color;
         }
         if (e.target.id === 'set-accent-custom') this.customAccent(e.target);
         if (e.target.id === 'photo-fade') {
           const fade = Math.max(0, Math.min(0.7, e.target.value / 100));
           BoardPhoto.update({ fade });
-          const th = $('#photo-thumb', this.body); if (th) th.style.setProperty('--fade', String(fade));
+          const th = $('#photo-thumb', this.el); if (th) th.style.setProperty('--fade', String(fade));
         }
       });
       // Tap the preview: that spot of the photo stays in view however the board is shaped. A tap, not a
@@ -7466,12 +7813,12 @@
       const clamp01 = x => Math.max(0, Math.min(1, x));
       const setFocus = focus => { BoardPhoto.update({ focus }); this.render(); };
       let press = null;
-      this.body.addEventListener('pointerdown', e => {
+      this.el.addEventListener('pointerdown', e => {
         const th = e.target.closest('#photo-thumb.pick');
         press = th && e.isPrimary && e.button === 0 ? { id: e.pointerId, x: e.clientX, y: e.clientY, th } : null;
       });
-      this.body.addEventListener('pointercancel', () => { press = null; });   // the browser took it for scrolling
-      this.body.addEventListener('pointerup', e => {
+      this.el.addEventListener('pointercancel', () => { press = null; });   // the browser took it for scrolling
+      this.el.addEventListener('pointerup', e => {
         const p = press; press = null;
         if (!p || p.id !== e.pointerId || !p.th.isConnected || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) return;
         const m = BoardPhoto.media(), im = BoardPhoto.settings();
@@ -7481,7 +7828,7 @@
         setFocus({ x: clamp01((u - g.ox) / g.dw), y: clamp01((v - g.oy) / g.dh) });
       });
       // Keyboard: arrow keys move the spot that stays in view.
-      this.body.addEventListener('keydown', e => {
+      this.el.addEventListener('keydown', e => {
         if (!e.target.matches || !e.target.matches('#photo-thumb.pick')) return;
         const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
         const im = BoardPhoto.settings();
@@ -7489,7 +7836,7 @@
         e.preventDefault();
         const step = e.shiftKey ? 0.2 : 0.05;
         setFocus({ x: clamp01(im.focus.x + d[0] * step), y: clamp01(im.focus.y + d[1] * step) });
-        const th = $('#photo-thumb', this.body); if (th) th.focus({ preventScroll: true });
+        const th = $('#photo-thumb', this.el); if (th) th.focus({ preventScroll: true });
       });
       $('#photo-input').addEventListener('change', async e => {
         const f = e.target.files && e.target.files[0];
@@ -7513,34 +7860,36 @@
       });
     },
 
-    // opts.again: moved to the other side (Widget Picker: Left or Right), with the same groups open, where it was, and
-    // Board history's columns beside it (moved too, as they are). Otherwise it opens at the top (the browser keeps where
-    // it was scrolled to while it's hidden). The keyboard goes into it, as into those columns.
+    // opts.again: moved to the other side (Widget Picker: Left or Right), with the same groups open and each column
+    // where it was. Otherwise it opens at the top with every group closed (the browser keeps where it was scrolled to
+    // while it's hidden), but one asked for: Edit, beside Pinned (opts.group). The keyboard goes into it, as into Board
+    // history's columns: onto Settings, or onto the column asked for.
     open(side, opts = {}) {
       if (Lock.on() || Shade.blocks()) return;   // (section 12b)
-      const groups = new Set(this.groups), top = this.body.scrollTop, keep = !!opts.again && HistorySheet.beside;
-      closePopups({ keepSettings: keep, keepHistory: keep });
+      const path = this.path.slice(), tops = this.levels.map(c => this.scroller(c).scrollTop);
+      closePopups();
       this.side = side === 'right' ? 'right' : 'left';
       this.el.classList.remove('left', 'right');
       this.el.classList.add(this.side, 'open');
-      this.groups = opts.again ? groups : new Set(opts.group ? [opts.group] : []);   // (every group starts closed, but one asked for: Edit, beside Pinned)
+      this.path = opts.again ? path : opts.group ? [opts.group] : [];
       this.isOpen = true;
       this.render();
-      this.body.scrollTop = opts.again ? top : 0;
-      if (keep) HistorySheet.move(this.side);
+      this.levels.forEach((c, i) => { this.scroller(c).scrollTop = opts.again ? tops[i] : 0; });
       const row = opts.group && $(`[data-act="group"][data-val="${CSS.escape(opts.group)}"]`, this.body);
-      if (row) { this.body.scrollTop += (row.getBoundingClientRect().top - this.body.getBoundingClientRect().top) / (Zoom.ui || 1) - 8; row.focus({ preventScroll: true }); }
+      if (row && this.path.length && this.levels[1]) { this.body.scrollTop += (row.getBoundingClientRect().top - this.body.getBoundingClientRect().top) / (Zoom.ui || 1) - 8; this.scroller(this.levels[1]).focus({ preventScroll: true }); }
       else if (!this.el.contains(document.activeElement)) this.el.focus({ preventScroll: true });
       this.refreshStatus();
     },
 
     // back: ✕ or Escape, so the keyboard goes back to ▦ on that side (otherwise something else takes it, or a tap).
+    // The whole panel closes: Board history and a version beside the list too.
     close(back) {
       if (!this.isOpen) return;
-      const a = document.activeElement, mine = !a || a === document.body || this.el.contains(a) || (HistorySheet.beside && (HistorySheet.el.contains(a) || HistorySheet.det.contains(a)));
+      const a = document.activeElement, mine = !a || a === document.body || this.el.contains(a);
       this.isOpen = false;
       this.el.classList.remove('open');
-      if (HistorySheet.beside) HistorySheet.close(true);   // (Board history's columns beside it go with it)
+      this.settle();
+      if (HistorySheet.isOpen) HistorySheet.close(true);
       const btn = back && mine && $(`.picker-btn.${this.side}`);
       if (btn && btn.getClientRects().length) btn.focus({ preventScroll: true });
     },
@@ -7552,7 +7901,7 @@
       // Don't yank a text field out from under someone who is typing in it, nor the color picker (it would close; see
       // picker for the keyboard's) or a slider being moved. (Drawn again at the next change; Board Sync's part at the
       // next look at the folder.)
-      if (!force && (this.picking || (this.body.contains(document.activeElement) && document.activeElement.matches('input[type="text"], input[type="color"], input[type="range"]')))) return;
+      if (!force && (this.picking || (this.el.contains(document.activeElement) && document.activeElement.matches('input[type="text"], input[type="color"], input[type="range"]')))) return;
       const st = S.settings, seg = segHTML, sw = switchHTML;
       const note = SaveNote.state() ? SaveNote.info() : null;
 
@@ -7611,9 +7960,9 @@
           <button class="btn primary" data-act="dev-upload">${svg('import')}${ui.html('settings.dev.upload')}</button>
           ${devList ? `<div class="inst-list">${devList}</div>` : ''}</div>` : ''}` : ''}`;
       // The keyboard stays on the control it was on (a group's row, a choice): Settings is drawn afresh below.
-      const was = this.body.contains(document.activeElement) && document.activeElement.dataset.act ? document.activeElement : null;
+      const was = this.el.contains(document.activeElement) && document.activeElement.dataset.act && !this.hist(document.activeElement) ? document.activeElement : null;
       const link = this.linkShown = Link.supported ? linkSettings(sw, seg) : !LAB && !KIOSK ? noSyncSettings() : '';   // (see linkChanged)
-      const inside = [ui.html('common.widgetPicker')].concat(LAB || !shadeOn() ? [] : [ui.html('settings.advanced.shade')], LAB ? [] : [ui.html('settings.advanced.clock')], [ui.html('settings.advanced.size')], LAB ? [] : [ui.html('settings.advanced.motion')], [ui.html('settings.advanced.movingWindows')],
+      const inside = [ui.html('common.widgetPicker')].concat(shadeOn() ? [ui.html('settings.advanced.shade')] : [], LAB ? [] : [ui.html('settings.advanced.clock')], [ui.html('settings.advanced.size')], LAB ? [] : [ui.html('settings.advanced.motion')], [ui.html('settings.advanced.movingWindows')],
         !LAB && BoardHistory.enabled() ? [ui.html('settings.advanced.history')] : [], LAB ? [] : [ui.html('settings.advanced.backups')], dev ? [ui.html('settings.advanced.developer')] : [], [ui.html('settings.advanced.erase')]);   // (the Widget Picker's name first: its row has its own capital)
 
       const html = `
@@ -7640,44 +7989,258 @@
         ${aboutSettings(note)}`;
       if (ifChanged && noLook(noStatus(html)) === noLook(noStatus(this.drawn))) {
         if (noStatus(html) !== noStatus(this.drawn)) this.putLook(html);
-        const line = $('#set-link-status', this.body);
+        const line = $('#set-link-status', this.el);
         if (line) this.putStatus(line);
         this.drawn = html; this.refreshStatus(true); return;
       }
       // The control just tapped stays where it was tapped; or else the one with the keyboard, if it shows.
-      const top = this.body.scrollTop, spot = this.tapped || (was && this.shows(was) ? this.spot(was) : null);
+      const tops = this.levels.map(c => this.scroller(c).scrollTop), spot = this.tapped || (was && this.shows(was) ? this.spot(was) : null);
       this.body.innerHTML = this.drawn = html;
-      LicenseText.fill(this.body);   // (About's license texts, in the groups that are open: before anything below lays the page out)
+      const keys = this.lend();   // (the open groups into their columns)
+      LicenseText.fill(this.el);   // (About's license texts, in the groups that are open: before anything below lays the page out)
       // The photo's pictures get it here (never as text inside the HTML above).
       const pm = BoardPhoto.media(), fadeTo = (S.board.background && S.board.background.color) || 'var(--board-bg)';   // as on the board
-      const shows = [$('#photo-thumb', this.body), $('#bg-preview .ph', this.body)].filter(Boolean), pics = $$('.bg-pic', this.body);
+      const shows = [$('#photo-thumb', this.el), $('#bg-preview .ph', this.el)].filter(Boolean), pics = $$('.bg-pic', this.el);
       shows.forEach(el => el.style.setProperty('--fade-color', fadeTo));
       // (One call for all of them: the board's own call at the same moment gets the same URL, see BoardPhoto.objectUrl.)
       if (pm && (shows.length || pics.length)) BoardPhoto.objectUrl(pm).then(u => shows.concat(pics).forEach(el => { el.style.backgroundImage = `url("${u}")`; }), () => {});
       this.refreshStatus(true);   // (its lines filled in at once, before anything lays the page out)
-      // Then where it was scrolled to (every row is new: the browser's scroll anchoring would pick another to keep in
-      // place, and could move the sheet), and the control back on its spot: lines above it, or in its row, may have
-      // come or gone. (Set only if it moved, so a finger's scroll isn't stopped.)
-      if (this.body.scrollTop !== top) this.body.scrollTop = top;
+      this.place(this.moving);
+      // Then where each column was scrolled to (every row is new: the browser's scroll anchoring would pick another to
+      // keep in place, and could move the sheet). A column that shows another group now starts at its top. Then the
+      // control back on its spot: lines above it, or in its row, may have come or gone. (Set only if it moved, so a
+      // finger's scroll isn't stopped.)
+      this.levels.forEach((c, i) => { const b = this.scroller(c), to = !i || keys[i] || i > this.path.length ? tops[i] : 0; if (b.scrollTop !== to) b.scrollTop = to; });
       if (spot) this.keep(spot);
       if (was) {
-        const again = $$(`[data-act="${CSS.escape(was.dataset.act)}"]`, this.body).find(b => b.dataset.val === was.dataset.val);
+        const again = $$(`[data-act="${CSS.escape(was.dataset.act)}"]`, this.el).find(b => b.dataset.val === was.dataset.val);
         if (again) again.focus({ preventScroll: true });
       }
     },
 
+    // ---- Levels. What's open is one path (settingsGroup): level 1 is the list, a group is level 2, and a license in
+    // About is level 3. Each opens as a column beside the one its row is in. Board history… opens Board history as level
+    // 2 in place of a group, and a version tapped in it as level 3 (HistorySheet).
+    // A path just changed (a row tapped, ‹): drawn again, the panel's far edge sliding out or back, and a new column
+    // fading in (place). The keyboard goes onto a new column's scroll area, so the arrow keys scroll it and Tab goes on
+    // into it, or back onto the row of the column that closed, if it shows.
+    go(next) {
+      const was = this.path;
+      this.path = next;
+      next.forEach((k, i) => { if (was[i] !== k) LicenseText.again(k); });   // (a license that couldn't be read is tried again)
+      const a = document.activeElement, mine = !a || a === document.body || this.el.contains(a);
+      this.show(new Set(next.map((k, i) => (was[i] !== k ? this.levels[i + 1] : null)).filter(Boolean)));
+      if (!mine || !this.isOpen) return;
+      const top = this.path.length, c = this.levels[top];
+      if (top && was[top - 1] !== this.path[top - 1] && c && !c.hidden) return this.scroller(c).focus({ preventScroll: true });
+      const gone = was[next.length], r = gone && $$(`[data-act="group"][data-val="${CSS.escape(gone)}"]`, this.el).find(b => !b.closest('[inert], .out'));
+      if (r) r.focus({ preventScroll: true });
+    },
+    // Drawn again with the columns new to the panel (moving: as in place) sliding and fading in.
+    show(moving) { this.moving = moving; try { this.render(true); } finally { this.moving = null; } },
+    // A row with ›, tapped: its group opens beside the column the row is in, in place of the one there (and any deeper),
+    // and a second tap closes it. One thing beside the list at a time: a group takes Board history's place.
+    toggle(key, row) {
+      const at = row ? Math.max(0, this.levels.indexOf(row.closest('.level'))) : 0;
+      if (HistorySheet.fromSettings) HistorySheet.close(true, true);
+      this.go(this.path[at] === key ? this.path.slice(0, at) : this.path.slice(0, at).concat(key));
+    },
+    // A column's scroll area: the list's, a group's, or Board history's.
+    scroller(c) { return $('.sheet-body, .level-body', c); },
+    // Whether el is in Board history's columns, which answer their own taps and draw themselves (HistorySheet).
+    hist(el) { return !!el.closest('#history, #history-detail'); },
+    // The panel's columns as the path asks for them, from its edge: the list (but for Board history on its own), then a
+    // group's column and a license's, or Board history and the version tapped in it.
+    chain() {
+      const H = HistorySheet, out = this.isOpen ? [this.levels[0]] : [];
+      if (H.isOpen) return out.concat(H.sel ? [H.el, H.det] : [H.el]).filter(Boolean);
+      return (this.isOpen ? out.concat(this.levels.slice(1, this.path.length + 1)) : out).filter(Boolean);   // (none: a page from before levels)
+    },
+    // After each drawing: each open group's drawer moves into its column, its ids, its controls, and its row's
+    // aria-controls kept, and its heading is the group's name as its row shows it. In its column the drawer drops its own
+    // role and name, which the column has, so the name isn't heard twice. Closed groups stay under their rows, hidden,
+    // so their parts are found there (refreshStatus, the clock's note). A group no longer drawn (Pinned with no pins
+    // left) ends the path there. A column the path no longer reaches keeps what it showed, with nothing in it to find or
+    // use, until place hides it. Returns, for each level, whether it shows the group it showed before.
+    lend() {
+      const same = [true];
+      let from = this.body;
+      this.levels.slice(1).forEach((c, k) => {
+        const key = this.path[k], d = key && from && $(`#grp-${CSS.escape(key)}`, from), body = $('.level-body', c);
+        const row = d && $(`[data-act="group"][data-val="${CSS.escape(key)}"]`, from);
+        same.push(!!d && c.dataset.key === key);
+        if (!d || !row) {
+          if (key) this.path = this.path.slice(0, k);
+          from = null;
+          for (const e of $$('*', body)) for (const at of ['id', 'data-act', 'aria-controls', 'aria-describedby', 'for']) e.removeAttribute(at);
+          delete c.dataset.key;
+          return;
+        }
+        d.hidden = false; d.removeAttribute('role'); d.removeAttribute('aria-label');
+        if (c.dataset.key !== key) body.style.removeProperty('--slack');
+        body.replaceChildren(d);
+        $('h2', c).textContent = $('.lbl', row).textContent;
+        c.dataset.key = key;
+        from = d;
+      });
+      return same;
+    },
+    // Where the panel's columns go, after each drawing, each change of path, and every change of size (updateZoom): the
+    // columns of chain, each as wide as the list. In own px (screen px ÷ --ui), each is W wide, as Settings was, 16 from
+    // both edges of the screen, and n columns fit while n × W fit in the room left: no gap is drawn between them, so none
+    // is counted. While they don't fit, the second-to-last hides, and the newest covers it in its place, with ‹ and that
+    // column's name. Only the first column has ✕: the list's, or Board history's on its own. So a column over it has
+    // none. The panel's border isn't repeated: n columns make it n × (W − 2) + 2 wide. Board history's columns take their
+    // level's shade (data-depth), and the panel takes Board history's name while it's first.
+    // moving (go, show): the columns new to the panel. The far edge slides out or back in 0.2 s while the list holds
+    // still, and a new column fades in where it lands. A column that closes stays while the edge slides back over it
+    // (settle). Otherwise, as after a Size change, at once.
+    place(moving) {
+      if (!this.el) return;
+      const H = HistorySheet, room = window.innerWidth / (Zoom.ui || 1), W = Math.min(sheetW(), room - 32);
+      const chain = this.chain(), vis = chain.slice();
+      while (vis.length > 1 && vis.length * W > room - 32) vis.splice(vis.length - 2, 1);
+      const width = vis.length * (W - 2) + 2;
+      const move = !!moving && chain.length > 0 && this.width > 0 && !document.body.classList.contains('less-motion');
+      // (Drawn again while the edge slides, as when Board history's versions come in. The slide goes on.)
+      const sliding = !move && this.el.classList.contains('slide') && Math.abs(width - this.width) <= 0.5, right = this.el.classList.contains('right');
+      const a = document.activeElement, had = chain.length && a && a !== document.body ? chain.findIndex(c => c.contains(a)) : -1;
+      for (const c of this.levels.concat([H.el, H.det])) {
+        if (!c) continue;
+        const i = chain.indexOf(c), mine = c === H.el || c === H.det;
+        if (i < 0) {
+          if (c.hidden || (sliding && c.classList.contains('leaving'))) continue;
+          c.inert = true; c.classList.remove('enter');
+          // (A column deeper than the new path stays, in its place, while the edge slides back over it: hidden once it
+          // has, by settle. One that another column takes the place of goes at once.)
+          if (move && !c.classList.contains('out') && +c.dataset.at >= chain.length && (width < this.width - 0.5 || c.classList.contains('leaving'))) c.classList.add('leaving');
+          else this.hide(c);
+          continue;
+        }
+        const on = vis.includes(c), before = i && on && !vis.includes(chain[i - 1]) ? chain[i - 1] : null;
+        c.hidden = false; c.inert = !on;
+        c.classList.remove('leaving');
+        c.classList.toggle('out', !on);
+        c.classList.toggle('after', on && c !== vis[0]);
+        c.dataset.at = i; c.style.order = String(right ? -i : i);   // (its place in the path: on the right, leftward)
+        if (move && moving.has(c) && on) { c.classList.remove('enter'); void c.offsetWidth; c.classList.add('enter'); }
+        if (mine) {
+          c.classList.toggle('covered', !on);
+          if (i) c.dataset.depth = i + 1; else delete c.dataset.depth;
+          // (Board history first: its ✕ closes the panel, and the panel has its name, so the column has no role of its own.)
+          if (c === H.el) {
+            $('[data-close]', c).hidden = i > 0;
+            if (i) { c.setAttribute('role', 'group'); c.setAttribute('aria-labelledby', 'history-title'); } else { c.removeAttribute('role'); c.removeAttribute('aria-labelledby'); }
+          }
+        }
+        const bk = $('[data-level-back], [data-back]', c);
+        if (!bk) continue;
+        bk.hidden = !before;
+        if (!before) continue;
+        // ‹ and the name of the column it covers: Settings over the list, Board history over Board history, or the
+        // group's name.
+        const list = before === this.levels[0], name = list ? ui('common.settings') : before === H.el ? ui('common.boardHistory') : $('h2', before).textContent;
+        bk.innerHTML = `${svg('chevLeft')}<span></span>`;
+        bk.lastChild.textContent = name;
+        bk.setAttribute('aria-label', list ? ui('history.sheet.backToSettings') : before === H.el ? ui('history.sheet.backToHistory') : ui('settings.level.back', { name }));
+      }
+      const named = this.isOpen || !H.isOpen ? 'common.settings' : 'common.boardHistory';
+      if (this.el.getAttribute('data-t-aria-label') !== named) { this.el.setAttribute('data-t-aria-label', named); this.el.setAttribute('aria-label', ui(named)); }
+      if (!chain.length) return this.settle();   // (closed: as it is, for the next time it opens)
+      // (The keyboard in a column that just hid, as the window narrowed: onto the column that covers it.)
+      if (had >= 0 && !vis.includes(chain[had])) this.scroller(vis.find(c => chain.indexOf(c) > had)).focus({ preventScroll: true });
+      // (A tap while it slides: from where it is to the new width. A Size change or a new size of window: at once.)
+      if (move && Math.abs(width - this.width) > 0.5) { this.el.classList.add('slide'); clearTimeout(this.settling); this.settling = setTimeout(() => this.settle(), 300); }
+      else if (!move && !sliding) this.settle();
+      this.el.style.width = width + 'px';
+      this.width = width;
+    },
+    // The slide is over: a column that closed goes.
+    settle() {
+      clearTimeout(this.settling);
+      this.el.classList.remove('slide');
+      for (const c of this.el.children) if (c.classList.contains('leaving')) this.hide(c);
+    },
+    // A column the path no longer reaches. A group's or a license's is emptied. The list and Board history's columns
+    // keep what they drew, for the next time they show.
+    hide(c) {
+      c.hidden = true; c.inert = false;
+      c.classList.remove('leaving', 'out', 'after', 'enter', 'covered');
+      const b = $('.level-body', c);
+      if (!b || this.hist(c)) return;
+      b.replaceChildren();
+      b.style.removeProperty('--slack');
+      delete c.dataset.key;
+    },
+    // Tab and Shift+Tab go as if each open column sat under its row, where its drawer was: the marked row (and About's
+    // What's new?), then that column, then on in the column the row is in. A hidden column's place goes to the column
+    // that covers it. Past either end, the keyboard leaves Settings, as from its first or last control today. A column
+    // with nothing in it to stop at, such as a license's text, is a stop itself, where the arrow keys scroll it.
+    tab(e) {
+      const a = document.activeElement;
+      if (!this.el.classList.contains('open') || a === this.el || !this.el.contains(a)) return;
+      const seq = this.order(), step = e.shiftKey ? -1 : 1;
+      let j = seq.indexOf(a);
+      if (j < 0) return;
+      do j += step; while (j >= 0 && j < seq.length && seq[j].matches('.sheet-body, .level-body') && !this.reads(seq[j]));
+      if (j >= 0 && j < seq.length) { e.preventDefault(); seq[j].focus(); return; }
+      const all = this.tabbables(this.el), edge = e.shiftKey ? all[0] : all[all.length - 1];   // (the browser's own Tab goes on from there)
+      if (edge && edge !== a) edge.focus({ preventScroll: true });
+    },
+    // Every stop, in that order. Each column that shows is in it too, by its scroll area, just before its first control,
+    // so Tab and Shift+Tab work from the column itself. What opened each column: a group's row, Board history…, or the
+    // version's row (or the suggestion above the list) in Board history.
+    order() {
+      const H = HistorySheet, chain = this.chain();
+      const opener = (c, i) => {
+        const next = chain[i + 1];
+        if (next === H.el) return $('[data-act="hist-open"]', c);
+        if (next === H.det) return $(`.${H.selFrom}[data-val="${CSS.escape(H.sel)}"]`, c) || $(`[data-act="sel"][data-val="${CSS.escape(H.sel)}"]`, c);
+        return next ? $$(`[data-act="group"][data-val="${CSS.escape(this.path[i])}"]`, c)[0] : null;
+      };
+      const walk = i => {
+        const c = chain[i];
+        if (!c || c.hidden || c.inert && !c.classList.contains('out')) return [];
+        if (c.classList.contains('out')) return walk(i + 1);
+        const row = opener(c, i);
+        const link = row && row.nextElementSibling && row.nextElementSibling.matches('.row-link') ? row.nextElementSibling : null;
+        const out = [this.scroller(c)];
+        let sub = null;
+        for (const el of this.tabbables(c)) {
+          if (sub && !(link && link.contains(el))) { out.push(...sub); sub = null; }
+          out.push(el);
+          if (el === row) sub = walk(i + 1);
+        }
+        return sub ? out.concat(sub) : out;
+      };
+      return walk(0);
+    },
+    reads(b) { return !this.tabbables(b).length && b.scrollHeight > b.clientHeight + 1; },   // (a scroll area with nothing in it to stop at)
+    tabbables(root) {
+      return $$('a[href], button, input, select, textarea, [tabindex]', root).filter(e => e.tabIndex >= 0 && !e.disabled && !e.closest('[inert], [hidden]') && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
+    },
+
     // A control's spot on the screen: which control (its act and value, and which of the controls with both), and its
-    // top. keep puts it back there by scrolling the sheet, unless one of those controls came or went, or it's hidden.
+    // top. keep puts it back there by scrolling the column it's in, unless one of those controls came or went, or it's
+    // hidden. (A Size change can move it sideways: a group may cover the list, or stop covering it.)
     spot(el) {
-      const same = $$(`[data-act="${CSS.escape(el.dataset.act)}"]`, this.body).filter(b => b.dataset.val === el.dataset.val);
+      const same = $$(`[data-act="${CSS.escape(el.dataset.act)}"]`, this.el).filter(b => b.dataset.val === el.dataset.val);
       return { act: el.dataset.act, val: el.dataset.val, i: same.indexOf(el), n: same.length, top: el.getBoundingClientRect().top };
     },
     keep(s) {
-      const same = $$(`[data-act="${CSS.escape(s.act)}"]`, this.body).filter(b => b.dataset.val === s.val), el = same.length === s.n && same[s.i];
-      const dy = el && el.getClientRects().length ? el.getBoundingClientRect().top - s.top : 0;
-      if (Math.abs(dy) > 0.5) this.body.scrollTop += dy / (Zoom.ui || 1);   // (the sheet is drawn zoomed: see --ui)
+      const same = $$(`[data-act="${CSS.escape(s.act)}"]`, this.el).filter(b => b.dataset.val === s.val), el = same.length === s.n && same[s.i];
+      const dy = el && el.getClientRects().length ? el.getBoundingClientRect().top - s.top : 0, b = el && el.closest('.sheet-body, .level-body');
+      if (!b || Math.abs(dy) <= 0.5) return;
+      const d = dy / (Zoom.ui || 1);   // (the sheet is drawn zoomed: see --ui)
+      if (b === this.body) { b.scrollTop += d; return; }
+      // A group's column can be too short to scroll, or already at its top. Room above its group (--slack) makes up for
+      // a line that went above the control, and goes first when one comes back. It goes when the column shows another
+      // group (lend).
+      const slack = parseFloat(b.style.getPropertyValue('--slack')) || 0, to = b.scrollTop - slack + d;
+      if (to < 0) b.style.setProperty('--slack', -to + 'px'); else b.style.removeProperty('--slack');
+      b.scrollTop = Math.max(0, to);
     },
-    shows(el) { const r = el.getBoundingClientRect(), b = this.body.getBoundingClientRect(); return r.bottom > b.top && r.top < b.bottom; },   // (some of it, at least)
+    shows(el) { const r = el.getBoundingClientRect(), b = (el.closest('.sheet-body, .level-body') || this.body).getBoundingClientRect(); return r.bottom > b.top && r.top < b.bottom; },   // (some of it, at least)
 
     // The amber dot on Advanced: only a backup overdue, so making one clears it: none in the last week, or never one
     // and the board has had windows for a week, on any page (an empty or brand-new board has nothing to lose yet, as
@@ -7693,8 +8256,8 @@
 
     async refreshStatus(quick) {
       if (!this.isOpen) return;
-      const off = $('#st-offline', this.body), sto = $('#st-storage', this.body), per = $('#st-persist', this.body), cache = $('#st-cache', this.body);
-      const up = $('#st-update', this.body);
+      const off = $('#st-offline', this.el), sto = $('#st-storage', this.el), per = $('#st-persist', this.el), cache = $('#st-cache', this.el);
+      const up = $('#st-update', this.el);
       if (up) up.hidden = !S.sw.updateReady;   // (at the top, where it is seen: the prompt on the board goes away by itself)
       if (off) {
         const s = S.sw.state;
@@ -7706,7 +8269,7 @@
       // (The offline copy is named only when it isn't the version this tab runs: see section 15.)
       if (cache) cache.textContent = S.sw.version && S.sw.build !== BOARD_BUILD ? (S.sw.build ? ui('settings.status.offlineCopyBuild', { version: S.sw.version, build: S.sw.build }) : ui('settings.status.offlineCopy', { version: S.sw.version })) : '';
       const renderPersist = () => {
-        const per2 = $('#st-persist', this.body), hint = $('#st-persist-hint', this.body), bk = $('#st-backup', this.body);
+        const per2 = $('#st-persist', this.el), hint = $('#st-persist-hint', this.el), bk = $('#st-backup', this.el);
         if (bk) { const line = backupLine(this.needsLook()); if (bk.outerHTML !== line) bk.outerHTML = line; }
         if (!per2 || !hint) return;
         const st = Persist.state;
@@ -7734,7 +8297,7 @@
           if (per2.querySelector('[data-act="install"]')) per2.innerHTML = `<span class="hint"><span class="status-dot warn"></span>${ui.html('settings.status.notYet')}</span>`;
           hint.textContent = ui('settings.status.kioskHint');
         }
-        const dot = $('#grp-advanced-warn', this.body);   // (the amber dot on Advanced)
+        const dot = $('#grp-advanced-warn', this.el);   // (the amber dot on Advanced)
         if (dot) dot.hidden = !this.needsLook();
       };
       if (quick && this._statusCache && sto) sto.textContent = this._statusCache.storage;
@@ -7747,21 +8310,18 @@
       } catch (e) { /* ignore */ }
       this._statusCache = { storage };
       if (!this.isOpen) return;
-      const sto2 = $('#st-storage', this.body);
+      const sto2 = $('#st-storage', this.el);
       if (sto2) sto2.textContent = storage;
       renderPersist();
     },
 
-    async act(act, val) {
+    async act(act, val, el) {
       if (classroomAct(act, val)) { this.render(); return; }   // section 12b
       switch (act) {
-        case 'group':   // a group opens or closes below its row, and nothing scrolls (settingsGroup)
-          if (this.groups.has(val)) this.groups.delete(val); else { this.groups.add(val); LicenseText.again(val); }
-          this.render();
-          break;
+        case 'group': this.toggle(val, el); break;   // a group opens or closes beside its row's column (settingsGroup)
         case 'theme': updateSettings({ theme: val }); break;
         case 'accent': if (accentKey(val)) updateSettings(accentSet(val)); break;
-        case 'accent-custom': this.picker($('#set-accent-custom', this.body)); break;   // (from the keyboard, as Background's, below)
+        case 'accent-custom': this.picker($('#set-accent-custom', this.el)); break;   // (from the keyboard, as Background's, below)
         // Windows stop at each other's edges: Off (no snapping), or how hard a push overlaps them anyway.
         case 'snap': {
           const r = { light: 'gentle', medium: 'normal', firm: 'strong' }[val];
@@ -7771,7 +8331,7 @@
         case 'dragcontent': updateSettings({ dragFromContent: S.settings.dragFromContent === false }); break;
         case 'motion': if (!deviceMotion()) updateSettings({ motion: S.settings.motion === 'less' ? 'auto' : 'less' }); break;   // (Reduce motion)
         // The screen shade (section 12b): on or off, its Color, and which way it goes when let go. This device only.
-        case 'shade': if (!LAB) updateSettings({ shade: shadeOn() ? 'off' : 'on' }); break;
+        case 'shade': if (shadeAllowed()) updateSettings({ shade: S.settings.shade !== 'off' ? 'off' : 'on' }); break;   // (the saved setting, not the gate's)
         case 'shade-color': if (val === 'black' || val === 'board') updateSettings({ shadeColor: val }); break;
         case 'shade-release': if (Object.prototype.hasOwnProperty.call(SHADE_TUNE, val)) updateSettings({ shadeRelease: val }); break;
         case 'scale-down': case 'scale-up': scaleStep(act === 'scale-up' ? 1 : -1); this.render(); break;
@@ -7786,7 +8346,7 @@
           break;
         // Patterns (removed 2026-11-16; uncomment to bring them back):
         // case 'pattern': updateBoard({ background: Object.assign({}, S.board.background, { pattern: val }) }); this.render(); break;
-        case 'bg-custom': this.picker($('#set-bg-custom', this.body)); break;
+        case 'bg-custom': this.picker($('#set-bg-custom', this.el)); break;
         case 'photo-add': $('#photo-input').click(); break;
         case 'photo-show': BoardPhoto.update({ on: true }); this.render(); break;
         case 'photo-fit': BoardPhoto.update({ fit: val }); this.render(); break;
@@ -7820,7 +8380,8 @@
         }
         case 'install': await Install.run(); this.refreshStatus(); break;
         case 'backup': await doExport('all'); this.refreshStatus(); break;
-        case 'hist-open': if (HistorySheet.beside) HistorySheet.close(); else HistorySheet.open(this.side, { beside: true }); break;
+        // (Board history opens beside the list, in place of an open group: HistorySheet.open.)
+        case 'hist-open': if (HistorySheet.fromSettings) HistorySheet.close(); else HistorySheet.open(this.side, { fromSettings: true }); break;
         case 'hist-every': {
           if (val === '0') {
             const ok = await dialog({ title: ui('settings.historyOff.ask'), message: ui('settings.historyOff.text'), actions: [{ label: ui('settings.historyOff.yes'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] });
@@ -7872,7 +8433,7 @@
           const ok = await dialog(temp ? { title: ui('settings.empty.ask'), message: ui('settings.empty.text') + saved + apps,
             actions: [{ label: ui('settings.empty.title'), value: 'erase', kind: 'danger' }, { label: ui('common.cancel'), value: null }] }
             : { title: ui('settings.erase.ask'), message: [
-                others.length ? (S.pins.size ? ui('settings.erase.pagesPins', { n: others.length + 1 }) : ui('settings.erase.pages', { n: others.length + 1 })) : S.pins.size ? ui('settings.erase.windowsPins') : ui('settings.erase.windows'),
+                others.length ? (Pins.all().length ? ui('settings.erase.pagesPins', { n: others.length + 1 }) : ui('settings.erase.pages', { n: others.length + 1 })) : Pins.all().length ? ui('settings.erase.windowsPins') : ui('settings.erase.windows'),
                 hist ? (others.length ? ui('settings.erase.historyPage') : ui('settings.erase.historyKept')) : '',
                 Link.dir ? ui('settings.erase.unlinks') : '', Chan.inChrome() ? 'The copy in Chrome stays.' : '', Live.on() && !Link.dir ? 'Live sync stops. The other device keeps the board.' : '',
                 ui('settings.erase.exportFirst')].filter(Boolean).join(' ') + apps,   // (labs: the Chrome and Live sync lines stay English for now)
@@ -7892,6 +8453,7 @@
           const clear = () => Store.tx('readwrite', s => { s.clear(); });
           const wasChan = !temp && Chan.on();
           if (!temp && Link.door()) await Link.locked(async () => { await Link.farewell(true); await clear(); }); else await clear();
+          try { localStorage.removeItem('21board-emoji-recent'); } catch (e) { /* blocked */ }   // (the Symbol Picker's Recent)
           // (The other pages are gone, and their ids may be used again: their versions go too, also those of pages
           // deleted with their Undo still offered. See Pages.)
           if (!temp) for (const b of new Set(others.concat(Array.from(Pages.gone())))) if (b !== S.boardId) await BoardHistory.purgeBoard(b);
@@ -7941,7 +8503,7 @@
   //   { format: "21board", formatVersion: 1, kind: "full" | "template", ... }
   // (formatVersion 2: a Board Sync device file or folder copy that names pictures in Photos, section 13b. An export is 1.)
   // "full" keeps everything (including closed windows and their content);
-  // "template" keeps the open windows' layout and config but no content.
+  // "template" keeps the open windows' layout and config but no content, nor any words typed into a config (blankConf).
   // =====================================================================
   async function exportFlow() {
     const n = Pages.ids().length;
@@ -7966,6 +8528,15 @@
     if (kind) await doExport(kind);
   }
 
+  // A window's config as a template has it: without what the teacher typed there (the registry's typed), such as This or
+  // That's question and words, and without the images only that named (b21pics).
+  function blankConf(widgetId, conf) {
+    const typed = (getWidget(widgetId) || {}).typed || [];
+    if (!typed.length || !conf || typeof conf !== 'object' || Array.isArray(conf)) return conf;
+    const { b21pics, ...rest } = Object.fromEntries(Object.entries(conf).filter(([k]) => !typed.includes(k)));
+    const text = JSON.stringify(rest), pics = Object.entries(b21pics && typeof b21pics === 'object' ? b21pics : {}).filter(([id]) => text.includes('img:' + id));
+    return Object.assign(rest, pics.length ? { b21pics: Object.fromEntries(pics) } : {});
+  }
   // The page shown (b: another page, from its stored records). Throws if the page shown changed meanwhile.
   async function buildExport(kind, b = S.boardId, opts = {}) {
     const gen = Pages.gen, read = await readForExport();
@@ -8003,7 +8574,8 @@
     // #endregion
     return { recs, unread };
   }
-  // opts.allPins: pinned lists every pin (a backup of the whole board); opts.history: a version saved before an
+  // opts.allPins: pinned lists every pin (a backup of the whole board); opts.images: and all the teacher's own images, as
+  // every template does (they are pins, see MyImages); opts.history: a version saved before an
   // action, where a pinned window with content of its own is kept as a regular window with it (§4.18); opts.pins: the
   // pins as they are now (pinsNow), shared by the pages of one file; opts.missing: the names of pins that couldn't be read.
   function pageExport(kind, b, { recs, unread }, opts = {}) {
@@ -8044,22 +8616,24 @@
       const own = !!pin && opts.history && ((parts.data !== undefined && parts.data !== null) || (parts.conf !== undefined && parts.conf !== null));
       const usePin = !!pin && !own, lang = usePin ? pin.inst.language : inst.language;
       if (pin && kind === 'full') shownPins.add(pin.inst.wid);
+      const conf = usePin ? pin.conf : parts.conf === undefined ? null : parts.conf;
       instances.push(Object.assign({
         widgetId, instance: +nStr, open: inst.open, maximized: inst.maximized, z: inst.z,
         rect: inst.rect, createdAt: kind === 'full' && inst.createdAt ? inst.createdAt : undefined,   // which window is which (Board history)
         wid: kind === 'full' && inst.wid ? inst.wid : undefined   // (and on every device: Board Sync)
       }, kind === 'full' && inst.copyOf ? { copyOf: inst.copyOf } : {}, lang ? { language: lang } : {}, kind === 'full' && usePin ? { pin: pin.inst.wid } : {}, {   // (its language, as its config: a template keeps it)
-        config: usePin ? pin.conf : parts.conf === undefined ? null : parts.conf,
+        config: kind === 'template' ? blankConf(widgetId, conf) : conf,
         data: kind !== 'full' ? null : usePin ? pin.data : parts.data !== undefined ? parts.data : null
       }));
     }
     // The pins its windows show (every pin, for a backup of the whole board), with their content when no window here
     // shows them.
     let pinned;
-    if (kind === 'full' && (shownPins.size || opts.allPins)) {
-      const list = Array.from(pins.values()).filter(p => opts.allPins || shownPins.has(p.inst.wid)).sort((a, c) => (a.inst.createdAt - c.inst.createdAt) || (a.inst.wid < c.inst.wid ? -1 : 1));
+    const images = opts.images || kind === 'template';
+    if (shownPins.size || opts.allPins || images) {
+      const list = Array.from(pins.values()).filter(p => (images && p.inst.widgetId === Merge.IMAGES) || (kind === 'full' && (opts.allPins || shownPins.has(p.inst.wid)))).sort((a, c) => (a.inst.createdAt - c.inst.createdAt) || (a.inst.wid < c.inst.wid ? -1 : 1));
       if (list.length) pinned = { instances: list.map(p => Pins.fileEntry(p, !shownPins.has(p.inst.wid))) };
-      if (opts.missing) for (const p of list) if (p.unread) opts.missing.push(p.inst.name);
+      if (opts.missing) for (const p of list) if (p.unread && p.inst.widgetId !== Merge.IMAGES) opts.missing.push(p.inst.name);
     }
     instances.sort((a, b2) => a.widgetId.localeCompare(b2.widgetId) || a.instance - b2.instance);
     return {
@@ -8099,7 +8673,7 @@
     const ids = Pages.ids(), gen = Pages.gen, read = await readForExport();
     if (gen !== Pages.gen) throw new Error(ui('error.pageChanged'));
     const pins = pinsNow(read.unread);
-    for (const p of pins.values()) if (p.unread) missingPins.push(p.inst.name);
+    for (const p of pins.values()) if (p.unread && p.inst.widgetId !== Merge.IMAGES) missingPins.push(p.inst.name);
     const main = pageExport('full', S.boardId, read, { allPins: true, pins });
     if (ids.length < 2) return main;
     const have = new Set(read.recs.map(r => r.key).concat(Array.from(Writer.pending.keys()))), lacking = new Set();
@@ -8147,7 +8721,7 @@
     if (KIOSK && !handle) { toast(ui('export.kioskNoSave')); return false; }
     const missing = [], missingPins = [];
     try {
-      const text = JSON.stringify(kind === 'all' ? await buildAllExport(missing, missingPins) : await buildExport(kind, S.boardId, { allPins: kind === 'full' && pages < 2, missing: kind === 'full' ? missingPins : undefined }), null, 2);
+      const text = JSON.stringify(kind === 'all' ? await buildAllExport(missing, missingPins) : await buildExport(kind, S.boardId, { allPins: kind === 'full' && pages < 2, images: true, missing: kind === 'full' ? missingPins : undefined }), null, 2);
       if (handle) {
         const writable = await handle.createWritable();
         await writable.write(text);
@@ -8193,7 +8767,9 @@
   // "Before erasing everything" has them) go in unpinned.
   function filePins(j, unpinned) {
     const out = new Map(), list = j && j.pinned && Array.isArray(j.pinned.instances) ? j.pinned.instances : [];
-    for (const e of list.slice(0, 500)) {
+    let most = 500;   // (the teacher's own images aside, however many there are)
+    for (const e of list) {
+      if (e && e.widgetId !== Merge.IMAGES && most-- <= 0) continue;
       if (!e || !ID_RE.test(e.widgetId || '') || typeof e.wid !== 'string' || !Merge.WID_RE.test(e.wid) || out.has(e.wid) || noPin(e.widgetId)) continue;
       const name = typeof e.name === 'string' ? e.name.trim().slice(0, 40) : '';
       if (!name) continue;
@@ -8275,7 +8851,9 @@
     // The pins (each page of an all-pages file sees the file's): an entry's content wins; without it, the first window
     // in the file that shows the pin carries it. A window whose pin the file doesn't name is a regular one.
     const unpinned = [];
-    const pinned = j.kind === 'template' ? new Map() : opts.pinned || filePins(j, opts.history ? unpinned : null);
+    // A template has only the teacher's own images there.
+    const template = j.kind === 'template';
+    const pinned = template ? new Map(Array.from(filePins(j)).filter(([, P]) => P.widgetId === Merge.IMAGES)) : opts.pinned || filePins(j, opts.history ? unpinned : null);
     if (!opts.pinned && pinned.size) {
       const wins = [instances].concat(Array.isArray(j.pages) ? j.pages.filter(e => e && !e.main && Array.isArray(e.instances)).map(e => e.instances) : []);
       for (const P of pinned.values()) {
@@ -8285,7 +8863,7 @@
     }
     for (const i of instances) {
       if (!i.pin) continue;
-      const P = pinned.get(i.pin);
+      const P = template ? null : pinned.get(i.pin);
       if (!P) { i.pin = null; continue; }
       i.config = P.config === undefined ? null : P.config; i.data = P.data === undefined ? null : P.data; i.language = P.language;
     }
@@ -8485,11 +9063,11 @@
     const wids = new Set(mode === 'add' ? Array.from(S.insts.values(), i => i.wid).filter(Boolean) : []);
     let added = 0;
     // The file's pins (§4.19): one it names that isn't here is added; with 'take', one here takes the file's content,
-    // config, and language. In the same transaction as the page.
+    // config, and language. In the same transaction as the page. (A template's are images, and one here stays as it is.)
     const pinAdded = opts.added || [], pinReplaced = opts.replaced || [], pinsHere = new Set();
-    if (p.kind === 'full') {
+    if (p.kind === 'full' || (p.pinned || []).length) {
       const usedN = new Map();
-      for (const x of Pins.all()) { if (!usedN.has(x.inst.widgetId)) usedN.set(x.inst.widgetId, new Set()); usedN.get(x.inst.widgetId).add(x.inst.n); }
+      for (const ik of S.pins.keys()) { const [id, n] = ik.split(':'); if (!usedN.has(id)) usedN.set(id, new Set()); usedN.get(id).add(+n); }
       for (const P of p.pinned || []) {
         const cur = Pins.byWid(P.wid);
         let ik, inst;
@@ -8497,7 +9075,7 @@
           pinsHere.add(P.wid);
           // (each pin taken once in an import of several pages: as it was before the first took it, or not at all if
           // this import added it)
-          if (opts.pins !== 'take' || pinAdded.includes(P.wid) || pinReplaced.some(r => r.inst.wid === P.wid)) continue;
+          if (opts.pins !== 'take' || p.kind !== 'full' || pinAdded.includes(P.wid) || pinReplaced.some(r => r.inst.wid === P.wid)) continue;
           pinReplaced.push({ ik: cur.ik, inst: clone(cur.inst), data: clone(cur.data), conf: clone(cur.conf) });
           ik = cur.ik; inst = Object.assign({}, cur.inst); delete inst.language;
           if (P.language) inst.language = P.language;
@@ -9629,8 +10207,7 @@
       const clone = this.cloneOf(sync, me);
       if (clone) peers.push(clone.peer);
       const idle = d => { const p = (sync.peers || {})[d] || {}; return !!p.left || now - (p.changedAt || 0) >= this.waits.idle; };
-      const state = Merge.join(ledger, peers, { dev: me, now, idle, left: d => !!((sync.peers || {})[d] || {}).left, mode, first: !!sync.first, aheadMax: LINK_AHEAD_MS,
-        isLater: id => (getWidget(id) || {}).clash === 'later' });
+      const state = Merge.join(ledger, peers, { dev: me, now, idle, left: d => !!((sync.peers || {})[d] || {}).left, mode, first: !!sync.first, aheadMax: LINK_AHEAD_MS, isLater: laterOf });
       // (A page deleted here whose Undo is still offered, and that the folder's board has but the ledger doesn't, such as
       // this device's own page in a folder it switches back to: the mode waits until that Undo is over. A held page is
       // neither stamped nor merged, and this device's own file, which may hold its latest version, is merged only in
@@ -9640,7 +10217,7 @@
       const hmax = await BoardHistory.maxBoard().catch(() => 0);
       const T = Date.now(), histFailed = new Set();
       const planOf = () => Merge.plan(state, local, ledger, { dev: me, now: T, mode, holds: this.holds(r, local), place: (uid, rect, near) => placeCopy(uid, rect, near), zTop: uid => zTop(uid),
-        freeIds: this.freeIds(r, hmax), isSingle: id => !!(getWidget(id) || {}).single, isLater: id => (getWidget(id) || {}).clash === 'later', names: this.names(), pageShown: S.board.uid,
+        freeIds: this.freeIds(r, hmax), isSingle: id => !!(getWidget(id) || {}).single, isLater: laterOf, names: this.names(), pageShown: S.board.uid,
         photos, pics, histFailed, dropHere });
       let plan = planOf();
       // Board history keeps a version of each page first, where it must (BoardHistory.beforeMerge).
@@ -9828,7 +10405,7 @@
     linkedSay(mode, sync, stamped) {
       const others = Object.values(this.good()).filter(f => f.dev !== this.dev()).sort((a, b) => b.at - a.at), top = others[0];
       const mine = Object.keys(stamped.mine || {}).filter(uid => !stamped.mine[uid].gone && uid !== Merge.PIN_UID);
-      const PM = (stamped.mine || {})[Merge.PIN_UID], pins = mode === 'take' && PM ? Object.keys(PM.w || {}).length : 0;   // (the pins a take brought)
+      const PM = (stamped.mine || {})[Merge.PIN_UID], pins = mode === 'take' && PM ? Object.keys(PM.w || {}).filter(w => !Merge.isImage(w)).length : 0;   // (the pins a take brought)
       const theirs = new Set(others.flatMap(f => (f.uids || []).concat(f.peer ? Array.from(f.peer.gone.pages.keys()) : [])));   // (and pages the folder deleted)
       return { mode, from: top ? top.devName || '' : null, pages: top ? top.pages : 0, empty: !mine.length,
         added: mode === 'join' ? mine.filter(uid => !theirs.has(uid)).length : 0, other: sync.other || null, switched: !!sync.switched, goneThere: sync.goneThere || [], keptThere: sync.keptThere || 0, pins };
@@ -9938,7 +10515,7 @@
       const out = [], H = v => hash53(JSON.stringify(v === undefined ? null : v)), NULL = H(null), mines = (plan.next && plan.next.mine) || {};
       for (const w of plan.writes) {
         const k = Keys.parse(w.key), rec = r.by.get(w.key), pin = rec && rec.value;
-        if (k.kind !== 'pin' || !w.del || !pin || !pin.wid) continue;
+        if (k.kind !== 'pin' || !w.del || !pin || !pin.wid || k.widgetId === Merge.IMAGES) continue;   // (an image deleted elsewhere is gone)
         const d = (r.by.get(Keys.pdata(k.ikey)) || {}).value, c = (r.by.get(Keys.pconf(k.ikey)) || {}).value, dh = H(d === undefined ? null : d);
         const kept = plan.writes.some(x => {
           const xk = Keys.parse(x.key);
@@ -9995,7 +10572,7 @@
       for (const { uid, wid, file, name } of Merge.picsWanted(state, local)) {
         if (file in out) continue;
         out[file] = this.picHere(file) || await this.readTimed(file, () => this.picFor(file), deadline);   // (one that came after its read timed out: here now)
-        if (out[file]) continue;
+        if (out[file] || (uid === Merge.PIN_UID && Merge.isImage(wid))) continue;   // (one of the teacher's own images comes when it does, without a word: its pin is held till then)
         const k = 'pic ' + file, LP = local.pages.get(uid), w = this.awaiting(k, uid, { file, pic: true });
         live.add(k);
         if (uid === Merge.PIN_UID) {   // (a pin's picture: named by the pin's name, here or in the folder)
@@ -10133,7 +10710,7 @@
       const want = new Set();
       this.picSeen = new Set();
       let trial;
-      try { trial = Merge.encode(ledger, local, Object.assign({}, meta, { pic: s => (this.picKind(s) ? (want.add(s), '-') : '') })); }
+      try { trial = Merge.encode(ledger, local, Object.assign({}, meta, { pic: (s, small) => (this.picKind(s, small) ? (want.add(s), '-') : '') })); }
       finally { for (const s of Array.from(this.picNames.keys())) if (!this.picSeen.has(s)) this.picNames.delete(s); this.picSeen = null; }
       const empty = !Object.values(ledger.mine || {}).length;
       if (empty && !own.exists) return;   // (only the untouched placeholder: nothing to write yet)
@@ -10160,7 +10737,7 @@
         if (chrome) for (const s of want) { const e = await this.picName(s).catch(() => null); if (e) names.set(s, e.file); }
         // #region Not words: errors no one sees
         // The catch below logs each one, and codeOf turns it into a code for Board Sync’s own words ('big' for the second).
-        const pic = s => { if (!this.picKind(s)) return ''; const f = names.get(s); if (!f) throw new Error('A picture isn’t in Photos'); return f; };
+        const pic = (s, small) => { if (!this.picKind(s, small)) return ''; const f = names.get(s); if (!f) throw new Error('A picture isn’t in Photos'); return f; };
         const { obj, partsH, pics } = Merge.encode(ledger, local, Object.assign(meta, { seq, write, at: Date.now(), refs: this.byPhoto(refs), pic }));
         obj.sync.sum = '';
         obj.sync.sum = await this.digest(new TextEncoder().encode(Merge.sumText(obj)));
@@ -10277,10 +10854,11 @@
     // there first; throws as a write does). Returns how many it names.
     async namePics(exp) {
       const want = new Set(), all = (exp.instances || []).concat((exp.pinned && exp.pinned.instances) || []);   // (the pins' entries too)
-      for (const i of all) Merge.slim(i.data, s => (this.picKind(s) ? (want.add(s), '-') : ''));
+      const own = i => i.widgetId === Merge.IMAGES;
+      for (const i of all) Merge.slim(i.data, (s, small) => (this.picKind(s, small) ? (want.add(s), '-') : ''), true, own(i));
       if (!want.size) return 0;
       const names = await this.putPics(want, false);
-      for (const i of all) { const sl = Merge.slim(i.data, s => names.get(s) || ''); if (sl) i.data = sl.val; }
+      for (const i of all) { const sl = Merge.slim(i.data, s => names.get(s) || '', true, own(i)); if (sl) i.data = sl.val; }
       return names.size;
     },
     // After a write: the file this device used before (it was renamed) goes, and so do Drive's copies of this
@@ -10362,14 +10940,15 @@
     },
     // ---- windows' pictures: "Photos/<fingerprint>.jpg" (or .png, .webp, .gif, .avif), as background photos are. Which
     // content is a picture: Merge.picType, worked out once per picture (picNames), as is its name (picName).
-    picKind(s) {
+    // (small: one of the teacher's own images, whatever its size, see Merge.slim)
+    picKind(s, small) {
       let e = this.picNames.get(s);
-      if (!e) { e = { type: Merge.picType(s) }; this.picNames.set(s, e); }
+      if (!e) { e = { type: Merge.picType(s, small ? 0 : undefined) }; this.picNames.set(s, e); }
       if (this.picSeen) this.picSeen.add(s);
       return e.type;
     },
     async picName(s) {
-      const e = this.picNames.get(s) || { type: Merge.picType(s) };
+      const e = this.picNames.get(s) || { type: Merge.picType(s, 0) };
       if (e.type && !e.file) {
         const buf = await (await fetch(s)).arrayBuffer();
         Object.assign(e, { file: `${await this.digest(buf)}.${Merge.PIC_EXT[e.type]}`, size: buf.byteLength });
@@ -10666,7 +11245,7 @@
     open(from) {
       if (!this.el) this.build();
       if (!this.on) this.back = document.activeElement;   // (the keyboard goes back there afterwards, as after a dialog)
-      closePopups({ keepSettings: true, keepHistory: true });
+      closePopups({ keepPanel: true });
       this.from = from || 'settings'; this.first = null; this.on = true;
       document.body.classList.add('ss-open');
       this.el.classList.add('open');
@@ -11105,6 +11684,9 @@
     return draw(tree, '');
   }
 
+  // A content's length as JSON, without the images its emoji picks brought (b21pics): one taken off a row isn't a window
+  // emptied.
+  const contentSize = d => { if (d == null) return 0; if (typeof d !== 'object' || !d.b21pics) return JSON.stringify(d).length; const { b21pics, ...rest } = d; return JSON.stringify(rest).length; };
   const BoardHistory = {
     dbp: null, off: '', paused: '', status: '', low: false, metas: [], dirty: false, lastChangeAt: 0, firstDirtyAt: 0,
     timer: 0, started: false, capturing: false, undoable: null, guardAt: new Map(), folderStatus: '', budgetCache: null,
@@ -11154,7 +11736,14 @@
       try { this.metas = (await this.tx(['meta'], 'readonly', (o, set) => { const q = o.meta.getAll(this.range(S.boardId)); q.onsuccess = () => set(q.result); })) || []; }
       catch (e) { this.metas = []; this.unread = true; console.warn('21Board: could not read board history', e); return; }
       this.unread = false;
-      for (const m of this.metas) m.wins = this.winsMoved(m.wins);
+      for (const m of this.metas) {
+        const moves = {};
+        m.wins = this.winsMoved(m.wins, moves);
+        // (its picture of the board too: each moved window drawn as the window it becomes)
+        if (m.thumb && Array.isArray(m.thumb.wins) && Object.keys(moves).length) {
+          m.thumb = Object.assign({}, m.thumb, { wins: m.thumb.wins.filter(t => moves[t[0]] !== null).map(t => (moves[t[0]] ? [moves[t[0]]].concat(t.slice(1)) : t)) });
+        }
+      }
       this.metas.sort((a, b) => b.at - a.at);
     },
     // A version of another page is never put on this one (an Undo offered there, say): false after saying so.
@@ -11184,14 +11773,15 @@
     // Player's picture.src) goes there under a fingerprint (pic-<hash>-<length>), and the version holds { b21pic: key } in
     // its place (meta.pics lists them). get() puts them back; prune and thin keep a picture while a version names it. pack
     // returns { exp, pics: key -> data }.
+    // The images a window's emoji picks brought with it (b21pics) go there whatever their size.
     PIC_MIN: 32768,
     pack(exp) {
       const pics = new Map(), obj = v => !!v && typeof v === 'object' && !Array.isArray(v);
-      const fields = (d, deep) => {
+      const fields = (d, deep, min = this.PIC_MIN) => {
         let out = null;
         for (const [k, v] of Object.entries(d)) {
-          const sub = deep && obj(v) ? fields(v, false) : null;
-          if (!sub && (typeof v !== 'string' || v.length < this.PIC_MIN || !v.startsWith('data:'))) continue;
+          const sub = deep && obj(v) ? fields(v, false, k === 'b21pics' ? 0 : min) : null;
+          if (!sub && (typeof v !== 'string' || v.length < min || !v.startsWith('data:'))) continue;
           out = out || Object.assign({}, d);
           if (sub) { out[k] = sub; continue; }
           const key = `pic-${hash53(v)}-${v.length}`;
@@ -11263,7 +11853,14 @@
       },
       calculator: d => calcLine(listOf(listOf(d.expr).length ? d.expr : (listOf(d.history)[0] || {}).expr)),
       'first-then-board': d => { const f = strOf(d.first && d.first.label), t = strOf(d.then && d.then.label); return f && t ? ui('history.line.firstThen', { first: f, then: t }) : f ? ui('history.line.first', { first: f }) : t ? ui('history.line.then', { then: t }) : ''; },
-      'task-timer': d => listOf(d.tasks).map(t => { const n = strOf(t && t.name), e = strOf(t && t.emoji); return e && n.startsWith(e + ' ') ? n.slice(e.length + 1).trim() : n; }).filter(Boolean).join(', '),
+      'task-timer': d => listOf(d.tasks).map(t => { const n = strOf(t && t.name), e = strOf(t && t.emoji); return e && n.startsWith(e + ' ') ? n.slice(e.length + 1).trim() : /^img:/.test(e) ? n.replace(OWN_PIC, '') : n; }).filter(Boolean).join(', '),
+      // The website open, by its bookmark's name or its address ("Desmos", "example.org"). Else the bookmarks' names.
+      'mini-browser': d => {
+        const marks = listOf(d.bookmarks).filter(b => b && typeof b === 'object' && typeof b.url === 'string'), url = strOf(d.url);
+        const m = url && marks.find(b => b.url === url), name = b => strOf(b.name);
+        let host = ''; try { host = url ? new URL(url).hostname.replace(/^www\./, '') : ''; } catch (e) { /* not an address */ }
+        return (m && name(m)) || host || marks.map(name).filter(Boolean).join(', ');
+      },
       // The items' names in order, without their emoji ("Line up, Snack"). With no names, the title.
       todo: d => listOf(d.items).map(x => strOf(x && x.name)).filter(Boolean).join(', ') || strOf(d.title),
       // The Player's video's title. Without one, the site's name and "video", such as "Vimeo video". A Google Slides
@@ -11346,7 +11943,7 @@
         };
         return [['a', a], ['b', b]].map(([s, count]) => ui('history.line.tot', { word: word(s), count })).join(', ');
       },
-      image: d => typeof d.src === 'string' && d.src ? strOf(d.name) || ui('history.line.pastedPicture') : '',   // (Old Picture's, and the Player's picture)
+      image: d => typeof d.src === 'string' && d.src ? strOf(d.name) || ui('history.line.pastedPicture') : '',   // (a Picture window's content, and the Player's picture)
       // The place and the day its forecast arrived ("Wheeling forecast, Nov 23"), not the forecast's numbers. A window
       // with no settings saved is on Wheeling. A saved forecast for another place than the window's says nothing.
       weather: (d, c) => {
@@ -11381,8 +11978,8 @@
         const out = [], seen = new Set(), todo = [v];
         for (let n = -1; todo.length && n <= 80;) {   // n is the length so far, spaces included
           const x = todo.pop();
-          if (typeof x === 'string') { const t = x.trim(); if (t && !t.startsWith('data:') && !seen.has(t)) { seen.add(t); out.push(t); n += t.length + 1; } }
-          else if (x && typeof x === 'object') { const vs = Object.values(x); for (let k = vs.length - 1; k >= 0; k--) todo.push(vs[k]); }
+          if (typeof x === 'string') { const t = x.trim(); if (t && !t.startsWith('data:') && !/^img:[0-9a-f]{24}$/.test(t) && !seen.has(t)) { seen.add(t); out.push(t); n += t.length + 1; } }
+          else if (x && typeof x === 'object') { const vs = Object.entries(x).filter(e => e[0] !== 'b21pics').map(e => e[1]); for (let k = vs.length - 1; k >= 0; k--) todo.push(vs[k]); }
         }
         s = out.join(' ');
       }
@@ -11399,13 +11996,14 @@
     },
     // Each window: [open, createdAt, content's hash, config's hash, content's length, excerpt, filled, wid, and for a
     // pinned window [pin's wid, pin's name]]. A widget that isn't installed gets no excerpt: its row reads Widget not
-    // installed.
+    // installed. A Picture window still waiting for the next start gets its picture's name, as its Player will.
     winsOf(exp) {
       const w = {}, names = new Map(((exp.pinned || {}).instances || []).filter(e => e && !e.unpinned).map(e => [e.wid, e.name]));
+      const lined = id => !!getWidget(id) || (Merge.isMoved(id) && Merge.MOVED[id].keep);
       for (const i of exp.instances) {
         const d = i.data == null ? '' : JSON.stringify(i.data), c = i.config == null ? '' : JSON.stringify(i.config);
-        const line = getWidget(i.widgetId) ? this.excerptOf(i.data, i.widgetId, i.config, exp.exportedAt) : '';
-        const row = [i.open ? 1 : 0, i.createdAt || 0, d ? hash53(d) : '', c ? hash53(c) : '', d.length, line, i.maximized ? 1 : 0];
+        const line = lined(i.widgetId) ? this.excerptOf(i.data, i.widgetId, i.config, exp.exportedAt) : '';
+        const row = [i.open ? 1 : 0, i.createdAt || 0, d ? hash53(d) : '', c ? hash53(c) : '', contentSize(i.data), line, i.maximized ? 1 : 0];
         if (i.wid || i.pin) row.push(i.wid || '');   // (index 7: every window with a wid)
         if (i.pin) row.push([i.pin, names.get(i.pin) || '']);
         w[ikeyOf(i.widgetId, i.instance)] = row;
@@ -11418,8 +12016,9 @@
     // A version can hold windows of a widget whose work another took (Merge.MOVED: 21Timer before 2026.12.01-3,
     // Picture before 2026.12.01-12). Each reads as the window it becomes (fromMoved): the number and wid fromMoved gives
     // it in that version; a Picture window its line (its picture's name) and its pin; a 21Timer none. So Board history
-    // matches it to the board's window, and Put back brings in that one. (Read so, never saved so.)
-    winsMoved(wins) {
+    // matches it to the board's window, and Put back brings in that one. (Read so, never saved so.) moves, if given, gets
+    // each moved window's key: its key as it reads, or null for one that is a window of the version already.
+    winsMoved(wins, moves) {
       const keys = Object.keys(wins || {}), idOf = k => k.split(':')[0], old = k => Merge.isMoved(idOf(k));
       if (!keys.some(old)) return wins;
       const out = {}, used = new Map(), wids = new Set();
@@ -11427,7 +12026,7 @@
       for (const k of keys) if (!old(k)) { out[k] = wins[k]; if (wins[k][7]) wids.add(wins[k][7]); }
       for (const k of keys.filter(old)) {
         const from = idOf(k), M = Merge.MOVED[from], w = wins[k], wid = w[7] || w[1] ? Merge.movedWid(from, { wid: w[7], createdAt: w[1] }) : '';
-        if (wid && wids.has(wid)) continue;
+        if (wid && wids.has(wid)) { if (moves) moves[k] = null; continue; }
         const u = usedOf(M.to);
         let n = 1;
         while (u.has(n)) n++;
@@ -11435,6 +12034,7 @@
         const row = [w[0], w[1], '', '', 0, M.keep ? w[5] : this.excerptOf(null, M.to, null), w[6]].concat(wid || (M.keep && w[8]) ? [wid] : []);
         if (M.keep && Array.isArray(w[8])) row.push([Merge.movedWid(from, { wid: w[8][0] }), w[8][1]]);
         out[M.to + ':' + n] = row;
+        if (moves) moves[k] = M.to + ':' + n;
       }
       return out;
     },
@@ -11445,8 +12045,9 @@
       for (const [k2, w2] of Object.entries(wins || {})) if (w2[7] === w[7]) return k2;
       return null;
     },
-    // A window's name in Board history: a pinned one by its pin's name then.
-    winName(k, w, quoted) { if (w && w[8] && w[8][1]) return quoted ? `“${w[8][1]}”` : w[8][1]; const [wd, n] = k.split(':'); return instName(wd, +n); },
+    // A window's name in Board history: a pinned one by its pin's name then, and a Picture window still waiting for the
+    // next start as a Player (readAs).
+    winName(k, w, quoted) { if (w && w[8] && w[8][1]) return quoted ? `“${w[8][1]}”` : w[8][1]; const [wd, n] = k.split(':'); return instName(readAs(wd), +n); },
     photoKeyOf(m) { return m ? `${m.addedAt}-${m.bytes}-${m.w}x${m.h}` : null; },
     // The board's content, without the theme and accent (going back never changes them).
     // (and the pins a version names, with their content: a version before an action that changes only pins is new)
@@ -11682,8 +12283,8 @@
     // (pinWid: a pin's content, shown in every window of it: the version holds the old content in each, and in its entry)
     guardEmptied(ikey, old, v, pinWid) {
       if (!this.enabled() || !this.every() || old == null) return;
-      const oldLen = JSON.stringify(old).length;
-      if (oldLen < HIST.emptyMin || (v != null && JSON.stringify(v).length >= oldLen * HIST.emptyRatio)) return;
+      const oldLen = contentSize(old);
+      if (oldLen < HIST.emptyMin || (v != null && contentSize(v) >= oldLen * HIST.emptyRatio)) return;
       const gk = pinWid ? 'pin:' + pinWid : ikey, h = hash53(JSON.stringify(old)), g = this.guardAt.get(gk);
       if (g && g.h === h && Date.now() - g.t < HIST.emptyEvery) return;   // that same content was just kept
       this.guardAt.set(gk, { t: Date.now(), h });
@@ -12170,7 +12771,7 @@
   };
 
   // Settings → Classroom → Go back to an earlier version: opens Board history (which lists the versions) as a column
-  // beside Settings, and closes it again (HistorySheet: the button is marked while it's open).
+  // of Settings beside the list, and closes it again (HistorySheet: the button is marked while it's open).
   // Only something wrong is said here, in one line: history paused or short of space, or unreadable just now.
   function historyOpenRow() {
     const H = BoardHistory;
@@ -12178,7 +12779,7 @@
     if (!H.enabled()) return `<div class="row"><div><div class="lbl">${ui.html('common.goBackEarlier')}</div><div class="hint">${ui.html('history.unavailable')}</div></div></div>`;
     const warn = H.paused === 'quota' ? ui.html('history.paused') : H.paused === 'over' ? ui.html('history.overShare') : H.low || H.tight ? ui.html(H.thinned ? 'history.spaceLowThinned' : 'history.spaceLow') : H.status === 'too-big' ? ui.html('history.tooBig') : H.unread ? ui.html('history.readFailed') : '';
     return `<div class="row"><div><div class="lbl">${ui.html('common.goBackEarlier')}</div>${warn ? `<div class="hint warn-line"><span class="status-dot warn"></span>${warn}</div>` : ''}</div>
-        <button class="btn" data-act="hist-open" aria-controls="history" aria-expanded="${HistorySheet.beside}">${svg('history')}${ui.html('history.openButton')}</button></div>`;
+        <button class="btn" data-act="hist-open" aria-controls="history" aria-expanded="${HistorySheet.fromSettings}">${svg('history')}${ui.html('history.openButton')}</button></div>`;
   }
   // Settings → Advanced → Board history: how often a version is saved, and deleting them. (Copies in the Google Drive
   // folder: Settings → Board Sync → Keep history copies in the folder, linkSettings.)
@@ -12190,103 +12791,80 @@
       <div class="row"><div><div class="lbl">${ui.html('history.settings.deleteAll')}</div><div class="hint">${ui.html('history.settings.deleteAllHint')}</div></div><button class="btn small danger" data-act="hist-delete">${ui.html('history.settings.deleteButton')}</button></div>`;
   }
 
-  // Board history: every version of the board, in columns from a screen edge, each as wide as Settings (place):
-  //   Settings (when Board history was opened from it: Settings → Classroom → Board history…; it stays open and
-  //   usable), the list of versions (#history), and the version tapped in it (#history-detail: a preview and what
-  //   changed, Go back, then each window with Put back). Opened from elsewhere (a window's menu, a message, the empty
-  //   board), the list is the first column. Escape closes the outermost column; the keyboard goes into a column as
-  //   it opens, and back to what opened it as it closes.
+  // Board history: every version of the board, as columns of the panel Settings is (Settings.place): the list of versions
+  // (#history), and the version tapped in it (#history-detail: a preview and what changed, Go back, then each window
+  // with Put back). Opened from Settings (Settings → Classroom → Board history…), they're its levels 2 and 3, beside the
+  // list, in place of an open group. Opened from elsewhere (a window's menu, a message, the empty board), the panel
+  // opens with Board history first and no list. Escape closes the whole panel; the keyboard goes into a column as it
+  // opens, and back to what opened it as it closes.
   const HistorySheet = {
     el: null, body: null, side: 'left', isOpen: false, sel: null, ikey: null, now: null, folder: [], showOthers: false, thumbs: new Map(), rt: 0, deleted: [],
-    beside: false,   // opened from Settings, as the column next to it (closing Settings closes it)
+    fromSettings: false,   // opened from Settings, beside the list (closing Settings closes it)
     det: null, detBody: null, selFrom: 'hist-row',   // the version's column, and what opened it (its row, or the suggestion above the list)
     back: null,      // what the keyboard goes back to when Board history closes (a function: Settings is drawn afresh)
 
     init() {
       this.el = $('#history');
-      this.body = $('.sheet-body', this.el);
+      this.body = $('.level-body, .sheet-body', this.el);   // (.sheet-body: a page from before Board history moved into Settings)
       this.det = $('#history-detail');
-      this.detBody = $('.sheet-body', this.det);
-      // ✕, or ‹ Back where a column covers the one before it (place): both close that column.
-      for (const [el, shut] of [[this.el, () => this.close()], [this.det, () => this.select(null)]]) {
-        $('[data-close]', el).innerHTML = svg('close');
-        $$('[data-close], [data-back]', el).forEach(b => b.addEventListener('click', shut));
-        $('.sheet-body', el).addEventListener('click', e => {
+      this.detBody = $('.level-body, .sheet-body', this.det);
+      // ✕, on Board history first, closes the panel. ‹ Settings or ‹ Board history, where a column covers the one
+      // before it (Settings.place), closes the column it's in.
+      const x = $('[data-close]', this.el);
+      x.innerHTML = svg('close');
+      x.addEventListener('click', () => this.close());
+      $('[data-back]', this.el).addEventListener('click', () => this.close());
+      $('[data-back]', this.det).addEventListener('click', () => this.select(null));
+      for (const body of [this.body, this.detBody]) {
+        body.addEventListener('click', e => {
           const b = e.target.closest('[data-act]');
           if (b && !b.disabled) this.act(b.dataset.act, b.dataset.val, b);
         });
       }
     },
-    // opts: ikey (one window's versions), beside (from Settings, which stays open), back (a function: what the
-    // keyboard goes back to afterwards; otherwise where it was).
+    // opts: ikey (one window's versions), fromSettings (beside the list, in place of an open group), back (a function:
+    // what the keyboard goes back to afterwards; otherwise where it was). On its own, Settings closes, and the panel
+    // opens on that side with Board history first.
     async open(side, opts = {}) {
       if (Lock.on() || Shade.blocks()) return;   // (section 12b)
-      const from = document.activeElement;
-      closePopups({ keepHistory: true, keepSettings: !!opts.beside });
-      this.side = side === 'right' ? 'right' : 'left';
-      this.beside = !!opts.beside && Settings.isOpen;
-      this.back = opts.back || (this.beside ? () => $('[data-act="hist-open"]', Settings.body) : from && from !== document.body ? () => from : null);
+      const from = document.activeElement, fromSettings = !!opts.fromSettings && Settings.isOpen;
+      closePopups({ keepPanel: true });
+      if (!fromSettings) Settings.close();
+      this.side = fromSettings ? Settings.side : side === 'right' ? 'right' : 'left';
+      this.fromSettings = fromSettings;
+      this.back = opts.back || (fromSettings ? () => $('[data-act="hist-open"]', Settings.el) : from && from !== document.body ? () => from : null);
       this.ikey = opts.ikey || null;
       this.sel = null; this.showOthers = false;
-      for (const el of [this.el, this.det]) { el.classList.remove('left', 'right', 'open'); el.classList.add(this.side); }
+      this.det.classList.remove('open');
       this.el.classList.add('open');
       this.isOpen = true;
-      this.marked();
-      this.place();
       this.body.innerHTML = `<p class="hist-intro">${ui.html('history.sheet.loading')}</p>`;
-      this.el.focus({ preventScroll: true });
+      if (fromSettings) { Settings.path = []; Settings.show(new Set([this.el])); }   // (it fades in where a group was, or the panel slides out to hold it)
+      else { Settings.el.classList.remove('left', 'right'); Settings.el.classList.add(this.side, 'open'); Settings.place(); }
+      this.marked();
+      this.body.focus({ preventScroll: true });
       await BoardHistory.reload();
       await this.loadExtras();
       this.render();
-      if (this.beside) Settings.render();   // (its Go back row says when history can't be read: now it's known)
+      if (this.fromSettings) Settings.render();   // (its Go back row says when history can't be read: now it's known)
     },
-    // quiet: Settings closed it, or something else is opening (the keyboard isn't put back).
-    close(quiet) {
+    // quiet: Settings closed it, or something else is opening (the keyboard isn't put back). replaced: a group opens in
+    // its place (Settings.toggle), which draws and places the panel. Beside the list, the panel's far edge slides back
+    // over it. On its own, the panel closes.
+    close(quiet, replaced) {
       if (!this.isOpen) return;
       const a = document.activeElement, mine = !a || a === document.body || this.el.contains(a) || this.det.contains(a);
-      this.isOpen = false; this.beside = false; this.sel = null;
+      const beside = this.fromSettings && Settings.isOpen;
+      this.isOpen = false; this.fromSettings = false; this.sel = null;
       this.el.classList.remove('open'); this.det.classList.remove('open');
       this.marked();
-      this.place();
+      if (!beside) { Settings.el.classList.remove('open'); Settings.place(); }
+      else if (!replaced) Settings.place(new Set());
       const back = !quiet && mine && this.back && this.back();
       if (back && back.isConnected && back.getClientRects().length) back.focus({ preventScroll: true });
     },
-    // Escape: the outermost column first.
-    escape() { if (this.sel) this.select(null); else this.close(); },
-    // Settings moved to the other edge (Widget Picker: Left or Right): its columns go with it, as they are.
-    move(side) {
-      this.side = side;
-      for (const el of [this.el, this.det]) { el.classList.remove('left', 'right'); el.classList.add(side); }
-      this.place();
-    },
     // Settings' Board history… is marked while its column is open.
-    marked() { const b = Settings.isOpen && $('[data-act="hist-open"]', Settings.body); if (b) b.setAttribute('aria-expanded', String(this.beside)); },
-    // Where the columns go: Settings (when beside), the list, the version. Each is as wide as Settings and drawn at
-    // its size (--ui), so in its own px each is 460 wide (less on a very narrow screen), 16 in from the edge and 12
-    // from the next. One that doesn't fit the screen covers the one before it (hidden meanwhile), with ‹ Back in
-    // place of ✕: on a 1366 × 768 Chromebook at the usual size all three fit; on an iPad the version covers the list.
-    place() {
-      if (!this.el) return;
-      const cols = [this.beside ? Settings.el : null, this.isOpen ? this.el : null, this.isOpen && this.sel ? this.det : null].filter(Boolean);
-      const room = window.innerWidth / (Zoom.ui || 1), W = Math.min(460, room - 32);
-      const fit = Math.max(1, Math.floor((room - 32 + 12) / (W + 12)));
-      for (const el of [Settings.el, this.el, this.det]) {
-        el.classList.remove('covered');
-        el.style.removeProperty('--col');
-        const bk = $('[data-back]', el);
-        if (bk) { bk.hidden = true; $('[data-close]', el).hidden = false; }
-      }
-      cols.forEach((el, k) => {
-        const at = Math.min(k, fit - 1);
-        el.style.setProperty('--col', String(at));
-        if (at === k) return;
-        const under = cols[k - 1], toSettings = under === Settings.el, bk = $('[data-back]', el);
-        under.classList.add('covered');
-        bk.innerHTML = `${svg('chevLeft')}<span>${ui.html(toSettings ? 'common.settings' : 'common.boardHistory')}</span>`;
-        bk.setAttribute('aria-label', ui(toSettings ? 'history.sheet.backToSettings' : 'history.sheet.backToHistory'));
-        bk.hidden = false; $('[data-close]', el).hidden = true;
-      });
-    },
+    marked() { const b = Settings.isOpen && $('[data-act="hist-open"]', Settings.el); if (b) b.setAttribute('aria-expanded', String(this.fromSettings)); },
     async loadExtras() {
       try {
         const exp = await buildExport('full');
@@ -12350,7 +12928,7 @@
     renderSel() {
       const metas = BoardHistory.metas, i = this.ikey || !this.sel ? -1 : metas.findIndex(m => m.id === this.sel);
       const m = metas[i], open = !!m, was = this.det.classList.contains('open') ? this.det.dataset.id : null;
-      if (!open && this.det.contains(document.activeElement)) this.el.focus({ preventScroll: true });   // (the version has gone)
+      if (!open && this.det.contains(document.activeElement)) this.body.focus({ preventScroll: true });   // (the version has gone)
       this.sel = open ? m.id : null;
       if (open) {
         $('h2', this.det).textContent = dayTime(m.at);
@@ -12358,20 +12936,21 @@
         this.fill(this.detBody, this.renderDetail(m, metas[i - 1]), was === m.id ? this.detBody.scrollTop : 0);
       }
       this.det.classList.toggle('open', open);
-      this.place();
+      // (A version opened or closed: the panel's far edge slides. Another shown instead: it fades in.)
+      Settings.place(this.sel === was ? null : new Set(open ? [this.det] : []));
     },
-    // Tapping a version opens it beside the list (the keyboard goes into it); tapping it again, ✕ or Escape closes it
-    // (the keyboard goes back to the version in the list).
+    // Tapping a version opens it beside the list (the keyboard goes into it); tapping it again, or ‹ Board history where
+    // it covers the list, closes it (the keyboard goes back to the version in the list).
     select(id, from) {
       const was = this.sel;
       if (from) this.selFrom = from.classList.contains('hist-hero') ? 'hist-hero' : 'hist-row';
       this.sel = id || null;
       const a = document.activeElement, mine = !a || a === document.body || this.det.contains(a);
       this.render();
-      if (this.sel && !was) this.det.focus({ preventScroll: true });
+      if (this.sel && !was) this.detBody.focus({ preventScroll: true });
       else if (!this.sel && was && mine) {
         const b = $(`.${this.selFrom}[data-val="${CSS.escape(was)}"]`, this.body) || $(`[data-val="${CSS.escape(was)}"]`, this.body);
-        (b || this.el).focus({ preventScroll: true });
+        (b || this.body).focus({ preventScroll: true });
       }
     },
     renderBoard() {
@@ -12508,7 +13087,7 @@
           if (Pages.ids().includes(b)) toast(ui('history.pageBack', { name }), { noTranslate: true });
           break;
         }
-        case 'retry': await H.reload(); await this.loadExtras(); this.render(); if (this.beside) Settings.render(); break;
+        case 'retry': await H.reload(); await this.loadExtras(); this.render(); if (this.fromSettings) Settings.render(); break;
         case 'others': this.showOthers = !this.showOthers; this.render(); break;
         case 'save': {
           const r = await dialog({ title: ui('history.sheet.saveTitle'), message: ui('history.sheet.saveMessage'), input: { label: ui('history.sheet.saveName'), placeholder: ui('history.sheet.savePlaceholder'), maxlength: 60 }, actions: [{ label: ui('history.sheet.saveButton'), value: true, kind: 'primary' }, { label: ui('common.cancel'), value: false }] });
@@ -12570,9 +13149,14 @@
     const NULL_PARTS = ['language', 'pin', 'name'];
     // Pinned widgets (2026.11.29-5): the pins go through the merge as one more page, with this uid and board id, whose
     // windows are the pins (pin:<widgetId>:<n>, pdata:, pconf:). It never shows and is never a page anywhere. A window
-    // that shows a pin is numbered from PIN_N. SYNC_V: the highest sync.v this release reads and writes (3 once a board in
-    // the folder has had a pin; 2, byte for byte as 2026.11.29-4, before).
-    const PIN_UID = 'pinned-widgets', PIN_B = 0, PIN_N = 1000, SYNC_V = 3;
+    // that shows a pin is numbered from PIN_N. SYNC_V: the highest sync.v this release reads and writes (5 while a version
+    // in the file has a move, see MOVE; 4 while the file has one of the teacher's own images, see encode; 3 once a board
+    // in the folder has had a pin; 2, byte for byte as 2026.11.29-4, before).
+    const PIN_UID = 'pinned-widgets', PIN_B = 0, PIN_N = 1000, SYNC_V = 5;
+    // The teacher's own images in the Symbol Picker (board.js, MyImages) are pins of a widget no one has. They merge as any
+    // pin does. A change to one is no risk, is never said, and never saves a Board history version: a window that uses an
+    // image has its own copy.
+    const IMAGES = 'my-image', isImage = wid => typeof wid === 'string' && wid.startsWith(IMAGES + '@');
     // The parts whose unseen edit brings a deleted unit back: a pin's also its name (renaming a pin unpinned elsewhere
     // brings it back, as pages do); a page window that shows a pin only its content (a move or resize made before it saw
     // the close never brings a closed pinned window back, but an older release's typing still does).
@@ -12608,6 +13192,11 @@
     // ---- versions: [by, vv, t] (+ 'u': made by the Undo of a merge); inside, objects that also carry their part's
     // fingerprint h, the value (val, has) where it is known, and where the value is (src: 'local', 'pending' or a device)
     const leq = (a, b) => { for (const k in a) if (a[k] > (b[k] || 0)) return false; return true; };
+    // MOVE: how often the board itself moved a First/Then window's old photos (board.js, MyImages.movePhotos), counted in
+    // the vector beside the devices'. It's no change of anyone's: the version keeps who made it and when, so every device
+    // that moves the same content makes the same version, and any change made without seeing the move replaces it. That
+    // window's content, still with its old photos, is then moved again, as the same version everywhere. leqMove leaves it out.
+    const MOVE = 'moved', unmoved = vv => { if (!(MOVE in vv)) return vv; const o = Object.assign({}, vv); delete o[MOVE]; return o; }, leqMove = (a, b) => leq(unmoved(a), b);
     const vjoin = (a, b) => { const o = Object.assign({}, a); for (const k in b) if (!(o[k] >= b[k])) o[k] = b[k]; return o; };
     const nOf = v => v.vv[v.by] || 0;
     // v is older than w: w includes it, or w includes a later change to this part by v's device. (A device's changes to
@@ -12615,9 +13204,10 @@
     // device at once. A version that joined others' vectors in, made by a device that kept a copy, emptied content or
     // found equal values, still names the device whose value it holds: a later change by that device replaces it, and
     // is no clash with that device's own older value.)
-    const superseded = (v, w) => (leq(v.vv, w.vv) && !leq(w.vv, v.vv)) || (w.vv[v.by] || 0) > nOf(v);
+    const superseded = (v, w) => (leqMove(v.vv, w.vv) && !leq(w.vv, v.vv)) || (w.vv[v.by] || 0) > nOf(v);
     // v is within what a deletion's cover had seen: the vector, or that device's change at v's counter or a later one.
-    const covered = (v, C) => leq(v.vv, C || {}) || ((C || {})[v.by] || 0) >= nOf(v);
+    // (An image only a move put in Mine: a deletion of it stands, seen or not.)
+    const covered = (v, C) => v.by === MOVE || leq(v.vv, C || {}) || ((C || {})[v.by] || 0) >= nOf(v);
     // (the vector's devices in one order: a version joined from the same ones in another order is the same version,
     // and its file and ledger mustn't change with it)
     const sortVV = vv => { const o = {}; for (const k of Object.keys(vv).sort()) o[k] = vv[k]; return o; };
@@ -12765,6 +13355,29 @@
     const ringsHere = (r, startedOn) => !r || !r.device || (r.smartboard ? r.smartboard === r.device : !startedOn || startedOn === r.device);
     // A running Task Timer kept as a copy is paused, the same way on every device, so a copy never rings a second alarm.
     const pauseTask = (v, t) => (v && typeof v === 'object' && v.running && typeof v.endsAt === 'number' ? Object.assign({}, v, { running: false, secondsLeft: Math.max(0, Math.ceil((v.endsAt - t) / 1000)), endsAt: null, alarm: false }) : v);
+    // Mini Browser: the website open is the later change's, and its bookmarks are typed. So where two versions clash, the
+    // later one stays, and the others' bookmarks it lacks join the end of its list, up to 60 (the most a window holds,
+    // widgets/mini-browser/engine.js, whose pageKey this is too). Every device works out the same list, ids and all. A
+    // bookmark one device deleted meanwhile may come back. Returns null when there's nothing to add.
+    const joins = widgetId => widgetId === 'mini-browser', MAX_MARKS = 60;
+    const linkKey = url => { try { const u = new URL(url); return u.host.replace(/^www\./, '') + u.pathname.replace(/\/+$/, '') + u.search + u.hash; } catch (e) { return String(url); } };
+    function joinMarks(val, others) {
+      const marksOf = v => (v && typeof v === 'object' && Array.isArray(v.bookmarks) ? v.bookmarks : []).filter(m => m && typeof m === 'object' && typeof m.url === 'string');
+      const out = marksOf(val).slice(), n = out.length, links = new Set(out.map(m => linkKey(m.url))), ids = new Set(out.map(m => m.id));
+      for (const m of [].concat(...others.map(marksOf))) {
+        if (out.length >= MAX_MARKS || links.has(linkKey(m.url))) continue;
+        let id = String(m.id || 'x').slice(0, 30);
+        while (ids.has(id)) id += 'x';   // (another website under the same id: its link was changed on one device)
+        links.add(linkKey(m.url)); ids.add(id); out.push(Object.assign({}, m, { id }));
+      }
+      if (out.length <= n) return null;
+      // (with the images the bookmarks joined in show, each once, as the SDK writes them)
+      const has = [val].concat(others).map(v => (v && isObj(v.b21pics) ? v.b21pics : {})), pics = {};
+      for (const id of Array.from(new Set(out.map(m => (/^img:[0-9a-f]{24}$/.test(m.emoji) ? m.emoji.slice(4) : '')))).filter(Boolean).sort()) { const from = has.find(p => p[id]); if (from) pics[id] = from[id]; }
+      const next = Object.assign({}, val, { bookmarks: out });
+      delete next.b21pics;
+      return Object.keys(pics).length ? Object.assign(next, { b21pics: pics }) : next;
+    }
 
     // ---- pictures in windows' content: a device file names each one by its file in the folder's Photos (Link.putPics)
     // instead of holding it. A picture is a string in a top-level field of a window's content, or one field down in an
@@ -12773,6 +13386,7 @@
     // an encoder writes it: the data URL made again from the file's bytes is then this very string. A PDF the same way
     // (the Player's pdf.src: data:application/pdf, starting %PDF-), as <hash>.pdf. Anything else stays in the file. See
     // docs/DATA-FORMAT.md, "A device file". (A device from before PDFs skips a window naming a .pdf, and deletes none.)
+    // The teacher's own images go there whatever their size: those in a content's b21pics, and Mine's (slim's small).
     const PIC_MIN = 32768, PIC_MAX = 16e6, PIC_HEAD = /^data:(?:image\/(png|jpeg|gif|webp|avif)|application\/(pdf));base64,/, B64 = /^[A-Za-z0-9+/]*={0,2}$/;
     const PIC_FILE_RE = /^[0-9a-f]{32}\.(jpg|png|webp|gif|avif|pdf)$/, PIC_EXT = { jpeg: 'jpg', png: 'png', gif: 'gif', webp: 'webp', avif: 'avif', pdf: 'pdf' };
     // A picture's type by its first bytes ('png', 'jpeg', 'gif', 'webp' or 'avif'), 'pdf', or '' (as the Player's kindOf).
@@ -12791,8 +13405,8 @@
       return '';
     }
     // The type of a picture that goes to Photos, or ''.
-    function picType(s) {
-      if (typeof s !== 'string' || s.length < PIC_MIN || s.length >= PIC_MAX) return '';
+    function picType(s, min = PIC_MIN) {
+      if (typeof s !== 'string' || s.length < min || s.length >= PIC_MAX) return '';
       const m = PIC_HEAD.exec(s.slice(0, 32)), type = m && (m[1] || m[2]);
       if (!m) return '';
       const body = s.slice(m[0].length), last = body.slice(-4);
@@ -12824,14 +13438,15 @@
       return out;
     }
     // A content with each picture named (pic(s): its file in Photos, or '' for one that stays): {val, files}, or null if
-    // it has none.
-    function slim(val, pic, deep = true) {
+    // it has none. small: every picture in it, whatever its size (one of Mine's, or b21pics, whose pictures are images the
+    // widget's emoji picks brought). pic is told so.
+    function slim(val, pic, deep = true, small = false) {
       if (!isObj(val)) return null;
       let out = null;
       const files = [];
       for (const [k, v] of Object.entries(val)) {
-        const sub = deep && isObj(v) && !isRef(v) ? slim(v, pic, false) : null;
-        const f = !sub && typeof v === 'string' && v.length >= PIC_MIN ? pic(v) : '';
+        const sub = deep && isObj(v) && !isRef(v) ? slim(v, pic, false, small || k === 'b21pics') : null;
+        const f = !sub && typeof v === 'string' && (v.length >= PIC_MIN || (small && v.startsWith('data:'))) ? pic(v, small) : '';
         if (!sub && !f) continue;
         out = out || Object.assign({}, val);
         if (sub) { out[k] = sub.val; files.push(...sub.files); } else { out[k] = { b21photo: f }; files.push(f); }
@@ -12942,7 +13557,7 @@
         local.style[k] = { val, h: hj(val), at: t === null ? sAt : t, chosen: t !== null };
       }
       const lp = (key, val, h, rec, x) => Object.assign({ key, val, h, rev: rec ? fin(rec.rev, 0) : 0, at: rec ? fin(rec.updatedAt, null) : null,
-        base: rec && typeof rec.base === 'number' ? rec.base : undefined, u: !!(rec && rec.u), m: !!(rec && rec.m), skipped: skipped.has(key) }, x);
+        base: rec && typeof rec.base === 'number' ? rec.base : undefined, u: !!(rec && rec.u), m: !!(rec && rec.m), mv: (rec && rec.mv) || 0, skipped: skipped.has(key) }, x);
       // (o.hcache, a Map the caller keeps between rounds: a record's fingerprints are worked out again only when its revision changes)
       const cache = o.hcache instanceof Map ? o.hcache : null, seen = cache ? new Set() : null;
       const hOf = (rec, tag, f) => {
@@ -12972,7 +13587,7 @@
         W.parts.name = lp(W.keys.inst, name, name ? hOf(ir, 'name', () => hj(name)) : NULL_H, ir);
         for (const [kind, r] of [['data', dr], ['conf', cr]]) {
           const val = r && r.value !== undefined ? r.value : null;
-          W.parts[kind] = lp(W.keys[kind], val, val === null ? NULL_H : hOf(r, kind, () => hj(val)), r);
+          W.parts[kind] = lp(W.keys[kind], val, val === null ? NULL_H : hOf(r, kind, () => hj(val)), r, !r && ir.mv === 1 ? { mv: 1 } : null);   // (an image a move put in Mine has no settings: that's the move's too)
         }
         return W;
       };
@@ -13069,6 +13684,8 @@
       let maxAt = 0;
       const note = at => { if (typeof at === 'number' && at > maxAt) maxAt = at; };
       const nv = (base, at, u) => n => arr({ by: dev, vv: vjoin(base || {}, { [dev]: n }), t: fin(at, now), u: !!u });
+      // (an image a move put in Mine: the same version on every device, so deleting it there covers one made here meanwhile)
+      const newV = (P, base, at, u) => (P.mv === 1 && !base ? () => arr({ by: MOVE, vv: { [MOVE]: 1 }, t: fin(at, now) }) : nv(base, at, u));
       const cloned = new Set();
       const mineOf = (uid, b) => { const m = cloned.has(uid) ? L.mine[uid] : L.mine[uid] ? cloneMine(L.mine[uid]) : newMine(uid, b); L.mine[uid] = m; cloned.add(uid); return m; };
       const touched = new Set();
@@ -13086,7 +13703,9 @@
         // (The same for a window's pin and a pin's name: a window that never showed a pin stamps none. One unpinned before a
         // round, its pin written as null (was), gets a version.)
         if (NULL_PARTS.includes(P.part) && P.val === null && !P.was && (!E || !E.v)) { if (!E || E.h !== NULL_H || E.rev !== P.rev) set({ h: NULL_H, rev: P.rev }); return; }
-        if (!E || !E.v) { note(P.at); items.push(n => { set(withS1({ h: P.h, v: nv(cover, P.at, P.u)(n), rev: P.rev }, P)); touched.add(M); }); return; }
+        if (!E || !E.v) { note(P.at); items.push(n => { set(withS1({ h: P.h, v: newV(P, cover, P.at, P.u)(n), rev: P.rev }, P)); touched.add(M); }); return; }
+        // (its old photos moved, and nothing else: see MOVE)
+        if (P.mv && P.mv === E.h) { set(clean({ h: P.h, v: [E.v[0], sortVV(Object.assign({}, E.v[1], { [MOVE]: (E.v[1][MOVE] || 0) + 1 }))].concat(E.v.slice(2)), rev: P.rev, pending: E.pending })); return; }
         // (a place within NEAR_PX of the version's, at scale 1: the same place, rounded another way after a rescale here)
         const near = P.part === 'rect' && E.s1 && E.h !== P.h && E.lh !== P.h && nearS1(E.s1, s1Of(P.val, P.page.scale, H));
         if (E.h === P.h || (E.lh && E.lh === P.h) || near) {   // (lh: the same place, written at this page's scale by a merge, or rescaled here)
@@ -13115,7 +13734,7 @@
           // (only an old value carried along: the merged one is put back, by a merge write of its own, so that this tab's
           // next save, based on its own write, is still found to be one that never saw the merge)
           const ph = P.part === 'rect' && E.prevSc ? partH('rect', P.val, E.prevSc, H) : P.h;
-          if ([P.h, ph].some(h => h === E.prevH || (E.prevHs || []).includes(h)) && 'val' in E) { restore(P, E.val, E.h); set(Object.assign({}, E, { rev: fixRev(P.key), applied: fixRev(P.key) })); return; }
+          if ([P.h, ph].concat(P.mv || []).some(h => h === E.prevH || (E.prevHs || []).includes(h)) && 'val' in E) { restore(P, E.val, E.h); set(Object.assign({}, E, { rev: fixRev(P.key), applied: fixRev(P.key) })); return; }
           note(P.at);
           items.push(n => { set(withS1(clean({ h: P.h, v: nv(E.prevV ? E.prevV[1] : {}, P.at, P.u)(n), rev: P.rev, pending: (E.pending || []).concat('val' in E ? [{ v: E.v, val: E.val, h: E.h, here: 1 }] : []) }), P)); touched.add(M); });
           return;
@@ -13216,7 +13835,7 @@
           const cov = k => (back ? pc[`${W.wid}/${k}`] : tomb ? (tomb.cover || {})[k] : null);
           if (!mw0) {
             note(tomb ? now : W.parts.rect.at);
-            items.push(n => { mw.p.exists = { h: '1', v: nv(tomb ? tomb.exists[1] : back ? pc[`${W.wid}/exists`] : {}, tomb ? now : W.parts.rect.at)(n), rev: W.parts.rect.rev }; delete M.wgone[W.wid]; touched.add(M); });
+            items.push(n => { mw.p.exists = { h: '1', v: newV(W.parts.rect, tomb ? tomb.exists[1] : back ? pc[`${W.wid}/exists`] : null, tomb ? now : W.parts.rect.at)(n), rev: W.parts.rect.rev }; delete M.wgone[W.wid]; touched.add(M); });
           } else if (mw.p.exists && mw.p.exists.rev !== W.parts.rect.rev) mw.p.exists = Object.assign({}, mw.p.exists, { rev: W.parts.rect.rev });
           for (const k of WIN_PARTS) part(M, mw0 ? mw0.p[k] : null, W.parts[k], cov(k), e => { mw.p[k] = e; });
         }
@@ -13353,7 +13972,8 @@
     }
     // One part's versions → { main, pending }: dominated versions go, equal values become one (vectors joined), the later
     // is main. kind 'data': the others stay pending (both kept), and an emptied (null) one gives way to content;
-    // 'lww': the later wins and its vector joins the others'.
+    // 'lww': the later wins and its vector joins the others'; 'join': the same, after any emptied one, and also: the others
+    // with content, whose bookmarks plan joins in (joinMarks).
     function joinVers(list, kind, dev, rank) {
       let vs = list.filter(Boolean);
       if (!vs.length) return null;
@@ -13376,12 +13996,13 @@
         // includes goes, and see loop below)
         const all = vs.length > 1 && vs.every(v => vs.some(w => w !== v && superseded(v, w)));
         if (all) loop = true;
-        const over = all ? (v, w) => leq(v.vv, w.vv) && !leq(w.vv, v.vv) : superseded;
+        const over = all ? (v, w) => leqMove(v.vv, w.vv) && !leq(w.vv, v.vv) : superseded;
         for (const v0 of vs) {
           if (vs.some(w => w !== v0 && over(v0, w))) continue;
           // (what a version it replaces only by its device's later change had settled stays settled: its vector joins in)
           let v = v0;
-          for (const u of vs) if (u !== v0 && !leq(u.vv, v.vv) && over(u, v0)) v = Object.assign({}, v, { vv: vjoin(v.vv, u.vv) });
+          // (but never a move: this content isn't the one it moved)
+          for (const u of vs) if (u !== v0 && !leqMove(u.vv, v.vv) && over(u, v0)) v = Object.assign({}, v, { vv: vjoin(v.vv, unmoved(u.vv)) });
           const i = keep.findIndex(w => w.h === v.h);
           if (i >= 0) keep[i] = merge(keep[i], v); else keep.push(v);
         }
@@ -13403,7 +14024,11 @@
           J.main = Object.assign({}, content[0], { vv: empty.reduce((a, v) => vjoin(a, v.vv), content[0].vv) });
           J.pending = content.slice(1);
         } else { J.main = vs[0]; J.pending = vs.slice(1); }
-      } else J.main = Object.assign({}, vs[0], { vv: vs.reduce((a, v) => vjoin(a, v.vv), {}) });
+      } else {
+        const content = kind === 'join' ? vs.filter(v => v.h !== NULL_H) : [], top = content[0] || vs[0];
+        J.main = Object.assign({}, top, { vv: vs.reduce((a, v) => vjoin(a, v.vv), {}) });
+        if (content.length > 1) J.also = content.slice(1);
+      }
       const unite = list => list.reduce((a, v) => { for (const k in v.cover) a[k] = vjoin(a[k] || {}, v.cover[k]); return a; }, {});
       if (covers.length) J.cover = unite(covers);
       // (a shown version beside deletions it hadn't seen: what they had seen, see shown. One shown at a deletion's own
@@ -13447,7 +14072,7 @@
           if (!ex) continue;
           const SW = { wid, ident: w.ident || { widgetId: wid.split('@')[0], n: 1 }, exists: ex, cover: ex.cover || null, parts: {} };
           if (rank && ex.main.h === '0' && SW.cover) { SW.cover = Object.assign({}, SW.cover); for (const k of WIN_PARTS) coverMine(SW.cover, k, w.parts[k]); }
-          for (const k of WIN_PARTS) if (w.parts[k]) SW.parts[k] = joinVers(w.parts[k], k === 'data' && !isLater(SW.ident.widgetId) ? 'data' : 'lww', dev, rank);
+          for (const k of WIN_PARTS) if (w.parts[k]) SW.parts[k] = joinVers(w.parts[k], k !== 'data' ? 'lww' : joins(SW.ident.widgetId) ? 'join' : isLater(SW.ident.widgetId) ? 'lww' : 'data', dev, rank);
           // (content a deletion of the window or its page had seen, still pending: it was deleted on purpose, and isn't
           // kept as a copy if an edit the deletion hadn't seen brings the window back. It joins the window's own version,
           // so that it stays settled once the deletion is no longer in any file.)
@@ -13511,7 +14136,7 @@
       return out;
     }
     // The pictures in Photos plan needs (Link reads them, see picsFor): those another device's winning content names
-    // where this device's differs, and those of the copies plan would make. [{uid, wid, file, name: the page's}]
+    // where this device's differs, and those of the copies plan would make and of the bookmarks it joins. [{uid, wid, file, name: the page's}]
     function picsWanted(state, local) {
       const out = [], sh = shown(state);
       for (const [uid, S] of state.pages) {
@@ -13521,7 +14146,7 @@
         for (const [wid, SW] of S.wins) {
           const J = SW.parts.data, LW = LP && LP.wins.get(wid);
           if (!J || !on.has(wid)) continue;
-          for (const v of (LW && LW.parts.data.h === J.main.h ? [] : [J.main]).concat(J.copy || [])) {
+          for (const v of (LW && LW.parts.data.h === J.main.h ? [] : [J.main]).concat(J.copy || [], J.also || [])) {
             if (v.src !== 'local') for (const file of refsIn(v.val) || []) out.push({ uid, wid, file, name });
           }
         }
@@ -13595,7 +14220,8 @@
         } else if (!wrote && oldE && oldE.applied && oldE.h === J.main.h) for (const k of ['applied', 'prevH', 'prevHs', 'prevV', 'prevSc', 'val']) if (k in oldE) e[k] = oldE[k];   // (kept until a write based on it: see stamp)
         return Object.assign(e, extra);
       };
-      // (the pins' page first: a page window then knows which pins wait this round)
+      const pinVals = new Map();   // (each pin's content, by its wid)
+      // (the pins' page first: a page window then knows which pins wait this round, and what they hold)
       const uids = sortBy(Array.from(new Set(Array.from(state.pages.keys()).concat(Array.from(local.pages.keys())))), x => (x === PIN_UID ? '' : x));
       for (const uid of uids) {
         const S0 = state.pages.get(uid), LP = local.pages.get(uid), M = L.mine[uid], pins = uid === PIN_UID;
@@ -13752,7 +14378,7 @@
               // goes to Recently unpinned, see Link)
               if (!pins && LW.parts.pin.val && LW.parts.data.val === null && LW.parts.conf.val === null) for (const k of ['inst', 'data', 'conf']) pinClosed.add(LW.keys[k]);
               else if (!pins) sumP.risky = true;
-              if (pins) wids.add(wid);
+              if (pins && !isImage(wid)) wids.add(wid);
               if (!LP.gone) { acc.applied.push(SW.exists.main); if (mw0 && mw0.p.exists) acc.replaced.push(mw0.p.exists.v); }
             }
             // (one shown beside a deletion that had seen every edit of it too, see shown: as a deletion at the joined
@@ -13762,7 +14388,7 @@
           }
           // (a window new here whose picture isn't here yet waits, whole: it comes with its picture)
           const Jd = SW.parts.data;
-          if (!LW && Jd && Jd.main.src !== 'local' && full(Jd.main.val, Jd.main.h) === undefined) { if (mw0) nm.w[wid] = mw0; sum.held++; if (pins) pinWait.add(wid); continue; }
+          if (!LW && Jd && [Jd.main].concat(Jd.also || []).some(v => v.src !== 'local' && full(v.val, v.h) === undefined)) { if (mw0) nm.w[wid] = mw0; sum.held++; if (pins) pinWait.add(wid); continue; }
           // (a window whose pin waits: every part keeps this device's version, and one new here waits with it, so it never
           // shows empty)
           if (!pins && pinWait.has(pinOf(SW, LW))) { if (LW) useN(LW.widgetId, LW.n); if (mw0) nm.w[wid] = mw0; sum.held++; continue; }
@@ -13785,6 +14411,13 @@
             if (k === 'data' && isLater(T.widgetId) && J.pending.length) {   // Timer, Chance, Traffic light: the later state wins
               SW.parts.data = Object.assign({}, J, { main: Object.assign({}, J.main, { vv: J.pending.reduce((a, v) => vjoin(a, v.vv), J.main.vv) }), pending: [], copy: [] });
             }
+            if (k === 'data' && J.also) {   // (its bookmarks from both: a version of its own, the same on every device. took: whose change it is, for the message)
+              // (whole, with the images they show: one not here yet, and this device's stays until it is)
+              const all = [J.main].concat(J.also).map(v => (v.src === 'local' ? (lp ? lp.val : null) : full(v.val, v.h)));
+              if (all.includes(undefined)) { (T.held || (T.held = {})).data = true; t.data = lp ? lp.val : null; sum.held++; continue; }
+              const val = joinMarks(all[0], all.slice(1));
+              if (val) SW.parts.data = Object.assign({}, J, { main: Object.assign(nv(J.main.vv, now), { h: hj(val), src: 'plan', val, has: true }), took: [J.main].concat(J.also).filter(v => v.src !== 'local') });
+            }
             const J2 = SW.parts[k];
             t[k] = valOf(J2.main, lp);
             if (k === 'data') {   // (its pictures put back: this device's own content if it is the same; one not here yet: this device's content stays, and the round is owed)
@@ -13798,8 +14431,9 @@
             }
           }
           T.exists = SW.exists.main;
-          if (SW.exists.main.h !== '1') sumP.risky = true;
+          if (SW.exists.main.h !== '1' && !isImage(T.wid)) sumP.risky = true;
         }
+        if (pins) for (const T of targets) pinVals.set(T.wid, T.t.data);
         // copies: a version that lost, kept beside its window (made by its author, or by anyone once the author is idle or gone)
         const copies = [];
         for (const T of targets) {
@@ -13830,13 +14464,15 @@
         // before the pin arrived, or an older tab's): it goes into a copy window beside it, a regular one with the copy
         // label of the version's device, whose wid comes from that version, so every device makes the same one, once.
         // The window's own content and config then get a version, null, built on it, so no device finds that clash again.
-        // (The Timer, Chance, and Traffic Light make no copy: the pin's state is the later one.)
+        // (The Timer, Chance, and Traffic Light make no copy: the pin's state is the later one. A Mini Browser makes one
+        // only for bookmarks its pin lacks.)
         for (const T of targets) {
           if (pins || !T.t.pin) continue;
           const own = ['data', 'conf'].filter(k => T.SW.parts[k] && T.t[k] !== null && T.t[k] !== undefined && !(T.held && T.held[k]));
           if (!own.length) continue;
           const V = T.SW.parts[own[0]].main, cw = copyWid(T.wid, V);
-          if (!isLater(T.widgetId) && !S.wins.has(cw) && !(LP && LP.wins.has(cw)) && !copies.some(c => c.wid === cw)) {
+          const kept = joins(T.widgetId) ? own.includes('data') && !!joinMarks(pinVals.get(T.t.pin), [T.t.data]) : !isLater(T.widgetId);
+          if (kept && !S.wins.has(cw) && !(LP && LP.wins.has(cw)) && !copies.some(c => c.wid === cw)) {
             copies.push({ wid: cw, T, P: V, val: own.includes('data') ? (T.widgetId === 'task-timer' ? pauseTask(T.t.data, V.t) : T.t.data) : null, conf: own.includes('conf') ? T.t.conf : null, own: true });
             sumP.clashes.push({ wid: T.wid, widgetId: T.widgetId, mine: V.by === dev, devs: [V.by], pin: T.t.pin });
             sumP.risky = true;
@@ -13891,7 +14527,7 @@
             if (lp && lp.skipped && J.main.src === 'local') continue;
             revs[k] = J.main.h === NULL_H ? del(keys[k]) : put(keys[k], pins ? { data: 'pdata', conf: 'pconf' }[k] : k, clone(t[k]));
           }
-          if (pins && (created || instRev || revs.data || revs.conf)) wids.add(T.wid);
+          if (pins && !isImage(T.wid) && (created || instRev || revs.data || revs.conf)) wids.add(T.wid);
           for (const k of WIN_PARTS) {
             const J = SW.parts[k];
             if (!J) { if (mw0 && mw0.p[k]) mw.p[k] = mw0.p[k]; continue; }
@@ -13899,7 +14535,8 @@
             // doesn't include the version held back, which it never showed (no seen, unlike a photo's hold))
             if (T.held && T.held[k]) { mw.p[k] = mw0 && mw0.p[k] ? mw0.p[k] : { hold: 1, h: LW ? LW.parts[k].h : NULL_H }; continue; }
             const lp = LW && LW.parts[k], changedHere = !lp || lp.h !== J.main.h;
-            if (changedHere && J.main.src !== 'local' && J.main.src !== 'plan') { acc.applied.push(J.main); if (mw0 && mw0.p[k] && mw0.p[k].v) acc.replaced.push(mw0.p[k].v); }
+            const took = J.took || (J.main.src !== 'local' && J.main.src !== 'plan' ? [J.main] : []);
+            if (changedHere && took.length) { acc.applied.push(...took); if (mw0 && mw0.p[k] && mw0.p[k].v) acc.replaced.push(mw0.p[k].v); }
             if (changedHere || (k === 'rect' && ch('rect'))) pageChanged = true;
             const wrote = changedHere || (k === 'rect' && ch('rect')) ? revs[k] || 0 : 0;
             // (a window's language with no version here, Rule 1: as if it had no entry, so the English the record held
@@ -13921,7 +14558,7 @@
           nm.w[T.wid] = mw;
           if (created) {
             pageChanged = true;
-            if (SW.exists.main.src !== 'local') { acc.applied.push(SW.exists.main); sumP.risky = sumP.risky || !!(M && M.wgone && M.wgone[T.wid]); }
+            if (SW.exists.main.src !== 'local') { acc.applied.push(SW.exists.main); sumP.risky = sumP.risky || (!isImage(T.wid) && !!(M && M.wgone && M.wgone[T.wid])); }
             if (t.label && t.label.from !== dev) {
               const orig = S.wins.get(t.label.wid), od = orig && orig.parts.data;
               sumP.clashes.push({ wid: t.label.wid, widgetId: T.widgetId, mine: !!(od && od.main.by === dev), devs: [od ? od.main.by : '', t.label.from], arrived: true });
@@ -13987,7 +14624,7 @@
         if (NJ && NJ.clash && NJ.mine && NJ.main.src !== 'local' && !held.name && oldName !== tv.name) sumP.renamed = { name: tv.name, by: NJ.main.by };
         if ((S.parts.photo && !held.photo && LP && LP.parts.photo.h !== '-' && LP.parts.photo.h !== S.parts.photo.main.h) ||
           ['name', 'look', 'size', 'pos', 'photoLook'].some(k => S.parts[k] && S.parts[k].clash && S.parts[k].main.src !== 'local' && !held[k]) ||
-          targets.some(T => WIN_PARTS.some(k => T.SW.parts[k] && T.SW.parts[k].clash && T.SW.parts[k].main.src !== 'local')) ||
+          targets.some(T => !isImage(T.wid) && WIN_PARTS.some(k => T.SW.parts[k] && T.SW.parts[k].clash && T.SW.parts[k].main.src !== 'local')) ||
           // (emptied: not the Pin… of a window, which takes its content into the pin in the same change)
           targets.some(T => T.LW && T.LW.parts.data.val !== null && T.t.data === null && !(!T.LW.parts.pin.val && T.t.pin))) sumP.risky = true;
         if (!sumP.changed && !sumP.deleted) delete sum.pages[uid];
@@ -14034,7 +14671,7 @@
     // file's parts fingerprint doesn't depend on the names). Returns {obj, partsH, pics: the files it names}.
     function encode(ledger0, local, m = {}) {
       const H = local.H, pages = [], goneP = [], goneW = [], canon = [], named = [];
-      const pic = typeof m.pic === 'function' ? m.pic : (s => (picType(s) ? '-' : ''));
+      const pic = typeof m.pic === 'function' ? m.pic : ((s, small) => (picType(s, small ? 0 : undefined) ? '-' : ''));
       // The pins: a pinned block once the ledger has a version of their page (sync.v 3), and only then a window's pin.
       const PM = ledger0.mine[PIN_UID], PP = local.pages.get(PIN_UID), withPins = !!(PM && !PM.gone && PM.p && PM.p.exists && PM.p.exists.v && PP);
       // A window's instance in the file, with its parts' versions (also a pin's, on the pins' page).
@@ -14049,7 +14686,7 @@
         if (mw.p.rect && mw.p.rect.lh && W.parts.rect.h === mw.p.rect.lh) i.vh = { rect: mw.p.rect.h };   // (the place converted from another scale: still that version)
         if (iv.conf) i.config = W.parts.conf.val;
         if (iv.data) {   // (its pictures named: beside them, the fingerprint of the content with them in it)
-          const sl = slim(W.parts.data.val, pic);
+          const sl = slim(W.parts.data.val, pic, true, W.widgetId === IMAGES);
           i.data = sl ? sl.val : W.parts.data.val;
           if (sl) { i.vh = Object.assign({}, i.vh, { data: W.parts.data.h }); named.push(...sl.files); }
         }
@@ -14057,7 +14694,7 @@
         const pend = mw.p.data && mw.p.data.pending;
         if (iv.data && pend && pend.length) {
           i.pending = { data: pend.map(q => {
-            const sl = slim(q.val, pic), r = sl ? sl.files : refsIn(q.val) || [];   // (one from another device may name its pictures already)
+            const sl = slim(q.val, pic, true, W.widgetId === IMAGES), r = sl ? sl.files : refsIn(q.val) || [];   // (one from another device may name its pictures already)
             named.push(...r);
             return r.length ? { v: q.v, val: sl ? sl.val : q.val, h: q.h } : { v: q.v, val: q.val };
           }) };
@@ -14128,9 +14765,15 @@
       obj.instances = main.instances;
       if (pages.length > 1) obj.pages = pages.map((p, i) => (i === 0 ? { main: true } : p));
       if (pinned) obj.pinned = pinned;
-      // (sync.v 3 with pins, else 2: byte for byte the file 2026.11.29-4 writes for the same board)
+      // (sync.v 4 with one of the teacher's own images: in a window or a pin, in Mine, or deleted from Mine. A release from
+      // before them drops a pick it doesn't know as soon as its window changes there, so it must not merge such a file.
+      // Else 3 with pins, else 2: byte for byte the file 2026.11.29-4 writes for the same board)
+      const picks = i => [i.data, i.config].concat(i.pending ? i.pending.data.map(q => q.val) : []).some(v => isObj(v) && isObj(v.b21pics));
+      const v4 = pages.some(pg => pg.instances.some(picks)) || (!!pinned && (pinned.instances.some(i => i.widgetId === IMAGES || picks(i)) || pinned.gone.some(t => isImage(t.wid))));
       const v3 = !!pinned || pages.some(pg => pg.instances.some(i => i.v.pin || i.v.name));
-      obj.sync = { v: v3 ? SYNC_V : 2, dev: m.dev, folder: m.folder || null, name: m.name || '', seq: m.seq || 0, write: m.write || '', at: fin(m.at, 0), merged: m.merged || {},
+      // (5 with a move in any version, or in what a deletion covers: to 2026.12.25-2 a move is a device's change, and a clash)
+      const moved = x => !!x && typeof x === 'object' && (MOVE in x || Object.values(x).some(moved));
+      obj.sync = { v: moved([canon, goneP, goneW]) ? 5 : v4 ? 4 : v3 ? 3 : 2, dev: m.dev, folder: m.folder || null, name: m.name || '', seq: m.seq || 0, write: m.write || '', at: fin(m.at, 0), merged: m.merged || {},
         gone: { pages: goneP, windows: goneW }, style, left: m.left || null, sum: '' };
       // Bookkeeping (seq, write, at, merged) and z never make a write: only the parts do.
       const partsH = hash53(JSON.stringify([m.name || '', m.folder || null, m.left || null, goneP, goneW, canon, STYLE_PARTS.filter(k => k in obj).map(k => obj[k]).concat([style])]));
@@ -14153,7 +14796,7 @@
       // (1 to SYNC_V: one above is a newer 21Board's, merged by none of this release)
       if (!(Number.isInteger(s.v) && s.v >= 1 && s.v <= SYNC_V)) return typeof s.v === 'number' && s.v > SYNC_V ? { peer: null, skipped: [], newer: true } : null;
       // (pictures named in Photos from 2 on; the pins, and a window's pin and a pin's name, only from 3: a file that says 2
-      // is read exactly as 2026.11.29-4 reads it)
+      // is read exactly as 2026.11.29-4 reads it. 4 and 5 are read as 3 is: see encode)
       const v2 = s.v >= 2, v3 = s.v >= 3, HASH_RE = /^[0-9a-z]{1,16}$/;
       if (!DEV_RE.test(s.dev || '')) return null;
       const skipped = [];
@@ -14176,7 +14819,7 @@
         const vals = { rect: rv, open: !!i.open, label, data: i.data === undefined ? null : i.data, conf: i.config === undefined ? null : i.config, language: normLang(i.language),
           pin: pins ? null : normPin(i.pin), name: pins ? normName(i.name) : null };
         if (pins && v3 && iv.name && !vals.name) throw new Error('window');   // (a pin's name it can't read: the pin is left out)
-        // (content naming its pictures: only in a sync.v 2 file, and only with its fingerprint beside it)
+        // (content naming its pictures: only from sync.v 2 on, and only with its fingerprint beside it)
         const refs = iv.data && v2 ? refsIn(vals.data) : [], dh = refs && refs.length && i.vh && HASH_RE.test(i.vh.data || '') ? i.vh.data : null;
         if (!refs || (refs.length && !dh)) throw new Error('window');
         for (const k of WIN_PARTS) {
@@ -14227,7 +14870,7 @@
         if (e === obj && !obj.board) continue;
         try { const pp = pageOf(e); if (pp && !peer.pages.has(pp.uid)) peer.pages.set(pp.uid, pp); } catch (err) { skipped.push(LEFT_OUT.page(e && e.board && e.board.uid)); }
       }
-      // The pins (a sync.v 3 file only): their page, at scale 1, and their tombstones.
+      // The pins (from sync.v 3 on): their page, at scale 1, and their tombstones.
       const pn = v3 && obj.pinned && typeof obj.pinned === 'object' ? obj.pinned : null;
       if (pn) {
         const ex = pn.v && typeof pn.v === 'object' ? V(pn.v.exists, { h: '1', val: true }) : null;
@@ -14384,7 +15027,7 @@
     return { read, stamp, decode, sumText, join, shown, plan, encode, gc, includes, rebuild, photosWanted, picsWanted, ledger, records, patchSettings, joinPatches, newWid, copyWid, timerWid, ringer, ringsHere,
       MOVED, isMoved, movedWid, movedData, movedConf, changedAt, movedOnto,
       partH, okV, leq, vjoin, picType, sniff, refsIn, fill, slim, PAGE_PARTS, WIN_PARTS, STYLE_PARTS, WID_RE, DEV_RE, PIC_MIN, PIC_FILE_RE, PIC_EXT, LANGS, normLang,
-      PIN_UID, PIN_B, PIN_N, SYNC_V, normPin, normName, mineKey, keyOf };
+      PIN_UID, PIN_B, PIN_N, SYNC_V, IMAGES, isImage, normPin, normName, mineKey, keyOf };
   })();
   // #endregion Board Sync merge
 
@@ -16889,7 +17532,7 @@
   // keyboard goes to the first button instead (on a touch screen, a field given the keyboard brings up the on-screen one).
   // html: more under the message, as markup (the caller escapes what goes in it). cls: a class for the card.
   function dialog({ title, message, actions, input, html, cls }) {
-    closePopups({ keepSettings: true, keepHistory: true });
+    closePopups({ keepPanel: true });
     if (dialogResolve) dialogResolve(null);
     const modal = $('#modal'), card = $('.modal-card', modal);
     const back = document.activeElement;   // where the keyboard was: it goes back there afterwards (dialogBack)
@@ -17154,13 +17797,13 @@
     }
   };
 
+  // keepPanel: Settings and Board history stay open (a dialog, Board Sync's set-up, or Board history opening).
   function closePopups(opts = {}) {
     EmojiSheet.close();
     Picker.close();
     Pages.closeMenu();
     Menu.close();
-    if (!opts.keepSettings) Settings.close();
-    if (!opts.keepHistory) HistorySheet.close();
+    if (!opts.keepPanel) { Settings.close(); HistorySheet.close(); }
   }
 
   // =====================================================================
@@ -17383,11 +18026,12 @@
       return (await boardTabs()) !== 1;
     };
     // Does a window on the page shown hold a page the board can't hear a tap or key in? Someone may be using it: a
-    // district app (21Sketch, 21DocCam), or Google's page in a Player (a Doc, Sheet, Drawing, or Form). A window on
-    // another page isn't open in this tab.
+    // district app (21Sketch, 21DocCam), a website in a Mini Browser, or Google's page in a Player (a Doc, Sheet, Drawing,
+    // or Form). A window on another page isn't open in this tab.
     const unheard = () => {
       for (const [ik, w] of S.wins) {
         if (w.widget.external) return true;
+        if (w.widget.id === 'mini-browser') { const b = winData(ik); if (b && typeof b.url === 'string' && b.url) return true; continue; }
         const d = w.widget.id === 'youtube-player' ? winData(ik) : null;
         if (d && typeof d === 'object' && typeof d.videoId === 'string' && !!d.videoId && (d.source === 'drive' || d.source === 'forms')) return true;
       }
@@ -17840,7 +18484,8 @@
   // there imports, as on the board), except from a widget uploaded in Developer mode. An empty Player takes one picture
   // pasted while it is selected (its title bar tapped), or dropped on its title bar, itself, as it does one pasted or
   // dropped inside it. A paste in the board's own text fields, or while a dialog is open, is theirs. Not while the board
-  // is locked (section 12b): it says so, as it does for a window moved.
+  // is locked (section 12b): it says so, as it does for a window moved. While the Symbol Picker is open, a picture pasted
+  // is one of the teacher's own images (MyImages, section 11a), and no Player opens.
   // A video or Google Slides link pasted or dropped on the board opens in a new Player (widgets/youtube-player) the same
   // way, as if pasted into it: text that is one link (no other words) to a YouTube, Google Drive or Vimeo video, or a
   // Google Slides deck, as the Player's own reader sees it (video-links.js, which index.html loads, so the two never
@@ -17922,6 +18567,7 @@
         const t = e.target;
         if (e.defaultPrevented || $('#modal.open') || SetupUI.on || Shade.blocks() || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return;   // (the screen shade, section 12b: nothing, without a word)
         const dt = e.clipboardData, into = S.focused && S.wins.get(S.focused);
+        if (EmojiSheet.take(dt && dt.files)) { e.preventDefault(); return; }   // (the Symbol Picker is open: its image, section 11a)
         if (this.open(dt && dt.files, 'paste', null, into) || (dt && this.openLink(dt.getData('text/plain'), 'paste', null, into))) { e.preventDefault(); return; }
         // Other text, with a window selected: that window's, as if pasted into it (the SDK's 'paste'). To Do makes an item of
         // each line.
@@ -18155,7 +18801,8 @@
   // already has just goes, except that a Picture window's picture or fit, changed later than that Player's, becomes
   // the Player's (Merge.movedOnto: the later change wins). A Player's picture and fit are as old as the change they came
   // from. Board Sync shares the changes as this device's own. A Picture or 21Timer window that Board Sync brings later,
-  // from a device on an older release, waits for the next start (a Picture window opens as Old Picture until then).
+  // from a device on an older release, waits for the next start. Until then it keeps its records and doesn't show, like
+  // any window whose widget isn't installed.
   // ---------------------------------------------------------------------
   const Numbers = {
     async tidy() {
@@ -18339,11 +18986,11 @@
       if (Pages.open && !t.closest('#pages-menu') && !t.closest('[data-ctl="pages"]')) Pages.closeMenu();
       if (Picker.side && !t.closest('#panel') && !t.closest('.picker-btn') && !t.closest('#pages-menu')) Picker.close();
       if (Menu.win && !t.closest('#menu') && !t.closest('#menu-sub') && !t.closest('.win-label')) Menu.close();
-      // (Settings and Board history's columns beside it count as one: a tap in either leaves both open. So does a tap on a
-      // message, as for Board history on its own: a merge's Undo while looking through Board history.)
-      const cols = HistorySheet.beside && t.closest('#settings, #history, #history-detail, #toasts');
-      if (Settings.isOpen && !cols && !t.closest('#settings') && !t.closest('#modal') && !t.closest('#sync-setup') && !t.closest('#live-card') && !t.closest('.picker-btn') && !t.closest('#panel')) Settings.close();
-      if (HistorySheet.isOpen && !cols && !t.closest('#history, #history-detail') && !t.closest('#modal') && !t.closest('#sync-setup') && !t.closest('#toasts') && !t.closest('.picker-btn') && !t.closest('#panel') && !t.closest('#empty-hint')) HistorySheet.close();
+      // (The panel, Settings with Board history or either alone, is one: a tap in it leaves it open, and a tap on the board
+      // closes all of it. A dialog, Board Sync's set-up, Live sync's code, ▦, and the Widget Picker leave it open too. So do
+      // a message and the empty board's Go back to an earlier version, while Board history is open: a merge's Undo while
+      // looking through Board history.)
+      if ((Settings.isOpen || HistorySheet.isOpen) && !t.closest('#settings, #modal, #sync-setup, #live-card, .picker-btn, #panel') && !(HistorySheet.isOpen && t.closest('#toasts, #empty-hint'))) { Settings.close(); HistorySheet.close(); }
     }, true);
     // Focus moving into a widget iframe closes popups. Tab into one brings its window forward. So does a tap inside a
     // district app, since the board learns of it no other way. A tap on 21Sketch's drawing surface doesn't reach the
@@ -18373,8 +19020,8 @@
       else if (Pages.open) { Pages.closeMenu(); const ind = $('[data-ctl="pages"]', Picker.el); if (ind) ind.focus(); }
       else if (LockNotice.open) LockNotice.close('escape');   // (the board stays locked)
       else if (Picker.side) Picker.close();
-      else if (HistorySheet.isOpen) HistorySheet.escape();   // (a version's column, then the list, then Settings)
-      else if (Settings.isOpen) Settings.close(true);
+      else if (Settings.isOpen) Settings.close(true);   // (the whole panel, Board history beside the list too: the keyboard on ▦)
+      else if (HistorySheet.isOpen) HistorySheet.close();   // (on its own: the whole panel, the keyboard back on what opened it)
     });
     // No browser menu on a right-click, a long press, or the menu key. Links keep it, for Copy link address and Open in
     // new tab. Text boxes keep it too, for spell-check, Cut, Copy, and Paste. Developer mode keeps it everywhere, for
@@ -18621,7 +19268,7 @@
     openWidget, closeWin, focusWin, resetWin, deleteInstance, setMaximized,
     buildExport, applyImport: (obj, mode) => applyImport(parseBoardFile(JSON.stringify(obj)), mode), reloadAll, rebuildAll,
     catalog: () => Array.from(catalog.values()), link: Link, live: Live, history: BoardHistory, historySheet: HistorySheet, historyPlan, pages: Pages, updateBoard,
-    merge: Merge, mergeUI: MergeUI, applyMerged, placeCopy, zTop, raced: Raced, writer: Writer, accentNow, lock: Lock,
+    merge: Merge, mergeUI: MergeUI, applyMerged, placeCopy, zTop, laterOf, raced: Raced, writer: Writer, accentNow, lock: Lock,
     // The screen shade (section 12b): state() { at, resting, pulling, sliding }, last() (the last release, tap, key, click,
     // or lock).
     shade: { state: () => Shade.state(), last: () => Shade.res && Object.assign({}, Shade.res) },
@@ -18644,7 +19291,7 @@
     },
     wordsReport: () => ui.report(),
     winLang: ikey => { const w = S.wins.get(ikey); return w ? w.frameLang : null; },
-    pins: Pins, timers: Timers, PIN_UID: Merge.PIN_UID, PIN_N: Merge.PIN_N, SYNC_V: Merge.SYNC_V, picsOfFile: o => picsOfFile(o), tabId: TAB_ID
+    pins: Pins, timers: Timers, images: MyImages, PIN_UID: Merge.PIN_UID, PIN_N: Merge.PIN_N, SYNC_V: Merge.SYNC_V, picsOfFile: o => picsOfFile(o), tabId: TAB_ID
   };
 
   // (A problem after the board is up is logged, as before; before that, the teacher is told.)

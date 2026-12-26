@@ -14,7 +14,7 @@ writes one HTML file, and its preview shows the widget in a real 21Board window,
 ## How to use the prompt
 
 1. **Start a new chat** in your AI tool, in the mode that previews web pages. In Gemini, use *Canvas* and turn
-   *Thinking level* to *High*.
+   *Thinking level* to *Medium* or higher.
 2. **Attach the prompt.** Download [21Board-AI-prompt.md](21Board-AI-prompt.md), the full prompt on its own, and
    attach it to the chat. Or paste a prompt from this page with the copy button at the top right of its box. Then
    **describe your widget** (see the next section) and send it.
@@ -310,8 +310,9 @@ your content. Keep your buttons out of them.
 - `Board21.window.requestAttention()`: pulses the title bar, e.g. when a timer ends.
 - `Board21.toast(Board21.ui('copied'))`: a short message at the bottom of the board. Use rarely.
 - `const emoji = await Board21.pickEmoji({ value: item.emoji, title: Board21.t('emoji'), search: item.name })`: 21Board's
-  emoji picker, from your own button. Pass the item's name as `search` when it has one, so emoji like it show first. It
-  resolves with the emoji, or `null` when closed. Save the emoji itself. Never build an emoji list of
+  Symbol Picker, from your own button. Pass the item's name as `search` when it has one, so emoji like it show first. It
+  resolves with the emoji, or one of the teacher's own images as a short string, or `null` when closed. Save it as it is,
+  show it with `Board21.drawEmoji(el, emoji)`, and check saved ones with `Board21.isEmoji(value)`. Never build an emoji list of
   your own. `await Board21.suggestEmoji(name)` gives the emoji for a typed name, or `null`.
 - `Board21.on('theme', (theme, palette) => …)`: the CSS variables are already updated; redraw only
   canvases (take colors from `palette` or `getComputedStyle`).

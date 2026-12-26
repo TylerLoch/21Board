@@ -148,7 +148,7 @@ Board21.words({
       uk: 'Скасувати' },
     undoReset: { note: 'Screen reader name of the Undo button, which brings back the run that Reset cleared. The menu row shows it in English.',
       en: 'Undo reset',
-      es: 'Deshacer restablecer',
+      es: 'Deshacer el restablecimiento',
       ru: 'Отменить сброс',
       uk: 'Скасувати скидання' },
     stop: { note: 'The button that stops the time, beside a square. It takes Start’s place while the time runs.',

@@ -29,7 +29,7 @@ Board21.words({
     'menu.follow': { note: 'Menu row with a check. The light shows the color of the timer closest to ending.',
       en: 'Follow timers',
       es: 'Seguir los temporizadores',
-      ru: 'Следить за таймерами',
-      uk: 'Стежити за таймерами' }
+      ru: 'Повторять цвет таймера',
+      uk: 'Повторювати колір таймера' }
   }
 });

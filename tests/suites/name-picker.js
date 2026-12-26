@@ -1592,14 +1592,13 @@ module.exports = T => {
     const setNames = async (list, p = page, ik) => { await menu('edit', p, ik); await np(p, ik).locator('#list').fill(list.join('\n')); await np(p, ik).locator('#done').click(); await p.waitForTimeout(300); };
     const sameList = (a, b) => a.slice().sort().join() === b.slice().sort().join();
     const pow2 = n => { let P = 2; while (P < n) P *= 2; return P; };
-    const left = n => n === 1 ? '1 match left' : `${n} matches left`;
     // The bracket on the stage: each spot (its number, round, half, name, and how it looks) and the lines that turned the
     // accent color, by the spot each comes from.
     const board = (p = page, ik) => inFrame(() => {
       const tr = document.querySelector('.bracket-trophy');
       return { spots: [...document.querySelectorAll('.bracket-spot')].map(e => ({ spot: +e.dataset.spot, round: +e.dataset.round, half: e.dataset.half, name: e.textContent,
         ready: e.classList.contains('bracket-ready'), out: e.classList.contains('bracket-out'), empty: e.classList.contains('bracket-empty'), champ: e.classList.contains('bracket-champ'),
-        bye: e.hasAttribute('data-bye'), tab: e.tabIndex, role: e.getAttribute('role'), label: e.getAttribute('aria-label') })),
+        bye: e.hasAttribute('data-bye'), tab: e.tabIndex, role: e.getAttribute('role'), label: e.getAttribute('aria-label'), desc: e.getAttribute('aria-description') })),
       won: [...document.querySelectorAll('.bracket-lines path.bracket-won')].map(l => +l.dataset.from).sort((a, b) => a - b),
       trophy: tr ? tr.classList.contains('bracket-gold') : null, tiles: [...document.querySelectorAll('.bracket-tile')].map(t => t.textContent) };
     }, p, ik);
@@ -1736,12 +1735,14 @@ module.exports = T => {
     const r1 = b.spots.filter(x => x.round === 1), byes = b.spots.filter(x => x.bye);
     ok(r1.length === 16 && byes.length === 8 && b.spots.length === 47 && byes.every(x => x.round === 2 && x.name) && byes.filter(x => x.half === 'L').length === 4,
       `24 names: 16 play a first match, 8 byes wait in round 2, 4 in each half (${r1.length} first-round spots, ${byes.length} byes, ${b.spots.length} spots)`);
-    ok(readyOf(b).length === 16 && r1.every(x => x.ready && x.tab === 0 && x.role === 'button' && x.label === `Move ${x.name} on`) && b.spots.filter(x => !x.ready).every(x => x.tab < 0),
-      `the 8 first-round matches are ready: both spots outlined, each a button, “Move ${r1[0].name} on”; nothing else can be tabbed to`);
+    // (Until the first match a bye's student can be tabbed to as well, to swap it with the arrow keys.)
+    ok(readyOf(b).length === 16 && r1.every(x => x.ready && x.tab === 0 && x.role === 'button' && x.label === `Move ${x.name} on`) && byes.every(x => x.tab === 0 && x.role === 'button' && x.label === x.name)
+      && r1.concat(byes).every(x => x.desc === 'Use the arrow keys to swap.') && b.spots.filter(x => !x.ready && !x.bye).every(x => x.tab < 0),
+      `the 8 first-round matches are ready: both spots outlined, each a button, “Move ${r1[0].name} on”. A bye’s student is a button too, named for the student. Each starting name says “Use the arrow keys to swap.” Nothing else can be tabbed to`);
     const seedsOnStage = b.spots.filter(x => x.round === 1 || x.bye).map(x => x.name);
     ok(sameList(seedsOnStage, N24) && b.spots.filter(x => x.round > 1 && !x.bye).every(x => x.empty && !x.name) && b.trophy === false && !b.won.length,
       'every name in its first spot, every later spot dashed and empty, the trophy grey');
-    ok(await text('#status') === '23 matches left' && await text('#go') === 'Shuffle again' && await np().locator('#undo').isHidden(), `then “23 matches left”, “Shuffle again”, and no Undo yet (${await text('#status')})`);
+    ok(await text('#status') === 'Drag names to swap them' && await text('#go') === 'Shuffle again' && await np().locator('#undo').isHidden(), `then “Drag names to swap them”, “Shuffle again”, and no Undo yet (${await text('#status')})`);
     ok(spotOf(b, 16).name === st.bracket.seeds[0] && spotOf(b, 16).bye && spotOf(b, 16).half === 'L' && spotOf(b, 2).half === 'L' && spotOf(b, 3).half === 'R',
       `seed 1 (${st.bracket.seeds[0]}) has a bye, in the left half`);
     await page.waitForTimeout(300);
@@ -1754,7 +1755,7 @@ module.exports = T => {
     // ---- Taps: only a spot in a ready match counts. The winner slides on, the other dims.
     const before = (await saved()).bracket;
     for (const s of [1, 2, byes[0].spot, b.spots.find(x => x.round === 2 && !x.bye).spot]) await tap(s);
-    ok((await saved()).bracket.picks.length === 0 && await text('#status') === '23 matches left', 'a tap on the champion’s spot, a future spot, or a student waiting with a bye does nothing');
+    ok((await saved()).bracket.picks.length === 0 && await text('#status') === 'Drag names to swap them', 'a tap on the champion’s spot, a future spot, or a student waiting with a bye does nothing');
     await inFrame(() => { window.__sounds.length = 0; });
     let s0 = readyOf(b)[0], who = spotOf(b, s0).name, foe = spotOf(b, s0 ^ 1).name;
     await tap(s0);
@@ -1835,7 +1836,7 @@ module.exports = T => {
     ok((await saved()).bracket.picks.length === 1 && await text('#status') === '22 matches left', `one at a time (${(await saved()).bracket.picks.length} taps left)`);
     await np().locator('#undo').focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(450);
     b = await board();
-    ok(!(await saved()).bracket.picks.length && await text('#status') === '23 matches left' && readyOf(b).length === 16 && !b.spots.some(x => x.out) && !b.won.length
+    ok(!(await saved()).bracket.picks.length && await text('#status') === 'Drag names to swap them' && readyOf(b).length === 16 && !b.spots.some(x => x.out) && !b.won.length
       && await np().locator('#undo').isHidden() && await inFrame(() => document.activeElement.id) === 'go',
       'back to the draw: Undo hides (nothing before this bracket), and the keyboard is on the main button');
     // Three taps, then Shuffle again: Undo brings that bracket back with its three taps.
@@ -1843,7 +1844,7 @@ module.exports = T => {
     await page.waitForTimeout(400);
     st = await drawNow(); await idle();
     ok(JSON.stringify(st.bracket.before) === JSON.stringify({ seeds: A.seeds, picks: A.picks, id: idA }) && st.bracket.picks.length === 0 && JSON.stringify(st.bracket.seeds) !== JSON.stringify(A.seeds)
-      && await np().locator('#undo').isVisible() && await text('#status') === '23 matches left',
+      && await np().locator('#undo').isVisible() && await text('#status') === 'Drag names to swap them',
       'Shuffle again keeps the bracket it replaced as before, with its taps and its bracketId; Undo shows, as a bracket came before');
     await play(1);
     await np().locator('#undo').click(); await page.waitForTimeout(400);
@@ -1857,25 +1858,26 @@ module.exports = T => {
     await page.waitForTimeout(400);
     ok(!(await saved()).bracket.picks.length && await np().locator('#undo').isHidden(), 'Undo takes those back too, then hides');
 
-    // ---- Keyboard: Tab reaches only ready spots, left half top to bottom, then the right half. Enter moves the name on, and
-    // the keyboard goes on to the next ready spot; with none left, to the main button.
+    // ---- Keyboard: Tab reaches only ready spots, and until the first match the byes' students, left half top to bottom,
+    // then the right half. Enter moves the name on, and the keyboard goes on to the next ready spot; with none left, to the
+    // main button.
     const order = () => inFrame(() => {
-      const all = [...document.querySelectorAll('.bracket-spot')].map(e => { const r = e.getBoundingClientRect(); return { s: +e.dataset.spot, half: e.dataset.half, y: r.top + r.height / 2, x: r.left, ready: e.classList.contains('bracket-ready') }; });
+      const all = [...document.querySelectorAll('.bracket-spot')].map(e => { const r = e.getBoundingClientRect(); return { s: +e.dataset.spot, half: e.dataset.half, y: r.top + r.height / 2, x: r.left, ready: e.classList.contains('bracket-ready'), bye: e.hasAttribute('data-bye') }; });
       const rank = h => h === 'L' ? 0 : h === 'C' ? 2 : 1;
       all.sort((a, b) => rank(a.half) - rank(b.half) || a.y - b.y || a.x - b.x);
-      return { all: all.map(a => a.s), ready: all.filter(a => a.ready).map(a => a.s),
+      return { all: all.map(a => a.s), ready: all.filter(a => a.ready).map(a => a.s), keys: all.filter(a => a.ready || a.bye).map(a => a.s),
         tabbable: [...document.querySelectorAll('#stage [tabindex], #stage button, #stage a')].filter(e => e.tabIndex >= 0).map(e => +e.dataset.spot) };
     });
     let o = await order();
-    await np().locator(`.bracket-spot[data-spot="${o.ready[0]}"]`).focus();
+    await np().locator(`.bracket-spot[data-spot="${o.keys[0]}"]`).focus();
     const tabbed = [];
     for (let i = 0; i < 40; i++) {
       const a = await inFrame(() => document.activeElement.dataset.spot ? +document.activeElement.dataset.spot : document.activeElement.id);
       if (!Number.isInteger(a)) { tabbed.push(a); break; }
       tabbed.push(a); await page.keyboard.press('Tab');
     }
-    ok(JSON.stringify(tabbed.slice(0, -1)) === JSON.stringify(o.ready) && tabbed[tabbed.length - 1] === 'go' && sameList(o.tabbable, o.ready),
-      `Tab goes through the ready spots in reading order, then on to the main button (${tabbed.join(' ')})`);
+    ok(JSON.stringify(tabbed.slice(0, -1)) === JSON.stringify(o.keys) && tabbed[tabbed.length - 1] === 'go' && sameList(o.tabbable, o.keys),
+      `before the first match, Tab goes through the ready spots and the byes’ students in reading order, then on to the main button (${tabbed.join(' ')})`);
     await np().locator(`.bracket-spot[data-spot="${o.ready[2]}"]`).focus();
     who = (await board()).spots.find(x => x.spot === o.ready[2]).name;
     await page.keyboard.press('Enter'); await page.waitForTimeout(450);
@@ -1894,7 +1896,8 @@ module.exports = T => {
       `the last tap from the keyboard: “${kchamp} wins.”, and the keyboard is on the main button`);
     await page.screenshot({ path: OUT + 'name-picker-bracket-keyboard.png' });
 
-    // ---- A tap on a spot counts while the window can be dragged from its content, and a drag from a spot moves the window.
+    // ---- A tap on a spot counts while the window can be dragged from its content, and a drag from the stage's empty space
+    // moves the window. (A drag from a name never does: see Swaps.)
     st = await drawNow(); await idle();
     const spotAt = s => page.evaluate(s => { const f = document.querySelector('.win[data-ikey="name-picker:1"] iframe'), r = f.getBoundingClientRect(), k = r.width / f.clientWidth;
       const e = f.contentDocument.querySelector(`.bracket-spot[data-spot="${s}"]`).getBoundingClientRect(); return { x: r.left + (e.left + e.width / 2) * k, y: r.top + (e.top + e.height / 2) * k }; }, s);
@@ -1902,12 +1905,14 @@ module.exports = T => {
     let r0 = readyOf(await board()), w0 = await winAt(), pt = await spotAt(r0[0]);
     await page.mouse.click(pt.x, pt.y); await page.waitForTimeout(450);
     ok((await saved()).bracket.picks.join() === String(r0[0]) && JSON.stringify(await winAt()) === JSON.stringify(w0), 'a plain tap on a spot moves the name on, and the window stays put');
-    r0 = readyOf(await board()); pt = await spotAt(r0[0]);
+    // (Inside the stage's bottom left corner, clear of every spot.)
+    pt = await page.evaluate(() => { const f = document.querySelector('.win[data-ikey="name-picker:1"] iframe'), r = f.getBoundingClientRect(), k = r.width / f.clientWidth, s = f.contentDocument.getElementById('stage').getBoundingClientRect();
+      return { x: r.left + (s.left + 12) * k, y: r.top + (s.bottom - 12) * k }; });
     await page.mouse.move(pt.x, pt.y); await page.mouse.down();
     for (let i = 1; i <= 10; i++) { await page.mouse.move(pt.x + 6 * i, pt.y + 3 * i); await page.waitForTimeout(16); }
     await page.mouse.up(); await page.waitForTimeout(400);
     const w1 = await winAt();
-    ok((await saved()).bracket.picks.length === 1 && Math.abs(w1.x - w0.x - 60) <= 14 && Math.abs(w1.y - w0.y - 30) <= 14, `a drag that starts on a spot moves the window instead (moved ${Math.round(w1.x - w0.x)}, ${Math.round(w1.y - w0.y)})`);
+    ok((await saved()).bracket.picks.length === 1 && Math.abs(w1.x - w0.x - 60) <= 14 && Math.abs(w1.y - w0.y - 30) <= 14, `a drag that starts on the stage’s empty space moves the window (moved ${Math.round(w1.x - w0.x)}, ${Math.round(w1.y - w0.y)})`);
     await page.evaluate(() => window.__board21.setRect('name-picker:1', { x: 40, y: 40, w: 1100, h: 700 })); await page.waitForTimeout(400);
 
     // ---- A tap skips the show; so does Show now. Nothing it added is left. Quick halves it. Sound on plays it.
@@ -1963,7 +1968,7 @@ module.exports = T => {
     ok(JSON.stringify((await saved()).bracket) === JSON.stringify(kept) && await text('#status') === '21 matches left' && (await board()).spots.length === 47 && await text('#go') === 'Shuffle again',
       'editing the names keeps the bracket as drawn, with its taps');
     st = await drawNow(); await idle();
-    ok(sameList(st.bracket.seeds, N8) && (await board()).spots.length === 15 && await text('#status') === '7 matches left', `Shuffle again uses the new list (${st.bracket.seeds.join(', ')})`);
+    ok(sameList(st.bracket.seeds, N8) && (await board()).spots.length === 15 && await text('#status') === 'Drag names to swap them', `Shuffle again uses the new list (${st.bracket.seeds.join(', ')})`);
     await setNames(N24.concat(N24.map(n => n + ' B'), N24.slice(0, 17).map(n => n + ' C')));
     ok((await board()).spots.length === 15 && await text('#go') === 'Edit list' && await text('#status') === '65 names', `65 names: the bracket stays, “${await text('#status')}”, and “${await text('#go')}”`);
     await setNames(['Ava']);
@@ -2109,7 +2114,7 @@ module.exports = T => {
       const depth = s => Math.floor(Math.log2(s)), part = (s, d) => s >> (depth(s) - d);
       const halves = [2, 3].map(h => z.byes.filter(s => part(s, 1) === h).length), quarters = P >= 8 ? [4, 5, 6, 7].map(q => z.byes.filter(s => part(s, 2) === q).length) : [0];
       const problems = [];
-      if (z.status !== left(z.n - 1)) problems.push(`status “${z.status}”`);
+      if (z.status !== 'Drag names to swap them') problems.push(`status “${z.status}”`);
       if (z.total !== 2 * z.n - 1) problems.push(`${z.total} spots`);
       if (z.r1 !== 2 * first) problems.push(`${z.r1 / 2} first-round matches, not ${first}`);
       if (z.byes.length !== byeN) problems.push(`${z.byes.length} byes, not ${byeN}`);
@@ -2121,7 +2126,7 @@ module.exports = T => {
     }
     const t6 = sizes.find(z => z.n === 6), t24 = sizes.find(z => z.n === 24), t32 = sizes.find(z => z.n === 32);
     ok(sizes.length === 63 && !badSize.length, `2 to 64 names: P, the byes, N − P/2 first-round matches, and N − 1 in all; no bye meets a bye; byes split evenly; the lines into the champion’s spot run straight across (${badSize.slice(0, 4).join(' | ') || 'all 63 sizes'})`);
-    ok(t6.byes.length === 2 && t6.r1 === 4 && t6.status === '5 matches left' && t24.byes.length === 8 && t24.r1 === 16 && t24.status === '23 matches left' && !t32.byes.length && t32.r1 === 32,
+    ok(t6.byes.length === 2 && t6.r1 === 4 && (t6.total - 1) / 2 === 5 && t24.byes.length === 8 && t24.r1 === 16 && (t24.total - 1) / 2 === 23 && !t32.byes.length && t32.r1 === 32,
       'the table: 6 → 8, 2 byes, 2 first matches, 5 in all; 24 → 32, 8 byes, 8 first, 23 in all; 32 → no byes');
     // Fair: over 600 draws of 6 names, each name gets a bye about a third of the time (seeds 1 and 2 get the byes).
     await np(rp).locator('#list').evaluate(l => { l.value = 'Ava\nBen\nCarlos\nDana\nEli\nFatima'; l.oninput(); });
@@ -2167,13 +2172,13 @@ module.exports = T => {
     await ip.waitForTimeout(800);
     const names = async n => (await board(ip, IK(n))).spots.filter(x => x.name).sort((a, c) => a.spot - c.spot).map(x => x.spot + ':' + x.name).join(' ');
     ok(!(await board(ip, IK(1))).spots.length && (await board(ip, IK(1))).tiles.length === 8 && await text('#go', ip, IK(1)) === 'Make a bracket', '65 seeds: no bracket, the names wait as tiles');
-    ok(await names(2) === '2:Ava 6:Ben 7:Cy' && await text('#status', ip, IK(2)) === '2 matches left', `seeds that aren’t names are dropped, the rest trimmed (${await names(2)})`);
+    ok(await names(2) === '2:Ava 6:Ben 7:Cy' && await text('#status', ip, IK(2)) === 'Drag names to swap them', `seeds that aren’t names are dropped, the rest trimmed (${await names(2)})`);
     ok(await names(3) === '2:D 4:A 5:D 6:B 7:C' && await text('#status', ip, IK(3)) === '2 matches left', `taps replay while each is legal, and the rest are dropped (${await names(3)})`);
     ok(await text('#status', ip, IK(4)) === 'B wins' && await np(ip, IK(4)).locator('#undo').isVisible(), `a bracket with a before: “${await text('#status', ip, IK(4))}”, and Undo`);
     ok(!(await board(ip, IK(5))).spots.length && (await board(ip, IK(5))).tiles.join() === 'Ava,Ben', 'a huge list of seeds: no bracket');
     ok(await text('#status', ip, IK(6)) === 'B wins' && await np(ip, IK(6)).locator('#undo').isVisible() && Date.now() - tImport < 15000, `a huge list of taps is cut short, quickly (${Date.now() - tImport} ms)`);
     ok(!(await board(ip, IK(7))).spots.length && await text('#go', ip, IK(7)) === 'Make a bracket', 'a bracket that isn’t one is dropped');
-    ok(await text('#status', ip, IK(8)) === '2 matches left', 'taps that aren’t spots are dropped');
+    ok(await text('#status', ip, IK(8)) === 'Drag names to swap them', 'taps that aren’t spots are dropped');
     // The before's own before is gone: Undo goes back to the draw, then to C, D, E (without its illegal tap), and then hides.
     await ip.evaluate(ik => window.__board21.focusWin(ik), IK(4));
     await np(ip, IK(4)).locator('#undo').click(); await ip.waitForTimeout(300);
@@ -2254,12 +2259,305 @@ module.exports = T => {
     // The docs: what the Name Picker saves, and what it does.
     const dataDoc = fs.readFileSync(path.join(ROOT, 'docs', 'DATA-FORMAT.md'), 'utf8').replace(/\s+/g, ' ');
     ok(/saves `\{ names, [^}]*groupId, [^}]*bracket, bracketId[^}]*\}`/.test(dataDoc) && /`bracket` is /.test(dataDoc)
-      && /`style` is [^.]*`"bracket"`/.test(dataDoc) && dataDoc.includes('`{ seeds, picks, id }`'), 'docs/DATA-FORMAT.md gives the bracket, its id, the bracket before with its id, and the style');
+      && /`style` is [^.]*`"bracket"`/.test(dataDoc) && dataDoc.includes('`{ seeds, picks, swaps, id }`'), 'docs/DATA-FORMAT.md gives the bracket, its id, the bracket before with its id, and the style');
     ok(/\.w \.head p \{[^}]*text-wrap: pretty/.test(fs.readFileSync(path.join(ROOT, 'docs', 'teacher-guide', 'page-src.html'), 'utf8')), 'the Teacher Guide’s card heads never leave one word alone on a line');
     const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
     ok(readme.includes('Bracket'), 'README.md names Bracket');
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await fctx.close();
+
+    // ---- Swaps. Before the first match, a name dragged onto another trades places with it: in the default window with the
+    // mouse, then filling the board with a finger, the keyboard, a reload, another tab, and a file.
+    {
+      errors.length = 0;
+      const sctx = await browser.newContext({ viewport: { width: 1600, height: 900 }, hasTouch: true });
+      await sctx.addInitScript(SPY);
+      const sp = await sctx.newPage(); watch(sp, 'swaps');
+      await sp.goto(BASE); await boardUp(sp); await freeBoard(sp);
+      const sk = await sp.evaluate(() => window.__board21.openWidget('name-picker'));
+      if (!await eventually(async () => ((await conf(sp, sk)) || {}).style === 'wheel')) ok(false, 'a new Picker opens, as the wheel');
+      await np(sp, sk).locator('#list').fill(N8.join('\n')); await np(sp, sk).locator('#done').click(); await sp.waitForTimeout(300);
+      await menu('style:bracket', sp, sk); await menu('quick', sp, sk);
+      const home = await sp.evaluate(ik => Object.assign({}, window.__board21.state.insts.get(ik).rect), sk);
+      // Where a thing in the window is on the board: its middle.
+      const spotPt = (s, p = sp, ik = sk) => p.evaluate(([ik, s]) => { const f = document.querySelector(`.win[data-ikey="${ik}"] iframe`), r = f.getBoundingClientRect(), k = r.width / f.clientWidth;
+        const e = f.contentDocument.querySelector(`.bracket-spot[data-spot="${s}"]`).getBoundingClientRect(); return { x: r.left + (e.left + e.width / 2) * k, y: r.top + (e.top + e.height / 2) * k }; }, [ik, s]);
+      const winOf = () => sp.evaluate(ik => { const r = document.querySelector(`.win[data-ikey="${ik}"]`).getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; }, sk);
+      const stillAt = (a, b2) => a.x === b2.x && a.y === b2.y;
+      // What shows just before letting go: a name lifted, and the animations running.
+      const mid = () => inFrame(() => ({ up: !!document.querySelector('.bracket-up'), running: document.getAnimations().filter(a => a.playState === 'running').length }), sp, sk);
+      // A mouse drag through points, six moves between each, answering what showed just before letting go.
+      const mouseDrag = async pts => {
+        await sp.mouse.move(pts[0].x, pts[0].y); await sp.mouse.down();
+        for (let i = 1; i < pts.length; i++) for (let k = 1; k <= 6; k++) { await sp.mouse.move(pts[i - 1].x + (pts[i].x - pts[i - 1].x) * k / 6, pts[i - 1].y + (pts[i].y - pts[i - 1].y) * k / 6); await sp.waitForTimeout(16); }
+        const m = await mid(); await sp.mouse.up(); return m;
+      };
+      // A finger through points, as tests/suites/board.js has one: four moves between each, 20 ms apart (a quick swipe).
+      const cdp = await sctx.newCDPSession(sp);
+      const touch = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at.x, y: at.y, id: 5 }] : [] });
+      const finger = async pts => {
+        await touch('touchStart', pts[0]); await sp.waitForTimeout(20);
+        for (let i = 1; i < pts.length; i++) for (let k = 1; k <= 4; k++) { await touch('touchMove', { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * k / 4, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * k / 4 }); await sp.waitForTimeout(20); }
+        const m = await mid(); await touch('touchEnd'); return m;
+      };
+      // Several fingers at once: every one still down, each time. One left out has let go.
+      const fingers = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+      const bk = async (p = sp, ik = sk) => (await saved(p, ik)).bracket;
+      const starting = bb => bb.spots.filter(x => (x.round === 1 || x.bye) && x.name);
+      const pops = () => inFrame(() => window.__sounds.filter(x => x === 'pop').length, sp, sk);
+      const hush = () => inFrame(() => { window.__sounds.length = 0; }, sp, sk);
+      // A name on its way somewhere, since the last flyWatch().
+      const flyWatch = () => inFrame(() => { window.__flew = 0; if (!window.__flyObs) (window.__flyObs = new MutationObserver(m => { for (const r of m) for (const n of r.addedNodes) if (n.classList && n.classList.contains('bracket-fly')) window.__flew++; })).observe(document.body, { childList: true, subtree: true }); }, sp, sk);
+      const flew = () => inFrame(() => window.__flew, sp, sk);
+      const undo = async () => {
+        if (await np(sp, sk).locator('#undo').isHidden()) return false;
+        const was = JSON.stringify(await bk()); await np(sp, sk).locator('#undo').click();
+        const done = await eventually(async () => JSON.stringify(await bk()) !== was, 3000); await slid(sp, sk); return done;
+      };
+      // Seeds i and j of `from` traded in `to`, and nothing else changed.
+      const traded = (from, to, i, j) => i >= 0 && j >= 0 && i !== j && to[i] === from[j] && to[j] === from[i] && to.every((n, k) => k === i || k === j || n === from[k]);
+      const pair = (i, j) => JSON.stringify([Math.min(i, j), Math.max(i, j)]);
+
+      // A mouse drag onto a name in the other half, in the default window.
+      const B0 = (await drawNow(sp, sk)).bracket, id0 = (await saved(sp, sk)).bracketId; await idle(sp, sk);
+      let on = await board(sp, sk);
+      const a1 = starting(on).find(x => x.half === 'L'), z1 = starting(on).filter(x => x.half === 'R').pop(), w1 = await winOf();
+      await hush();
+      const m1 = await mouseDrag([await spotPt(a1.spot), await spotPt(z1.spot)]);
+      await slid(sp, sk);
+      const B1 = await bk(), i1 = B0.seeds.indexOf(a1.name), j1 = B0.seeds.indexOf(z1.name);
+      on = await board(sp, sk);
+      ok(m1.up && traded(B0.seeds, B1.seeds, i1, j1) && !B1.picks.length && JSON.stringify(B1.swaps) === `[${pair(i1, j1)}]` && (await saved(sp, sk)).bracketId === id0
+        && spotOf(on, a1.spot).name === z1.name && spotOf(on, z1.spot).name === a1.name && await inFrame(() => !document.querySelector('.bracket-up, .bracket-home, .bracket-over, .bracket-wait'), sp, sk)
+        && stillAt(await winOf(), w1) && await pops() === 1
+        && await eventually(async () => await said(sp, sk) === `${a1.name} and ${z1.name} swap places.`),
+        `the default window, the mouse: ${a1.name} lifts, and dropped on ${z1.name} in the other half the two trade places, seeds ${i1} and ${j1} (swaps ${JSON.stringify(B1.swaps)}), with no picks, the same bracketId, nothing left lifted or dashed, the window still, one pop (${await pops()}), and “${await said(sp, sk)}”`);
+
+      // The hint beside Shuffle again, whole and apart from the rest, in four languages, at the smallest and the default size.
+      const hints = [];
+      for (const code of ['en', 'es', 'ru', 'uk']) {
+        if (code !== 'en') await setLanguage(sp, sk, code);
+        const want = wordsOf('name-picker', code).t('status.dragToSwap');
+        for (const [w, h] of [[260, 240], [260, 320], [home.w, home.h]]) {
+          await sp.evaluate(([ik, r]) => window.__board21.setRect(ik, r), [sk, { x: home.x, y: home.y, w, h }]);
+          let st = null, apart = [];
+          // (Until the window has its new size and its foot fits it. At the smallest height, 200, the status line hides,
+          // as every one does there.)
+          const fits = await eventually(async () => {
+            st = await np(sp, sk).locator('#status').evaluate(e => { const r = e.getBoundingClientRect(); return { text: e.textContent, shown: getComputedStyle(e).visibility !== 'hidden', whole: e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1,
+              inside: r.left >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5, size: innerWidth + ' × ' + innerHeight }; });
+            apart = await footApart(sp, sk);
+            return st.size === `${w} × ${h - 40}` && st.text === want && st.whole && st.inside && !apart.length && (st.shown || h <= 240);
+          }, 3000);
+          if (!fits) hints.push(`${code} ${st.size}: ${JSON.stringify(st)} ${apart.join()}`);
+        }
+      }
+      await setLanguage(sp, sk, 'en');
+      await sp.evaluate(([ik, r]) => window.__board21.setRect(ik, r), [sk, home]);
+      const back = await eventually(() => inFrame((_, [w, h]) => innerWidth === w && innerHeight === h - 40, sp, sk, [home.w, home.h]), 3000);   // (the default size again)
+      ok(back && !hints.length,`“Drag names to swap them” in the status line until the first match, whole and apart from Shuffle again and Undo, in four languages at 260 × 200, 260 × 280, and the default size (${hints.join(' | ') || 'all 12'})`);
+
+      // Let go on its own spot, an empty spot, or outside the window, and the name goes home. A finger's 10 px wobble is a tap.
+      on = await board(sp, sk);
+      const own = starting(on)[1], ownPt = await spotPt(own.spot), emptyPt = await spotPt(on.spots.find(x => x.round === 2 && x.empty).spot), w3 = await winOf();
+      const out = { x: w3.x > 500 ? w3.x - 160 : w3.x + w3.w + 160, y: w3.y + w3.h / 2 };
+      const was3 = JSON.stringify(await bk()), names3 = JSON.stringify(on.spots.map(x => x.name)), went = [];
+      for (const pts of [[ownPt, { x: ownPt.x + 40, y: ownPt.y + 30 }, ownPt], [ownPt, emptyPt], [ownPt, out]]) { went.push((await mouseDrag(pts)).up); await slid(sp, sk); }
+      const home3 = JSON.stringify((await board(sp, sk)).spots.map(x => x.name)) === names3 && JSON.stringify(await bk()) === was3 && stillAt(await winOf(), w3) && !(await mid()).up;
+      const r3 = readyOf(await board(sp, sk))[0], rp3 = await spotPt(r3);
+      await finger([rp3, { x: rp3.x + 10, y: rp3.y }]);
+      const wobble = await eventually(async () => JSON.stringify((await bk()).picks) === `[${r3}]`, 3000);
+      ok(went.every(Boolean) && home3 && wobble, `a name lifted and let go on its own spot, an empty spot, or outside the window goes home: nothing saved or moved on, and the window still (${went}); a finger’s 10 px wobble on a name is a tap that moves it on (${JSON.stringify((await bk()).picks)})`);
+      await undo();
+
+      // During the deal, a press on a name lifts nothing, and the window stays: a mouse, or two fingers on two names.
+      const w5 = await winOf();
+      await np(sp, sk).locator('#go').click(); await sp.waitForTimeout(150);   // (Shuffle again: with Quick, the deal takes about 1.5 s)
+      const dealing = await showing(sp, sk), d5 = await spotPt(starting(on)[0].spot);
+      const m5 = await mouseDrag([d5, { x: d5.x + 60, y: d5.y + 40 }]);
+      await idle(sp, sk);
+      await np(sp, sk).locator('#go').click(); await sp.waitForTimeout(150);   // (Shuffle again, for two fingers)
+      const dealing2 = await showing(sp, sk), e5 = await spotPt(starting(on)[0].spot), f5 = await spotPt(starting(on)[1].spot);
+      await fingers('touchStart', [{ ...e5, id: 7 }]); await fingers('touchStart', [{ ...e5, id: 7 }, { ...f5, id: 8 }]);
+      for (let k = 1; k <= 8; k++) { await fingers('touchMove', [{ x: e5.x + 12 * k, y: e5.y + 8 * k, id: 7 }, { x: f5.x + 12 * k, y: f5.y + 8 * k, id: 8 }]); await sp.waitForTimeout(20); }
+      const m5b = await mid(), still5 = await showing(sp, sk);
+      await fingers('touchEnd', []);
+      await idle(sp, sk);
+      ok(dealing && !m5.up && dealing2 && still5 && !m5b.up && stillAt(await winOf(), w5) && !(await bk()).swaps,
+        `during the deal, a drag from a name lifts nothing (${JSON.stringify(m5)}), and neither do two fingers on two names (${JSON.stringify(m5b)}, the deal still on: ${still5}); the window stays (${JSON.stringify([w5, await winOf()])})`);
+
+      // After a match, a drag on a name lifts nothing, saves nothing, and leaves the window and the status line. Undo the tap,
+      // and a drag swaps again.
+      const r6 = readyOf(await board(sp, sk));
+      await tap(r6[0], sp, sk); await slid(sp, sk);
+      const was6 = JSON.stringify(await bk()), w6 = await winOf(), st6 = await text('#status', sp, sk);
+      const m6 = await mouseDrag([await spotPt(r6[2]), await spotPt(r6[r6.length - 1])]);
+      await slid(sp, sk);
+      const kept6 = !m6.up && JSON.stringify(await bk()) === was6 && stillAt(await winOf(), w6) && await text('#status', sp, sk) === st6;
+      await undo();
+      const m6b = await mouseDrag([await spotPt(r6[2]), await spotPt(r6[r6.length - 1])]);
+      await slid(sp, sk);
+      ok(kept6 && m6b.up && ((await bk()).swaps || []).length === 1, `after a match, a drag on a name lifts nothing, saves nothing, and the window and “${st6}” stay; after Undo, a drag swaps again (${JSON.stringify((await bk()).swaps)})`);
+
+      // Two Emmas: one dropped on the other slides, saves a swap, and Undo takes it back.
+      await setNames(['Emma', 'Ben', 'Carlos', 'Emma', 'Eli', 'Fatima', 'Gus', 'Hana'], sp, sk);
+      const B7 = (await drawNow(sp, sk)).bracket; await idle(sp, sk);
+      const emmas = starting(await board(sp, sk)).filter(x => x.name === 'Emma'), e7 = B7.seeds.map((n, k) => n === 'Emma' ? k : -1).filter(k => k >= 0);
+      await flyWatch();
+      const m7 = await mouseDrag([await spotPt(emmas[0].spot), await spotPt(emmas[1].spot)]);
+      await slid(sp, sk);
+      const B7b = await bk(), slid7 = await flew();
+      await undo();
+      const B7c = await bk();
+      ok(m7.up && slid7 >= 2 && JSON.stringify(B7b.swaps) === JSON.stringify([e7]) && JSON.stringify(B7b.seeds) === JSON.stringify(B7.seeds) && !B7c.swaps && JSON.stringify(B7c.seeds) === JSON.stringify(B7.seeds),
+        `one Emma dropped on the other: they slide (${slid7}), the swap is saved (${JSON.stringify(B7b.swaps)}), and Undo takes it back (${JSON.stringify(B7c.swaps || null)})`);
+
+      // Filling the board, a finger dropped on the middle of a name trades the two. A finger tap 0.2 s later moves a name on.
+      await sp.evaluate(ik => window.__board21.setMaximized(ik, true), sk); await sp.waitForTimeout(500);
+      await setNames(N8, sp, sk);
+      const B2 = (await drawNow(sp, sk)).bracket; await idle(sp, sk);
+      on = await board(sp, sk);
+      const c2 = starting(on).find(x => x.half === 'R'), d2 = starting(on).filter(x => x.half === 'L').pop();
+      const m2 = await finger([await spotPt(c2.spot), await spotPt(d2.spot)]);
+      await sp.waitForTimeout(200);   // (then the tap)
+      const r2 = readyOf(await board(sp, sk)).find(x => x !== c2.spot && x !== d2.spot);
+      await finger([await spotPt(r2)]);
+      const tapped2 = await eventually(async () => (await bk()).picks.length === 1, 3000), B2b = await bk();
+      ok(m2.up && traded(B2.seeds, B2b.seeds, B2.seeds.indexOf(c2.name), B2.seeds.indexOf(d2.name)) && tapped2 && JSON.stringify(B2b.picks) === `[${r2}]`,
+        `filling the board, a finger: ${c2.name} dropped on the middle of ${d2.name} trades with it, and a finger tap 0.2 s later moves a name on (picks ${JSON.stringify(B2b.picks)})`);
+      await undo();
+
+      // A palm or finger resting on a name: another finger still drags a name onto a third, and the two trade. The resting
+      // one's lift moves nothing on, so a tap after it makes the only pick.
+      on = await board(sp, sk);
+      const B2c = await bk(), st2 = starting(on), rest = st2[st2.length - 1], g2 = st2[0], h2 = st2[2];
+      const pr = await spotPt(rest.spot), pg = await spotPt(g2.spot), ph = await spotPt(h2.spot);
+      await fingers('touchStart', [{ ...pr, id: 1 }]); await sp.waitForTimeout(40);
+      await fingers('touchStart', [{ ...pr, id: 1 }, { ...pg, id: 2 }]); await sp.waitForTimeout(20);
+      for (let k = 1; k <= 8; k++) { await fingers('touchMove', [{ ...pr, id: 1 }, { x: pg.x + (ph.x - pg.x) * k / 8, y: pg.y + (ph.y - pg.y) * k / 8, id: 2 }]); await sp.waitForTimeout(20); }
+      const m2b = await mid();
+      await fingers('touchMove', [{ ...pr, id: 1 }]);   // (the dragging finger lets go)
+      await slid(sp, sk);
+      await fingers('touchEnd', []);   // (then the resting one)
+      const r2b = readyOf(await board(sp, sk)).find(x => x !== rest.spot && x !== g2.spot && x !== h2.spot);
+      await finger([await spotPt(r2b)]);
+      const tapped2b = await eventually(async () => (await bk()).picks.length > 0, 3000), B2d = await bk();
+      ok(m2b.up && traded(B2c.seeds, B2d.seeds, B2c.seeds.indexOf(g2.name), B2c.seeds.indexOf(h2.name)) && tapped2b && JSON.stringify(B2d.picks) === `[${r2b}]`,
+        `a finger resting on ${rest.name}: another drags ${g2.name} onto ${h2.name} and they trade (${m2b.up}, swaps ${JSON.stringify(B2d.swaps)}), and the resting finger’s lift moves nothing on: a tap after it is the only pick (${JSON.stringify(B2d.picks)})`);
+
+      // 13 names: a bye's student can be dragged, and dropped on.
+      await setNames(N24.slice(0, 13), sp, sk);
+      const B4 = (await drawNow(sp, sk)).bracket; await idle(sp, sk);
+      on = await board(sp, sk);
+      const byes4 = on.spots.filter(x => x.bye), bye4 = byes4[0], far4 = starting(on).find(x => x.round === 1 && x.half !== bye4.half);
+      const m4 = await mouseDrag([await spotPt(bye4.spot), await spotPt(far4.spot)]); await slid(sp, sk);
+      const B4a = await bk(), bye4b = byes4[byes4.length - 1], near4 = starting(await board(sp, sk)).find(x => x.round === 1 && x.half === bye4b.half && x.spot !== far4.spot);
+      const m4b = await mouseDrag([await spotPt(near4.spot), await spotPt(bye4b.spot)]); await slid(sp, sk);
+      const B4b = await bk();
+      ok(m4.up && m4b.up && traded(B4.seeds, B4a.seeds, B4.seeds.indexOf(bye4.name), B4.seeds.indexOf(far4.name)) && traded(B4a.seeds, B4b.seeds, B4a.seeds.indexOf(near4.name), B4a.seeds.indexOf(bye4b.name)) && B4b.swaps.length === 2,
+        `13 names: ${bye4.name}, a bye’s student, dropped on ${far4.name} trades with it, and ${near4.name} dropped on ${bye4b.name}, another bye’s student, trades too (${JSON.stringify(B4b.swaps)})`);
+
+      // Two swaps and a tap: three Undos take back the tap, then the swaps, newest first. After Shuffle again, Undo brings
+      // the bracket back with its swaps, and Undo takes those back too.
+      await tap(readyOf(await board(sp, sk))[0], sp, sk); await slid(sp, sk);
+      const u8 = [];
+      for (let i = 0; i < 3; i++) { await undo(); u8.push(await bk()); }
+      const order8 = !u8[0].picks.length && JSON.stringify([u8[0].seeds, u8[0].swaps]) === JSON.stringify([B4b.seeds, B4b.swaps])
+        && JSON.stringify([u8[1].seeds, u8[1].swaps]) === JSON.stringify([B4a.seeds, B4a.swaps]) && JSON.stringify(u8[2].seeds) === JSON.stringify(B4.seeds) && !u8[2].swaps;
+      const st8 = starting(await board(sp, sk));
+      const m8 = await mouseDrag([await spotPt(st8[0].spot), await spotPt(st8[st8.length - 1].spot)]); await slid(sp, sk);
+      const B8 = await bk(), id8 = (await saved(sp, sk)).bracketId;
+      await drawNow(sp, sk); await idle(sp, sk);
+      await undo();
+      const B8b = await bk(), id8b = (await saved(sp, sk)).bracketId;
+      await undo();
+      const B8c = await bk();
+      ok(order8 && m8.up && JSON.stringify([B8b.seeds, B8b.swaps, B8b.picks]) === JSON.stringify([B8.seeds, B8.swaps, []]) && id8b === id8 && JSON.stringify(B8c.seeds) === JSON.stringify(B4.seeds) && !B8c.swaps,
+        `two swaps and a tap: three Undos take back the tap, then the swaps, newest first (${order8}); after Shuffle again, Undo brings back the bracket with its swap (${JSON.stringify(B8b.swaps)}) and its bracketId, and Undo takes the swap back`);
+
+      // Reduce motion: the swap saves and draws at once, with nothing lifting or sliding, and the pop still plays.
+      await sp.emulateMedia({ reducedMotion: 'reduce' });
+      const calm = await eventually(() => inFrame(() => Board21.lessMotion, sp, sk));
+      const st9 = starting(await board(sp, sk)), a9 = st9[0], z9 = st9[st9.length - 1];
+      await hush(); await flyWatch();
+      const m9 = await mouseDrag([await spotPt(a9.spot), await spotPt(z9.spot)]);
+      const now9 = await moving(sp, sk), on9 = await board(sp, sk);
+      const saved9 = await eventually(async () => ((await bk()).swaps || []).length === 1, 3000);   // (the save reaches the board a moment after the drop)
+      ok(calm && m9.up && !m9.running && !now9.fly && !now9.running && !(await flew()) && spotOf(on9, a9.spot).name === z9.name && spotOf(on9, z9.spot).name === a9.name
+        && saved9 && await pops() === 1,
+        `reduce motion: the names trade places at once, with nothing lifting or sliding (${JSON.stringify([m9, now9])}), the swap is saved (${((await bk()).swaps || []).length}), and the pop plays (${await pops()})`);
+      await sp.emulateMedia({ reducedMotion: 'no-preference' });
+
+      // The keyboard: Tab reaches every starting name, a bye's student too. An arrow lifts it over the nearest name that way,
+      // Enter swaps them, and the keyboard follows the name. Escape puts it back.
+      on = await board(sp, sk);
+      const dom = await inFrame(() => [...document.querySelectorAll('.bracket-spot')].map(e => +e.dataset.spot), sp, sk), nums = new Set(starting(on).map(x => x.spot)), want10 = dom.filter(x => nums.has(x));
+      await np(sp, sk).locator(`.bracket-spot[data-spot="${want10[0]}"]`).focus();
+      const tabbed = [];
+      for (let i = 0; i < 20; i++) {
+        const a = await inFrame(() => document.activeElement.dataset.spot ? +document.activeElement.dataset.spot : document.activeElement.id, sp, sk);
+        tabbed.push(a);
+        if (!Number.isInteger(a)) break;
+        await sp.keyboard.press('Tab');
+      }
+      const bye10 = on.spots.find(x => x.bye) || { spot: -1, name: '(no bye)' }, B10 = await bk();
+      if (bye10.spot > 0) await np(sp, sk).locator(`.bracket-spot[data-spot="${bye10.spot}"]`).focus();
+      await sp.keyboard.press('ArrowRight');
+      const lit = await inFrame(() => { const e = document.querySelector('.bracket-over'); return e ? +e.dataset.spot : 0; }, sp, sk), litName = lit ? spotOf(on, lit).name : '';
+      const preview = await eventually(async () => await said(sp, sk) === `Press Enter to swap ${bye10.name} and ${litName}.`), up10 = (await mid()).up;
+      await sp.keyboard.press('Enter'); await slid(sp, sk);
+      const B10b = await bk(), follows = await inFrame(() => +document.activeElement.dataset.spot, sp, sk) === lit;
+      await sp.keyboard.press('ArrowDown');
+      const up10b = (await mid()).up;
+      await sp.keyboard.press('Escape'); await slid(sp, sk);
+      const back10 = JSON.stringify(await bk()) === JSON.stringify(B10b) && !(await mid()).up && await eventually(async () => await said(sp, sk) === `${bye10.name} stays in place.`);
+      ok(JSON.stringify(tabbed.slice(0, -1)) === JSON.stringify(want10) && tabbed.includes(bye10.spot) && lit && preview && up10 && traded(B10.seeds, B10b.seeds, B10.seeds.indexOf(bye10.name), B10.seeds.indexOf(litName)) && follows && up10b && back10,
+        `the keyboard: Tab reaches every starting name, ${bye10.name} with a bye too (${tabbed.join(' ')}); → lifts ${bye10.name} over ${litName}, “Press Enter to swap…”; Enter swaps them and the keyboard follows ${bye10.name} (${follows}); ↓ then Escape puts it back, “${bye10.name} stays in place.” (${back10})`);
+
+      // A reload and a second tab show the swapped bracket, with no deal.
+      const names11 = JSON.stringify((await board(sp, sk)).spots.map(x => x.name)), B11 = await bk();
+      await sp.reload(); await boardUp(sp);
+      const back11 = await eventually(async () => JSON.stringify((await board(sp, sk).catch(() => ({ spots: [] }))).spots.map(x => x.name)) === names11, 8000) && !(await showing(sp, sk));
+      const sp2 = await sctx.newPage(); watch(sp2, 'swaps, tab 2');
+      await sp2.goto(BASE); await boardUp(sp2); await freeBoard(sp2);
+      const tab11 = await eventually(async () => JSON.stringify((await board(sp2, sk).catch(() => ({ spots: [] }))).spots.map(x => x.name)) === names11, 8000) && !(await showing(sp2, sk));
+      await sp2.close();
+      ok((B11.swaps || []).length === 2 && back11 && tab11, `a reload and a second tab show the swapped bracket, with no deal (${JSON.stringify(B11.swaps)})`);
+
+      // A file's swaps: the bad pairs are dropped, and only the newest 200 kept. The second window has 250: 50 of [6, 7],
+      // 199 of [0, 1], then [2, 3].
+      const S8 = Array.from({ length: 8 }, (_, i) => 'S' + (i + 1)), S4 = S8.slice(0, 4), T8 = S8.map(n => 'T' + n.slice(1)), tr = (a, i, j) => { const c = a.slice(); [c[i], c[j]] = [c[j], c[i]]; return c; };
+      fs.writeFileSync(OUT + 'name-picker-bracket-swaps.21board', JSON.stringify({ format: '21board', formatVersion: 1, kind: 'full', board: { name: 'Swaps' }, instances: [
+        { widgetId: 'name-picker', instance: 1, open: true, z: 1, rect: { x: 40, y: 40, w: 900, h: 560 }, config: { style: 'bracket' }, data: { names: S8, bracketId: 'mwp2g7b7-pg6utb',
+          bracket: { seeds: S8, picks: [], swaps: [[0, 5], [1, 1], [-1, 2], [2, 8], [0.5, 3], 'x', [4], null, [7, 3, 1], ['1', 2], [6, 2]], before: { seeds: S4, picks: [], swaps: [[3, 0], [2, 2]], id: 'mwp2g7b7-pg6uta' } } } },
+        { widgetId: 'name-picker', instance: 2, open: true, z: 2, rect: { x: 980, y: 40, w: 600, h: 420 }, config: { style: 'bracket' }, data: { names: T8, bracketId: 'mwp2g7b7-pg6utc',
+          bracket: { seeds: T8, picks: [], swaps: Array(50).fill([6, 7]).concat(Array(199).fill([0, 1]), [[2, 3]]) } } }] }));
+      await sp.setInputFiles('#import-input', OUT + 'name-picker-bracket-swaps.21board'); await sp.waitForTimeout(300);
+      await sp.click('#modal .btn:has-text("Replace this page")');
+      const fk = 'name-picker:1';
+      const opened = await eventually(async () => (await board(sp, fk).catch(() => ({ spots: [] }))).spots.length === 15, 15000);
+      await sp.evaluate(ik => window.__board21.focusWin(ik), fk);
+      const steps = [];
+      for (let i = 0; i < 4 && await np(sp, fk).locator('#undo').isVisible(); i++) {
+        const was = JSON.stringify(await bk(sp, fk));
+        await np(sp, fk).locator('#undo').click();
+        if (await eventually(async () => JSON.stringify(await bk(sp, fk)) !== was, 3000)) steps.push(await bk(sp, fk));
+      }
+      const sw = x => JSON.stringify([x.seeds, x.swaps || null]);
+      ok(opened && steps.length === 4 && sw(steps[0]) === JSON.stringify([tr(S8, 2, 6), [[0, 5]]]) && sw(steps[1]) === JSON.stringify([tr(tr(S8, 2, 6), 0, 5), null])
+        && sw(steps[2]) === JSON.stringify([S4, [[0, 3]]]) && sw(steps[3]) === JSON.stringify([tr(S4, 0, 3), null]) && await np(sp, fk).locator('#undo').isHidden(),
+        `a file’s swaps with bad pairs: Undo takes back [6, 2], then [0, 5], then brings back the bracket before with its [3, 0], and takes that back, then hides (${steps.map(sw).join(' | ')})`);
+      const gk = 'name-picker:2';
+      const opened2 = await eventually(async () => (await board(sp, gk).catch(() => ({ spots: [] }))).spots.length === 15, 15000);   // (the second window, as the first)
+      await sp.evaluate(ik => window.__board21.focusWin(ik), gk);
+      const was12 = JSON.stringify(await bk(sp, gk));
+      await np(sp, gk).locator('#undo').click();
+      const undone12 = await eventually(async () => JSON.stringify(await bk(sp, gk)) !== was12, 3000), B12 = await bk(sp, gk), sw12 = B12.swaps || [];
+      ok(opened2 && undone12 && JSON.stringify(B12.seeds) === JSON.stringify(tr(T8, 2, 3)) && sw12.length === 199 && sw12.every(x => JSON.stringify(x) === '[0,1]'),
+        `a file with 250 swaps keeps the newest 200: Undo takes back [2, 3], and 199 of [0, 1] are saved (${sw12.length}, seeds ${B12.seeds.join(' ')})`);
+      if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+      await sctx.close();
+    }
   }],
   // ---- Versus. Two students picked at random face off, and a VS emblem slams down between them, in one of five looks.
   ['Name Picker: Versus, the show and its sounds, skips, sync, and reduce motion', async (browser) => {
@@ -4168,6 +4466,44 @@ module.exports = T => {
         ok(a1[0] + a1[1] === 1 && a1[2] + a1[3] <= 1, `one window's sound in this tab, and never two in the other (${a1})`);
         ok(bys.size === 1 && last && last.shown === last.pickId, `the other tab saves nothing: the pin's content is written by this tab only, and its last value's shown is the pick's id (${Array.from(bys)}; ${JSON.stringify(last)})`);
       } else ok(ready && over && after.R === after.L && !!after.R && !mid.showR, `with Reduce motion, the right one shows it at once (${JSON.stringify([ready, over, mid, after])})`);
+      // In Bracket, a swap in the left window slides in the right one too, with no pop there, and screen readers there hear it.
+      if (!reduce) {
+        await choose(page, L, 'style:bracket');
+        await np(page, L).locator('#go').click();
+        const dealt = await eventually(async () => !(await showingIn(page, L)) && !(await showingIn(page, R)) && await np(page, R).locator('.bracket-spot').count() === 11, 15000);
+        const inR = fn => np(page, R).locator('html').evaluate(fn);
+        await inR(() => {
+          window.__heard = []; const play = Sound.play; Sound.play = function (n) { window.__heard.push(n); return play.apply(this, arguments); };
+          window.__flew = 0; new MutationObserver(m => { for (const r of m) for (const n of r.addedNodes) if (n.classList && n.classList.contains('bracket-fly')) window.__flew++; }).observe(document.body, { childList: true, subtree: true });
+        });
+        const firsts = ik => np(page, ik).locator('html').evaluate(() => [...document.querySelectorAll('.bracket-spot[data-round="1"]')].map(e => ({ s: +e.dataset.spot, half: e.dataset.half, name: e.textContent })));
+        const first = await firsts(L), a = first.find(x => x.half === 'L'), z = first.filter(x => x.half === 'R').pop();
+        const pt = (s, ik = L) => page.evaluate(([ik, s]) => { const f = document.querySelector(`.win[data-ikey="${ik}"] iframe`), r = f.getBoundingClientRect(), k = r.width / f.clientWidth;
+          const e = f.contentDocument.querySelector(`.bracket-spot[data-spot="${s}"]`).getBoundingClientRect(); return { x: r.left + (e.left + e.width / 2) * k, y: r.top + (e.top + e.height / 2) * k }; }, [ik, s]);
+        // A mouse drag from one point to another, answering whether a name was lifted just before letting go.
+        const drag = async (pa, pz, ik) => {
+          await page.mouse.move(pa.x, pa.y); await page.mouse.down();
+          for (let i = 1; i <= 10; i++) { await page.mouse.move(pa.x + (pz.x - pa.x) * i / 10, pa.y + (pz.y - pa.y) * i / 10); await page.waitForTimeout(16); }
+          const up = await np(page, ik).locator('html').evaluate(() => !!document.querySelector('.bracket-up'));
+          await page.mouse.up(); return up;
+        };
+        await drag(await pt(a.s), await pt(z.s), L);
+        const there = await eventually(async () => await np(page, R).locator(`.bracket-spot[data-spot="${a.s}"]`).textContent() === z.name && await np(page, R).locator('#said').textContent() === `${a.name} and ${z.name} swap places.`, 5000);
+        const landed = await eventually(async () => !(await inR(() => !!document.querySelector('.bracket-fly, .bracket-wait'))), 3000);   // (the slide there, and its landing)
+        const r = await inR(() => ({ flew: window.__flew, heard: window.__heard.slice() }));
+        ok(dealt && there && landed && r.flew >= 2 && !r.heard.includes('pop'), `in Bracket, ${a.name} dropped on ${z.name} in the left window: the two slide in the right one too (${r.flew} names flew), with no pop there (${r.heard.join() || 'nothing'}), and screen readers there hear “${a.name} and ${z.name} swap places.” (${dealt}, ${there}, ${landed})`);
+        // Shuffle again in the left window: while its names deal out, a drag in the right one lifts nothing, and the new draw
+        // stays.
+        const pinData = () => page.evaluate(ik => (window.__board21.pins.ofWin(ik) || {}).data || {}, L);
+        const id0 = (await pinData()).bracketId;
+        await np(page, L).locator('#go').click();
+        const drawn = await eventually(async () => (await pinData()).bracketId !== id0, 3000), id1 = (await pinData()).bracketId;
+        const right = await firsts(R), upR = await drag(await pt(right[0].s, R), await pt(right[right.length - 1].s, R), R), dealing = await showingIn(page, L);
+        const over2 = await eventually(async () => !(await showingIn(page, L)) && (await pinData()).shown === id1, 15000);   // (the left one's deal, about 3 s)
+        const d2 = await pinData();
+        ok(drawn && dealing && !upR && over2 && d2.bracketId === id1 && !(d2.bracket.swaps || []).length,
+          `Shuffle again in the left window: during its deal, a drag in the right one lifts nothing (${upR}), and the new draw stays (${id1} → ${d2.bracketId}, swaps ${JSON.stringify(d2.bracket.swaps || [])}, ${drawn}, ${dealing}, ${over2})`);
+      }
       await ctx.close();
     };
     await run(false);

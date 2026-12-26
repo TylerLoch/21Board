@@ -2,7 +2,7 @@
 'use strict';
 module.exports = T => {
   const {
-    fs, path, OUT, ok, freeBoard, openSettings, lockBoard, unlockBoard, renamePage, fillNote, DRIVE_PICK, CLOCK,
+    fs, path, OUT, ok, freeBoard, openSettings, settingsStill, lockBoard, unlockBoard, renamePage, fillNote, DRIVE_PICK, CLOCK,
     setClock, driveDevice, readFolder, fileText, putText, readPhotos, addPhotos, ownFile, deliver, dupFolder,
     seedFolder, syncWaits, nameDevice, linkFolder, syncNow, shownBoard, sorted, sameBoards, notesText, loseLedger,
     typeNote, addNote, noteOf, addWin, winList, copiesOf, ikOf, saveData, syncDev, exchange, ownJSON, hear, heard,
@@ -237,6 +237,46 @@ module.exports = T => {
     hold(false); await hide(L.p, false);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await L.c.close(); await SB.c.close();
+  }],
+  ['Board Sync: the teacher’s own images (added, renamed, and deleted on either device, both adding at once, the same one on both, each a file in Photos, a small one too, a window that uses a deleted one, and no message, pin, or Board history version for any of it)', async (browser) => {
+    const errors = [], A = await syncDev(browser, 'the laptop', errors), B = await syncDev(browser, 'the smartboard', errors);
+    const png = async (p, w, h, o) => 'data:image/png;base64,' + (await drawPic(p, w, h, 'image/png', o)).toString('base64');
+    const add = (d, src, name) => d.p.evaluate(([s, n]) => window.__board21.images.add(s, n), [src, name]);
+    const mine = async d => (await d.p.evaluate(() => window.__board21.images.list().map(x => `${x.id.slice(4, 10)} ${x.name}`))).sort().join(', ');
+    const short = id => id.slice(4, 10);
+    const src = { bus: await png(A.p, 60, 40), plant: await png(A.p, 200, 300, { noise: 63 }), goat: await png(A.p, 80, 80), both: await png(A.p, 90, 50) };
+    const bus = await add(A, src.bus, 'Bus'), plant = await add(A, src.plant, 'Plant');
+    const k = await addWin(A.p, 'todo');
+    await saveData(A.p, k, { title: '', items: [{ id: 'a', name: 'Get on the bus', emoji: bus, done: false }], b21pics: { [bus.slice(4)]: src.bus } });   // (it waits 1 s for the save)
+    await linkFolder(A.p); await deliver(A.p, B.p); await linkFolder(B.p); await exchange(A, B);
+    const text = await fileText(A.p, await ownFile(A.p)), photos = await readPhotos(A.p) || {}, named = id => Object.keys(photos).find(n => n.startsWith(id.slice(4)));
+    ok(src.bus.length < 32768 && !/"data:image/.test(text) && Object.keys(photos).length === 2 && photos[named(bus)] === src.bus.split(',')[1] && photos[named(plant)] === src.plant.split(',')[1],
+      `every image is a file in Photos, the small one too, once, and the laptop’s file holds none (${src.bus.length} and ${src.plant.length} characters; ${Object.keys(photos).join(', ')})`);
+    ok(JSON.parse(text).sync.v === 4, 'with an image, the file is sync.v 4, which an older release leaves alone until it’s updated');
+    const shows = d => d.p.evaluate(async id => { const r = (await window.__board21.store.getAll()).find(r => /^data:/.test(r.key) && r.value && r.value.items), v = r && r.value; return !!v && v.items[0].emoji === id && Object.keys(v.b21pics || {}).join() === id.slice(4) && v.b21pics[id.slice(4)]; }, bus);
+    ok(await mine(B) === await mine(A) && await mine(B) === [`${short(bus)} Bus`, `${short(plant)} Plant`].sort().join(', ') && await shows(B) === src.bus, `the smartboard has both images with their names, and the To Do that uses one (${await mine(B)})`);
+
+    // ---- Renamed on one device and deleted on the other, both adding one, and both adding the same one, before they meet.
+    const v0 = await B.p.evaluate(() => window.__board21.history.metas.length);
+    await B.p.evaluate(id => window.__board21.images.rename(id, 'School bus'), bus); await A.p.evaluate(id => window.__board21.images.remove(id), plant);
+    const goat = await add(A, src.goat, 'Mr. Goat'), fern = await add(B, src.plant, 'Fern'), [t1, t2] = [await add(A, src.both, 'Twin'), await add(B, src.both, 'Twin')];
+    await A.p.waitForTimeout(500); await exchange(A, B); await exchange(A, B);
+    const want = [`${short(bus)} School bus`, `${short(goat)} Mr. Goat`, `${short(t1)} Twin`, `${short(fern)} Fern`].sort().join(', ');
+    ok(fern === plant && t1 === t2 && await mine(A) === want && await mine(B) === want, `renamed, added, and brought back on each, both devices agree, with the same image once (${await mine(A)})`);
+    await A.p.evaluate(id => window.__board21.images.remove(id), bus); await A.p.waitForTimeout(500); await exchange(A, B);
+    const gone = [await mine(A), await mine(B)].map(m => m.includes(short(bus)));
+    await B.p.reload(); await boardUp(B.p);
+    ok(!gone[0] && !gone[1] && await shows(A) === src.bus && await shows(B) === src.bus, `deleted on the laptop, it goes from both, and the To Do keeps it on both, after a reload too (${gone})`);
+    // ---- Quiet: no toast about it, nothing in Recently unpinned or Settings’ Pinned, and no copy.
+    const quiet = await B.p.evaluate(() => { const S = window.__board21; return [S.pins.all().length, S.pins.listed().length, S.state.unpinned.size, document.querySelectorAll('.toast').length, S.history.metas.length]; });
+    ok(quiet.slice(0, 4).join() === '0,0,0,0' && quiet[4] === v0, `no message, pin, or Board history version for any of it (${quiet}, ${v0} before)`);
+    // ---- Then nothing more is written.
+    await exchange(A, B); for (const d of [A, B]) await d.p.evaluate(() => { window.__wrote = []; });
+    await exchange(A, B);
+    const again = (await Promise.all([A, B].map(d => d.p.evaluate(() => window.__wrote.map(w => w.name))))).flat().filter(n => !/^About/.test(n));
+    ok(!again.length, `then nothing more is written (${again.join(', ') || 'nothing'})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await A.c.close(); await B.c.close();
   }],
   ['Board Sync: pictures in windows and Board history copies (a copy names its pictures in Photos, tidying keeps a picture any device file or copy names, in “Board history (1)” too, waits while the copies can’t be read, deletes one nobody names after a week and puts back one deleted by hand, going back to a copy or importing it puts its pictures back)', async (browser) => {
     const errors = [], crypto = require('crypto'), DAY = 864e5;
@@ -2369,7 +2409,7 @@ module.exports = T => {
     ok(await look(A.p) === 'system blue light built-in' && await look(B.p) === 'system blue light built-in', '(both start with Auto and Blue)');
 
     // The laptop sets Dark and Green while Settings is open on the smartboard, scrolled down, the keyboard on Auto.
-    await openSettings(B.p);
+    await openSettings(B.p); await settingsStill(B.p);   // (opened, and done growing in)
     await B.p.evaluate(() => { const body = document.querySelector('#settings .sheet-body'); body.scrollTop = 0; body.scrollTop = Math.min(220, body.scrollHeight - body.clientHeight); });
     await B.p.focus('#settings [data-act="theme"][data-val="system"]');
     const top0 = await B.p.evaluate(() => document.querySelector('#settings .sheet-body').scrollTop);

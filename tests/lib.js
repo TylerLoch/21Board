@@ -54,22 +54,30 @@ async function freeBoard(page) {
   await page.waitForTimeout(100);
 }
 
-// Settings, opened from the ▦ in that corner (left or right), with the groups named open: Settings starts with every
-// group closed, and a control inside one can't be tapped until it is open. The groups: 'saved' (This page → Windows),
-// 'bg' (Appearance → Background) and 'advanced'. Settings already open on that side
-// stays open (its open groups too).
+// Settings, opened from the ▦ in that corner (left or right), with a path of groups open, each inside the one before
+// it, such as ['about', 'code-license']. Settings starts with every group closed, and a control inside one can't be
+// tapped until it is open. A group opens beside the column its row is in, one at a time: a group at the same level as
+// an open one replaces it. The groups: 'saved' (This page → Windows), 'bg' (Appearance → Background), 'advanced', and
+// the like. Settings already open on that side stays open, with what's open in it. After the last tap, it waits for
+// that group's column to show and stop moving.
 async function openSettings(p, groups = [], side = 'left') {
   if (!await p.locator(`#settings.open.${side}`).count()) {
     if (!await p.locator(`#panel.open.${side}`).count()) await p.click(`.picker-btn.${side}`);
     await p.click('.panel.open [data-ctl="settings"]');
     await p.waitForSelector('#settings.open');
   }
-  for (const g of [].concat(groups)) {
+  const path = [].concat(groups);
+  for (const g of path) {
     const b = p.locator(`#settings [data-act="group"][data-val="${g}"]`);
     if (await b.getAttribute('aria-expanded') !== 'true') await b.click();
   }
-  await p.waitForTimeout(250);
+  if (path.length) await p.waitForFunction(g => { const d = document.getElementById('grp-' + g);
+    return !!d && !d.hidden && d.getClientRects().length > 0 && !document.getElementById('settings').getAnimations({ subtree: true })
+      .some(a => a.playState === 'running' && a.effect && a.effect.getComputedTiming().endTime !== Infinity); }, path[path.length - 1]);
 }
+// Settings and its columns, once nothing in them moves (a column sliding out or in, or fading in).
+const settingsStill = p => p.waitForFunction(() => !document.getElementById('settings').getAnimations({ subtree: true })
+  .some(a => a.playState === 'running' && a.effect && a.effect.getComputedTiming().endTime !== Infinity));
 
 // Settings › Appearance › Theme ('light', 'dark' or 'system'), chosen as a teacher does, and Settings closed again.
 async function setTheme(p, theme) {
@@ -912,6 +920,17 @@ const apng = (w, h, noise) => {
 const alphaAt = (p, src, x, y) => p.evaluate(async ([src, x, y]) => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; const g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(x, y, 1, 1).data[3]; }, [src, x, y]);
 // A window's frame on page p, by its name: 'b21-board:<ikey>', or 'b21-board:<ikey>;<language>' in another language.
 const frameNamed = (p, ikey) => p.frames().find(f => { const n = f.name(); return n === 'b21-board:' + ikey || n.startsWith('b21-board:' + ikey + ';'); }) || null;
+// The Task Timer: something run in its frame, its first tick done, and a schedule (Reading, Writing, and Clean up unless
+// given, each [emoji, name, minutes, color, card's key]), as its window saves it.
+const ttIn = async (p, ik, fn, arg) => { const fr = frameNamed(p, ik); if (!fr) throw new Error(`no frame for ${ik}`); return fr.evaluate(fn, arg); };
+const ttUp = (p, ik) => eventually(() => ttIn(p, ik, () => typeof lastTickSecs !== 'undefined' && lastTickSecs !== null));   // (its first tick has run)
+const TT_RWC = [['📚', 'Reading', 20, '#ff5e57'], ['✏️', 'Writing', 15, '#ffc048'], ['🧹', 'Clean up', 5, '#0be881']];
+const ttPlan = (tasks = TT_RWC, o = {}) => {
+  const t = tasks.map(([emoji, name, minutes, color, card]) => Object.assign({ emoji, name: `${emoji} ${name}`, minutes, color }, card ? { card } : {})), i = o.activeIndex || 0;
+  return Object.assign({ totalMode: 'sum', totalMinutes: 60, tasks: t, activeIndex: 0, secondsLeft: t.length ? t[i].minutes * 60 : 0, running: false, endsAt: null, alarm: false }, o);
+};
+// Running activity i, with ms left.
+const ttRun = (ms, i = 0, tasks = TT_RWC, o = {}) => ttPlan(tasks, Object.assign({ activeIndex: i, running: true, endsAt: Date.now() + ms, secondsLeft: Math.ceil(ms / 1000) }, o));
 // A built-in widget's page as one file, its words.js put inside it, as a widget uploaded in Developer mode must be (a
 // sealed upload can't load another file): tests/output/<id>-one-file.html. Returns its path.
 const oneFile = id => {
@@ -1959,6 +1978,52 @@ const keepMenu = p => p.evaluate(() => { window.__keepMenu = true; });
 // Meter. An init script, or run in a page before the Widget Picker opens, which checks again.
 const MIC_LISTED = () => { const md = navigator.mediaDevices; if (md) md.enumerateDevices = async () => [{ kind: 'audioinput', deviceId: '', groupId: '', label: '', toJSON() { return {}; } }]; };
 
+// ---- The 21Board Helper (helper/), for real, in full Chromium (channel 'chromium'), which loads extensions. The
+// headless shell the other suites use doesn't. Every address there is, real names too, answers from here over https, with
+// a certificate made for the run and thrown away after. Nothing leaves this machine.
+//   site(q, r, url)   answers every host but 21Board's. url: a URL. q: the request, and r: the response
+//   opts.ext          the Helper's folder, or null for a Chrome with none. Left out: one built for this board
+//   opts.change(dir)  changes the Helper's files before Chrome starts
+//   opts.context      more options for the browser's context
+//   opts.late         the Helper can come and go while Chrome runs: dev.add(), dev.drop()
+// Gives { c, p (a page), at (21Board's address), asked (every request to a website), sw() (the Helper's background page),
+// add(), drop(), close() }.
+const helperDirs = [];
+process.on('exit', () => { for (const d of helperDirs) fs.rmSync(d, { recursive: true, force: true }); });
+const helperBuild = (dir, more = []) => { require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'tools', 'helper.js'), '--origin', 'https://board.example', '--version', '1.0.0', '--out', dir].concat(more), { stdio: 'pipe' }); return dir; };
+async function helperChrome(site, opts = {}) {
+  const https = require('https'), dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'b21helper-')), file = n => path.join(dir, n), asked = [];
+  helperDirs.push(dir);
+  require('child_process').execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', file('k'), '-out', file('c'), '-days', '2', '-subj', '/CN=stand-in'], { stdio: 'pipe' });
+  const server = https.createServer({ key: fs.readFileSync(file('k')), cert: fs.readFileSync(file('c')) }, (q, r) => {
+    const url = new URL(q.url, 'https://' + q.headers.host);
+    if (url.hostname !== 'board.example') { asked.push(q.method + ' ' + url.href); return site(q, r, url); }
+    const f = path.join(ROOT, decodeURIComponent(url.pathname).replace(/\/$/, '/index.html')), there = f.startsWith(ROOT + path.sep) && fs.existsSync(f) && fs.statSync(f).isFile();
+    r.writeHead(there ? 200 : 404, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    r.end(there ? fs.readFileSync(f) : '');
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const ext = 'ext' in opts ? opts.ext : helperBuild(file('ext')), port = server.address().port;
+  if (opts.change) opts.change(ext);
+  const args = ['--ignore-certificate-errors', '--no-proxy-server', '--disable-sync', '--disable-background-networking', '--disable-component-update', '--no-pings',
+    `--host-resolver-rules=MAP *:443 127.0.0.1:${port}, MAP * ~NOTFOUND`].concat(opts.late ? ['--enable-unsafe-extension-debugging'] : ext ? [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`] : []);
+  const c = await chromium.launchPersistentContext(file('profile'), Object.assign({ channel: 'chromium', headless: true, args, viewport: { width: 1408, height: 860 } }, opts.context, opts.late ? { ignoreDefaultArgs: ['--disable-extensions'] } : {}));
+  await c.addInitScript(MENU_PICKS);
+  const cdp = opts.late && await c.browser().newBrowserCDPSession(), theirs = w => w.url().startsWith('chrome-extension://');
+  let id = '';
+  const dev = { c, p: await c.newPage(), at: 'https://board.example/', asked, late: !!opts.late,
+    sw: async () => c.serviceWorkers().find(theirs) || c.waitForEvent('serviceworker', { predicate: theirs, timeout: 10000 }),
+    add: async () => { id = (await cdp.send('Extensions.loadUnpacked', { path: ext })).id; },
+    drop: () => cdp.send('Extensions.uninstall', { id }),
+    close: async () => { await c.close().catch(() => {}); server.close(); server.closeAllConnections(); fs.rmSync(dir, { recursive: true, force: true }); } };
+  return dev;
+}
+// '' when full Chromium and openssl are here to run the Helper, or why not.
+async function helperMissing() {
+  try { require('child_process').execFileSync('openssl', ['version'], { stdio: 'pipe' }); } catch (e) { return 'openssl isn’t installed'; }
+  try { await (await chromium.launch({ channel: 'chromium', headless: true })).close(); return ''; } catch (e) { return 'full Chromium isn’t installed: ' + String(e.message).split('\n')[0]; }
+}
+
 // The folder this file is in, for a suite's fixtures: path.join(TESTS_DIR, 'fixtures', …).
 const TESTS_DIR = __dirname;
 // For tests/run.js: the board's address once its server is up, the suite running, and the counts so far.
@@ -1971,16 +2036,16 @@ const counts = () => ({ passes, fails, skips });
 // These flags keep it off the Internet: every name but the tests' own maps to nowhere.
 const HELPER_NET = ['--disable-sync', '--disable-background-networking', '--no-pings', '--disable-component-update', '--no-proxy-server',
   '--host-resolver-rules=MAP *.test 127.0.0.1, MAP *.ccsd21.org 127.0.0.1, MAP accounts.google.com 127.0.0.1, MAP * ~NOTFOUND'];
-// A test build of the Helper for this origin and base, in a folder of its own (tools/helper.js --test). opts.parts,
+// A test build of the Helper for this origin and base, in a folder of its own (tools/labs-helper.js --test). opts.parts,
 // opts.version.
 // Each build's folder is deleted when the tests end.
-const helperDirs = [];
-process.on('exit', () => { for (const d of helperDirs) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* left */ } });
-function helperBuild(origin, base, opts = {}) {
+const labsDirs = [];
+process.on('exit', () => { for (const d of labsDirs) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* left */ } });
+function labsBuild(origin, base, opts = {}) {
   const os = require('os'), { execFileSync } = require('child_process');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'b21helper-'));
-  helperDirs.push(dir);
-  execFileSync(process.execPath, [path.join(ROOT, 'tools', 'helper.js'), '--test', '--origin', origin, '--base', base, '--out', dir, '--version', opts.version || '0.2.0']
+  labsDirs.push(dir);
+  execFileSync(process.execPath, [path.join(ROOT, 'tools', 'labs-helper.js'), '--test', '--origin', origin, '--base', base, '--out', dir, '--version', opts.version || '0.2.0']
     .concat(opts.parts ? ['--parts', opts.parts] : []), { stdio: 'pipe' });
   return dir;
 }
@@ -2008,7 +2073,7 @@ async function helperProfile(ext, opts = {}) {
   return P;
 }
 // Whether full Chromium is here to run the Helper: '' if so, or why not.
-async function helperMissing() {
+async function labsMissing() {
   try { const p = await helperProfile(null); await p.close(); return ''; } catch (e) { return 'full Chromium (channel chromium) isn’t installed: ' + String(e.message).split('\n')[0]; }
 }
 // ---- Board in Chrome, the fake (labs-chrome). One Chrome Sync shared by several devices, as Google's side would hold
@@ -2113,8 +2178,8 @@ function relaySync(A, B, opts = {}) {
 }
 
 module.exports = {
-  HELPER_NET, helperBuild, helperProfile, helperMissing, relaySync, chromeSync, helperDevice, CHAN_SHORT, chanWaits, chanState,
-  chromium, http, fs, path, ROOT, OUT, TYPES, ghEscape, VERBOSE, ok, skip, freeBoard, openSettings, setTheme, lockBoard,
+  HELPER_NET, labsBuild, helperProfile, labsMissing, relaySync, chromeSync, helperDevice, CHAN_SHORT, chanWaits, chanState,
+  chromium, http, fs, path, ROOT, OUT, TYPES, ghEscape, VERBOSE, ok, skip, freeBoard, openSettings, settingsStill, setTheme, lockBoard,
   unlockBoard, setCornerClock, renamePage, fillNote, DEV_WIDGET, AWAY, DEV_ROUTES, DRIVE_PICK, CLOCK, setClock,
   driveDevice, readFolder, fileText, putText, readPhotos, addPhotos, ownFile, deliver, dupFolder, seedFolder,
   setUpSync, setupStep, setupSaid, SHORT, syncWaits, nameDevice, linkFolder, syncNow, shownBoard, sorted, sameBoards, notesText,
@@ -2125,9 +2190,9 @@ module.exports = {
   DRIVE_OPEN, VIMEO_OPEN, DRIVE_LABEL, S1, S2, SE, SP, SLIDES_EMBED, SLIDES_BAR, SLIDES_OPEN, SLIDES_LABEL, SLIDES_CODE, VMSG, vidFrames,
   DRIVE_CODE, VIMEO_CODE, stubVideos, ytWin, ytLook, ytFrames,
   ytMenu, ytData, ytChoose, ytShow, ytBox, ytHistory, ytPick, picWin, picLook, vfLook, vfData, PICKER, putFile, dropFile, ownProfile, picData, picConf, picMenu, picOpen, picFile, makePdf, pdfLook, pdfData,
-  FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, setLanguage, defaultLanguage,
+  FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, ttIn, ttUp, TT_RWC, ttPlan, ttRun, setLanguage, defaultLanguage,
   oneFile, leftovers, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, CH_AUDIO, CH_WATCH, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
-  stubWeather, WXT, TESTS_DIR, RING_SPY, MENU_PICKS, keepMenu, MIC_LISTED, setBase, setSuite, counts, RUNNING, castHits, matchServer, CAST16, LIVE_SHORT,
+  stubWeather, WXT, TESTS_DIR, RING_SPY, MENU_PICKS, keepMenu, MIC_LISTED, helperBuild, helperChrome, helperMissing, setBase, setSuite, counts, RUNNING, castHits, matchServer, CAST16, LIVE_SHORT,
   liveWaits, liveDev, liveState, pairLive, typeAndTime, LIVE_FILE_RE, liveName, liveRecord, liveWrites, countRounds, roundsRun, settleRounds,
   liveSwitch, AUTO_SHORT, autoWaits, fitsIn, rawPeer, rawOf
 };

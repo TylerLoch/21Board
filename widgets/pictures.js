@@ -1,9 +1,9 @@
 // Pictures from a file: what a file is, by its bytes, and a picture made ready to save. The Player shows pictures with
-// it (widgets/youtube-player), and First/Then makes its teachers' photos with it (widgets/first-then-board). Any widget
-// may load it, after the SDK, with a relative path: a script tag with src="../pictures.js". It adds BOARD21_PICTURES:
-//   prepare(file, { side, still })   a File or Blob made ready to save: a promise of { src, w, h, bytes }, src a data:
-//                                    URL. It fails with an Error whose why says what is wrong (see prepare). Each widget
-//                                    says it in its own words.
+// it (widgets/youtube-player). The board makes the Symbol Picker's own images with it, and loads it when the first one is
+// added (board.js, MyImages). Any widget may load it, after the SDK, with a relative path: a script tag with src="../pictures.js". It adds BOARD21_PICTURES:
+//   prepare(file, { side, still, quality })   a File or Blob made ready to save: a promise of { src, w, h, bytes }, src
+//                                    a data: URL. It fails with an Error whose why says what is wrong (see prepare).
+//                                    Each widget says it in its own words.
 //   kindOf(bytes), sizeOf(bytes, kind), moves(bytes, kind)   what a file is, its size from its header, whether it moves
 //   MAX_FILE, MAX_PIXELS, MAX_ANIM, MAX_SVG                   the limits it turns a file away above
 // A file is checked by its first bytes, never by its name or type (they only choose the message). Stills of 1 MB or
@@ -13,11 +13,12 @@
 // than one frame, an animated PNG, a WebP with its animation flag, an AVIF image sequence) are kept byte for byte, so
 // they still move: at most 5 MB. An SVG drawing is drawn as a picture, 2560 px on its long side, and saved as a still:
 // nothing in it ever runs or loads, and it is never kept as SVG (drawSvg). With { still: true, side }, every picture is
-// drawn again as a still, side px at most on its long side and never larger. Board history keeps each picture once
+// drawn again as a still, side px at most on its long side and never larger, at quality (0 to 1) when one is given.
+// Board history keeps each picture once
 // (board.js, BoardHistory.pack), and so does Board Sync's Photos folder (Merge.picType).
 // (board.js's LINK_PIC_PIXELS and LINK_PIC_ANIM are MAX_PIXELS and MAX_ANIM, for Board Sync's pictures in Photos.
-// Change both. The Player's messages pic.big, pic.anim, and pic.svgBig, and First/Then's pic.big, name MAX_FILE,
-// MAX_ANIM, and MAX_SVG in MB, in all four languages: change them too.)
+// Change both. The Player's messages pic.big, pic.anim, and pic.svgBig, and the Symbol Picker's b21.emoji.why.big, name
+// MAX_FILE, MAX_ANIM, and MAX_SVG in MB, in all four languages: change them too.)
 var BOARD21_PICTURES = (() => {
   'use strict';
   const MAX_FILE = 25 * 1048576, MAX_PIXELS = 50e6, MAX_ANIM = 5 * 1048576, MAX_SVG = 5 * 1048576;   // turned away above these
@@ -116,11 +117,12 @@ var BOARD21_PICTURES = (() => {
 
   // ---- a file, made ready to save: { src, w, h, bytes }, or an error whose why says what is wrong: 'big', 'heic',
   // 'type', 'pixels', 'anim', 'svgBig', 'svgBroken', or 'broken'. o.side: the most on the long side, for a picture drawn
-  // again (2560 px). o.still: always drawn again, as a still, at o.side at most and never larger (First/Then's photos):
-  // an animation keeps its first frame.
+  // again (2560 px). o.still: always drawn again, as a still, at o.side at most and never larger (the Symbol Picker's
+  // images): an animation keeps its first frame. o.quality: the WebP's, or the JPEG's where WebP can't be made, in place
+  // of redraw's own.
   async function prepare(file, o) {
     o = o || {};
-    const side = o.side || DRAW_SIDE, still = !!o.still;
+    const side = o.side || DRAW_SIDE, still = !!o.still, quality = o.quality > 0 && o.quality <= 1 ? o.quality : 0;
     if (!file || typeof file.arrayBuffer !== 'function') throw no('broken');
     if (file.size > MAX_FILE) throw no('big');
     const b = new Uint8Array(await file.arrayBuffer()), name = String(file.name || ''), type0 = String(file.type || '');
@@ -129,7 +131,7 @@ var BOARD21_PICTURES = (() => {
     if (!kind && (/hei[cf]/i.test(type0) || /\.hei[cf]$/i.test(name))) kind = 'heic';
     if (kind === 'heic') throw no('heic');
     if (!kind) throw no('type');
-    if (kind === 'svg') return drawSvg(b, side);
+    if (kind === 'svg') return drawSvg(b, side, quality);
     const head = sizeOf(b, kind), anim = !still && moves(b, kind);
     if (head && head.w * head.h > MAX_PIXELS) throw no('pixels');
     if (anim && b.length > MAX_ANIM) throw no('anim');
@@ -142,7 +144,7 @@ var BOARD21_PICTURES = (() => {
       if (w * h > MAX_PIXELS) throw no('pixels');
       const asIs = async () => ({ src: await dataUrl(blob), w, h, bytes: b.length });
       if (!still && (anim || (b.length <= KEEP_BYTES && Math.max(w, h) <= KEEP_SIDE))) return asIs();
-      const out = await redraw(bmp, w, h, kind, side);
+      const out = await redraw(bmp, w, h, kind, side, quality);
       if (still && !out) throw no('broken');
       if (still) return { src: await dataUrl(out.blob), w: out.w, h: out.h, bytes: out.blob.size };
       if (!out || (out.blob.size >= b.length && Math.max(w, h) <= KEEP_SIDE)) return asIs();   // (the original is smaller)
@@ -152,13 +154,14 @@ var BOARD21_PICTURES = (() => {
   // A still (an ImageBitmap, or a drawing's <img>) drawn again at side px at most on its long side: a WebP at 0.85,
   // which looks like the JPEG at 0.85 that 21Board saved before and is about a fifth smaller (a JPEG where WebP can't be
   // made). Where any pixel is see-through, a WebP at 0.9 that keeps it (a PNG where WebP can't be made), so the window
-  // shows through it. Over 1.2 MB, at a lower quality.
-  async function redraw(src, w, h, kind, side = DRAW_SIDE) {
+  // shows through it. Over 1.2 MB, at a lower quality. quality: that one instead, whatever its size.
+  async function redraw(src, w, h, kind, side = DRAW_SIDE, quality = 0) {
     const k = Math.min(1, side / Math.max(w, h)), cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
     const c = document.createElement('canvas'); c.width = cw; c.height = ch;
     const g = c.getContext('2d', { willReadFrequently: kind !== 'jpeg' }); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, cw, ch);
     const enc = (type, q) => new Promise(res => c.toBlob(res, type, q));
     const smaller = async (type, q, q2) => {
+      if (quality) return enc(type, quality);
       const a = await enc(type, q);
       if (!a || a.type !== type || a.size <= 1200000) return a;
       const b = await enc(type, q2);
@@ -180,7 +183,7 @@ var BOARD21_PICTURES = (() => {
   // elsewhere), from a data: URL (from a blob: URL, text in a foreignObject, as diagram apps write it, would leave the
   // canvas unable to be saved). Its size: its width and height, else its viewBox (also where they're percentages),
   // else 300 × 150, the size browsers give a drawing with neither. (SVGZ, gzipped, isn't read: it can't be drawn.)
-  async function drawSvg(b, side = DRAW_SIDE) {
+  async function drawSvg(b, side = DRAW_SIDE, quality = 0) {
     if (b.length > MAX_SVG) throw no('svgBig');
     let doc = null;
     try { doc = new DOMParser().parseFromString(svgText(b), 'image/svg+xml'); } catch (e) { /* not text */ }
@@ -194,7 +197,7 @@ var BOARD21_PICTURES = (() => {
     const img = new Image();
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(doc));
     let out = null;
-    try { await img.decode(); out = await redraw(img, cw, ch, 'svg', side); } catch (e) { /* said below */ } finally { img.removeAttribute('src'); }
+    try { await img.decode(); out = await redraw(img, cw, ch, 'svg', side, quality); } catch (e) { /* said below */ } finally { img.removeAttribute('src'); }
     if (!out) throw no('svgBroken');
     return { src: await dataUrl(out.blob), w: out.w, h: out.h, bytes: out.blob.size };
   }

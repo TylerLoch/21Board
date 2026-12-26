@@ -93,9 +93,11 @@ window here. Entries stay on this device only, for 30 days, with *Bring back*.
 | A window moved on one side and typed in on the other | Both apply. |
 | A page's scale on one side, and a window moved on the other | The move lands right at the new scale. |
 | A page or window deleted on one side, and edited on another that hadn't seen it | It comes back, with the edit. |
+| First/Then's old photos, moved by the board on one side or both | No one's change, and no copy. A change made without seeing the move wins, and its photos move again. |
 
 A widget with `clash: 'later'` in widgets/registry.js, such as the Timer, To Do, the Player, or Weather, makes no
-copy. The later content wins. Later means the version's time. Of a deletion and a shown version with the same vector,
+copy. The later content wins. A Mini Browser's bookmarks are typed, so the other version's join the later list, up to 60
+(`joinMarks`). Later means the version's time. Of a deletion and a shown version with the same vector,
 the larger fingerprint wins, so every device picks the same one.
 
 ### 4.2 Copies
@@ -198,6 +200,7 @@ on the page shown flash.
   merged.
 - A unit that isn't well formed is skipped. A missing unit is never a deletion.
 - A file from a newer 21Board, with `sync.v` above this release's, isn't merged. The board shows *Update 21Board*.
+- A file with a First/Then photo the board moved is `sync.v` 5. 2026.12.25-2 would take the move for a clash.
 - A read gives up after 20 seconds. A file that failed is read again after 30 seconds.
 
 ## 8. What teachers see

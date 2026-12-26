@@ -76,13 +76,18 @@ b { font-weight: 800; color: var(--ui-ink); }
   .title .kicker { grid-column: 2; font-size: 20px; }
   .title h1 { grid-column: 2; }
 }
-.lede { font-size: clamp(19px, 2.3vw, 23px); max-width: 40ch; text-wrap: balance; }
+.lede { font-size: clamp(19px, 2.3vw, 23px); text-wrap: balance; }
 .facts { display: flex; flex-wrap: wrap; gap: 10px 26px; font-weight: 700; font-size: 17px; color: var(--chalk-dim); }
 .facts span::before { content: "✓"; margin-right: 8px; color: var(--chalk); }
-.sticker { justify-self: start; display: inline-flex; align-items: center; gap: 14px; max-width: min(100%, 360px); padding: 14px 22px 14px 16px; margin: 4px 0 6px 6px;
+.sticker { justify-self: start; display: inline-flex; align-items: center; gap: 14px; max-width: min(100%, 460px); padding: 14px 22px 14px 16px; margin: 4px 0 6px 6px;
   background: #fde047; color: #1f2937; border: 6px solid #ffffff; border-radius: 20px; font-weight: 800; font-size: 22px; line-height: 1.2; text-decoration: none;
   transform: rotate(-4deg); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.12), 0 16px 30px rgba(0, 0, 0, 0.35); }
 .sticker svg { width: 40px; height: 40px; flex: none; }
+.sticker .nw { white-space: nowrap; }
+.sticker > span { font-weight: 600; }   /* (the words around the names lighter, so the names stand out) */
+.sticker .wn { font-weight: 900; }
+/* Too narrow for two lines, the sticker takes three, and stays snug around them. */
+@media (max-width: 479px) { .sticker .nw:last-child { display: block; } }
 .sticker:hover { transform: rotate(-2deg) scale(1.04); }
 .sticker:focus-visible { outline: 3px solid var(--chalk); outline-offset: 6px; }
 @media (min-width: 1000px) {
@@ -96,6 +101,12 @@ b { font-weight: 800; color: var(--ui-ink); }
   .sticker { animation: slam 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) 0.4s backwards; transition: transform 0.15s ease-out; }
   @keyframes slam { from { transform: rotate(-14deg) scale(1.9); opacity: 0; } 55% { opacity: 1; } to { transform: rotate(-4deg) scale(1); } }
 }
+/* An earlier issue, under the newest one: its own chalkboard band, with its headline as a heading, then its parts */
+/* (A chalkboard with no windows on it ends with room under its last line.) */
+.hero .wrap > :last-child:not(.screen) { margin-bottom: 40px; }
+.hero.back { margin-top: 80px; padding-top: 40px; }
+.hero .issue-h { font-family: var(--chalkfont); font-weight: 400; font-size: clamp(34px, 5vw, 58px); line-height: 1.05; letter-spacing: 0.01em; }
+@media (min-width: 1000px) { .hero .wrap > .issue-h { grid-column: 1; } }
 /* The board on screen: the new windows, as they sit on a light board */
 .screen { margin-top: 18px; background: #0f1412; border-radius: 18px 18px 0 0; padding: 12px 12px 0; box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.25); }
 .wins { background: #f3f4f6; border-radius: 8px 8px 0 0; padding: clamp(8px, 2vw, 22px); display: grid; grid-template-columns: 114fr 130fr 70fr; gap: clamp(6px, 1.4vw, 16px); align-items: center; }
@@ -103,9 +114,18 @@ b { font-weight: 800; color: var(--ui-ink); }
 .tray { height: 14px; background: var(--tray); border-radius: 0 0 6px 6px; box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.12); }
 
 /* Contents */
-.toc { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 26px 6px; }
-.toc a { text-decoration: none; color: var(--ink); background: var(--surface); border: 1px solid var(--line); padding: 7px 14px; border-radius: 999px; font-size: 16px; font-weight: 700; }
-.toc a:hover { border-color: var(--accent); color: var(--accent); }
+/* On this page: a tile for each part, its icon over its name and a short line, as in the Teacher Guide. */
+.toc { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; padding-block: 28px 6px; }
+.toc a { position: relative; display: grid; gap: 4px; align-content: start; text-decoration: none; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px 14px 16px; box-shadow: var(--shadow); }
+.toc .ticon { margin-bottom: 8px; }
+.toc strong { font-size: 18px; line-height: 1.25; font-weight: 800; }
+.toc span:last-child { font-size: 14.5px; line-height: 1.35; color: var(--muted); text-wrap: balance; }
+.toc .new { position: absolute; top: 12px; right: 12px; font-size: 12px; padding: 1px 8px; }
+.toc a:hover { border-color: var(--accent); }
+.toc a:hover strong { color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) { .toc a { transition: transform 0.15s ease-out, border-color 0.15s; } .toc a:hover, .toc a:focus-visible { transform: translateY(-2px); } }
+@media (max-width: 1100px) { .toc { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .toc { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .toc a { padding: 12px 12px 14px; } .toc a:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 
 section.block { padding-block: 56px 8px; display: grid; gap: 26px; scroll-margin-top: 12px; }
 .block > header { display: grid; gap: 10px; max-width: 66ch; }
@@ -116,7 +136,9 @@ section.block { padding-block: 56px 8px; display: grid; gap: 26px; scroll-margin
 .w { background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); display: flow-root; padding: 24px 26px 4px; overflow: hidden; scroll-margin-top: 16px; }
 .w .shot { float: right; width: max(46%, 500px); margin: 0 0 22px 30px; background: var(--soft); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 14px; }
 .w .shot.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+.w .shot.tall { width: max(32%, 340px); }   /* (a tall picture, such as the Widget Picker, floats narrower) */
 .w .shot img { width: 100%; border-radius: 8px; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12); }
+.shot picture { display: contents; }   /* (a moving picture, or its still with Reduce motion: the picture is the img) */
 .w .txt { padding-bottom: 22px; }
 .w .txt > * + * { margin-top: 16px; }
 .head { display: flex; gap: 14px; align-items: center; }
@@ -144,7 +166,8 @@ section.block { padding-block: 56px 8px; display: grid; gap: 26px; scroll-margin
 
 /* And a few more: short notes, three across, or two by two when there are four */
 .minis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-@media (min-width: 1001px) { .minis:has(> .mini:nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.minis > .mini:only-child { grid-column: 1 / -1; }
+@media (min-width: 1001px) { .minis:has(> .mini:is(:nth-child(2), :nth-child(4)):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* Five or eight: rows of three, and the last two wider */
 @media (min-width: 1001px) {
   .minis:has(> .mini:nth-child(3n+5):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -172,6 +195,7 @@ footer.end b { color: var(--ink); font-weight: 700; }
 @media (max-width: 1000px) {
   .w .shot { float: none; width: auto; margin: -24px -26px 22px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 18px; justify-items: center; }
   .w .shot img { max-height: 380px; width: auto; }
+  .w .shot.tall img { max-height: 560px; }
   .minis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .minis > .mini:last-child:nth-child(odd) { grid-column: 1 / -1; }   /* (an odd one out spans the row) */
 }
@@ -199,31 +223,111 @@ footer.end b { color: var(--ink); font-weight: 700; }
 
 <header class="hero pad">
   <div class="wrap">
-    <div class="title"><img class="logo" src="../teacher-guide/shots/logo.png" width="512" height="512" alt="21Board logo"><div class="kicker">Issue 1 · <span style="white-space:nowrap">Early December 2026</span></div><h1>What’s New<br>in 21Board?</h1></div>
-    <p class="lede">Three new widgets, plus PDFs and Google files in the Player.</p>
+    <div class="title"><img class="logo" src="../teacher-guide/shots/logo.png" width="512" height="512" alt="21Board logo"><div class="kicker">Issue 2 · <span style="white-space:nowrap">January 2027</span></div><h1>What’s New<br>in 21Board?</h1></div>
+    <p class="lede">Websites on your board, a screen shade, and room for all your pins.</p>
     <div class="facts"><span>Updates arrive by themselves</span><span>Your boards stay as they are</span></div>
-    <a class="sticker" href="#new"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="9" fill="#2563eb"/><path d="M11.5 20.5l6 6 11-13" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Meet To Do,<br>This or That,<br>and Chance!</span></a>
+  </div>
+</header>
+<div class="pad"><div class="wrap"><div class="tray"></div></div></div>
+
+<main>
+<div class="pad"><div class="wrap">
+
+<section class="block" id="new-2">
+  <header><h2>New widget</h2><p>Tap <svg class="waf" viewBox="0 0 24 24" role="img" aria-label="the Widget Picker button"><rect x="3" y="3" width="5" height="5" rx="1.2"/><rect x="9.5" y="3" width="5" height="5" rx="1.2"/><rect x="16" y="3" width="5" height="5" rx="1.2"/><rect x="3" y="9.5" width="5" height="5" rx="1.2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.2"/><rect x="16" y="9.5" width="5" height="5" rx="1.2"/><rect x="3" y="16" width="5" height="5" rx="1.2"/><rect x="9.5" y="16" width="5" height="5" rx="1.2"/><rect x="16" y="16" width="5" height="5" rx="1.2"/></svg> to find it in the Widget Picker.</p></header>
+
+  <article class="w" id="mini-browser">
+    <figure class="shot"><img src="../teacher-guide/shots/w-mini-browser.jpg" width="1280" height="938" loading="lazy" alt="Mini Browser showing Planet Pages, a website about the solar system. Its toolbar has Back, Forward, Refresh, the address with a filled star, Zoom, Crop, and Bookmarks."><img src="../teacher-guide/shots/w-mini-browser-crop.jpg" width="660" height="438" loading="lazy" alt="The same website in Crop. The window’s edges are black and dragged in around the picture of the planets. At the top: a hint to drag the edges in, then Undo and Done."></figure>
+    <div class="txt">
+      <div class="head"><span class="ticon" style="--c:#06b6d4" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.25" y="3.75" width="19.5" height="16.5" rx="3.5"/><rect x="5.25" y="6.75" width="13.5" height="6" rx="3"/></svg></span><div><h3>Mini Browser <span class="new">New</span></h3><p>A website in a window, with your bookmarks.</p></div></div>
+      <div><h4>Try it</h4><ol><li>Tap <b>Website address</b>. Type or paste one, and press Enter.</li><li>Tap the star to keep it as a bookmark, then <b>Save</b>.</li><li>Tap the crop icon, beside the ribbon. Drag the window’s edges in to the part your class needs, then tap <b>Done</b>.</li></ol></div>
+      <div><h4>Good to know</h4><ul class="good"><li>The ribbon opens your bookmarks. Each one shows its website’s own icon, or an emoji you pick.</li><li>The magnifying glass makes it bigger. Drag to move around.</li><li>After a crop, the website grows with the window. <b>Undo crop</b> brings it all back.</li><li>Some websites won’t open here. Tap <b>Open in new tab</b>.</li><li>A link to a new tab does nothing here.</li></ul></div>
+    </div>
+  </article>
+</section>
+
+<section class="block" id="board">
+  <header><h2>New on the board</h2><p>Cover the board, and pin all you want.</p></header>
+
+  <article class="w" id="shade">
+    <figure class="shot"><picture><source srcset="../teacher-guide/shots/shade.jpg" media="(prefers-reduced-motion: reduce)"><img src="../teacher-guide/shots/shade.gif" width="1366" height="768" loading="lazy" alt="A board on a school morning. A finger pulls the pull tab in the top left corner down, and a plain gray shade covers the whole board. Then the finger pushes it up from the bottom corner, and the board is back. The Timer kept counting down behind it."></picture></figure>
+    <div class="txt">
+      <div class="head"><span class="ticon" style="--c:#4b5563" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 3.5h18"/><path d="M5 3.5V14h14V3.5"/><path d="M12 14v2.6"/><circle cx="12" cy="18.9" r="2.2"/></svg></span><div><h3>Screen shade <span class="new">New</span></h3><p>Pull it down, and the class sees a plain board.</p></div></div>
+      <div><h4>Try it</h4><ol><li>Pull <svg class="shadetab" viewBox="0 0 24 24" role="img" aria-label="the screen shade’s pull tab"><path d="M3 3.5h18"/><path d="M5 3.5V14h14V3.5"/><path d="M12 14v2.6"/><circle cx="12" cy="18.9" r="2.2"/></svg> down from a top corner. Let go, and it keeps going the way you moved it.</li><li>Push <svg class="shadetab" viewBox="0 0 24 24" role="img" aria-label="the screen shade’s pull tab"><path d="M3 3.5h18"/><path d="M5 3.5V14h14V3.5"/><path d="M12 14v2.6"/><circle cx="12" cy="18.9" r="2.2"/></svg> up to show the board again. A tap on <svg class="shadetab" viewBox="0 0 24 24" role="img" aria-label="the screen shade’s pull tab"><path d="M3 3.5h18"/><path d="M5 3.5V14h14V3.5"/><path d="M12 14v2.6"/><circle cx="12" cy="18.9" r="2.2"/></svg> drops it or raises it too.</li></ol></div>
+      <div><h4>Good to know</h4><ul class="good"><li>Timers and videos keep going behind it, with sound.</li><li>In <b>Settings</b> › <b>Appearance</b>, <b>Color</b> picks <b>Black</b> or <b>Board background</b>.</li><li>Turn off <b>Screen shade</b> there to hide <svg class="shadetab" viewBox="0 0 24 24" role="img" aria-label="the screen shade’s pull tab"><path d="M3 3.5h18"/><path d="M5 3.5V14h14V3.5"/><path d="M12 14v2.6"/><circle cx="12" cy="18.9" r="2.2"/></svg>.</li><li>It stays up while the board is locked.</li><li>Great for hiding the answers until you’re ready.</li></ul></div>
+    </div>
+  </article>
+
+  <article class="w" id="pins">
+    <figure class="shot tall"><img src="../teacher-guide/shots/pinned-many.jpg" width="1040" height="1536" loading="lazy" alt="The Widget Picker with 42 pins under Pinned, such as Period 1 to Period 7, Morning routine, Lunch vote, and Bell work. The last row fades, and a blue 12 more sits on the line above the widgets."></figure>
+    <div class="txt">
+      <div class="head"><span class="ticon" style="--c:#2563eb" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8.5 3h7"/><path d="M10 3.5v5.2l-3 3.6v1.2h10v-1.2l-3-3.6V3.5"/><path d="M12 13.5V21"/></svg></span><div><h3>Pin as many as you like</h3><p>A pin for every class and every routine.</p></div></div>
+      <div><h4>Try it</h4><ol><li>Tap a window’s name ⌄, then <b>Pin…</b>, and type a name, such as Period 3.</li><li>Tap <svg class="waf" viewBox="0 0 24 24" role="img" aria-label="the Widget Picker button"><rect x="3" y="3" width="5" height="5" rx="1.2"/><rect x="9.5" y="3" width="5" height="5" rx="1.2"/><rect x="16" y="3" width="5" height="5" rx="1.2"/><rect x="3" y="9.5" width="5" height="5" rx="1.2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.2"/><rect x="16" y="9.5" width="5" height="5" rx="1.2"/><rect x="3" y="16" width="5" height="5" rx="1.2"/><rect x="9.5" y="16" width="5" height="5" rx="1.2"/><rect x="16" y="16" width="5" height="5" rx="1.2"/></svg>, then its name under <b>Pinned</b>. It opens on this page with everything in it.</li></ol></div>
+      <div><h4>Good to know</h4><ul class="good"><li>There’s no limit. Pin a Picker for each period and a Timer for each routine.</li><li>When they don’t all fit, the <b>Pinned</b> section scrolls. A button such as <b style="white-space:nowrap">12 more</b> takes you to the rest.</li><li>Tap <b>Edit</b> beside <b>Pinned</b> to rename or unpin.</li><li><b>Close</b> keeps what’s inside, ready for next time.</li></ul></div>
+    </div>
+  </article>
+</section>
+
+<section class="block" id="better-2">
+  <header><h2>Better than before</h2><p>Symbols, the Picker, and To Do learned new tricks.</p></header>
+
+  <article class="w" id="own-images">
+    <figure class="shot"><img src="../teacher-guide/shots/w-todo-images.jpg" width="1972" height="1056" loading="lazy" alt="A To Do titled Class jobs, with Feed Mr. Goat, Water the class plant, and Clean up. The Symbol Picker beside it is open on its Mine tab, with Add image, Edit, and five images: a goat, a school bus, a plant, a paint jar, and a rug. The goat and the plant are in the list too."></figure>
+    <div class="txt">
+      <div class="head"><span class="ticon" style="--c:#4338ca" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="7" rx="1.8"/><path d="M4.9 7.6l1.5 1.5 2.6-3"/><path d="M13.5 7.5h7.5"/><rect x="3" y="13.5" width="7" height="7" rx="1.8"/><path d="M13.5 17h7.5"/></svg></span><div><h3>Symbol Picker <span class="new">New</span></h3><p>Emoji and your own pictures, in one place.</p></div></div>
+      <div><h4>Try it</h4><ol><li>Tap an emoji in To Do, Task Timer, or This or That.</li><li>Tap <b>Add image…</b>, or press Ctrl+V to paste one.</li><li>Type a short name, such as Mr. Goat, and tap <b>Add</b>.</li></ol></div>
+      <div><h4>Good to know</h4><ul class="good"><li>Next time, type Feed Mr. Goat, and the picture shows by itself.</li><li>The <b>Mine</b> tab has every picture you added. Tap <b>Edit</b> there to rename or delete one.</li><li>The <b>Recent</b> tab has your last picks.</li><li>People and hands are yellow now. One you picked before keeps its color.</li><li>Your pictures sync with <b>Board Sync</b>. Every board you export has them, templates too.</li><li>Bookmarks in Mini Browser use it too.</li><li>Your own cards in First/Then Board now get a picture from their name. Photos you added there are in the Symbol Picker.</li></ul></div>
+    </div>
+  </article>
+
+  <div class="duo">
+    <div class="card" id="bracket-swap"><div class="head"><span class="ticon" style="--c:#a855f7" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 21v-1a7 7 0 0 1 11-5.7"/><path d="M17 14l1.2 2.6 2.8.4-2 2 .5 2.8-2.5-1.3-2.5 1.3.5-2.8-2-2 2.8-.4z"/></svg></span><h3>Swap names in a bracket</h3></div><p>In <b>Bracket</b>, drag a name onto another to swap them, before the first match. <b>Undo</b> takes it back.</p><div class="pic"><img src="../teacher-guide/shots/w-name-picker-bracket-swap.jpg" width="780" height="756" loading="lazy" alt="Picker in Bracket before the first match, up close. Ava is lifted over Eli, who lights up in blue. Ava’s spot is dashed, and the line beside Shuffle again says Drag names to swap them."></div></div>
+    <div class="card" id="todo-follow"><div class="head"><span class="ticon" style="--c:#4338ca" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="7" rx="1.8"/><path d="M4.9 7.6l1.5 1.5 2.6-3"/><path d="M13.5 7.5h7.5"/><rect x="3" y="13.5" width="7" height="7" rx="1.8"/><path d="M13.5 17h7.5"/></svg></span><h3>To Do follows Task Timer</h3></div><p>Check <b>Follow Task Timer</b> in the <b>To Do ⌄</b> menu. The list shows your activities, and each one is checked off as it ends. A list you already have stays as it is.</p><div class="pic"><img src="../teacher-guide/shots/w-todo-follow.jpg" width="1962" height="892" loading="lazy" alt="Task Timer partway through Math, beside a To Do with the same activities. Reading and Writing are checked off."></div></div>
+  </div>
+</section>
+
+<section class="block" id="more-2">
+  <header><h2>And two more</h2></header>
+  <div class="minis">
+    <div class="mini"><h3>Templates start fresh</h3><p>A <b>Blank template</b> now leaves out your question and words in This or That.</p></div>
+    <div class="mini"><h3>Better translations</h3><p>In Spanish, the Calendar’s countdown now reads <b>faltan 3 días</b>. Weather warns of <b>Возможная непогода</b> in Russian and <b>Можлива негода</b> in Ukrainian. Many other widgets got small fixes too.</p></div>
+  </div>
+</section>
+
+</div></div>
+
+<section aria-labelledby="issue-1">
+<div class="hero pad back">
+  <div class="wrap">
+    <div class="kicker">Issue 1 · <span style="white-space:nowrap">December 11, 2026</span></div>
+    <h2 class="issue-h" id="issue-1">Three new widgets, plus PDFs and Google files in the Player</h2>
+    <a class="sticker" href="#new"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="9" fill="#2563eb"/><path d="M11.5 20.5l6 6 11-13" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Meet <span class="wn">To Do</span>,<br><span class="nw"><span class="wn">This or That</span>,</span> <span class="nw">and <span class="wn">Chance</span>!</span></span></a>
     <div class="screen"><div class="wins">
       <img src="../teacher-guide/shots/w-todo.jpg" width="1120" height="984" alt="A To Do list titled Morning jobs, with Unpack and Morning work checked off.">
       <img src="../teacher-guide/shots/w-youtube-player-sheet.jpg" width="1098" height="846" alt="A Player showing a Sheet, a reading log with eight students’ minutes for each school day.">
       <img src="../teacher-guide/shots/w-youtube-player-pdf.jpg" width="818" height="1176" alt="A Player showing page 1 of 3 of a PDF about the water cycle.">
     </div></div>
   </div>
-</header>
+</div>
 <div class="pad"><div class="wrap"><div class="tray"></div></div></div>
 
-<main class="pad">
-<div class="wrap">
+<div class="pad"><div class="wrap">
 
-<nav class="toc" aria-label="On this page">
-  <a href="#todo">To Do</a><a href="#this-or-that">This or That</a><a href="#chance">Chance</a><a href="#player">Player</a><a href="#clock">Clock</a><a href="#name-picker">Picker</a><a href="#shade">Screen shade</a><a href="#more">And more</a>
+<nav class="toc" aria-label="Issue 1">
+  <a href="#todo"><span class="ticon" style="--c:#4338ca" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="7" rx="1.8"/><path d="M4.9 7.6l1.5 1.5 2.6-3"/><path d="M13.5 7.5h7.5"/><rect x="3" y="13.5" width="7" height="7" rx="1.8"/><path d="M13.5 17h7.5"/></svg></span><strong>To Do</strong><span class="new">New</span><span>Lists to check off</span></a>
+  <a href="#this-or-that"><span class="ticon" style="--c:#c2410c" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 4v16"/><path d="M5.6 15.5l1.9-6.5 1.9 6.5"/><path d="M6.3 13.3h2.4"/><path d="M14.8 9h1.9a1.6 1.6 0 0 1 0 3.2h-1.9zM14.8 12.2h2.2a1.65 1.65 0 0 1 0 3.3h-2.2z"/></svg></span><strong>This or That</strong><span class="new">New</span><span>A quick class vote</span></a>
+  <a href="#chance"><span class="ticon" style="--c:#a16207" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></span><strong>Chance</strong><span class="new">New</span><span>Dice, a coin, and a D20</span></a>
+  <a href="#player"><span class="ticon" style="--c:#b91c1c" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="3.5"/><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor"/></svg></span><strong>Player</strong><span>PDFs and Google files</span></a>
+  <a href="#name-picker"><span class="ticon" style="--c:#a855f7" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 21v-1a7 7 0 0 1 11-5.7"/><path d="M17 14l1.2 2.6 2.8.4-2 2 .5 2.8-2.5-1.3-2.5 1.3.5-2.8-2-2 2.8-.4z"/></svg></span><strong>Picker</strong><span>Any list, and who’s absent</span></a>
+  <a href="#clock"><span class="ticon" style="--c:#2563eb" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><strong>Clock</strong><span>Set the clock, in words</span></a>
+  <a href="#more"><span class="ticon" style="--c:#64748b" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M11 3.5l1.7 4.4 4.4 1.7-4.4 1.7L11 15.7l-1.7-4.4-4.4-1.7 4.4-1.7z"/><path d="M18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z"/></svg></span><strong>And more</strong><span>Eighteen smaller changes</span></a>
 </nav>
 
 <section class="block" id="new">
   <header><h2>New widgets</h2><p>Tap <svg class="waf" viewBox="0 0 24 24" role="img" aria-label="the Widget Picker button"><rect x="3" y="3" width="5" height="5" rx="1.2"/><rect x="9.5" y="3" width="5" height="5" rx="1.2"/><rect x="16" y="3" width="5" height="5" rx="1.2"/><rect x="3" y="9.5" width="5" height="5" rx="1.2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.2"/><rect x="16" y="9.5" width="5" height="5" rx="1.2"/><rect x="3" y="16" width="5" height="5" rx="1.2"/><rect x="9.5" y="16" width="5" height="5" rx="1.2"/><rect x="16" y="16" width="5" height="5" rx="1.2"/></svg> to find them in the Widget Picker.</p></header>
 
   <article class="w" id="todo">
-    <figure class="shot"><img src="../teacher-guide/shots/w-todo.jpg" width="1120" height="984" loading="lazy" alt="To Do titled Morning jobs, with five items: Unpack, Morning work, Reading, Clean up, and Line up. Unpack and Morning work are checked, their names faded with a line through them. Each item has its emoji between its box and its name."><img src="../teacher-guide/shots/w-todo-search.jpg" width="1972" height="1056" loading="lazy" alt="The same list with the emoji picker beside it. Its search box holds Reading, and five books show."></figure>
+    <figure class="shot"><picture><source srcset="../teacher-guide/shots/w-todo.jpg" media="(prefers-reduced-motion: reduce)"><img src="../teacher-guide/shots/w-todo.gif" width="1120" height="984" loading="lazy" alt="To Do titled Morning jobs. A finger drags Unpack to the top of the list, then Morning work up under it, and checks both off. Reading, Clean up, and Line up follow. Each item has its emoji between its box and its name."></picture><img src="../teacher-guide/shots/w-todo-search.jpg" width="1972" height="1056" loading="lazy" alt="The same list with the Symbol Picker beside it. Its search box holds Reading, and five books show."></figure>
     <div class="txt">
       <div class="head"><span class="ticon" style="--c:#4338ca" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="7" rx="1.8"/><path d="M4.9 7.6l1.5 1.5 2.6-3"/><path d="M13.5 7.5h7.5"/><rect x="3" y="13.5" width="7" height="7" rx="1.8"/><path d="M13.5 17h7.5"/></svg></span><div><h3>To Do <span class="new">New</span></h3><p>A list for the class, with big boxes to check off.</p></div></div>
       <div><h4>Try it</h4><ol><li>Tap <b>Add item</b> and type. Press Enter for the next one.</li><li>Tap a box to check an item off.</li><li>Check them all, and a 🎉 pops up.</li></ol></div>
@@ -232,7 +336,7 @@ footer.end b { color: var(--ink); font-weight: 700; }
   </article>
 
   <article class="w" id="this-or-that">
-    <figure class="shot"><img src="../teacher-guide/shots/w-this-or-that.jpg" width="916" height="688" loading="lazy" alt="This or That asking Which pet is best?, with a blue Dogs card at 7 votes beside an orange Cats card at 5, and a split bar above them, longer on the blue side."><img src="../teacher-guide/shots/w-this-or-that-ideas.jpg" width="916" height="688" loading="lazy" alt="Ideas, with tiles for ready-made pairs, each two emoji over a name: Dogs or cats, Summer or winter, Pizza or tacos, Books or movies, Fact or opinion, True or false, and more."></figure>
+    <figure class="shot two"><img src="../teacher-guide/shots/w-this-or-that.jpg" width="916" height="688" loading="lazy" style="grid-column:1/-1" alt="This or That asking Which pet is best?, with a blue Dogs card at 7 votes beside an orange Cats card at 5, and a split bar above them, longer on the blue side."><img src="../teacher-guide/shots/w-this-or-that-edit.jpg" width="916" height="688" loading="lazy" alt="This or That in Edit. The question, Which pet is best?, and the words Dogs and Cats sit in dashed boxes to type in. Each card has its emoji with a pencil, and its votes with − and +. Four color pairs sit between the cards, with Ideas and Done at the top."><img src="../teacher-guide/shots/w-this-or-that-ideas.jpg" width="916" height="688" loading="lazy" alt="Ideas, with tiles for ready-made pairs, each two emoji over a name: Dogs or cats, Summer or winter, Pizza or tacos, Books or movies, Fact or opinion, True or false, and more."></figure>
     <div class="txt">
       <div class="head"><span class="ticon" style="--c:#c2410c" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 4v16"/><path d="M5.6 15.5l1.9-6.5 1.9 6.5"/><path d="M6.3 13.3h2.4"/><path d="M14.8 9h1.9a1.6 1.6 0 0 1 0 3.2h-1.9zM14.8 12.2h2.2a1.65 1.65 0 0 1 0 3.3h-2.2z"/></svg></span><div><h3>This or That <span class="new">New</span></h3><p>A quick class vote between two choices.</p></div></div>
       <div><h4>Try it</h4><ol><li>Students tap the card they pick. Each tap is one vote.</li><li>Tap <b>Edit…</b> in the <b>This or That ⌄</b> menu or hold a card for 2 seconds, then type your question and words right on the cards.</li><li>Tap <b>Ideas</b> for a ready-made pair, such as <b>True or false</b>.</li></ol></div>
@@ -241,7 +345,7 @@ footer.end b { color: var(--ink); font-weight: 700; }
   </article>
 
   <article class="w" id="chance">
-    <figure class="shot"><img src="../teacher-guide/shots/w-dice-coin.jpg" width="1028" height="734" loading="lazy" alt="Chance with two pennies, Heads over the first and Tails over the second. Beside Flip, the counts read Heads 5, Tails 3."><img src="../teacher-guide/shots/w-dice-d20.jpg" width="1028" height="734" loading="lazy" alt="Chance with three blue D20s showing 7, 15, and 3. Beside them, 7 + 15 + 3 = 25."></figure>
+    <figure class="shot"><picture><source srcset="../teacher-guide/shots/w-dice-coin.jpg" media="(prefers-reduced-motion: reduce)"><img src="../teacher-guide/shots/w-dice-coin.gif" width="1028" height="734" loading="lazy" alt="Chance with two pennies. A finger taps Flip, and both coins tumble and land, Heads over the first and Tails over the second. Beside Flip, the counts change to Heads 5, Tails 3."></picture><img src="../teacher-guide/shots/w-dice-d20.jpg" width="1028" height="734" loading="lazy" alt="Chance with three blue D20s showing 7, 15, and 3. Beside them, 7 + 15 + 3 = 25."></figure>
     <div class="txt">
       <div class="head"><span class="ticon" style="--c:#a16207" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></span><div><h3>Chance <span class="new">New</span></h3><p>Dice, a coin, and a D20, in one window.</p></div></div>
       <div><h4>Try it</h4><ol><li>Tap <svg class="waf" viewBox="0 0 24 24" role="img" aria-label="the Widget Picker button"><rect x="3" y="3" width="5" height="5" rx="1.2"/><rect x="9.5" y="3" width="5" height="5" rx="1.2"/><rect x="16" y="3" width="5" height="5" rx="1.2"/><rect x="3" y="9.5" width="5" height="5" rx="1.2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.2"/><rect x="16" y="9.5" width="5" height="5" rx="1.2"/><rect x="3" y="16" width="5" height="5" rx="1.2"/><rect x="9.5" y="16" width="5" height="5" rx="1.2"/><rect x="16" y="16" width="5" height="5" rx="1.2"/></svg>, then the Chance tile.</li><li>In the <b>Chance ⌄</b> menu, pick <b>Dice</b>, <b>Coin</b>, or <b>D20</b>.</li><li>Tap <b>Flip</b> or <b>Roll</b>. Or tap the coin or dice.</li></ol></div>
@@ -251,7 +355,7 @@ footer.end b { color: var(--ink); font-weight: 700; }
 </section>
 
 <section class="block" id="better">
-  <header><h2>Better than before</h2><p>The board, the Player, the Clock, and the Picker learned new tricks.</p></header>
+  <header><h2>Better than before</h2><p>The Player, the Picker, and the Clock learned new tricks.</p></header>
 
   <article class="w" id="player">
     <figure class="shot two"><img src="../teacher-guide/shots/w-youtube-player-pdf.jpg" width="818" height="1176" loading="lazy" alt="A Player showing the first page of a PDF about the water cycle. Under the page are ‹, 1 of 3, and ›."><img src="../teacher-guide/shots/w-youtube-player-sheet.jpg" width="1098" height="846" loading="lazy" alt="A Player showing a Sheet at Text size 150%, a reading log with eight students’ minutes for each school day."></figure>
@@ -262,43 +366,56 @@ footer.end b { color: var(--ink); font-weight: 700; }
     </div>
   </article>
 
+  <article class="w" id="name-picker">
+    <figure class="shot"><img src="../teacher-guide/shots/w-name-picker-breaks.jpg" width="1120" height="892" loading="lazy" alt="A Picker spinning wheel of eight brain breaks, such as Stretch, Freeze, and Air guitar, landed on Dance party."><img src="../teacher-guide/shots/w-name-picker-absent.jpg" width="1802" height="994" loading="lazy" alt="The Picker’s tiles under Tap who’s absent, with 24 first names. Ben, Dana, and Omar are dashed and grey, with Absent under each name."></figure>
+    <div class="txt">
+      <div class="head"><span class="ticon" style="--c:#a855f7" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 21v-1a7 7 0 0 1 11-5.7"/><path d="M17 14l1.2 2.6 2.8.4-2 2 .5 2.8-2.5-1.3-2.5 1.3.5-2.8-2-2 2.8-.4z"/></svg></span><div><h3>Picker</h3><p>Name Picker is now Picker. It picks from any list.</p></div></div>
+      <div><h4>Try it</h4><ol><li>Type or paste any list, one per line, such as spelling words, class jobs, or brain breaks. Tap <b>Done</b>.</li><li>Tap <b>SPIN</b>, or <b>Pick</b>.</li></ol></div>
+      <div><h4>Mark who’s absent</h4><ul class="good"><li>In the <b>Picker ⌄</b> menu, tap <b>Absent…</b>, then tap each name.</li><li>Picks skip them until tomorrow. Your list stays the same.</li><li>Groups and brackets leave them out too.</li><li><b>Everyone’s here</b> brings everyone back.</li></ul></div>
+      <div><h4>Good to know</h4><ul class="good"><li>Your lists and pins from Name Picker stay the same.</li></ul></div>
+    </div>
+  </article>
+
   <div class="duo">
     <div class="card" id="clock"><div class="head"><span class="ticon" style="--c:#2563eb" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><h3>Set the clock, in words</h3></div><p><b>Set the clock</b> now works with <b>Words</b>. Students read the time in words and drag the hands to match.</p><ul><li>In the <b>Clock ⌄</b> menu, check <b>Set the clock</b> and <b>Words</b>.</li><li>Uncheck <b>Digital</b> to hide the numbers.</li><li>A match gets a ✓ and a chime. Tap <b>New time</b> for another.</li><li>Great for language learning!</li></ul><div class="pic"><img src="../teacher-guide/shots/w-clock-words.jpg" width="802" height="1108" loading="lazy" alt="A clock in Set the clock with Words. The words four thirty are green. The hands show 4:30, with a green check on the rim, and New time is under the words."></div></div>
-    <div class="card" id="name-picker"><div class="head"><span class="ticon" style="--c:#a855f7" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 21v-1a7 7 0 0 1 11-5.7"/><path d="M17 14l1.2 2.6 2.8.4-2 2 .5 2.8-2.5-1.3-2.5 1.3.5-2.8-2-2 2.8-.4z"/></svg></span><h3>Mark who’s absent</h3></div><p>Tap who’s out today, and picks skip them until tomorrow. Your list stays the same.</p><ul><li>In the <b>Picker ⌄</b> menu, tap <b>Absent…</b>, then tap each name.</li><li>Groups and brackets leave them out too.</li><li><b>Everyone’s here</b> brings everyone back.</li></ul><div class="pic"><img src="../teacher-guide/shots/w-name-picker-absent.jpg" width="1802" height="994" loading="lazy" alt="The Picker’s tiles under Tap who’s absent, with 24 first names. Ben, Dana, and Omar are dashed and grey, with Absent under each name."></div></div>
   </div>
-  <div class="duo"><div class="card" id="shade"><div class="head"><span class="ticon" style="--c:#4b5563" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 3.5h18"/><path d="M5 3.5V14h14V3.5"/><path d="M12 14v2.6"/><circle cx="12" cy="18.9" r="2.2"/></svg></span><h3>Cover the board</h3></div><p>A screen shade pulls down from the top corners. The class sees a plain board.</p><ul><li>Pull <svg class="shadetab" viewBox="0 0 24 24" role="img" aria-label="the screen shade’s pull tab"><path d="M3 3.5h18"/><path d="M5 3.5V14h14V3.5"/><path d="M12 14v2.6"/><circle cx="12" cy="18.9" r="2.2"/></svg> down from a top corner. Push it up to show the board.</li><li>Timers and videos keep going behind it.</li><li>Pick <b>Black</b> or <b>Board background</b> in <b>Settings</b> › <b>Appearance</b>.</li></ul><div class="pic"><img src="../teacher-guide/shots/shade.jpg" width="2732" height="1536" loading="lazy" alt="A board half covered by a plain gray shade pulled down from the top, with a pull tab on its lower edge at each side."></div></div></div>
 </section>
 
 <section class="block" id="more">
   <header><h2>And a few more</h2></header>
   <div class="minis">
-    <div class="mini"><h3>Emoji search</h3><p>In Task Timer and First/Then Board, the emoji search starts with the name you typed.</p></div>
-    <div class="mini"><h3>Drive links</h3><p>A pasted Google Drive link opens on its own.</p></div>
-    <div class="mini"><h3>“What’s New” is new!</h3><p>Tap <b>What’s new?</b> on an update message, beside the version in <b>Settings</b> › <b>About</b>, or in the Teacher Guide.</p></div>
-    <div class="mini"><h3>Updates install themselves</h3><p>21Board updates as it opens, or when it comes back after an hour out of sight. An urgent fix installs itself when the board has sat untouched for 10 minutes.</p></div>
-    <div class="mini"><h3>More pins</h3><p>Pin as many widgets as you like. When they don’t all fit, <b>Pinned</b> scrolls.</p></div>
-    <div class="mini"><h3>One Zones chime</h3><p>Every zone in Zones Check-In plays the same chime. The room can’t hear which zone a student picked.</p></div>
-    <div class="mini"><h3>Tab to a window</h3><p>Press Tab to reach a window, and it comes to the front.</p></div>
-    <div class="mini"><h3>Reduce motion</h3><p>In <b>Settings</b> › <b>Advanced</b>, <b>Reduce motion</b> turns off the animations on the board and in every widget.</p></div>
-    <div class="mini"><h3>No links while locked</h3><p>Links in Notes and window menus don’t open on a locked board.</p></div>
-    <div class="mini"><h3>Next school year</h3><p>The Calendar now shows the proposed days off for 2027–28.</p></div>
-    <div class="mini"><h3>Captions</h3><p>YouTube and Vimeo videos now show captions in the window’s language. To hide them, uncheck <b>Show captions</b> in the <b>Player ⌄</b> menu.</p></div>
     <div class="mini"><h3>Shorter rings</h3><p>Timer and Task Timer now ring for 10 seconds, down from 30. Pick <b>Once</b> or <b>30 seconds</b> in <b>Sound</b> › <b>Rings for</b>.</p></div>
-    <div class="mini"><h3>Windows stand out</h3><p>Every window has a firm gray edge, easy to see on a projector.</p></div>
+    <div class="mini"><h3>A 10-minute warning</h3><p>Timer and Task Timer can turn amber with 10 minutes left. Pick <b>10m</b> under <b>Warning</b> in the <b>Timer ⌄</b> or <b>Task Timer ⌄</b> menu.</p></div>
+    <div class="mini"><h3>Captions</h3><p>YouTube and Vimeo videos now show captions in the window’s language. To hide them, uncheck <b>Show captions</b> in the <b>Player ⌄</b> menu.</p></div>
+    <div class="mini"><h3>Drive links</h3><p>A pasted Google Drive link opens on its own.</p></div>
+    <div class="mini"><h3>Updates install themselves</h3><p>21Board updates as it opens, or when it comes back after an hour out of sight. An urgent fix installs itself when the board has sat untouched for 10 minutes.</p></div>
     <div class="mini"><h3>Empty pages</h3><p>An empty page shows one clear line, <b>Tap <svg class="waf" viewBox="0 0 24 24" role="img" aria-label="the Widget Picker button"><rect x="3" y="3" width="5" height="5" rx="1.2"/><rect x="9.5" y="3" width="5" height="5" rx="1.2"/><rect x="16" y="3" width="5" height="5" rx="1.2"/><rect x="3" y="9.5" width="5" height="5" rx="1.2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.2"/><rect x="16" y="9.5" width="5" height="5" rx="1.2"/><rect x="3" y="16" width="5" height="5" rx="1.2"/><rect x="9.5" y="16" width="5" height="5" rx="1.2"/><rect x="16" y="16" width="5" height="5" rx="1.2"/></svg> to open a widget.</b> Tap it, and the Widget Picker opens.</p></div>
-    <div class="mini"><h3>Name Picker is now Picker</h3><p>Pick from any list, such as spelling words or class jobs. Your lists and pins stay the same.</p></div>
+    <div class="mini"><h3>Next school year</h3><p>The Calendar now shows the proposed days off for 2027–28.</p></div>
+    <div class="mini"><h3>One Zones chime</h3><p>Every zone in Zones Check-In plays the same chime. The room can’t hear which zone a student picked.</p></div>
+    <div class="mini"><h3>More pins</h3><p>Pin as many widgets as you like. When they don’t all fit, the <b>Pinned</b> section scrolls.</p></div>
     <div class="mini"><h3>Better translations</h3><p>Zones Check-In’s Spanish feelings now fit every student, such as <b>Con sueño</b> and <b>Enojo</b>. In Spanish, the Clock’s <b>Words</b> end with <b>de la tarde</b> or <b>de la noche</b>. The Russian Calendar says <b>Занятий нет</b> on days off. Russian and Ukrainian got other fixes too.</p></div>
+    <div class="mini"><h3>Emoji search</h3><p>In Task Timer and First/Then Board, the emoji search starts with the name you typed.</p></div>
+    <div class="mini"><h3>No links while locked</h3><p>Links in Notes and window menus don’t open on a locked board.</p></div>
+    <div class="mini"><h3>“What’s New” is new!</h3><p>Tap <b>What’s new?</b> on an update message, beside the version in <b>Settings</b> › <b>About</b>, or in the Teacher Guide.</p></div>
+    <div class="mini"><h3>Settings side by side</h3><p>Tap <b>Background</b>, <b>Advanced</b>, or another row with › in <b>Settings</b>. It opens beside the list.</p></div>
+    <div class="mini"><h3>Reduce motion</h3><p>In <b>Settings</b> › <b>Advanced</b>, <b>Reduce motion</b> turns off the animations on the board and in every widget.</p></div>
+    <div class="mini"><h3>Board history in Settings</h3><p><b>Board history…</b> now opens inside <b>Settings</b>, and a version opens beside it.</p></div>
+    <div class="mini"><h3>Tab to a window</h3><p>Press Tab to reach a window, and it comes to the front.</p></div>
+    <div class="mini"><h3>Windows stand out</h3><p>Every window has a firm gray edge, easy to see even on projectors.</p></div>
   </div>
 </section>
 
+</div></div>
+</section>
+
+<div class="pad"><div class="wrap">
 <footer class="end">
-  <p><b>21Board</b> · Issue 1 · December 11, 2026</p>
-  <p>Every widget, step by step, is in the <a href="https://static.ccsd21.org/21boardguide">Teacher Guide</a>.</p>
+  <p><b>21Board</b> · Issue 2 · January 2027</p>
+  <p>Every widget, step by step, is in the <a href="https://static.ccsd21.org/21board/teacherguide/">Teacher Guide</a>.</p>
   <p>Made with Love and Stubbornness by the CCSD21 Technology Services team at Gill Center, Wheeling, Illinois.</p>
   <p>Screenshots are from the real app. Names, notes, and pictures in them are examples.</p>
 </footer>
-
-</div>
+</div></div>
 </main>
 </body>
 </html>
