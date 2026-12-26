@@ -46,6 +46,12 @@ self.CARROTS_LIST = (() => {
     { key: 'marble-jar', cat: 'goal', name: 'mode.marbleJar', goal: [3, 20, 60], opts: [] },
     { key: 'class-stock', cat: 'goal', name: 'mode.classStock', goal: [2, 10, 30], opts: [
       { key: 'ticker', label: 'classStock.name', text: 6, ghost: 'classStock.ticker' }, { key: 'prices', label: 'classStock.prices', hint: 'classStock.prices.hint', def: true }] },
+    { key: 'pom-pom-jar', cat: 'goal', name: 'mode.pomPomJar', goal: [5, 30, 100], opts: [
+      { key: 'arrange', label: 'pomPomJar.arrange', def: 'auto', values: { auto: 'pomPomJar.arrange.auto', ten: 'pomPomJar.arrange.ten', frame: 'pomPomJar.arrange.frame' } }] },
+    { key: 'elevator', cat: 'goal', name: 'mode.elevator', goal: [2, 20, 100], opts: [
+      { key: 'music', label: 'elevator.music', def: false }, { key: 'stops', label: 'elevator.stops', hint: 'elevator.stops.hint', def: true },
+      { key: 'stop1', label: 'elevator.stop1.label', hint: 'elevator.stop1.hint', text: 24, ghost: 'elevator.stop1' },
+      { key: 'stop2', label: 'elevator.stop2.label', text: 24, ghost: 'elevator.stop2' }, { key: 'stop3', label: 'elevator.stop3.label', text: 24, ghost: 'elevator.stop3' }] },
 
     // ---- Rewards
     { key: 'treasure-chest', kit: true, cat: 'reward', name: 'mode.treasureChest', goal: [2, 6, 40], opts: [
@@ -60,6 +66,11 @@ self.CARROTS_LIST = (() => {
     { key: 'hippo-bath', cat: 'silly', name: 'mode.hippoBath', goal: [2, 10, 40], opts: [
       { key: 'look', label: 'hippoBath.look', def: 'turns', values: { turns: 'hippoBath.look.turns', beard: 'hippoBath.look.beard', stache: 'hippoBath.look.stache',
         wig: 'hippoBath.look.wig', horn: 'hippoBath.look.horn' } }] },
+
+    // ---- Calm
+    { key: 'stained-glass', cat: 'calm', name: 'mode.stainedGlass', goal: [2, 12, 40], opts: [
+      { key: 'pic', label: 'stainedGlass.pic', hint: 'stainedGlass.pic.hint', pick: true, def: 'surprise', values: { surprise: 'surprise', fox: 'stainedGlass.pic.fox', owl: 'stainedGlass.pic.owl',
+        whale: 'stainedGlass.pic.whale', butterfly: 'stainedGlass.pic.butterfly' } }] },
 
     // ---- Mystery
     { key: 'egg-hatch', cat: 'mystery', name: 'mode.eggHatch', goal: [2, 8, 30], keeps: 'eggHatch.empty', opts: [

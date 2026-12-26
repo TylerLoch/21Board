@@ -228,8 +228,8 @@ self.BOARD21_WIDGETS = [
     entry: 'widgets/carrots/index.html',
     // Each mode has two files, its code and its picture: one name here for both.
     files: ['widgets/carrots/index.html', 'widgets/carrots/words.js', 'widgets/carrots/list.js', 'widgets/carrots/carrots.js', 'widgets/carrots/screens.js', 'widgets/carrots/kit.js',
-      ...['class-stock', 'egg-hatch', 'fancy-potato', 'hippo-bath', 'long-cat', 'marble-jar',
-        'split-flap-secret', 'the-drop', 'treasure-chest', 'tug-of-war', 'volcano']
+      ...['class-stock', 'egg-hatch', 'elevator', 'fancy-potato', 'hippo-bath', 'long-cat', 'marble-jar',
+        'pom-pom-jar', 'split-flap-secret', 'stained-glass', 'the-drop', 'treasure-chest', 'tug-of-war', 'volcano']
         .flatMap(k => ['widgets/carrots/modes/' + k + '.js', 'widgets/carrots/pics/' + k + '.webp'])],
     languages: ['en', 'es', 'ru', 'uk'],
     color: '#0f766e',
