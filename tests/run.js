@@ -12,6 +12,9 @@
  * Each suite may run three times its time in tests/timings.json, and at least 10 minutes. Then it fails and stops, and
  * the next suite starts. TEST_LIMIT=<minutes> sets one limit for every suite, and TEST_LIMIT=0 turns it off. A check
  * that fails after its suite ended still fails. A stopped suite's late checks don't count.
+ * CHANGED=<list> runs only the suites that use one of these, by tests/uses.json: a widget (widgets/dice), a page of the
+ * docs, helper, or a file of suites, with commas between. A suite with no record there always runs. GitHub sets it from
+ * tools/changed.js when a push changes only such files.
  * TEST_SUITES=<folder> runs the suites in another folder, such as tests/fixtures/runner/ for the Test runner suite.
  * Exits 1 if a check fails, and 2 for --help, an unknown option, words that match no title, or a TEST_LIMIT that isn't
  * minutes.
@@ -50,6 +53,11 @@ const FILES = fs.readdirSync(DIR).filter(f => f.endsWith('.js')).sort();
 // Each suite's seconds on GitHub, which node tools/ci-wait.js --save-timings writes.
 let SAVED = {};
 try { SAVED = JSON.parse(fs.readFileSync(path.join(__dirname, 'timings.json'), 'utf8')); } catch (e) {}
+// What each suite uses, from the same place. changed: only the suites that use what a push changed.
+let USES = {};
+try { USES = JSON.parse(fs.readFileSync(path.join(__dirname, 'uses.json'), 'utf8')); } catch (e) {}
+const CHANGED = process.env.CHANGED && !process.env.TEST_SUITES ? process.env.CHANGED.split(',') : null;
+const needed = (t, file) => !CHANGED || !USES[t] || CHANGED.includes(file) || USES[t].uses.some(u => CHANGED.includes(u));
 const savedOf = t => Number.isFinite(SAVED[t]) && SAVED[t] >= 0 ? SAVED[t] : null;   // (a suite can take 0 s)
 
 // The suites in part k of n. Each part gets about the same share of the saved seconds. A suite with no time counts as
@@ -141,7 +149,25 @@ process.on('unhandledRejection', e => {
   const BASE = `http://127.0.0.1:${server.address().port}/`;
   setBase(BASE);
   // Each file gives its suites once the board's address is known.
-  const SUITES = FILES.flatMap(f => require(path.join(DIR, f))(Object.assign({}, lib, { BASE })));
+  // What a suite uses, for tests/uses.json: each widget it opens, and each file of the repository it reads itself. What
+  // its file reads as it loads counts for every suite in it.
+  const uses = {}, loads = {}; let loading = '';
+  const use = (f, s = RUNNING.getStore()) => { if (s) (uses[s.title] = uses[s.title] || new Set()).add(f); else if (loading) (loads[loading] = loads[loading] || new Set()).add(f); };
+  // (The suite is noted as its window opens: Playwright's events come from outside every suite.)
+  const opens = (c, s = RUNNING.getStore()) => c.on('request', r => {
+    const m = /^https?:\/\/[^/]+\/(?:__site\/[^/]+\/)?(widgets\/[\w-]+)\/(?:(modes\/[\w-]+)\.js)?/.exec(r.url());
+    if (m && (m[2] || r.isNavigationRequest())) use(m[2] ? m[1] + '/' + m[2] : m[1], s);
+  });
+  const reads = f => {
+    if (typeof f !== 'string') return;
+    const at = path.relative(ROOT, path.resolve(f)).split(path.sep).join('/'), m = /^(widgets\/[\w-]+)\/|^(helper)(?:\/|$)|^(docs\/.+|[A-Z]+(?:\.md)?)$/.exec(at);
+    if (m) use(m[1] || m[2] || m[3]);
+  };
+  for (const k of ['readFileSync', 'readFile', 'cpSync', 'copyFileSync', 'readdirSync']) { const was = fs[k]; fs[k] = function (f, ...a) { reads(f); return was.call(fs, f, ...a); }; }
+  const js = require.extensions['.js']; require.extensions['.js'] = (m, f) => { reads(f); return js(m, f); };
+  const fileOf = new Map(), SUITES = FILES.flatMap(f => { loading = f; const all = require(path.join(DIR, f))(Object.assign({}, lib, { BASE })); loading = ''; for (const [t] of all) fileOf.set(t, 'tests/suites/' + f); return all; }).filter(([t]) => needed(t, fileOf.get(t)));
+  if (CHANGED) console.log(`Only the ${SUITES.length} suites that use ${CHANGED.join(', ')}`);   // (tools/ci-wait.js reads this line)
+  if (!SUITES.length) { console.log('\n0 passed, 0 failed'); process.exit(0); }
   const mine = part ? partOf(SUITES, +part[1], +part[2]) : new Set(SUITES.keys());
   // Words are checked against every suite, not only this part's, so each half of tools/test-halves.js agrees.
   const chosen = pick(SUITES, only);
@@ -167,6 +193,7 @@ process.on('unhandledRejection', e => {
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async opts => {
     const c = await newContext(opts);
+    opens(c);
     await c.addInitScript(() => { window.showSaveFilePicker = undefined; });
     // After a pick, a window menu closes, as it did (keepMenu in a suite keeps it open).
     await c.addInitScript(lib.MENU_PICKS);
@@ -179,7 +206,7 @@ process.on('unhandledRejection', e => {
   };
   // A device with a profile of its own, and the installed app's real Chrome window, are watched too.
   const persistent = chromium.launchPersistentContext.bind(chromium);
-  chromium.launchPersistentContext = async (...a) => { const c = await persistent(...a); await recorder.watch(c); return keep(c); };
+  chromium.launchPersistentContext = async (...a) => { const c = await persistent(...a); opens(c); await recorder.watch(c); return keep(c); };
   const times = {}, skipped = [];
   for (const [i, [title, fn]] of SUITES.entries()) {
     if (!mine.has(i) || !chosen.has(i)) continue;
@@ -214,6 +241,7 @@ process.on('unhandledRejection', e => {
   server.close();
   // On GitHub, each suite's seconds, for node tools/ci-wait.js --save-timings.
   if (process.env.GITHUB_ACTIONS) console.log('\nSuite times: ' + JSON.stringify(times));
+  if (process.env.GITHUB_ACTIONS || process.env.SHOW_USES) for (const t of Object.keys(times)) console.log('Suite uses: ' + JSON.stringify([t, fileOf.get(t), [...new Set([...(uses[t] || []), ...(loads[path.basename(fileOf.get(t))] || [])])].sort()]));
   const { passes, fails, skips } = counts();
   // tools/ci-wait.js and tools/test-halves.js read these two lines.
   console.log(`\n${passes} passed, ${fails} failed`);

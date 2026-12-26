@@ -177,7 +177,7 @@ self.BOARD21_WIDGETS = [
   },
   {
     id: 'first-then-board',
-    name: 'First/Then Board',
+    name: 'First/Then',
     description: 'Pick a First card and a Then card, and mark each one done.',
     version: '2.0.0',
     entry: 'widgets/first-then-board/index.html',
@@ -191,7 +191,7 @@ self.BOARD21_WIDGETS = [
   {
     // Students' check-ins are its content: no clash, so Board Sync keeps both. Not single: each window keeps its own counts.
     id: 'zones-check-in',
-    name: 'Zones Check-In',
+    name: 'Zones',
     description: 'Check in on how your class feels.',
     version: '1.0.0',
     entry: 'widgets/zones-check-in/index.html',

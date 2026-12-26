@@ -2133,7 +2133,7 @@ module.exports = T => {
     // keep their tiles. (Their saved windows and pins: the SDK suite; Board Sync: its merging suite.)
     const removed = await page.evaluate(ids => ({ listed: window.__board21.catalog().filter(w => ids.includes(w.id)).map(w => w.id), tiles: ids.filter(id => document.querySelector(`#panel [data-widget="${id}"]`)),
       kept: ['timer', 'task-timer', 'first-then-board'].filter(id => document.querySelector(`#panel [data-widget="${id}"]`)) }), ['timer-old', 'task-timer-old', 'first-then-board-old']);
-    ok(!removed.listed.length && !removed.tiles.length && removed.kept.length === 3, `Developer mode on: the removed widgets have no tile and aren’t in the catalog, and the Timer, Task Timer, and First/Then Board have theirs (${JSON.stringify(removed)})`);
+    ok(!removed.listed.length && !removed.tiles.length && removed.kept.length === 3, `Developer mode on: the removed widgets have no tile and aren’t in the catalog, and the Timer, Task Timer, and First/Then have theirs (${JSON.stringify(removed)})`);
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     // Each built-in widget as it opens (district apps are other sites), and its window menu.
     const built = await B(() => window.__board21.catalog().filter(w => !w.external && !w.dev).map(w => w.id));

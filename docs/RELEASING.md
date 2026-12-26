@@ -119,8 +119,8 @@ when the board's own update code is what's broken.
 
 Run `node tests/quick.js` first. It checks the stamp, the words, and the engines in about 10 seconds.
 
-Then push the release branch. GitHub runs the same quick checks, then the whole of `tests/run.js` in 15 parts at once,
-in about 15 minutes.
+Then push the release branch. GitHub runs the same quick checks, then the suites that use what changed. A change to one
+widget takes a few minutes. A change to the board, the SDK, or anything else they share runs every suite, in about 15.
 
 ```bash
 git push -u origin <key>

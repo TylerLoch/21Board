@@ -5,9 +5,9 @@
   <script src="../../sdk/board21.js"></script>
   <script src="words.js"></script>
   <script src="../cards.js"></script>
-  <script type="application/json" id="board21-widget">{"id":"first-then-board","name":"First/Then Board","version":"2.5.0","languages":["en","es","ru","uk"],"window":{"width":540,"height":360,"minWidth":280,"minHeight":200}}</script>
+  <script type="application/json" id="board21-widget">{"id":"first-then-board","name":"First/Then","version":"2.5.0","languages":["en","es","ru","uk"],"window":{"width":540,"height":360,"minWidth":280,"minHeight":200}}</script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>First/Then Board</title>
+  <title>First/Then</title>
   <style>
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
     body { --bg: var(--b21-bg, #ffffff); --band: var(--b21-accent, #2563eb); --on-band: var(--b21-on-accent, #ffffff); --ring: var(--b21-accent, #2563eb);
@@ -536,7 +536,7 @@
       // Today on this device, as '2026-12-01'.
       const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
       // What shows now. With Clear each day, checks from an earlier day show as none, and there is nothing to undo, as in
-      // Zones Check-In. Content with no day (saved before it was kept) shows its checks. Then waits for First: a Then
+      // Zones. Content with no day (saved before it was kept) shows its checks. Then waits for First: a Then
       // checked alone (an earlier release allowed it) shows as waiting, and the next change saves it off.
       // Until the student chooses, Then is the first choice and isn't done, and a new day opens the choice again.
       const stale = () => config.daily && !!state.day && state.day !== today();
@@ -677,7 +677,7 @@
       $('first').addEventListener('animationend', e => { if (e.animationName === 'cue') $('first').classList.remove('cue'); });
       function settle(el) { if (Board21.lessMotion) return; el.classList.remove('settle', 'shake'); void el.offsetWidth; el.classList.add('settle'); }
       for (const s of ['first', 'then']) $('slot-' + s).addEventListener('animationend', e => { if (e.animationName === 'settle' || e.animationName === 'shake') e.currentTarget.classList.remove(e.animationName); });
-      // A tap counts when the finger lifts, as in Zones Check-In: a browser sends no click while another finger is down (a
+      // A tap counts when the finger lifts, as in Zones: a browser sends no click while another finger is down (a
       // hand resting on the board, two students at once). A slide of more than 16 px isn't a tap, and a drag that moves the
       // window never gets here (the board keeps its lift). The click after a counted lift is the same tap; a click with no
       // lift just before it counts (the mouse, the keyboard). Where the tap opens or closes the question or the choices, its
@@ -703,7 +703,7 @@
       for (const slot of ['first', 'then']) {
         const card = $(slot);
         onTap(card, e => tapCard(slot, e));
-        // (a held key counts once: its repeats do nothing, as on Zones Check-In's cards)
+        // (a held key counts once: its repeats do nothing, as on Zones' cards)
         card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) tapCard(slot); } });
         document.querySelector(`.pen[data-pen="${slot}"]`).addEventListener('click', e => { e.stopPropagation(); if (again(e)) return; mark(e); openPicker(slot, e.currentTarget); });
       }

@@ -1,13 +1,18 @@
-# Runs tests/quick.js, then the whole of tests/run.js in 15 parts at once, on every push. The parts start only once the
-# quick checks pass. A push whose files already passed skips the parts, such as main after a --no-ff merge of a tested
-# branch, or a change to docs/whats-new/ alone (tools/ci-tested.js). A run started by hand, or run again, never skips.
-# tools/ci-wait.js waits for it and prints the failures. To change the number of parts, change the list under matrix.
-# PART reads the count from it. Started by hand with words_record, it also records the board's words.
+# Runs tests/quick.js, then tests/run.js in up to 15 parts at once, on every push. The parts start only once the quick
+# checks pass. A push whose files already passed skips the parts, such as main after a --no-ff merge of a tested branch.
+# A push that changes only some widgets or docs runs only the suites that use them (tools/ci-tested.js). Each morning, by
+# hand, and run again, every suite runs. tools/ci-wait.js waits for a run and prints the failures. To change the number
+# of parts, change the list under matrix, and PARTS in tools/ci-tested.js. PART reads the count from the matrix. Started by hand with words_record, it also records the board's words.
 # tests/recorder.js has the details.
 name: Tests
 
 on:
   push:
+  # 5:20 every morning in Central time, on main. GitHub's clock is UTC, so there's one line for summer and one for winter,
+  # and the first job stops the wrong one.
+  schedule:
+    - cron: '20 10 * * *'
+    - cron: '20 11 * * *'
   workflow_dispatch:
     inputs:
       words_record:
@@ -33,8 +38,11 @@ jobs:
       actions: read
     outputs:
       tested: ${{ steps.tested.outputs.run }}
+      changed: ${{ steps.tested.outputs.changed }}
+      parts: ${{ steps.tested.outputs.parts }}
+      other: ${{ steps.season.outputs.other }}
     steps:
-      # The last 30 commits, to find one whose files differ only in docs/whats-new/.
+      # The last 30 commits, to see what changed since one that passed.
       - uses: actions/checkout@v5
         with:
           fetch-depth: 30
@@ -43,8 +51,17 @@ jobs:
         with:
           node-version: 22
 
+      - name: Keep to 5:20 Central
+        id: season
+        if: github.event_name == 'schedule'
+        run: |
+          if [ "$(TZ=America/Chicago date +%z)" = '-0500' ]; then now='20 10 * * *'; else now='20 11 * * *'; fi
+          [ "$LINE" = "$now" ] || echo 'other=yes' >> "$GITHUB_OUTPUT"
+        env:
+          LINE: ${{ github.event.schedule }}
+
       # If this step breaks, the parts run.
-      - name: Find a run that tested the same files
+      - name: See what needs testing
         id: tested
         if: github.event_name == 'push' && github.run_attempt == '1'
         continue-on-error: true
@@ -58,13 +75,13 @@ jobs:
   test:
     name: Part ${{ matrix.part }}
     needs: quick
-    if: needs.quick.outputs.tested == ''
+    if: needs.quick.outputs.tested == '' && needs.quick.outputs.other == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        part: ${{ fromJSON(needs.quick.outputs.parts || '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]') }}
     steps:
       - uses: actions/checkout@v5
 
@@ -91,6 +108,7 @@ jobs:
         run: node tests/run.js
         env:
           PART: ${{ matrix.part }}/${{ strategy.job-total }}
+          CHANGED: ${{ needs.quick.outputs.changed }}
           WORDS_RECORD: ${{ inputs.words_record && '1' || '' }}
 
       # The 21Board Helper's own tests, in Node (labs only). Part 1 runs them, after its browser tests, pass or fail.
@@ -115,3 +133,26 @@ jobs:
           path: tests/output/words-seen/
           retention-days: 7
           if-no-files-found: ignore
+
+  # After the morning's run, and no other: a failure opens an issue, so GitHub emails the owner, and a pass closes it.
+  morning:
+    name: Morning report
+    needs: [quick, test]
+    if: always() && github.event_name == 'schedule' && needs.quick.outputs.other == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Say how it went
+        run: node tools/morning.js
+        env:
+          GH_TOKEN: ${{ github.token }}

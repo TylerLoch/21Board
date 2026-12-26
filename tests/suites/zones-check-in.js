@@ -1,4 +1,4 @@
-// Zones Check-In: the zones, check-ins, its layouts, and its templates.
+// Zones: the zones, check-ins, its layouts, and its templates.
 'use strict';
 module.exports = T => {
   const {
@@ -7,8 +7,8 @@ module.exports = T => {
     BASE
   } = T;
   return [
-  // ---- Zones Check-In (2026.11.20-1). Students tap the zone that matches how they feel; the teacher sees how many.
-  ['Zones Check-In: check in, −, the menu, Counts, two tabs', async (browser) => {
+  // ---- Zones (2026.11.20-1). Students tap the zone that matches how they feel; the teacher sees how many.
+  ['Zones: check in, −, the menu, Counts, two tabs', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     // (Each note the window plays: its pitch, in window.__notes.)
     await ctx.addInitScript(() => {
@@ -22,7 +22,7 @@ module.exports = T => {
     await page.goto(BASE); await boardUp(page); await freeBoard(page);
     const { K, zf, connected, saved, look, menuOf, choose } = ZC;
     await page.evaluate(() => window.__board21.openWidget('zones-check-in'));
-    ok(await connected(page), 'the Zones Check-In opens from the board and connects');
+    ok(await connected(page), 'Zones opens from the board and connects');
     await page.evaluate(k => window.__board21.setRect(k, { x: 60, y: 60, w: 560, h: 460 }), K); await page.waitForTimeout(500);
     const z = zf(page);
     const MENU0 = 'Undo (off) | Start over (off) | Edit… | — | ✓ Show counts | ✓ Clear each day | ✓ Sound';
@@ -156,14 +156,14 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Zones Check-In: taps (two at once, a hand resting on the board, a double touch, a drag)', async (browser) => {
+  ['Zones: taps (two at once, a hand resting on the board, a double touch, a drag)', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, hasTouch: true });
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE); await boardUp(page); await freeBoard(page);
     const { K, zf, connected, look } = ZC;
     await page.evaluate(() => window.__board21.openWidget('zones-check-in'));
-    ok(await connected(page), '(the Zones Check-In connects)');
+    ok(await connected(page), '(Zones connects)');
     const put = () => page.evaluate(k => window.__board21.setRect(k, { x: 300, y: 80, w: 700, h: 560 }), K);
     await put(); await page.waitForTimeout(600);
     const z = zf(page);
@@ -233,7 +233,7 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Zones Check-In: a crafted file, and a new day', async (browser) => {
+  ['Zones: a crafted file, and a new day', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()); });
@@ -256,7 +256,7 @@ module.exports = T => {
     await page.setInputFiles('#import-input', OUT + 'zones-crafted.21board'); await page.waitForTimeout(300);
     await page.click('#modal .btn:has-text("Replace this page")');
     const keys = HOSTILE.map((_, i) => 'zones-check-in:' + (i + 1));
-    ok(await eventually(async () => (await Promise.all(keys.map(k => ZC.connected(page, k, 300)))).every(Boolean), 20000), 'a crafted file opens: all its Zones Check-In windows start');
+    ok(await eventually(async () => (await Promise.all(keys.map(k => ZC.connected(page, k, 300)))).every(Boolean), 20000), 'a crafted file opens: all its Zones windows start');
     await page.waitForTimeout(800);
     const fine = n => Number.isInteger(n) && n >= 0 && n <= 9999;
     const statusOk = s => /^(Tap your zone to check in|\d{1,5} checked in|\d{1,5} of \d{1,2} checked in|Everyone’s checked in)$/.test(s) && (!/ of (\d+)/.test(s) || +/ of (\d+)/.exec(s)[1] <= 99);
@@ -314,7 +314,7 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Zones Check-In: a Blank template, Board history, offline', async (browser) => {
+  ['Zones: a Blank template, Board history, offline', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -322,7 +322,7 @@ module.exports = T => {
     const { K, zf, connected, look, choose } = ZC;
     await page.evaluate(() => window.__board21.history.cfg({ quiet: 36e5, every: 36e5, skipOpen: true }));   // (no automatic versions meanwhile)
     await page.evaluate(() => window.__board21.openWidget('zones-check-in'));
-    ok(await connected(page), '(the Zones Check-In connects)');
+    ok(await connected(page), '(Zones connects)');
     await page.evaluate(k => window.__board21.setRect(k, { x: 60, y: 60, w: 560, h: 460 }), K); await page.waitForTimeout(500);
     const z = zf(page);
     // Blue 2, Green 9, Yellow 4, Red 1, typed in Counts, with a class size of 25.
@@ -356,7 +356,7 @@ module.exports = T => {
     await page.locator(`#history .hist-row[data-val="${vid}"]`).click();
     await page.waitForSelector('#history-detail.open .inst');
     const rows = Object.fromEntries(await page.$$eval('#history-detail.open .inst .meta', els => els.map(e => [e.querySelector('b').textContent, e.querySelector('span').textContent])));
-    ok(rows['Zones Check-In'] === 'Blue 2, Green 9, Yellow 4, Red 1', `Board history: “Blue 2, Green 9, Yellow 4, Red 1” (${JSON.stringify(rows)})`);
+    ok(rows['Zones'] === 'Blue 2, Green 9, Yellow 4, Red 1', `Board history: “Blue 2, Green 9, Yellow 4, Red 1” (${JSON.stringify(rows)})`);
     await page.waitForTimeout(500); await page.screenshot({ path: OUT + 'zones-history.png' });
     for (let k = 0; k < 4 && await page.locator('#settings.open, #history.open, #history-detail.open').count(); k++) { await page.keyboard.press('Escape'); await page.waitForTimeout(250); }
     await choose(page, 'Start over');
@@ -401,7 +401,7 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Zones Check-In: the registry, and its layout (260 × 220, the default size, very wide, very tall, filling the board unlocked and locked, light and dark)', async (browser) => {
+  ['Zones: the registry, and its layout (260 × 220, the default size, very wide, very tall, filling the board unlocked and locked, light and dark)', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -409,22 +409,22 @@ module.exports = T => {
     const { K, zf, connected, look, choose } = ZC;
     // The registry entry, and the widget's own manifest block matches it.
     const reg = await page.evaluate(() => { const a = window.__board21.catalog().find(w => w.id === 'zones-check-in'); return a && { name: a.name, version: a.version, entry: a.entry, files: a.files, languages: a.languages, clash: a.clash, permissions: a.permissions, win: a.win, color: a.color, icon: a.icon, external: !!a.external, single: !!a.single, description: a.description }; });
-    ok(!!reg && reg.name === 'Zones Check-In' && reg.version === '1.0.0' && reg.entry === 'widgets/zones-check-in/index.html' && JSON.stringify(reg.files) === '["widgets/zones-check-in/index.html","widgets/zones-check-in/words.js"]' && !reg.clash &&
+    ok(!!reg && reg.name === 'Zones' && reg.version === '1.0.0' && reg.entry === 'widgets/zones-check-in/index.html' && JSON.stringify(reg.files) === '["widgets/zones-check-in/index.html","widgets/zones-check-in/words.js"]' && !reg.clash &&
       reg.permissions.length === 0 && !reg.external && !reg.single && reg.win.width === 560 && reg.win.height === 420 && reg.win.minWidth === 260 && reg.win.minHeight === 220 && !reg.win.aspectRatio && reg.win.dragFromContent !== false,
-      `it is in the registry as Zones Check-In: its page and its words, no clash (Board Sync keeps both), not single, 560 × 420, at least 260 × 220 (${JSON.stringify(reg && reg.win)})`);
+      `it is in the registry as Zones: its page and its words, no clash (Board Sync keeps both), not single, 560 × 420, at least 260 × 220 (${JSON.stringify(reg && reg.win)})`);
     ok(!!reg && reg.description === 'Check in on how your class feels.', `its tooltip: “Check in on how your class feels.” (${reg && reg.description})`);
     const src = fs.readFileSync(path.join(ROOT, 'widgets', 'zones-check-in', 'index.html'), 'utf8');
     const mf = /<script type="application\/json" id="board21-widget">([\s\S]*?)<\/script>/.exec(src), manifest = mf ? JSON.parse(mf[1]) : {};
     ok(!!reg && manifest.id === 'zones-check-in' && manifest.name === reg.name && manifest.version === reg.version && manifest.description === reg.description && manifest.color === reg.color &&
-      ['width', 'height', 'minWidth', 'minHeight'].every(k => (manifest.window || {})[k] === reg.win[k]) && JSON.stringify(manifest.languages) === JSON.stringify(reg.languages) && /<title>Zones Check-In<\/title>/.test(src), 'its manifest block matches the registry entry');
+      ['width', 'height', 'minWidth', 'minHeight'].every(k => (manifest.window || {})[k] === reg.win[k]) && JSON.stringify(manifest.languages) === JSON.stringify(reg.languages) && /<title>Zones<\/title>/.test(src), 'its manifest block matches the registry entry');
     const others = await page.evaluate(() => window.__board21.catalog().filter(w => w.id !== 'zones-check-in').map(w => String(w.color || '').toLowerCase()));
     ok(!!reg && /^<svg viewBox="0 0 24 24">/.test(reg.icon) && contrast('rgb(255, 255, 255)', rgbOf(reg.color)) >= 4.5 && !others.includes(reg.color.toLowerCase()), `its tile is a color of its own (${reg && reg.color}), the white icon readable on it`);
     const order = await page.evaluate(() => window.BOARD21_WIDGETS.map(w => w.id));
-    ok(order.indexOf('zones-check-in') === order.indexOf('first-then-board') + 1, 'it follows the First/Then Board in the registry');
+    ok(order.indexOf('zones-check-in') === order.indexOf('first-then-board') + 1, 'it follows the First/Then in the registry');
     const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').replace(/\s+/g, ' '), dataDoc = fs.readFileSync(path.join(ROOT, 'docs', 'DATA-FORMAT.md'), 'utf8').replace(/\s+/g, ' ');
-    const row = (/\| \*\*Zones Check-In\*\* \|[^|]*\|/.exec(readme) || [''])[0];
-    ok(readme.indexOf(row) > readme.indexOf('| **First/Then Board** |') && readme.indexOf(row) < readme.indexOf('## Adding a widget') && /\*content\*/.test(row) && /the last 20 changes/.test(row),
-      `the README’s Included widgets has a Zones Check-In row after the First/Then Board (${row.slice(0, 90)}…)`);
+    const row = (/\| \*\*Zones\*\* \|[^|]*\|/.exec(readme) || [''])[0];
+    ok(readme.indexOf(row) > readme.indexOf('| **First/Then** |') && readme.indexOf(row) < readme.indexOf('## Adding a widget') && /\*content\*/.test(row) && /the last 20 changes/.test(row),
+      `the README’s Included widgets has a Zones window row after the First/Then (${row.slice(0, 90)}…)`);
     ok(dataDoc.includes('`{ day, counts: { blue, green, yellow, red }, undo }`') && dataDoc.includes('`{ classSize, showCounts, daily, sound }`'), 'docs/DATA-FORMAT.md gives its content and its config');
     // The empty board's hint, which points at ▦, steps aside while the Widget Picker is open, so the picker's four rows of
     // tiles never cover it. It is back once the picker closes.
@@ -449,7 +449,7 @@ module.exports = T => {
     ok(!hints.length, `the empty board’s hint steps aside while the Widget Picker is open, so no tile covers it, and is back once it closes (1024 × 768 and 1180 × 820, Size 80% and 100%: ${hints.join(' | ') || '4 cases'})`);
     await page.click('.picker-btn.left'); await page.waitForTimeout(300);
     const tile = page.locator('#panel [data-widget="zones-check-in"]');
-    ok(await tile.count() === 1 && (await tile.innerText()).trim() === 'Zones Check-In' && (await tile.getAttribute('title')) === 'Zones Check-In\nCheck in on how your class feels.', 'the Widget Picker has its tile, with its tooltip');
+    ok(await tile.count() === 1 && (await tile.innerText()).trim() === 'Zones' && (await tile.getAttribute('title')) === 'Zones\nCheck in on how your class feels.', 'the Widget Picker has its tile, with its tooltip');
     // Its name wraps after "Zones", never after the hyphen ("Zones Check- / In").
     const lines = () => page.locator('#panel [data-widget="zones-check-in"] .widget-name').evaluate(n => {
       const out = []; let top = null;
@@ -463,7 +463,7 @@ module.exports = T => {
       return out.map(s => s.trim()).join(' / ');
     });
     const wrap = await lines();
-    ok(wrap === 'Zones / Check-In', `its tile reads “Zones / Check-In” on two lines (${wrap})`);
+    ok(wrap === 'Zones', `its tile reads “Zones” on one line (${wrap})`);
     if (!await page.locator('#panel.open').count()) { await page.click('.picker-btn.left'); await page.waitForTimeout(300); }
     await tile.click();
     ok(await connected(page), 'tapping it opens a window, which connects');
@@ -512,7 +512,7 @@ module.exports = T => {
     ok(!tops.length && topSeen.length === 12, `in the same 12 layouts, the line and its bar are at the top: the line, then the bar, then the cards one gap below, the line and bar centered over the cards, between the padlocks when locked, the bar hidden at 300 px tall or less and the line at 229 or less. The cards end one gap above the window’s bottom, or filling the board, just above the board’s buttons (${tops.join(' | ') || topSeen.join('; ')})`);
     await setTheme(page, 'light');
 
-    // A copy uploaded in Developer mode is “Zones Check-In (test)”. Its tile shows the whole name, “(test)” too.
+    // A copy uploaded in Developer mode is “Zones (test)”. Its tile shows the whole name, “(test)” too.
     await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]');
     await page.setInputFiles('#widget-input', oneFile('zones-check-in'));
     ok(await eventually(() => page.evaluate(() => window.__board21.state.insts.has('dev-zones-check-in:1'))), '(a copy uploaded in Developer mode opens)');
@@ -524,7 +524,7 @@ module.exports = T => {
       const r = { text: n.textContent, whole: n.scrollHeight <= n.clientHeight + 1 };
       n.classList.toggle('fits', was); return r;
     });
-    ok(dev.text === 'Zones Check-In (test)' && dev.whole, `its tile shows the whole name, “(test)” too (${JSON.stringify(dev)})`);
+    ok(dev.text === 'Zones (test)' && dev.whole, `its tile shows the whole name, “(test)” too (${JSON.stringify(dev)})`);
     await page.keyboard.press('Escape');
 
     // ---- In Русский, a new window: Blue 2, Green 9, Yellow 4, Red 1 of 25. Its words are longer than English's. Where a
@@ -534,7 +534,7 @@ module.exports = T => {
     const FEEL = { blue: ['sad', 'tired', 'sick', 'slow'], green: ['ready', 'calm', 'happy'], yellow: ['elevated', 'silly', 'frustrated'], red: ['angry', 'intense', 'overwhelmed'] };
     const feelings = z => FEEL[z].map(f => RU.t(`feel.${z}.${f}`));
     const K2 = await page.evaluate(() => window.__board21.openWidget('zones-check-in'));
-    ok(await connected(page, K2), `a new Zones Check-In opens (${K2})`);
+    ok(await connected(page, K2), `a new Zones opens (${K2})`);
     await choose(page, 'Edit…', K2); await page.waitForTimeout(400);
     await zf(page, K2).locator('#n-size').fill('25');
     for (const z of Z) await zf(page, K2).locator('#n-' + z).fill(String(N[z]));
@@ -581,9 +581,9 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  // ---- Zones Check-In in one row (2026.11.20-3; from 850 × 480 px since 2026.11.21-1). Filling the board, with a window
+  // ---- Zones in one row (2026.11.20-3; from 850 × 480 px since 2026.11.21-1). Filling the board, with a window
   // at least 850 × 480 px, the four zones sit side by side, so every card reaches down to where students can tap it.
-  ['Zones Check-In: one row when it fills the board', async (browser) => {
+  ['Zones: one row when it fills the board', async (browser) => {
     let ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     // 9:41, whenever it runs: at 200% on 1366 × 768 the corner clock fits only a one-digit hour, and hides from 10 to 12.
     await ctx.clock.setFixedTime(new Date(2026, 10, 24, 9, 41));
@@ -592,7 +592,7 @@ module.exports = T => {
     await page.goto(BASE); await boardUp(page);
     const { K, zf, connected, choose, arrange, problems } = ZC;
     await page.evaluate(() => window.__board21.openWidget('zones-check-in'));
-    ok(await connected(page), '(the Zones Check-In connects)');
+    ok(await connected(page), '(Zones connects)');
     const home = { x: 60, y: 60, w: 560, h: 460 };   // (the size it opens at)
     // The board's shape ('16:9' or 'free', Fill), its Size and the screen; the window not filling it, at r.
     const put = async (shape, sc, vw, vh, r = home, p = page) => {
@@ -858,7 +858,7 @@ module.exports = T => {
       };
       w.reload();
     }, K);
-    ok(await connected(page), '(the Zones Check-In connects again, on a board that sends no width or height)');
+    ok(await connected(page), '(Zones connects again, on a board that sends no width or height)');
     await put(...SMALLEST); await fill(true);
     const n0 = await settled('row'), sent = await zf(page).locator('html').evaluate(() => ['width', 'height'].filter(f => f in Board21.context.window));
     top(`${name(SMALLEST)}, a board that sends no width or height`, n0);
@@ -908,7 +908,7 @@ module.exports = T => {
     page = await ctx.newPage(); page.on('pageerror', e => errors.push('touch: ' + e.message));
     await page.goto(BASE); await boardUp(page); await freeBoard(page);
     await page.evaluate(() => window.__board21.openWidget('zones-check-in'));
-    ok(await connected(page), '(the Zones Check-In connects, on a touch screen)');
+    ok(await connected(page), '(Zones connects, on a touch screen)');
     await fill(true, page);
     const t0 = await settled('row', page);
     const cdp = await ctx.newCDPSession(page);
@@ -932,10 +932,10 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  // ---- Zones Check-In's line and bar at the top (2026.11.23-3). "Tap your zone to check in" and the color bar sit above
+  // ---- Zones' line and bar at the top (2026.11.23-3). "Tap your zone to check in" and the color bar sit above
   // the cards. On a locked board filling the window, between the padlocks. Filling the board, the cards end just above
   // the board's own buttons. The window's title keeps its count, so the count shows twice.
-  ['Zones Check-In: the line and bar at the top, between the padlocks, short windows, and the title’s count', async (browser) => {
+  ['Zones: the line and bar at the top, between the padlocks, short windows, and the title’s count', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -944,7 +944,7 @@ module.exports = T => {
     await page.goto(BASE); await boardUp(page); await freeBoard(page);
     const { K, zf, connected, look, choose, arrange, problems, atTop, ends } = ZC;
     await page.evaluate(() => window.__board21.openWidget('zones-check-in'));
-    ok(await connected(page), '(the Zones Check-In connects)');
+    ok(await connected(page), '(Zones connects)');
     const home = { x: 60, y: 60, w: 560, h: 460 };   // (the size it opens at)
     // The board's shape ('16:9' or 'free', Fill), its Size and the screen; the window not filling it, at r.
     const put = async (shape, sc, vw, vh, r = home) => {
@@ -1079,11 +1079,11 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  // ---- Zones Check-In in one row at more sizes, clear of the board's buttons (2026.11.24-4). The four zones sit in one
+  // ---- Zones in one row at more sizes, clear of the board's buttons (2026.11.24-4). The four zones sit in one
   // row whenever each card can be at least 190 px wide and the cards' area is at least as wide as it is tall (fitRow,
   // .one-row): a window about 830 px wide. The board tells any window its own buttons sit over where they are (corners),
-  // not only one that fills it, and the Zones Check-In keeps its cards, its line and its bar clear of them.
-  ['Zones Check-In: one row at more sizes, clear of the board’s buttons', async (browser) => {
+  // not only one that fills it, and Zones keeps its cards, its line and its bar clear of them.
+  ['Zones: one row at more sizes, clear of the board’s buttons', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
     await stubWeather(ctx);   // (the Weather widget, in part 8, asks only the stubs)
     const page = await ctx.newPage();
@@ -1093,7 +1093,7 @@ module.exports = T => {
     await page.goto(BASE); await boardUp(page);
     const { K, zf, connected, choose, arrange, problems, atTop, ends } = ZC;
     await page.evaluate(() => window.__board21.openWidget('zones-check-in'));
-    ok(await connected(page), '(the Zones Check-In connects)');
+    ok(await connected(page), '(Zones connects)');
     // The board's shape ('16:9' or 'free', Fill), its Size and the screen. Then the window: 'cover' (dragged to cover the
     // whole board, not filling it), 'fill' (Fill the board), or { w, h }, its content, with x and y from the board's top
     // left (24 px each unless given).
@@ -1489,7 +1489,7 @@ module.exports = T => {
         await p2.goto(BASE); await boardUp(p2);
         await p2.evaluate(() => { window.__board21.setBoardShape('free'); window.__board21.setBoardScale(1); });
         await p2.evaluate(() => window.__board21.openWidget('zones-check-in'));
-        ok(await connected(p2), '(the Zones Check-In connects, at 9:59)');
+        ok(await connected(p2), '(Zones connects, at 9:59)');
         await setCornerClock(p2, 'on');
         await p2.evaluate(k => { const B = window.__board21, v = B.boundsRect(); B.setRect(k, { x: v.x, y: v.y, w: v.w, h: v.h }); }, K);
         await p2.waitForTimeout(800);
@@ -1506,13 +1506,13 @@ module.exports = T => {
 
     // ---- 8. Every other widget that reads corners reads it only while its window fills the board, so in a window dragged
     // under the board's buttons it is drawn exactly as before: every element where it was when the board sent no corners to
-    // such a window. Size 200%, the clock on, unlocked and locked. And no widget but the Zones Check-In, the SDK
+    // such a window. Size 200%, the clock on, unlocked and locked. And no widget but Zones, the SDK
     // Playground (which shows what it hears), To Do, the Name Picker, and Chance reads corners without maximized beside it. To Do
     // keeps its list clear of ▦ in any window, so a list grown to the board's edge never hides Add item. The Name Picker's
     // Absent tiles do too, since opening them can grow the window into the bottom corners. So does Chance (folder dice):
     // its counts and numbers keep clear of ▦ and the clock in any window.
     await part('Other widgets', async () => {
-      // (Animations and transitions stopped, so an idle animation, such as the First/Then Board's, doesn't move anything.)
+      // (Animations and transitions stopped, so an idle animation, such as the First/Then's, doesn't move anything.)
       const layout = k => page.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('html').evaluate(() => {
         if (!document.getElementById('test-still')) {
           const st = document.createElement('style'); st.id = 'test-still';
@@ -1555,7 +1555,7 @@ module.exports = T => {
         }
         await page.evaluate(k => window.__board21.closeWin(k), key); await page.waitForTimeout(300);
       }
-      ok(!bad.length && seen.length === 10, `the Calculator, First/Then Board, Name Picker, YouTube Player, and Weather, dragged to cover the board at Size 200% with the clock on, unlocked and locked: told of the buttons, and every element where it is when the board tells them nothing (${bad.join(' | ') || seen.join('; ')})`);
+      ok(!bad.length && seen.length === 10, `the Calculator, First/Then, Name Picker, YouTube Player, and Weather, dragged to cover the board at Size 200% with the clock on, unlocked and locked: told of the buttons, and every element where it is when the board tells them nothing (${bad.join(' | ') || seen.join('; ')})`);
       const readers = [];
       for (const d of fs.readdirSync(path.join(ROOT, 'widgets'))) {
         const f = path.join(ROOT, 'widgets', d, 'index.html');
@@ -1568,9 +1568,9 @@ module.exports = T => {
     // ---- 9. The docs: the README, the SDK, and the Teacher Guide.
     await part('Docs', async () => {
       const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
-      const readme = read('README.md').replace(/\s+/g, ' '), row = (/\| \*\*Zones Check-In\*\* \|[^|]*\|/.exec(readme) || [''])[0];
+      const readme = read('README.md').replace(/\s+/g, ' '), row = (/\| \*\*Zones\*\* \|[^|]*\|/.exec(readme) || [''])[0];
       ok(row.endsWith(' The four zones sit in one row once the window is about 830 px wide and wider than it is tall, and always when it fills a board at least 850 × 480 px. The cards keep clear of the board\'s own buttons |') && !row.includes('in every student\'s reach'),
-        `the README’s Zones Check-In row ends with when the zones sit in one row, and that the cards keep clear of the board’s own buttons (…${row.slice(-200)})`);
+        `the README’s Zones row ends with when the zones sit in one row, and that the cards keep clear of the board’s own buttons (…${row.slice(-200)})`);
       const sdk = read('docs/WIDGET-SDK.md'), info = sdk.split('\n').find(l => l.startsWith('| `Board21.window.getInfo()` |')) || '';
       ok(info.includes('`corners`'), 'docs/WIDGET-SDK.md has corners in getInfo()');
       const guide = read('docs/teacher-guide/page-src.html'), i = guide.indexOf('id="w-zones-check-in"'), zc = guide.slice(i, guide.indexOf('</article>', i));

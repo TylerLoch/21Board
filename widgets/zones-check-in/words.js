@@ -1,4 +1,4 @@
-// Zones Check-In: every word it shows, in English, Spanish, Russian, and Ukrainian.
+// Zones: every word it shows, in English, Spanish, Russian, and Ukrainian.
 // window: inside the window. It follows the window's language.
 // board: menu rows and the title bar. All four languages, shown in English for now.
 // Change any text in quotes. Keep {n}, {size}, {zone}, {feelings}, and {title} as they are. Rules: docs/TRANSLATING.md.
