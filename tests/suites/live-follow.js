@@ -129,6 +129,8 @@ module.exports = T => {
     await twins(A); await twins(B);
     ok(await eventually(async () => await pageNo(A) === '1 of 2' && await pageNo(B) === '1 of 2', 5000), `back together, the page turned to last shows on both (${await pageNo(A)}, ${await pageNo(B)})`);
     // two tabs of one device: the one in front turns, and the other follows it
+    // (The laptop turned a moment ago, and the new tab hasn't heard of it. Its own turn still counts, whichever device goes first.)
+    await step(B, 1); await must(eventually(async () => await pageNo(A) === '2 of 2', 3000), 'page 2 on both'); await step(B, -1); await must(eventually(async () => await pageNo(A) === '1 of 2', 3000), 'page 1 on both');
     const t2 = await A.c.newPage();
     await t2.goto(A.p.url()); await T.boardUp(t2);
     await must(eventually(async () => t2.evaluate(() => window.__board21.twins.on), 6000), 'the second tab going live');

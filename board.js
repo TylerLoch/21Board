@@ -39,7 +39,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.26-1';
-  const BOARD_BUILD = '2ad3d781';
+  const BOARD_BUILD = '80c3ed82';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -4318,6 +4318,7 @@
     turn(m) {
       if (!Pages.enabled() || typeof m.p !== 'string') return;
       if (m.k !== undefined) {
+        this.sent = '';   // (a tab that just came up there hasn't heard of any turn, and that's no sign of two at once)
         const a = this.said || this.place();
         if (this.turnedAt && Date.now() - this.turnedAt < 1000) return;   // (someone here just turned)
         if (m.k < a.k || (m.k === a.k && (m.v < a.v || (m.v === a.v && Live.twinDev() > Link.dev())))) return;
