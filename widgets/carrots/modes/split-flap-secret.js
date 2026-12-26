@@ -535,6 +535,7 @@ Carrots.mode({
       if (logo) setFace(logo, arrived ? { k: 'icon', icon: iconKey() } : { k: 'q', ch: '?' });
       setSign(arrived, false);
       drawCount(false);
+      pgX = 0; setFacing(1);   // (he faces right at rest, wherever he came from)
       placePigeon(false);
       pigeonMood();
       twitch();

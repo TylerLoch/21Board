@@ -313,9 +313,14 @@
   // ---- Steps ------------------------------------------------------------------------------------------------------------------
   const live = () => !!M && up && !open && !leaving;
   function say() { sayEl.textContent = t('of', { n: num(S.count), goal: num(S.goal) }) + (atGoal() ? '. ' + rewardText() : ''); }
+  // Whatever an ending or a step left moving stops, and what it moved goes back to where the mode draws it. (An animation
+  // that was waited for says so with an AbortError, which is no news.)
+  function still() { win.getAnimations({ subtree: true }).forEach(a => { if (!(a instanceof CSSAnimation) && !(a instanceof CSSTransition)) a.cancel(); }); }
+  addEventListener('unhandledrejection', e => { if (e.reason && e.reason.name === 'AbortError') e.preventDefault(); });
   function show(from, to, o) {
     S.count = to; gen++;
     syncButtons();
+    if (o.instant || o.reason === 'again' || from === S.goal) still();
     M.render(Object.assign({ from, to, dir: 0, instant: false, remote: false }, o));
     // (An ending that never got to its button, such as one a hidden tab held up, gets it anyway.)
     if (to === S.goal && o.reason === 'step') { const g = gen; clearTimeout(lateT); lateT = setTimeout(() => { if (g === gen && again.hidden) showAgain(0); }, 20000); }
@@ -365,7 +370,7 @@
   function replaced(count) {
     S.count = count; gen++;
     if (M.round) M.round();
-    syncButtons();
+    syncButtons(); still();
     M.layout(W, H);
     M.render({ from: count, to: count, dir: 0, instant: true, reason: 'set', remote: silent });   // (and whatever still plays stops)
     settle(); placeReward();
@@ -444,7 +449,7 @@
   function applyMotion() { S.rm = !!Board21.lessMotion; document.body.classList.toggle('rm', S.rm); root.setAttribute('data-motion', S.rm ? 'reduce' : 'full'); }
   function applySound() { Snd.set(); if (M && M.sound) M.sound(S.sound); }
   Board21.on('theme', () => { applyTheme(); if (M && up && M.theme) M.theme(isDark()); });
-  Board21.on('motion', () => { applyMotion(); if (M && up) { if (M.motion) M.motion(S.rm); if (atGoal() && again.hidden) showAgain(0); } });
+  Board21.on('motion', () => { applyMotion(); if (M && up) { still(); if (M.motion) M.motion(S.rm); if (atGoal() && again.hidden) showAgain(0); } });
   Board21.on('lock', on => { locked = !!on; if (locked && open) closeScreen(); setIdle(); setMenu(); if (M && M.lock) M.lock(locked); });
 
   // Draw again when the window's size changes, or the room its corners have. The board also says so when the window is
