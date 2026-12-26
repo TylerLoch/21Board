@@ -22,7 +22,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const { changed, suites, minutes } = require('./changed.js');
+const { changed, suites, unknown, minutes } = require('./changed.js');
 const PARTS = 15, EACH = 6;   // (minutes of tests a part takes on, when only some run)
 const nap = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const git = (...a) => { const r = spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim() : null; };
@@ -63,14 +63,14 @@ if (!found) {
     seen.add(r.head_commit.tree_id);
     const c = changed(r.head_sha, sha);
     if (c.all) continue;
-    const need = suites(c.uses, records), left = need.length ? minutes(need.concat(Object.keys(times).filter(t => !records[t])), times) : 0;
-    if (!best || left < best.left) best = { r, c, need, left };
-    if (!left) break;
+    const need = suites(c.uses, records), fresh = unknown(c.uses, records).length, left = need.length || fresh ? minutes(need.concat(Object.keys(times).filter(t => !records[t])), times) : 0;
+    if (!best || left < best.left) best = { r, c, need, left, fresh };
+    if (!left && !fresh) break;
   }
-  if (best && !best.need.length) { found = best.r; why = 'the same files but some no suite uses'; }
+  if (best && !best.need.length && !best.fresh) { found = best.r; why = 'the same files but some no suite uses'; }
   else if (best) {
-    const n = Math.min(PARTS, Math.max(1, Math.ceil(best.left / EACH)));
-    const text = `Since ${best.r.head_sha.slice(0, 7)} on ${best.r.head_branch}, which passed, only these changed: ${best.c.uses.join(', ')}. ${best.need.length} suites use them.`;
+    const n = Math.min(PARTS, Math.max(best.fresh ? 5 : 1, Math.ceil(best.left / EACH)));   // (how long new suites take isn't known)
+    const text = `Since ${best.r.head_sha.slice(0, 7)} on ${best.r.head_branch}, which passed, only these changed: ${best.c.uses.join(', ')}. ${best.need.length} suites use them${best.fresh ? ', and so may the ones with no record yet' : ''}.`;
     console.log(text + `\n${best.r.html_url}`);
     out('changed', best.c.uses.join(',')); out('parts', JSON.stringify(Array.from({ length: n }, (_, i) => i + 1)));
     if (process.env.GITHUB_ACTIONS) console.log(`::notice title=Only what changed::${text}`);
