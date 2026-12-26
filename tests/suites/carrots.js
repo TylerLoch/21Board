@@ -101,6 +101,26 @@ module.exports = T => {
       const at = async o => { await start(page, m.key, Object.assign({ goal: 20 }, o)); return (await extra(page)).stops.map(s => s.join(' ')).join(); };
       const all = [await at({}), await at({ words: { stop1: '12: Reading', stop3: '3 Snack' } }), await at({ words: { stop2: 'Snack' } }), await at({ opts: { stops: false } })];
       if (all.join(' / ') !== [['elevator.stop1', 'elevator.stop2', 'elevator.stop3'].map(k => EN.t(k)).join(), '3 Snack,12 Reading', '10 Snack', ''].join(' / ')) wrong.push(all.join(' / '));
+    }),
+    // A tap on a tower's number moves the crane. Each tower keeps its floors, a finished one leaves a star, and two tabs agree.
+    skyline: async ({ ctx, page, check, m }) => check('each tower keeps its floors and stars, in two tabs', async wrong => {
+      await start(page, m.key, { goal: 3, opts: { towers: '4' } }, 'new', true);
+      const two = await ctx.newPage(); two.on('pageerror', e => wrong.push('second tab: ' + e.message));
+      await two.goto(BASE); await boardUp(two); await must(plays(two, m.key), 'the city in the second tab');
+      const city = [[0, 0], [0, 0], [0, 0], [0, 0]], tower = n => tf(page).locator('.lob').nth(n - 1).click();
+      const is = async (what, active) => {
+        for (const [tab, p] of [['', page], ['second tab: ', two]]) {
+          const ok = await until(p, ([a, t]) => { const x = window.__carrots.state(); return x.extra.active === a && x.count === JSON.parse(t)[a - 1][0] && JSON.stringify(x.extra.towers) === t; }, [active, JSON.stringify(city)]);
+          if (!ok) wrong.push(`${tab}${what}: ${JSON.stringify((await extra(p)).towers)}, tower ${(await extra(p)).active}, ${(await state(p)).count}`);
+        }
+      };
+      await tap(page, 2); city[0][0] = 2; await is('two floors', 1);
+      await tower(3); await is('an empty tower', 3);
+      await tap(page, 3); await must(idle(page), 'the ending'); city[2] = [3, 0]; await is('a finished tower', 3);
+      await again(page); city[2] = [0, 1]; await is('a new tower', 3);
+      await tower(1); await is('back to the first', 1);
+      await page.keyboard.press('2'); await is('by a key', 2);
+      await two.close();
     })
   };
 

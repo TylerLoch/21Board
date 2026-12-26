@@ -522,7 +522,7 @@
     const recent = [p].concat(cfg.recent.filter(x => x.mode !== p.mode)).slice(0, RECENT);
     cfg = { play: p, sound: cfg.sound, recent };
     clearTimeout(keepT); keepT = 0;
-    if (empty) delete data.keep[p.mode];
+    if (empty) { delete data.keep[p.mode]; if (L.byKey[p.mode].keepsRun) r = { count: 0, round: 0, seed: newSeed() }; }
     data.runs = Object.fromEntries(recent.filter(x => x.mode !== p.mode && has(data.runs, x.mode)).map(x => [x.mode, data.runs[x.mode]]).concat([[p.mode, r]]));
     // (The run goes first, so another device that hears of the mode has it.)
     calm(Board21.save(clone(data)));

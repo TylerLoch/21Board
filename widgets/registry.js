@@ -228,8 +228,10 @@ self.BOARD21_WIDGETS = [
     entry: 'widgets/carrots/index.html',
     // Each mode has two files, its code and its picture: one name here for both.
     files: ['widgets/carrots/index.html', 'widgets/carrots/words.js', 'widgets/carrots/list.js', 'widgets/carrots/carrots.js', 'widgets/carrots/screens.js', 'widgets/carrots/kit.js',
-      ...['carrot-on-a-stick', 'class-stock', 'constellation', 'decrypt', 'egg-hatch', 'elevator', 'fancy-potato', 'hippo-bath', 'hungry-monster', 'ice-cream-tower', 'long-cat', 'marble-jar',
-        'moon', 'pom-pom-jar', 'split-flap-secret', 'stained-glass', 'the-drop', 'treasure-chest', 'tug-of-war', 'volcano']
+      ...['big-sneeze', 'carrot-on-a-stick', 'class-stock', 'clear-the-storm', 'coloring-page', 'constellation', 'decrypt', 'domino-run', 'dot-to-dot',
+        'egg-hatch', 'elevator', 'fancy-potato', 'frog-choir', 'hippo-bath', 'hungry-monster', 'ice-cream-tower', 'long-cat', 'marble-jar', 'marquee',
+        'moon', 'pebble-jar', 'pom-pom-jar', 'pull-the-carrot', 'skyline', 'snail', 'snake', 'split-flap-secret', 'stained-glass', 'the-drop',
+        'treasure-chest', 'tug-of-war', 'volcano']
         .flatMap(k => ['widgets/carrots/modes/' + k + '.js', 'widgets/carrots/pics/' + k + '.webp'])],
     languages: ['en', 'es', 'ru', 'uk'],
     color: '#0f766e',

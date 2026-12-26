@@ -893,7 +893,9 @@ the class has started again at the goal. `seed`, a whole number from 1 to 214748
 drawn from, so every device draws the same ones. A mode with no run starts at 0. `keep` is what a mode keeps between rounds,
 by its key. Egg hatch keeps `{ shelf, name }`: the last 40 pets, each `{ kind, name }`, and the name of the one that's out.
 Names are as typed, 14 characters at most. Fancy potato keeps `{ hall }`: the last 40 portraits, each `{ n, r }`, how many
-fancy things that potato wore, 3 to 20, and its number, from 0.
+fancy things that potato wore, 3 to 20, and its number, from 0. Skyline keeps `{ active, floors, stars }`: which tower the
+crane is on, from 0, and each tower's floors and gold stars, for 8 towers at most. The active tower's floors are the run's
+`count`.
 
 Its config is `{ mode, goal, reward, opts, words, sound, recent }`. `mode` is a mode's key in `widgets/carrots/list.js`,
 such as `"egg-hatch"`. With none, or one this release doesn't have, the window has no mode. `goal` is in the mode's range
