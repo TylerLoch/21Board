@@ -57,14 +57,14 @@
  },
  {
   "id": "first-then-board",
-  "name": "First/Then Board",
+  "name": "First/Then",
   "color": "#0d9488",
   "icon": "<svg viewBox=\"0 0 24 24\"><rect x=\"2\" y=\"5\" width=\"7.5\" height=\"14\" rx=\"1.8\"/><rect x=\"14.5\" y=\"5\" width=\"7.5\" height=\"14\" rx=\"1.8\"/><path d=\"M10.8 12h2.6\"/><path d=\"M12 10.3l1.7 1.7-1.7 1.7\"/><path d=\"M3.9 12.3l1.6 1.6 2.4-3\"/></svg>",
   "description": "Pick a First card and a Then card, and mark each one done."
  },
  {
   "id": "zones-check-in",
-  "name": "Zones Check-In",
+  "name": "Zones",
   "color": "#15803d",
   "icon": "<svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8.5 14.5a4.5 4.5 0 0 0 7 0\"/><circle cx=\"9\" cy=\"9.75\" r=\"1.1\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"15\" cy=\"9.75\" r=\"1.1\" fill=\"currentColor\" stroke=\"none\"/></svg>",
   "description": "Check in on how your class feels."

@@ -90,7 +90,7 @@ async function rollDice(p, ik, n = 3, want) {
     if (want ? vals.join() === want.join() : new Set(vals).size === vals.length) break;
   }
 }
-// Zones Check-In: counts typed in its Counts view (Zones Check-In ⌄ › Edit…), then Done.
+// Zones: counts typed in its Counts view (Zones ⌄ › Edit…), then Done.
 async function zonesCounts(p, ik, counts) {
   await choose(p, ik, 'Edit…', { exact: true });
   const f = frame(p, ik);
@@ -497,7 +497,7 @@ for (const view of ['edit', 'ideas']) {
   };
 }
 
-// ---- 4a. w-first-then-board-choices.jpg: the First/Then Board card. Math on FIRST, and Choices in THEN's picker with
+// ---- 4a. w-first-then-board-choices.jpg: the First/Then card. Math on FIRST, and Choices in THEN's picker with
 // iPad / tablet, Building blocks, and Bubble popping. A tap on THEN opens them, in the window w-first-then-board.jpg shows.
 SCENES['w-first-then-board-choices'] = async () => {
   const { ctx, p } = await newBoard();

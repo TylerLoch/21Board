@@ -557,7 +557,7 @@
   "ru": "Недавние",
   "uk": "Нещодавні",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "First/Then Board's card picker and the Symbol Picker: the ones used last, newest first. A plural that fits cards or emoji."
+  "note": "First/Then's card picker and the Symbol Picker: the ones used last, newest first. A plural that fits cards or emoji."
  },
  {
   "en": "Symbol Picker",
@@ -1205,7 +1205,7 @@
   "ru": "карточка",
   "uk": "картка",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "First/Then Board's picture cards. Not es \"carta\", nor ru \"карта\", a map or a playing card."
+  "note": "First/Then's picture cards. Not es \"carta\", nor ru \"карта\", a map or a playing card."
  },
  {
   "en": "theme (colors)",
@@ -1221,7 +1221,7 @@
   "ru": "отметить, что готово",
   "uk": "позначити як готове",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "First/Then Board marks a card with a tap and shows no words for it. ru not \"как готовое\", which reads as ready-made."
+  "note": "First/Then marks a card with a tap and shows no words for it. ru not \"как готовое\", which reads as ready-made."
  },
  {
   "en": "swap (trade places)",
@@ -1245,7 +1245,7 @@
   "ru": "награда",
   "uk": "нагорода",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "First/Then Board's card group."
+  "note": "First/Then's card group."
  },
  {
   "en": "circle time",
@@ -1509,7 +1509,7 @@
   "ru": "Подсчёт",
   "uk": "Підрахунок",
   "source": "none (no CCSD21 or Amplify use found; standard usage)",
-  "note": "Zones Check-In's Counts view. \"Counts cleared\": \"Conteos borrados\", \"Подсчёт сброшен\", \"Підрахунок скинуто\"."
+  "note": "Zones' Counts view. \"Counts cleared\": \"Conteos borrados\", \"Подсчёт сброшен\", \"Підрахунок скинуто\"."
  },
  {
   "en": "breathe in / hold / breathe out",

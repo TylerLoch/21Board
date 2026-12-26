@@ -721,7 +721,7 @@ module.exports = T => {
       clear.push({ id, good: els.length > 0 && sp.length === 2 && !els.some(e => sp.some(s => meets(e, s))), said: `${id}: ${els.filter(e => sp.some(s => meets(e, s))).length} of ${els.length} under ${sp.length} targets` });
       await p.evaluate(ik => window.__board21.closeWin(ik), ik); await p.waitForTimeout(200);
     }
-    ok(clear.every(c => c.good), `filling the board at 1366 × 768, Size 80%, the Calculator’s keys, the Name Picker’s Done, the Player’s video, the First/Then Board’s cards, and the Task Timer editor’s Done keep clear of the pull tabs’ targets (${clear.map(c => c.said).join('; ')}; ${stub.embeds()} video loads)`);
+    ok(clear.every(c => c.good), `filling the board at 1366 × 768, Size 80%, the Calculator’s keys, the Name Picker’s Done, the Player’s video, the First/Then’s cards, and the Task Timer editor’s Done keep clear of the pull tabs’ targets (${clear.map(c => c.said).join('; ')}; ${stub.embeds()} video loads)`);
 
     // ---- A full window, then a page with none: a new page, and the window deleted. The target is 44 px tall again.
     const tgt = () => p.evaluate(() => { const t = document.querySelector('.shade-tab.left'); return { h: t ? +t.getBoundingClientRect().height.toFixed(1) : 0, full: document.body.classList.contains('full-window') }; });

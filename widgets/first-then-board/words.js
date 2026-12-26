@@ -1,4 +1,4 @@
-// First/Then Board: every word it shows, in English, Spanish, Russian, and Ukrainian.
+// First/Then: every word it shows, in English, Spanish, Russian, and Ukrainian.
 // window: inside the window. It follows the window's language.
 // board: menu rows and the title bar. All four languages, shown in English for now.
 // The cards' words are in widgets/cards.js, shared with the Task Timer. Their English is also saved with the board, so

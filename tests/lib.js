@@ -1039,7 +1039,7 @@ const CH_WATCH = () => {
   window.__air = 0;
   setInterval(() => { if (document.querySelector('.coin[aria-label="Flipping"], .die[aria-label="Rolling"]')) window.__air++; }, 25);
 };
-// The Zones Check-In's windows (2026.11.20-1): the frame, what it shows, what the board saved, its menu, and an item
+// Zones' windows (2026.11.20-1): the frame, what it shows, what the board saved, its menu, and an item
 // chosen from it as a teacher does.
 const ZC = {
   K: 'zones-check-in:1',
@@ -1070,7 +1070,7 @@ const ZC = {
     await p.locator('#menu [data-act="widget"]').filter({ hasText: new RegExp('^\\s*' + label + '\\s*$') }).first().click();
     await p.waitForTimeout(450);
   },
-  // What is wrong with a Zones Check-In as drawn now: text under 14 px, a zone’s name or a feeling cut off, a count or
+  // What is wrong with a Zones window as drawn now: text under 14 px, a zone’s name or a feeling cut off, a count or
   // face over the colored top or the feelings, and (corners: filling the board) anything under the board’s corner buttons
   // or padlocks.
   problems: async (page, where, corners, K = ZC.K) => {

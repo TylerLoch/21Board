@@ -1,4 +1,4 @@
-// Notes, Chance, First/Then Board, Standards picks, and the district apps.
+// Notes, Chance, First/Then, Standards picks, and the district apps.
 'use strict';
 module.exports = T => {
   const {
@@ -1171,7 +1171,7 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['Reduce motion: the board and the widgets calm down with the device’s own setting off (Chance dims and changes with no turn, Name Picker draws at once, Zones Check-In’s +1 fades in place, a title bar asking for attention holds the accent and its name reads under the pointer, the Widget Picker’s pill scrolls at once, a Timer that starts calm fits as one that doesn’t), and the start-up error card shows at once while the device asks', async (browser) => {
+  ['Reduce motion: the board and the widgets calm down with the device’s own setting off (Chance dims and changes with no turn, Name Picker draws at once, Zones’ +1 fades in place, a title bar asking for attention holds the accent and its name reads under the pointer, the Widget Picker’s pill scrolls at once, a Timer that starts calm fits as one that doesn’t), and the start-up error card shows at once while the device asks', async (browser) => {
     const errors = [];
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'no-preference' });
     await ctx.addInitScript(`if (/\\/widgets\\/dice\\//.test(location.pathname)) (${CH_AUDIO})();`);
@@ -1228,11 +1228,11 @@ module.exports = T => {
     const np = await fr(nk).locator('body').evaluate(b => ({ showing: b.classList.contains('showing') }));
     const npSaid = await eventually(async () => (await fr(nk).locator('#said').textContent()).startsWith('Picked:'), 1000);
     ok(!np.showing && npSaid, `Name Picker: no show, the winner is on screen at once (${JSON.stringify(np)}, ${await fr(nk).locator('#said').textContent()})`);
-    // Zones Check-In: a tap's +1 fades where it is, long enough to see, and the card doesn't shrink.
+    // Zones: a tap's +1 fades where it is, long enough to see, and the card doesn't shrink.
     const zk = await addWin(page, 'zones-check-in');
     await fr(zk).locator('.zone[data-z="green"] .tap').click();
     const zone = await fr(zk).locator('html').evaluate(() => { const fl = document.querySelector('.float'), s = fl && getComputedStyle(fl); return fl ? { name: s.animationName, secs: parseFloat(s.animationDuration), card: getComputedStyle(document.querySelector('.zone[data-z="green"] .tap')).transform } : null; });
-    ok(!!zone && zone.name === 'fade' && zone.secs >= 0.9 && zone.card === 'none', `Zones Check-In: the +1 fades in place for a second, and the card holds still (${JSON.stringify(zone)})`);
+    ok(!!zone && zone.name === 'fade' && zone.secs >= 0.9 && zone.card === 'none', `Zones: the +1 fades in place for a second, and the card holds still (${JSON.stringify(zone)})`);
     // A window asking for attention: its title bar holds the accent, with no flashing.
     await fr(dk).locator('html').evaluate(() => Board21.window.requestAttention()); await page.waitForTimeout(400);
     const bar = await page.evaluate(ik => { const t = document.querySelector(`.win[data-ikey="${ik}"] .win-title`), e = document.createElement('i'); e.style.color = 'var(--primary)'; document.body.append(e); const acc = getComputedStyle(e).color; e.remove();
@@ -1430,7 +1430,7 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['First/Then Board: cards, done marks, two tabs, a crafted file', async (browser) => {
+  ['First/Then: cards, done marks, two tabs, a crafted file', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     // Counts the chimes each copy plays (each chime makes one AudioContext).
     await ctx.addInitScript(() => { const A = window.AudioContext; if (A) window.AudioContext = class extends A { constructor(...a) { super(...a); window.__chimes = (window.__chimes || 0) + 1; } }; });
@@ -1447,7 +1447,7 @@ module.exports = T => {
     });
     await page.goto(BASE); await boardUp(page); await freeBoard(page);
     await page.evaluate(() => window.__board21.openWidget('first-then-board'));
-    ok(await connected(page), 'the First/Then Board opens and connects');
+    ok(await connected(page), 'the First/Then opens and connects');
     ok(await eventually(async () => { const x = await look(page); return x.first === 'Classwork' && x.then === 'Free choice' && !x.firstDone; }), 'it starts with Classwork, then Free choice');
     // For children: the cards in sentence case (iPad keeps its capital), FIRST and THEN in capitals on the bands, and
     // “All done!” as it is. No pill at the top, and no badge.
@@ -1585,7 +1585,7 @@ module.exports = T => {
     // inside. Every word from the table; what it saves stays English.
     const UK = wordsOf('first-then-board', 'uk'), cap = k => UK.t(k).toLocaleUpperCase('uk');
     const K4 = await page.evaluate(() => window.__board21.openWidget('first-then-board'));
-    ok(await connected(page, K4), `a new First/Then Board opens (${K4})`);
+    ok(await connected(page, K4), `a new First/Then opens (${K4})`);
     const f4 = ft(page, K4), savedOf = () => page.evaluate(k => window.__board21.state.data.get(k) || null, K4);
     const sizeTo = async (w, h) => { await page.evaluate(([k, w, h]) => { window.__board21.setRect(k, { x: 40, y: 40, w, h: h + 40 }); window.__board21.focusWin(k); }, [K4, w, h]); await page.waitForTimeout(600); };   // (in front: a tap goes to the window on top)
     ok(await setLanguage(page, K4, 'uk'), 'it switches to Українська from its menu');
@@ -1627,7 +1627,7 @@ module.exports = T => {
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await ctx.close();
   }],
-  ['First/Then Board: Undo, Sound in templates, an older theme in the board’s accent, the title bar, still pictures, the picker’s room, dragging, and clear of the board’s buttons', async (browser) => {
+  ['First/Then: Undo, Sound in templates, an older theme in the board’s accent, the title bar, still pictures, the picker’s room, dragging, and clear of the board’s buttons', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     // Counts the chimes each copy plays (each chime makes one AudioContext).
     await ctx.addInitScript(() => { const A = window.AudioContext; if (A) window.AudioContext = class extends A { constructor(...a) { super(...a); window.__chimes = (window.__chimes || 0) + 1; } }; });
@@ -1885,7 +1885,7 @@ module.exports = T => {
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await ctx.close();
   }],
-  ['First/Then Board: two big cards the back row can read, at every size and in every language', async (browser) => {
+  ['First/Then: two big cards the back row can read, at every size and in every language', async (browser) => {
     const errors = [];
     // Each part runs on its own: one that stops early is reported, and the next still runs.
     const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
@@ -2134,7 +2134,7 @@ module.exports = T => {
     await P.ctx.close();
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   }],
-  ['First/Then Board: one tap marks a card done, Then waits for First, Start over asks first, and Clear each day', async (browser) => {
+  ['First/Then: one tap marks a card done, Then waits for First, Start over asks first, and Clear each day', async (browser) => {
     const errors = [];
     // Each part runs on its own: one that stops early is reported, and the next still runs.
     const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
@@ -2533,14 +2533,14 @@ module.exports = T => {
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await ctx.close();
   }],
-  ['First/Then Board: the picture cards it shares with the Task Timer', async (browser) => {
+  ['First/Then: the picture cards it shares with the Task Timer', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const p = await ctx.newPage(); const errors = []; p.on('pageerror', e => errors.push(e.message));
     await p.goto(BASE); await boardUp(p); await freeBoard(p);
     const k = await addWin(p, 'first-then-board');
     const f = p.frameLocator(`.win[data-ikey="${k}"] iframe`), saved = () => p.evaluate(k => window.__board21.state.data.get(k) || null, k);
     const connected = () => eventually(() => p.evaluate(k => { const w = window.__board21.state.wins.get(k); return !!(w && w.connected); }, k));
-    ok(await connected(), '(the First/Then Board opens)');
+    ok(await connected(), '(the First/Then opens)');
     // 1. The picker: the new cards in their groups, the three new pictures, and the three new names. The Task Timer's own
     // activities stay out.
     await f.locator('.pen[data-pen="first"]').click(); await f.locator('#picker-modal.active').waitFor();
@@ -2583,7 +2583,7 @@ module.exports = T => {
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['First/Then Board: the picker changes both cards in two taps, Recent cards come first, and pairs in the menu', async (browser) => {
+  ['First/Then: the picker changes both cards in two taps, Recent cards come first, and pairs in the menu', async (browser) => {
     const errors = [];
     const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
     // The Chromebook board (zoom about 0.57), a 540 × 360 window, English, light.
@@ -2841,7 +2841,7 @@ module.exports = T => {
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await ctx.close();
   }],
-  ['First/Then Board: My cards, a teacher’s own cards with a photo or an emoji (New card, a new name or picture, Delete, 12 at most, on the face, in Recent and a pair, a locked board, older content, Board Sync’s Photos folder, and a template and a pin leave them out)', async (browser) => {
+  ['First/Then: My cards, a teacher’s own cards with a photo or an emoji (New card, a new name or picture, Delete, 12 at most, on the face, in Recent and a pair, a locked board, older content, Board Sync’s Photos folder, and a template and a pin leave them out)', async (browser) => {
     const errors = [];
     const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
     // The Chromebook board (zoom about 0.57), a 540 × 360 window, English, light. The clipboard is allowed, as after Allow.
@@ -3268,7 +3268,7 @@ module.exports = T => {
     } finally { await D1.c.close(); await D2.c.close(); }
     ok(errs.length === 0, 'no page errors on the two devices' + (errs.length ? ': ' + errs.join(' | ') : ''));
   }],
-  ['First/Then Board: on a touch screen, a name waits for a tap, and typing goes in at once (New card, a card’s pencil, and an image’s name in the emoji picker)', async (browser) => {
+  ['First/Then: on a touch screen, a name waits for a tap, and typing goes in at once (New card, a card’s pencil, and an image’s name in the emoji picker)', async (browser) => {
     const errors = [], { ctx, p, k } = await ftBoard(browser, errors, false, true);
     await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(BASE).origin });
     const F = p.frameLocator(`.win[data-ikey="${k}"] iframe`), S = sel => p.locator('#emoji-sheet ' + sel);
@@ -3310,7 +3310,7 @@ module.exports = T => {
     ok(!errors.length, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
-  ['First/Then Board: a card’s picture follows its name until the teacher picks one (an emoji, then an image by its name, a pick that stays, a card saved before, a paste and a drop with no Player, Escape, and the card sheet at every size in four languages and the pseudo language)', async (browser) => {
+  ['First/Then: a card’s picture follows its name until the teacher picks one (an emoji, then an image by its name, a pick that stays, a card saved before, a paste and a drop with no Player, Escape, and the card sheet at every size in four languages and the pseudo language)', async (browser) => {
     const errors = [], { ctx, p, k } = await ftBoard(browser, errors);
     await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(BASE).origin });
     const EN = wordsOf('first-then-board', 'en'), F = p.frameLocator(`.win[data-ikey="${k}"] iframe`), S = sel => p.locator('#emoji-sheet ' + sel), sheet = () => ftSheet(p, k);
@@ -3416,7 +3416,7 @@ module.exports = T => {
   }],
   // The content is a window's own export from 2026.12.25-1, made by that release: a photo, a see-through one saved as a
   // PNG, an emoji card, and a photo with no name, with two on the face, in Recent, in Undo, and as a pair.
-  ['First/Then Board: photos from an older release move to the teacher’s own images (every card as it was, Mine, a second open that saves nothing, one deleted from Mine, one that can’t be moved, a locked board, Import, Board history, and two Board Sync devices at once)', async (browser) => {
+  ['First/Then: photos from an older release move to the teacher’s own images (every card as it was, Mine, a second open that saves nothing, one deleted from Mine, one that can’t be moved, a locked board, Import, Board history, and two Board Sync devices at once)', async (browser) => {
     const errors = [], FILE = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/first-then-2026.12.25-1.json'), 'utf8')), OLD = FILE.instances[0].data, k = 'first-then-board:1';
     const photos = OLD.mine.map(c => OLD['pic:' + c.key] || c.emoji), NAMES = OLD.mine.map(c => c.name);
     const { ctx, p } = await ftBoard(browser, errors);
@@ -3495,7 +3495,7 @@ module.exports = T => {
     } finally { await D1.c.close(); await D2.c.close(); }
     ok(!errs.length, 'no page errors on the two devices' + (errs.length ? ': ' + errs.join(' | ') : ''));
   }],
-  ['First/Then Board: the student chooses Then (Choices in the picker, small pictures on Then, the choices across the window, a double touch, Start over, Clear each day, Undo, a pair, a locked board, older content, every size and language, and Board Sync)', async (browser) => {
+  ['First/Then: the student chooses Then (Choices in the picker, small pictures on Then, the choices across the window, a double touch, Start over, Clear each day, Undo, a pair, a locked board, older content, every size and language, and Board Sync)', async (browser) => {
     const errors = [];
     const part = async (name, fn) => { try { await fn(); } catch (err) { ok(false, `${name}: crashed: ${(err && err.stack) || err}`); } };
     // The Chromebook board (zoom about 0.57), a 540 × 360 window, English, light.
