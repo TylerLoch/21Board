@@ -5,12 +5,14 @@
 //   gives out, so nothing a website sends can name one. A website window is a frame whose parent is a page.
 // win: a window opened to sign in. kind 'signin' is a pop-up of the website's own, and 'small' is the website itself, opened by the
 //   teacher from the message that a sign-in page won't open.
+// A Player is a page too (mini: false), for one thing only: Live sync, where what's done in a Google file here is done on
+// the teacher's other device as well (follow.js).
 // Nothing is stored. Chrome stops this page when it's idle, so each page's own script (widget.js) keeps what's needed
 // to go on, and is asked for it at the next start.
 (function (root) {
   'use strict';
   const BLANK_MS = 10e3, SENT_MS = 30e3, OWN_MS = 60e3, OTHER_MS = 5 * 60e3, SETTINGS_MS = 1500;
-  root.B21Sites = function (chrome, one, Rules, PAGE) {
+  root.B21Sites = function (chrome, one, Rules, PAGE, AGAIN) {
     const R = Rules.make(one), nav = chrome.webNavigation, dnr = chrome.declarativeNetRequest;
     const pages = new Map(), wins = new Map(), checks = new Map();
     let set = { on: true, never: [] };
@@ -38,11 +40,12 @@
     // A page is one only while Chrome's own frame tree says so: the widget's address, right under 21Board in the top page.
     async function inBoard(tab, frame, doc) {
       const [f, top] = await Promise.all([quiet(nav.getFrame({ tabId: tab, frameId: frame })), quiet(nav.getFrame({ tabId: tab, frameId: 0 }))]);
-      return !!f && !!top && f.documentId === doc && f.parentFrameId === 0 && R.widget(f.url) && R.board(top.url);
+      return !!f && !!top && f.documentId === doc && f.parentFrameId === 0 && R.board(top.url) && (R.widget(f.url) ? 'mini' : R.player(f.url) ? 'player' : '');
     }
     async function meet(tab, frame, doc, said) {
-      if (!await inBoard(tab, frame, doc)) return null;
-      const p = pages.get(doc) || { tab, frame, doc, locked: true, kiosk: true, site: null, met: !!said.again, seen: new Set() };
+      const kind = await inBoard(tab, frame, doc);
+      if (!kind) return null;
+      const p = pages.get(doc) || { tab, frame, doc, mini: kind === 'mini', follow: said.follow || null, locked: true, kiosk: true, site: null, met: !!said.again, seen: new Set() };
       p.locked = said.locked !== false; p.kiosk = said.kiosk !== false;
       if (pages.has(doc)) return p;
       pages.set(doc, p);
@@ -55,6 +58,7 @@
     async function catchUp(p, again) {
       const all = await quiet(nav.getAllFrames({ tabId: p.tab })) || [], site = all.find(f => f.parentDocumentId === p.doc);
       if (p.site || !site || !R.web(site.url)) return;
+      if (!p.mini) { p.site = site.errorOccurred ? null : { frame: site.frameId, doc: site.documentId, url: site.url, tapped: true }; follow(p); return; }
       if (again) p.site = site.errorOccurred ? null : { frame: site.frameId, doc: site.documentId, url: site.url, tapped: true };
       else if (site.errorOccurred) tell(p, { op: 'failed', url: site.url, refused: true, tapped: false, signin: R.signin(site.url) });
       else at(p, site, { late: true });
@@ -63,7 +67,7 @@
     async function find() {
       for (const t of await quiet(chrome.tabs.query({ url: one.origin + '/*' })) || []) {
         for (const f of await quiet(nav.getAllFrames({ tabId: t.id })) || []) {
-          if (f.parentFrameId !== 0 || !R.widget(f.url)) continue;
+          if (f.parentFrameId !== 0 || !(R.widget(f.url) || R.player(f.url))) continue;
           const said = await quiet(chrome.tabs.sendMessage(t.id, { b21: 'sites', op: 'who' }, { documentId: f.documentId }));
           if (said) await meet(t.id, f.frameId, f.documentId, Object.assign(said, { again: true }));
           else await quiet(chrome.scripting.executeScript({ target: { tabId: t.id, documentIds: [f.documentId] }, files: ['origin.js', 'sites/widget.js'] }));
@@ -94,31 +98,91 @@
     // With no Mini Browser open, it loads nowhere.
     function rest() { if (pages.size && set.on) return; EARLY.clear(); turn = turn.then(() => chrome.scripting.unregisterContentScripts()).catch(() => {}); }
 
+    // ---- Live sync: what a person does in a website goes to the same one on the teacher's other device, and back
+    // (follow.js), from this window to that one, through 21Board. A frame inside the website is named by the way to it:
+    // each step its address, and which one of those it is.
+    const trees = new Map();   // tab -> its frames, asked for once, until one comes or goes
+    const frames = tab => { if (!trees.has(tab)) trees.set(tab, quiet(nav.getAllFrames({ tabId: tab })).then(l => l || [])); return trees.get(tab); };
+    const nameOf = url => { const u = R.web(url); return u ? u.origin + u.pathname : String(url || '').slice(0, 40); };
+    const kids = (all, doc) => all.filter(f => f.parentDocumentId === doc).sort((a, b) => a.frameId - b.frameId);
+    function wayTo(all, p, doc) {
+      const way = [];
+      for (let f = all.find(x => x.documentId === doc); f && f.documentId !== p.site.doc; f = all.find(x => x.documentId === f.parentDocumentId)) {
+        const like = kids(all, f.parentDocumentId).filter(x => nameOf(x.url) === nameOf(f.url));
+        way.unshift([nameOf(f.url), like.findIndex(x => x.documentId === f.documentId)]);
+        if (way.length > 8) return null;
+      }
+      return way;
+    }
+    function alongWay(all, p, way) {
+      let doc = p.site.doc;
+      for (const [name, i] of way) {
+        const here = kids(all, doc), like = here.filter(x => nameOf(x.url) === name), host = here.filter(x => hostOf(x.url) === hostOf(name));
+        const f = like[i] || like[0] || (host.length === 1 ? host[0] : null);
+        if (!f) return '';
+        doc = f.documentId;
+      }
+      return doc;
+    }
+    // The page whose website a document is in, or null.
+    async function siteOf(tab, doc) {
+      const mine = Array.from(pages.values()).filter(p => p.tab === tab && p.site);
+      const own = mine.find(p => p.site.doc === doc || p.past === doc);   // (past: the page a link just left)
+      if (own || !mine.length) return own || null;
+      const all = await frames(tab);
+      for (let f = all.find(x => x.documentId === doc), n = 0; f && n < 10; f = all.find(x => x.documentId === f.parentDocumentId), n++) { const p = mine.find(x => x.site && x.site.doc === f.documentId); if (p) return p; }
+      return null;
+    }
+    const followed = url => !!set.on && !!R.web(url) && !R.never(url, set.never) && !R.signin(url);
+    function watch(p, doc, url) {
+      if (!p.follow || !followed(url)) return;
+      const target = { tabId: p.tab, documentIds: [doc] };
+      quiet(chrome.scripting.executeScript({ target, world: 'MAIN', injectImmediately: true, func: AGAIN }));
+      quiet(chrome.scripting.executeScript({ target, injectImmediately: true, files: ['sites/follow.js'] })).then(() => quiet(chrome.tabs.sendMessage(p.tab, { b21: 'sites', op: 'follow', on: !!p.follow, sound: p.follow && p.follow.sound }, { documentId: doc })));
+    }
+    // On, off, or another device has the sound: every frame of the website hears so.
+    async function follow(p) {
+      if (!p.site) return;
+      const all = await frames(p.tab), docs = [], add = doc => { for (const f of all) if (f.documentId === doc || (doc && f.parentDocumentId === doc)) if (!docs.includes(f)) { docs.push(f); if (f.documentId !== doc) add(f.documentId); } };
+      add(p.site.doc);
+      for (const f of docs) if (p.follow) watch(p, f.documentId, f.url); else quiet(chrome.tabs.sendMessage(p.tab, { b21: 'sites', op: 'follow', on: false }, { documentId: f.documentId }));
+    }
+    // A frame came inside a website.
+    async function inside(d) {
+      if (!Array.from(pages.values()).some(p => p.tab === d.tabId && p.follow && p.site)) return;
+      const p = await siteOf(d.tabId, d.parentDocumentId);
+      if (p) watch(p, d.documentId, d.url);
+    }
+
     // ---- Where each website is
     function at(p, d, o = {}) {
+      if (!p.mini) { p.site = { frame: d.frameId, doc: d.documentId, url: d.url, tapped: true }; tell(p, { op: 'at', url: d.url, step: false, same: false, late: false, tapped: true, signin: false }); watch(p, d.documentId, d.url); return; }
       const was = p.site;
+      p.past = was ? was.doc : '';
       p.seen.add(bare(hostOf(d.url)));
       p.site = { frame: d.frameId, doc: d.documentId, url: d.url, tapped: R.never(d.url, set.never) };   // (no script there to hear a tap)
-      tell(p, { op: 'at', url: d.url, step: d.transitionType === 'manual_subframe', same: false, late: !!o.late, tapped: !was || was.tapped, signin: R.signin(d.url) });
+      tell(p, { op: 'at', url: d.url, step: d.transitionType === 'manual_subframe', same: false, late: !!o.late, tapped: !was || was.tapped, signin: R.signin(d.url), sent: (d.transitionQualifiers || []).includes('server_redirect') });   // (sent: the website sent it on to an address of its own)
       if (!set.on || R.never(d.url, set.never)) return;
       early(d.url);   // (a redirect led here, or it opened before the Helper came)
       const target = { tabId: p.tab, documentIds: [d.documentId] };
       quiet(chrome.scripting.executeScript({ target, world: 'MAIN', injectImmediately: true, func: PAGE, args: [popups(p) ? Rules.SIGNIN : []] }));
       quiet(chrome.scripting.executeScript({ target, injectImmediately: true, files: ['sites/frame.js'] }));
+      watch(p, d.documentId, d.url);
     }
     function moved(d) {   // (inside one page)
       const p = under(d);
       if (!p || !p.site) return;
       p.site.url = d.url;
-      tell(p, { op: 'at', url: d.url, step: d.transitionType === 'manual_subframe', same: true, late: false, tapped: p.site.tapped, signin: R.signin(d.url) });
+      if (p.mini) tell(p, { op: 'at', url: d.url, step: d.transitionType === 'manual_subframe', same: true, late: false, tapped: p.site.tapped, signin: R.signin(d.url) });
     }
-    nav.onBeforeNavigate.addListener(async d => { await ready; if (d.frameId === 0) return winGoes(d); const p = under(d); if (p) { early(d.url); tell(p, { op: 'going', url: d.url }); } });
+    nav.onBeforeNavigate.addListener(async d => { await ready; if (d.frameId === 0) return winGoes(d); const p = under(d); if (p && p.mini) { early(d.url); tell(p, { op: 'going', url: d.url }); } });
     nav.onCommitted.addListener(async d => {
+      trees.delete(d.tabId);
       await ready;
       if (d.frameId === 0) { for (const p of Array.from(pages.values())) if (p.tab === d.tabId) forget(p); return winAt(d); }
       openerMoved(d);
       const p = under(d);
-      if (p) at(p, d);
+      if (p) at(p, d); else inside(d).catch(() => {});
     });
     nav.onHistoryStateUpdated.addListener(async d => { await ready; if (d.frameId) moved(d); });
     nav.onReferenceFragmentUpdated.addListener(async d => { await ready; if (d.frameId) moved(d); });
@@ -126,7 +190,7 @@
       await ready;
       if (d.frameId === 0) return winFailed(d);
       const p = under(d);
-      if (!p) return;
+      if (!p || !p.mini) return;
       // ABORTED: a download, or another page asked for first. The website stays where it was.
       if (/ERR_ABORTED/.test(d.error)) return tell(p, { op: 'stopped', url: d.url });
       const tapped = !p.site || p.site.tapped;
@@ -140,12 +204,12 @@
     async function openedBy(d) {
       const all = await quiet(nav.getAllFrames({ tabId: d.sourceTabId })) || [], by = id => all.find(f => f.frameId === id), chain = [];
       if (!by(d.sourceFrameId)) return { page: null, chain };   // (it's gone already. 21Board's own frames stay.)
-      for (let f = by(d.sourceFrameId); f && f.frameId > 0; f = by(f.parentFrameId)) { chain.push(f); if (pages.has(f.parentDocumentId)) return { page: pages.get(f.parentDocumentId), chain }; }
+      for (let f = by(d.sourceFrameId); f && f.frameId > 0; f = by(f.parentFrameId)) { chain.push(f); if (pages.has(f.parentDocumentId)) return pages.get(f.parentDocumentId).mini ? { page: pages.get(f.parentDocumentId), chain } : null; }
       return null;
     }
     async function opened(d) {
       const from = wins.get(d.sourceTabId);
-      if (from ? from.kind === 'small' : !Array.from(pages.values()).some(p => p.tab === d.sourceTabId)) return;
+      if (from ? from.kind === 'small' : !Array.from(pages.values()).some(p => p.mini && p.tab === d.sourceTabId)) return;
       const by = from ? { page: pages.get(from.page), chain: [] } : await openedBy(d);
       if (!by) return;
       const p = by.page, url = d.url || 'about:blank', site = by.chain.length ? by.chain[by.chain.length - 1].url : from ? from.site : '';
@@ -215,6 +279,7 @@
     function sweep() { for (const w of wins.values()) { const end = w.blank ? w.made + (w.sent ? SENT_MS : BLANK_MS) : w.left; if (end && Date.now() >= end) shut(w); } }
     chrome.tabs.onRemoved.addListener(async tab => {
       await ready;
+      trees.delete(tab);
       for (const p of Array.from(pages.values())) if (p.tab === tab) forget(p);
       const w = wins.get(tab);
       if (!w) return;
@@ -241,7 +306,7 @@
       await ready;
       const tab = from.tab.id, doc = from.documentId;
       if (from.origin === one.origin) {   // widget.js
-        if (!R.widget(from.url)) return null;
+        if (!R.widget(from.url) && !R.player(from.url)) return null;
         const p = pages.get(doc);
         if (m.op === 'hello') return await meet(tab, from.frameId, doc, m) ? state() : null;
         if (!p || p.tab !== tab) return null;
@@ -250,6 +315,13 @@
           if (!popups(p)) for (const w of wins.values()) if (w.page === doc) shut(w);
           if (!p.met) { p.met = true; catchUp(p); }
         }
+        if (m.op === 'follow') { p.follow = m.on ? { sound: /^(here|there|starter)$/.test(m.sound) ? m.sound : 'starter' } : null; if (!p.site) await catchUp(p, true); await follow(p); }
+        if (m.op === 'act' && p.follow && p.site && Array.isArray(m.f) && m.f.length < 9 && m.m && typeof m.m === 'object') {
+          const to = m.f.length ? alongWay(await frames(tab), p, m.f) : p.site.doc;
+          if (to) quiet(chrome.tabs.sendMessage(tab, { b21: 'sites', op: 'act', m: m.m }, { documentId: to }));
+          return null;
+        }
+        if (!p.mini) { if (m.op === 'bye') forget(p); return null; }
         if (m.op === 'alive') sweep();
         if (m.op === 'bye') forget(p);
         if (m.op === 'small' && typeof m.url === 'string') small(p, m.url);
@@ -257,7 +329,14 @@
         if (m.op === 'scroll' && p.site && [m.x, m.y, m.dx, m.dy, m.id].every(num)) quiet(chrome.tabs.sendMessage(tab, { b21: 'sites', op: 'scroll', x: m.x, y: m.y, dx: m.dx, dy: m.dy, id: m.id }, { documentId: p.site.doc }));
         return null;
       }
-      const p = Array.from(pages.values()).find(q => q.tab === tab && q.site && q.site.doc === doc);   // frame.js
+      if (m.op === 'act') {   // follow.js
+        const q = await siteOf(tab, doc);
+        if (!q || !q.follow || !m.m || typeof m.m !== 'object') return null;
+        const f = q.site.doc === doc || q.past === doc ? [] : wayTo(await frames(tab), q, doc);
+        if (f) tell(q, { op: 'act', f, m: m.m, fast: m.fast === true });
+        return null;
+      }
+      const p = Array.from(pages.values()).find(q => q.mini && q.tab === tab && q.site && q.site.doc === doc);   // frame.js
       if (!p) return null;
       if (m.op === 'tap') p.site.tapped = true;
       if (m.op === 'page' && typeof m.title === 'string') {

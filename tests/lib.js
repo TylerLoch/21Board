@@ -1790,6 +1790,18 @@ const liveDev = async (browser, label, errors, server, opts = {}) => {
   if (!opts.kiosk) { await nameDevice(p, label); await syncWaits(p, { idle: 2500 }); await liveWaits(p); }
   return { c, p, label };
 };
+// A live device in a Chrome of its own with the real 21Board Helper (helperChrome), for websites on two devices at once.
+const liveHelperDev = async (site, label, errors, server, opts = {}) => {
+  const d = await helperChrome(site, opts);
+  // (Two Chromes don't hear each other's .local names here. With the camera allowed, Chrome gives plain addresses.)
+  await d.c.grantPermissions(['camera', 'microphone'], { origin: d.at.replace(/\/$/, '') });
+  await d.c.addInitScript(DRIVE_PICK); await d.c.addInitScript(CLOCK);
+  await d.c.routeWebSocket(/21cast\.ccsd21\.org/, ws => server.accept(ws, label, {}));
+  d.p.on('pageerror', e => errors.push(label + ': ' + e.message));
+  await d.p.goto(d.at); await boardUp(d.p, {});
+  await nameDevice(d.p, label); await syncWaits(d.p, { idle: 2500 }); await liveWaits(d.p);
+  return Object.assign(d, { label });
+};
 // The Live sync state a device shows ('off', 'showing', 'entering', 'connecting', 'asking', 'live', 'lost', 'away').
 const liveState = p => p.evaluate(() => window.__board21.live.state);
 // Show code on host, Enter code on guest, both from Settings, as a teacher does. Resolves once both are live and the
@@ -2192,7 +2204,7 @@ module.exports = {
   ytMenu, ytData, ytChoose, ytShow, ytBox, ytHistory, ytPick, picWin, picLook, vfLook, vfData, PICKER, putFile, dropFile, ownProfile, picData, picConf, picMenu, picOpen, picFile, makePdf, pdfLook, pdfData,
   FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, ttIn, ttUp, TT_RWC, ttPlan, ttRun, setLanguage, defaultLanguage,
   oneFile, leftovers, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, CH_AUDIO, CH_WATCH, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
-  stubWeather, WXT, TESTS_DIR, RING_SPY, MENU_PICKS, keepMenu, MIC_LISTED, helperBuild, helperChrome, helperMissing, setBase, setSuite, counts, RUNNING, castHits, matchServer, CAST16, LIVE_SHORT,
+  stubWeather, WXT, TESTS_DIR, RING_SPY, MENU_PICKS, keepMenu, MIC_LISTED, helperBuild, helperChrome, helperMissing, liveHelperDev, setBase, setSuite, counts, RUNNING, castHits, matchServer, CAST16, LIVE_SHORT,
   liveWaits, liveDev, liveState, pairLive, typeAndTime, LIVE_FILE_RE, liveName, liveRecord, liveWrites, countRounds, roundsRun, settleRounds,
   liveSwitch, AUTO_SHORT, autoWaits, fitsIn, rawPeer, rawOf
 };

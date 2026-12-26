@@ -64,7 +64,7 @@ test('tools/helper.js: it builds a copy for one 21Board, gives the ID its key ma
     const m = JSON.parse(read('manifest.json'));
     assert.deepEqual([m.name, m.version, m.update_url, m.host_permissions], ['21Board Helper', '1.2', 'https://board.example/21Board/helper/update.xml', ['https://*/*']]);
     assert.deepEqual(m.permissions, ['declarativeNetRequestWithHostAccess', 'scripting', 'storage', 'webNavigation']);
-    assert.deepEqual(m.content_scripts.map(s => s.matches), [['https://board.example/21Board/widgets/mini-browser/*']], 'no script runs in every website');
+    assert.deepEqual(m.content_scripts.map(s => s.matches), [['https://board.example/21Board/widgets/mini-browser/*', 'https://board.example/21Board/widgets/youtube-player/*']], 'no script runs in every website');
     assert.match(read('update.xml'), /21Board\/helper\/21board-helper\.crx' version='1\.2'/);
     assert.equal(run('--check', '--out', out)[0], 0);
     fs.appendFileSync(path.join(out, 'sites', 'rules.json'), ' '); assert.match(run('--check', '--out', out)[1], /rules\.json is stale/);

@@ -60,6 +60,7 @@
     if (from.id !== chrome.runtime.id || !m || m.b21 !== 'sites') return;
     if (m.op === 'reload') location.reload();
     if (m.op !== 'scroll') return;
+    if (self.b21hand) self.b21hand();   // (follow.js: a person's drag)
     const page = document.scrollingElement || document.documentElement;
     if (m.id !== drag) {
       drag = m.id;

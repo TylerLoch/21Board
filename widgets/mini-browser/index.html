@@ -8,6 +8,7 @@
 <script src="engine.js"></script>
 <script src="sites.js"></script>
 <script src="helper.js"></script>
+<script src="../site-live.js"></script>
 <script type="application/json" id="board21-widget">
   {"id": "mini-browser", "name": "Mini Browser", "version": "1.0.0", "window": {"width": 1040, "height": 700, "minWidth": 200, "minHeight": 120}, "languages": ["en", "es", "ru", "uk"]}
 </script>
@@ -252,14 +253,78 @@
     E, Sites, OWN, SANDBOX, t,
     get trail() { return trail; }, set trail(v) { trail = v; }, get at() { return at; }, set at(v) { at = v; },
     get frame() { return frame; }, get url() { return url; }, get screen() { return screen; }, get locked() { return locked; }, get kiosk() { return kiosk; },
-    markName: u => (markOf(u) || {}).name || '', srcOf: u => check(u).src || u, putOut, refresh: () => refresh(),
+    markName: u => (markOf(u) || {}).name || '', srcOf: u => check(u).src || u, putOut, refresh: () => refresh(true),
     keep(u) { url = u; save(); },
     show() { busy(false); if (screen !== 'site') { screen = 'site'; layout(); render(); } else { bar(); title(); menu(); } },
     wont(name) { busy(false); refused = name; screen = 'wont'; if (mode) leave(); layout(); render(); },
     redraw() { bar(); title(); },
     arrived() { if (screen === 'wont' && !frame) open(url, { keep: true }); },
-    left() { going = null; spa = 0; lengthAt = history.length; render(); }
+    left() { going = null; spa = 0; lengthAt = history.length; render(); },
+    went: (u, o) => twin.went(u, o)
   });
+
+  // ---------------------------------------------------------------- Live sync: the same window on the teacher's other device
+  // With the Helper on both devices, what a person does in the website on one is done on the other (widgets/site-live.js).
+  // Here: where the website is, Back, Forward, Refresh, and Zoom as it's made. What's opened and the finished zoom are saved,
+  // and go over with that. Nothing here is saved.
+  //   at: { u, dir }  the website went to u, after a tap in it, or with Back (dir -1) or Forward (1)
+  //   where: { ago }  a website just came up here: whoever touched theirs last says where it is
+  //   again           Refresh        view: { v }  a zoom, or none, as it's made
+  const twin = (() => {
+    let mine = 0, theirs = 0, posted = -1e9, wanted = '', wantT = 0;
+    const now = () => performance.now(), hand = () => { mine = now(); }, leads = () => mine > theirs, tidy = u => { const a = E.address(u, OWN); return a.url || ''; };
+    const S = self.B21SiteLive({
+      shows: () => screen === 'site' && !!frame,
+      out(m, way) {
+        if (m.k === 'hi') { if (!way.length) S.send({ k: 'where', ago: mine ? now() - mine : null }); return false; }
+        if (m.k === 'lost') { S.send({ k: 'lost' }); return true; }
+        if (!(m.k === 'media' && m.beat)) hand();
+        if (m.k === 'post') { posted = now(); return true; }   // (the other device stays on the form: sent twice would be one too many)
+        return false;
+      },
+      into(m, way) {
+        if (m.k !== 'hi' && !(m.k === 'media' && m.beat)) theirs = now();
+        if (m.k === 'go' && !way.length) { follow(m.to, 0); return true; }
+        return false;
+      }
+    });
+    // To the page the other device's website is on. A tap that was done here too may lead there by itself, so it waits a moment.
+    function follow(u, ms) {
+      const to = tidy(u);
+      clearTimeout(wantT);
+      if (!to || screen !== 'site' || !frame) return;
+      wanted = to;
+      wantT = setTimeout(() => {
+        if (leads() || wanted !== to || helper.now() === to || helper.bound() === to) return;
+        if (helper.here) helper.go(to);
+        else { const c = check(to); if (!c.why && siteNow() !== to && !helper.refuses(c.src)) { used = true; busy(true); frame.src = c.src; } }
+      }, ms);
+    }
+    // The website is somewhere new. Not said of one opened here: that's saved, and goes over with it.
+    function went(u, o) {
+      if (!S.on || !leads() || o.kind === 'open' || o.kind === 'stay') return;
+      if (now() - posted < 10000 && !o.sent) { posted = -1e9; return; }
+      posted = -1e9;
+      S.send({ k: 'at', u, dir: o.dir || undefined, same: o.same || undefined });
+    }
+    Board21.on('twin', m => {
+      if (!m || typeof m !== 'object') return;
+      if (m.k === 'at' && typeof m.u === 'string') {
+        theirs = now();
+        if (m.dir && helper.near(m.dir) === tidy(m.u)) { clearTimeout(wantT); helper.step(m.dir); return; }
+        follow(m.u, m.same ? 600 : 150);
+      } else if (m.k === 'where') { const u = helper.now(); if (u && mine && !(m.ago !== null && m.ago < now() - mine)) S.send({ k: 'at', u }); }
+      else if (m.k === 'lost') { const u = helper.now(); if (u) S.send({ k: 'at', u }); }
+      else if (m.k === 'step' && (m.dir === 1 || m.dir === -1)) { theirs = now(); step(m.dir, true); }
+      else if (m.k === 'again') { theirs = now(); refresh(true); }
+      else if (m.k === 'view' && !mode && screen === 'site') {
+        const v = readView(m.v), had = JSON.stringify([kind, want && E.saveView(want)]);
+        kind = v.kind; want = v.want; was = v.was;
+        if (JSON.stringify([kind, want && E.saveView(want)]) !== had) { layout(); bar(); menu(); }
+      }
+    });
+    return { went, hand, state: () => S.state(), sees: v => S.send({ k: 'view', v }, true), says: m => { hand(); S.send(m); } };
+  })();
 
   // ---------------------------------------------------------------- Saved
   const readKind = v => (v && (v.kind === 'zoom' || v.kind === 'crop') ? v.kind : null);
@@ -270,10 +335,8 @@
     return { kind: k, want: o, was: k === 'crop' && w ? (w.full === true ? Object.assign({ full: true }, size) : size) : null };
   }
   const readConfig = c => ({ bar: !(c && typeof c === 'object' && c.bar === false) });
-  function save() {
-    const v = kind && want ? Object.assign({ kind }, E.saveView(want), kind === 'crop' && was ? { was } : {}) : null;
-    Board21.save({ bookmarks: list, url, view: v });
-  }
+  const viewOf = () => (kind && want ? Object.assign({ kind }, E.saveView(want), kind === 'crop' && was ? { was } : {}) : null);
+  function save() { Board21.save({ bookmarks: list, url, view: viewOf() }); }
 
   // ---------------------------------------------------------------- The website's frame
   // trail: the pages this frame showed, oldest first, as far as the page can tell: { url } for one opened here, and
@@ -329,8 +392,9 @@
   }
   const canBack = () => helper.here ? helper.can(-1) : screen === 'site' && (at > 0 || (CHROME && history.length - lengthAt > spa));
   const canFwd = () => helper.here ? helper.can(1) : screen === 'site' && (at < trail.length - 1 || (CHROME && spa > 0));
-  function step(dir) {
+  function step(dir, there) {   // there: the other live device's Back or Forward
     if (dir < 0 ? !canBack() : !canFwd()) return;
+    if (!there) { if (helper.here) twin.hand(); else twin.says({ k: 'step', dir }); }   // (with the Helper, where it leads is said)
     if (helper.here) return helper.step(dir);
     go(dir < 0 ? 'back' : 'fwd');
     if (dir < 0) history.back(); else history.forward();
@@ -381,7 +445,7 @@
   // Zoom, Crop, and Edit bookmarks: another live device keeps the window as it was until Done.
   const hold = () => Board21.editing(!!mode || editing);
   const sizeBack = w => { if (w.w) Board21.window.setSize(w.w, w.h); if (w.full) Board21.window.maximize(); };
-  const refresh = () => { if (helper.again()) busy(true); else if (url) open(url, { keep: true }); };
+  const refresh = there => { if (there !== true) twin.says({ k: 'again' }); if (helper.again()) busy(true); else if (url) open(url, { keep: true }); };
   const newTab = () => { if (url && !kiosk && !locked) window.open(helper.now() || url, '_blank', 'noopener,noreferrer'); };
 
   // ---------------------------------------------------------------- The view: fit, zoom, and crop (engine.js)
@@ -440,6 +504,7 @@
     view = v; want = v;
     if (kind !== 'crop') { kind = Math.abs(rel() - 1) < 0.004 && v.x < 0.5 && v.y < 0.5 ? null : 'zoom'; if (!kind) { want = null; view = fitted({ w: v.w, h: v.h }); } }
     draw();
+    twin.sees(viewOf());
   }
   const zoomTo = (r, px, py) => zoomed(E.zoomTo(view, r * unit(), px, py));
   function zoomStep(d) {
@@ -448,7 +513,7 @@
   }
   // A zoom or a pan is over: saved, and the window's shape and the menu follow.
   function settle() { save(); constrain(); bar(); menu(); }
-  function unzoom() { if (kind === 'crop') return uncrop(); want = null; kind = null; layout(); settle(); }
+  function unzoom() { if (kind === 'crop') return uncrop(); want = null; kind = null; layout(); twin.sees(null); settle(); }
 
   // What the window may do now. In Zoom, and after a zoom or a crop, it keeps its shape, and the website grows with it.
   let sentShape = '', sentMin = '';
@@ -646,7 +711,7 @@
   }
   const cover = () => { $('stage').inert = marks || !!mode || !!sheet; };   // (the keyboard never goes into a website under something else)
   function render() {
-    cover();
+    cover(); twin.state();
     $('stage').hidden = screen !== 'site'; $('start').hidden = screen !== 'start'; $('wont').hidden = screen !== 'wont' && screen !== 'offline';
     glass.hidden = !mode; glass.classList.toggle('still', mode === 'crop');
     if (mode === 'zoom') glass.tabIndex = 0; else glass.removeAttribute('tabindex');
@@ -885,7 +950,7 @@
   Board21.on('resize', corners);
   Board21.on('lock', on => { locked = !!on; if (locked) { closeSheet(); stopTyping(); if (mode === 'crop') leave(); } helper.state(); render(); });
   Board21.on('config', c => { config = readConfig(c); layout(); render(); });
-  window.addEventListener('online', () => { if (screen === 'offline') refresh(); else icons.clear(); });
+  window.addEventListener('online', () => { if (screen === 'offline') refresh(true); else icons.clear(); });
   // Changed in another tab, on another device, or by Go back… or Reset….
   function take(d, first) {
     d = d && typeof d === 'object' ? d : {};

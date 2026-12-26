@@ -42,6 +42,7 @@
     const at = url => { const u = web(url, one.test); return u && u.origin === one.origin ? u.pathname : null; };
     const board = url => { const p = at(url); return p === one.base || p === one.base + 'index.html'; };
     const widget = url => at(url) === one.base + 'widgets/mini-browser/index.html';
+    const player = url => at(url) === one.base + 'widgets/youtube-player/index.html';
     const never = (url, more = []) => {
       const u = web(url, one.test);
       return !u || [one.host].concat(NEVER, more).some(d => under(nameOf(u), d)) || u.pathname.toLowerCase().split('/').some(p => PATHS.includes(p));
@@ -77,7 +78,7 @@
       const stop = (id, asker) => ({ id, priority: 9, action: { type: 'block' }, condition: Object.assign({ resourceTypes: ['main_frame'], tabIds: [tab], excludedRequestDomains: SIGNIN.concat(went) }, asker) });
       return (from.length ? [stop(tab, { initiatorDomains: from })] : []).concat(stop(other(tab), { excludedInitiatorDomains: TOPS.concat(went) }));
     };
-    return { board, widget, never, signin, popup, built, readSettings, added, settingsIn, hold, web: url => web(url, one.test) };
+    return { board, widget, player, never, signin, popup, built, readSettings, added, settingsIn, hold, web: url => web(url, one.test) };
   }
 
   const api = { NEVER, PATHS, SIGNIN, TOPS, other, hostOf, hosts, under, make };

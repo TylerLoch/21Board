@@ -95,7 +95,7 @@
   self.B21PlayerLive = function (W) {
     const L = window.Board21 && Board21.live;
     if (!L) return { video() {}, off() {}, pdf() {}, on: false, file() {}, has() {} };
-    let A = null, id = '', here = null, hereAt = 0, want = null, hold = null, led = false, beatT = 0, lead = 0, muted = false, stuck = false, noSound = false, theirSound = false, stuckT = 0, extra = '', nudging = false;
+    let A = null, id = '', here = null, hereAt = 0, want = null, hold = null, led = false, beatT = 0, lead = 0, muted = false, stuck = false, noSound = false, theirSound = false, stuckT = 0, extra = '', nudging = false, base = null, baseAt = 0;
     const at = w => (w.p ? w.t + (now() - w.at) * w.r : w.t);
     const send = (m, fast) => { if (L.on) L.send(m, fast ? { fast: true } : undefined); };
     const say = beat => { want = { p: here.p, t: here.t, r: here.r, at: now() }; send(Object.assign({ k: 'm', id, p: here.p, t: Math.round(here.t * 1000) / 1000, r: here.r }, extra ? { key: extra } : {}, beat ? { beat: 1 } : {})); };
@@ -113,14 +113,15 @@
 
     // The player here says where it is. Is that a person, or this page's own doing?
     function heard(s) {
-      const before = here, was = hereAt;
+      const before = base, was = baseAt;
       here = s; hereAt = now();
+      if (!s.loading || !base) { base = s; baseAt = hereAt; }   // (what it's measured against: where it was before it began to load)
       if (s.key !== undefined && s.key !== extra) { extra = s.key || ''; if (L.on && !hold) { led = true; say(); } return; }
       if (!before) { sound(); if (L.on) send({ k: 'hi', id, led: false, t: s.t, p: s.p }); want = want || { p: s.p, t: s.t, r: s.r, at: now() }; return; }
       if (hold) {
         const there = s.p === hold.p && (hold.t === null || Math.abs(s.t - at(want)) < 1.5) && !s.loading;
-        if (there && performance.now() >= hold.least) { const sent = hold.t !== null; hold = null; clearTimeout(stuckT); if (sent) settle(); return; }
-        if (performance.now() < hold.until) { if (!hold.p && s.p && !s.loading && performance.now() - hold.again > 400) { hold.again = performance.now(); A.pause(); } return; }   // (YouTube plays a video that never started, once it's sent to a time)
+        if (there && performance.now() >= hold.least) { const sent = hold.t !== null, far = !sent && !s.p && Math.abs(s.t - at(want)) > 1; hold = null; clearTimeout(stuckT); if (sent) settle(); if (!far) return; }   // (far: someone jumped meanwhile)
+        if (hold && performance.now() < hold.until) { if (!hold.p && s.p && !s.loading && performance.now() - hold.again > 400) { hold.again = performance.now(); A.pause(); } return; }   // (YouTube plays a video that never started, once it's sent to a time)
         hold = null;
       }
       if (!L.on) { want = { p: s.p, t: s.t, r: s.r, at: now() }; return; }
@@ -145,11 +146,12 @@
       if (!A || !here) return;
       const off = here.t - t;
       const seek = Math.abs(off) > (p ? OFF : 0.04) || !here.ready;
-      const t0 = performance.now();
-      hold = { p, t: seek ? t : null, until: t0 + (p ? WAIT_PLAY : WAIT_STOP), least: t0 + 60, again: t0 };
-      if (nudging && A.nudge) { nudging = false; A.nudge(0); }
-      if (Math.abs(r - here.r) > 0.01) A.rate(r);
+      const t0 = performance.now(), turned = Math.abs(r - here.r) > 0.01;
       sound();
+      if (!seek && p === here.p && !turned) { hold = null; clearTimeout(stuckT); return; }   // (there already)
+      hold = { p, t: seek ? t : null, until: t0 + (p ? WAIT_PLAY : WAIT_STOP), least: t0, again: t0 };
+      if (nudging && A.nudge) { nudging = false; A.nudge(0); }
+      if (turned) A.rate(r);
       if (p) {
         if (seek) A.seek(t + (here.p ? lead : 0));
         if (!here.p) A.play();
@@ -202,7 +204,7 @@
       if (W.began) W.began();
     });
 
-    function off() { clearInterval(beatT); clearTimeout(stuckT); if (A) { if (muted) A.mute(false); A.stop(); } A = null; here = want = hold = null; led = false; muted = stuck = noSound = theirSound = nudging = false; lead = 0; extra = ''; id = ''; }
+    function off() { clearInterval(beatT); clearTimeout(stuckT); if (A) { if (muted) A.mute(false); A.stop(); } A = null; here = base = want = hold = null; led = false; muted = stuck = noSound = theirSound = nudging = false; lead = 0; extra = ''; id = ''; }
     return {
       get on() { return L.on; },
       // A video shows: make(say) starts its player's side.

@@ -10,6 +10,7 @@
 </script>
 <script src="video-links.js"></script>
 <script src="live.js"></script>
+<script src="../site-live.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Player</title>
 <style>
@@ -444,6 +445,8 @@
   let config = readConfig(null);   // the window's settings for a deck (see the top)
   // Live sync: what's done to a video or a PDF here shows on the other device too (live.js).
   const live = self.B21PlayerLive({ zoomed: m => hearZoom(m), has: key => { if (lacks() && fkeyOf(fileOf()) === key) without(fview); }, began: () => { if (lacks()) without(fview); else if (fileOf()) haveIt(); } });
+  // A Google file or a deck: with the 21Board Helper on both devices, what's done in it on one is done on the other.
+  const site = self.B21SiteLive({ shows: () => !!frame && (isGfile(video) || isDeck(video)), out: () => false, into: () => false });
   const titles = new Map();   // titleKey → the title YouTube or Vimeo gave this page (see Titles, above)
   let changing = false;   // the link box shows in place of a saved video, picture, or video file (see 'data'): Cancel puts it back
   let frame = null;       // the player's frame, while it shows
@@ -614,9 +617,10 @@
     scaleFrame();
     if (video.source === 'youtube') live.video(titleKey(video), say => live.youtube(f, EMBED_HOST, say));
     else if (video.source === 'vimeo') live.video(titleKey(video), say => live.vimeo(f, say));
+    site.state();
   }
   // Removing the frame ends the site's page in it, and so the sound.
-  function dropFrame() { if (frame) { live.off(); frame.remove(); frame = null; } }
+  function dropFrame() { if (frame) { live.off(); frame.remove(); frame = null; site.state(); } }
   // Text size, a Google file's: its page laid out at the window's size divided by the size, then enlarged, so the text
   // is bigger and the page still fits across. The wheel and a finger still scroll it.
   function scaleFrame() {

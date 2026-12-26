@@ -49,7 +49,7 @@
 
     // The website is at m.url. m.step: the browser counts it as a new page. m.tapped: someone had tapped the page before.
     function at(m) {
-      const w = wait, a = E.address(m.url, OWN);
+      const w = wait, a = E.address(m.url, OWN), from = W.at;
       if (/^about:/.test(m.url)) return;   // (the frame's own first moment, or a website that blanked itself. It's still the one open.)
       expect(null);
       if (!a.url) return W.putOut(a.why);
@@ -77,6 +77,7 @@
       land(now(), m, a.url);
       keep();
       W.show();
+      W.went(now().real, { kind, dir: kind === 'step' ? Math.sign(W.at - from) : 0, same: m.same === true, sent: m.sent === true });
     }
 
     // The page didn't open. m.refused: it refuses a window.
@@ -127,6 +128,9 @@
       return url ? { e, url, name: nameOf(url) } : null;
     }
 
+    // An address the website asked for, or the other live device's website went to.
+    function go(to) { const url = good(to); if (!url || !W.frame) return false; expect({ kind: 'link', src: url }); load(url); return true; }
+
     // ---- What the Helper says
     const hear = {
       here(m) {
@@ -149,7 +153,7 @@
       },
       title(m) { if (typeof m.title === 'string') { title = m.title.replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').trim(); if (title.length > LONG) title = title.slice(0, LONG).replace(/[\s|:,–—-]+\S*$/, '').slice(0, LONG - 1) + '…'; W.redraw(); } },
       turned() { if (known() && now().signin) { title = ''; now().no = true; W.wont(nameOf(now().real)); } },
-      open(m) { const url = good(m.url); if (url && W.frame) { expect({ kind: 'link', src: url }); load(url); } },
+      open(m) { go(m.url); },
       closed() { const s = site(); if (s) { if (s.e.url !== s.url) delete s.e.src; s.e.real = s.url; byAddress(s.e, true); } }
     };
     window.addEventListener('message', e => {
@@ -189,6 +193,9 @@
       now: () => (!known() ? '' : asked() ? wait.url : now().real),
       opened: () => (known() && !now().left ? now().url : ''),
       title: () => (known() && !now().no && !asked() ? title : ''),
+      // For Live sync: go to an address, the address a load is on its way to, and the page before or after this one.
+      go, bound: () => (wait ? good(wait.src || (wait.to && (wait.to.src || wait.to.real)) || wait.url) : ''),
+      near: dir => (known() && W.trail[W.at + dir] ? W.trail[W.at + dir].real || '' : ''),
       // sites.js's list counts only for websites the Helper never helps.
       refuses: src => (!here || never.some(h => host(src) === h || host(src).endsWith('.' + h)) ? Sites.refuses(src) : ''),
       can: dir => known() && !!W.trail[W.at + dir],

@@ -28,9 +28,9 @@ const Rules = require('../helper/sites/rules.js');
 const PARTS = [{
   name: 'sites',
   about: 'Websites that refuse a window open in 21Board.',
-  files: ['sites/rules.js', 'sites/background.js', 'sites/early.js', 'sites/page.js', 'sites/frame.js', 'sites/widget.js'],
+  files: ['sites/rules.js', 'sites/background.js', 'sites/early.js', 'sites/page.js', 'sites/frame.js', 'sites/follow.js', 'sites/again.js', 'sites/widget.js'],
   permissions: ['declarativeNetRequestWithHostAccess', 'scripting', 'storage', 'webNavigation'],
-  scripts: c => [{ matches: [`${c.origin}${c.base}widgets/mini-browser/*`], js: ['origin.js', 'sites/widget.js'], run_at: 'document_start', all_frames: true }],
+  scripts: c => [{ matches: [`${c.origin}${c.base}widgets/mini-browser/*`, `${c.origin}${c.base}widgets/youtube-player/*`], js: ['origin.js', 'sites/widget.js'], run_at: 'document_start', all_frames: true }],
   rules: c => Rules.make(c).built(),
   settings: {
     on: { title: 'Open websites that refuse a window', description: 'Mini Browser opens websites that refuse to show in a window, and knows where each one is. Off, it works as it does without the Helper. Default: on.', type: 'boolean' },
