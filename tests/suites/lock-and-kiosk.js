@@ -1133,7 +1133,7 @@ module.exports = T => {
     i = await info();
     ok(i.corners && i.corners.top.height === 0, 'unlocked again: clear');
     // The built-in widgets keep clear of the padlocks, filling the board: the Calculator's keys, the Name Picker's Done
-    // (its list of names), the Video Player's video and the First/Then Board's cards start below them.
+    // (its list of names), the Video Player's video and the First/Then's cards start below them.
     await B(() => window.__board21.setMaximized('notes:1', false));
     const below = { calculator: () => { const g = document.getElementById('grid'); return g.getBoundingClientRect().top + parseFloat(getComputedStyle(g).paddingTop); },
       'name-picker': () => document.getElementById('done').getBoundingClientRect().top,

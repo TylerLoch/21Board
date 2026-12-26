@@ -362,7 +362,7 @@ module.exports = T => {
     const CASES = [
       ['name-picker', SAVED['name-picker'], 'Ava, Ben, Carlos, Dana, Eli, Fatima, Gus, Hana', 'a Name Picker: its names, each once'],
       ['calculator', SAVED.calculator, '3 ÷ 4 + 1 ÷ 8', 'a Calculator: the problem on it, as it shows it'],
-      ['first-then-board', FT, 'First Math, then Playground / swings', 'a First/Then Board'],
+      ['first-then-board', FT, 'First Math, then Playground / swings', 'a First/Then'],
       ['task-timer', SAVED['task-timer'], 'Reading, Writing, Clean up', 'a Task Timer: its tasks, without their emoji'],
       ['youtube-player', SAVED['youtube-player'], 'Big Buck Bunny 60fps 4K', 'a Video Player: the title of its video'],
       ['timer', SAVED.timer, '5 minutes', 'a Timer: the time it’s set to'],
@@ -389,8 +389,8 @@ module.exports = T => {
       ['dice', { values: [] }, '', 'Dice not rolled: no line'],
       ['traffic-light', { active: null }, '', 'a Traffic Light with no light on: no line'],
       ['traffic-light', { active: 'red' }, 'Red', 'a red Traffic Light'],
-      ['first-then-board', Object.assign({}, FT, { then: null }), 'First Math', 'a First/Then Board with only a first card'],
-      ['first-then-board', Object.assign({}, FT, { first: null }), 'Then Playground / swings', 'a First/Then Board with only a then card'],
+      ['first-then-board', Object.assign({}, FT, { then: null }), 'First Math', 'a First/Then with only a first card'],
+      ['first-then-board', Object.assign({}, FT, { first: null }), 'Then Playground / swings', 'a First/Then with only a then card'],
       ['task-timer', { totalMode: 'sum', totalMinutes: 60, tasks: [{ emoji: '📚', name: 'Math', minutes: 20, color: '#ff5e57' }, { emoji: '', name: 'Snack', minutes: 10, color: '#ffc048' }] },
         'Math, Snack', 'a Task Timer whose names have no emoji'],
       ['youtube-player', { source: 'youtube', videoId: 'aqz-KE-bpKQ', videoUrl: 'https://youtu.be/aqz-KE-bpKQ?t=30', start: 30, history: [{ source: 'youtube', videoId: 'aqz-KE-bpKQ', videoUrl: 'https://youtu.be/aqz-KE-bpKQ?t=30', start: 30 }] },
@@ -426,10 +426,10 @@ module.exports = T => {
       ['calculator', calc([{ ans: '7' }, { n: '2' }]), 'Ans × 2', 'a number after an earlier answer shows its ×'],
       ['calculator', calc([]), '', 'a Calculator with nothing in it: no line'],
       ['calculator', calc([{ n: '2' }, 'sin', { n: '3' }]), '2 sin 3 edit', 'a Calculator token it doesn’t know: the text in its content'],
-      ['zones-check-in', ZONES, 'Blue 2, Green 9, Yellow 4, Red 1', 'a Zones Check-In: each zone with check-ins, in order'],
-      ['zones-check-in', { day: '2026-11-20', counts: { blue: 0, green: 3, yellow: 0, red: 1 }, undo: [] }, 'Green 3, Red 1', 'a Zones Check-In with zones at 0: they are left out'],
-      ['zones-check-in', { day: '2026-11-20', counts: { blue: 0, green: 0, yellow: 0, red: 0 }, undo: [[0, 1, 0, 0]] }, '', 'a Zones Check-In with every zone at 0: no line'],
-      ['zones-check-in', { day: null, undo: [] }, '', 'a Zones Check-In with no counts: no line'],
+      ['zones-check-in', ZONES, 'Blue 2, Green 9, Yellow 4, Red 1', 'a Zones window: each zone with check-ins, in order'],
+      ['zones-check-in', { day: '2026-11-20', counts: { blue: 0, green: 3, yellow: 0, red: 1 }, undo: [] }, 'Green 3, Red 1', 'a Zones window with zones at 0: they are left out'],
+      ['zones-check-in', { day: '2026-11-20', counts: { blue: 0, green: 0, yellow: 0, red: 0 }, undo: [[0, 1, 0, 0]] }, '', 'a Zones window with every zone at 0: no line'],
+      ['zones-check-in', { day: null, undo: [] }, '', 'a Zones window with no counts: no line'],
       ['notes', { text: '  \n\t ' }, '', 'Notes with only spaces: no line'],
       ['clock', null, '', 'a Clock: no line'],
       ['todo', { title: 'Morning jobs', items: [{ id: 'a1', name: 'Line up', emoji: '🚶', done: true }, { id: 'a2', name: 'Snack', emoji: '🍎', done: false }, { id: 'a3', name: '', emoji: '📚', done: false }] },
@@ -496,7 +496,7 @@ module.exports = T => {
     });
     ok(!bad.length, `content of any shape, for each widget, never throws and gives a line of at most 80 characters (${bad.slice(0, 6).join(' | ')})`);
     // What the widget itself wouldn't show gives no line: a Timer over a day, a die that isn't 1 to 6, a picture that isn't one.
-    // A Zones Check-In count over 9999 shows as 9999, in the window and in its line.
+    // A Zones count over 9999 shows as 9999, in the window and in its line.
     for (const [id, data, want] of [['timer', { duration: 1e300 }, ''], ['timer', { duration: 2 * 864e5 }, ''], ['timer', { duration: -1 }, ''], ['dice', { values: [9, -1, 2.5] }, ''],
       ['dice', { values: [1, 2, 3, 4, 5, 6, 1] }, '1, 2, 3, 4, 5, and 6'], ['dice', { values: [6, 0, 2] }, '6 and 2'], ['image', { src: {} }, ''], ['image', { src: PNG, name: 5 }, 'Pasted picture'], ['youtube-player', { videoId: null, picture: { src: {} } }, ''],
       ['zones-check-in', { counts: { blue: '2', green: 2.5, yellow: -1, red: 1e9 } }, 'Red 9999'], ['zones-check-in', { counts: { blue: 10000, green: 9999, yellow: null, red: true } }, 'Blue 9999, Green 9999'],

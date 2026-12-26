@@ -1664,22 +1664,22 @@ self.BOARD21_WORDS = {
       es: 'Hora elegida: {time} p.m.',
       ru: 'Выбранное время: {time} вечера',
       uk: 'Вибраний час: {time} вечора' },
-    'history.line.zoneBlue': { note: 'A zone and its check-ins, in Board history. {count} is a number up to 9999. Use the Zones Check-In’s zone.blue.name.', fill: { count: '2' },
+    'history.line.zoneBlue': { note: 'A zone and its check-ins, in Board history. {count} is a number up to 9999. Use Zones’ zone.blue.name.', fill: { count: '2' },
       en: 'Blue {count}',
       es: 'Azul {count}',
       ru: 'Синяя {count}',
       uk: 'Синя {count}' },
-    'history.line.zoneGreen': { note: 'A zone and its check-ins, in Board history. {count} is a number up to 9999. Use the Zones Check-In’s zone.green.name.', fill: { count: '9' },
+    'history.line.zoneGreen': { note: 'A zone and its check-ins, in Board history. {count} is a number up to 9999. Use Zones’ zone.green.name.', fill: { count: '9' },
       en: 'Green {count}',
       es: 'Verde {count}',
       ru: 'Зелёная {count}',
       uk: 'Зелена {count}' },
-    'history.line.zoneYellow': { note: 'A zone and its check-ins, in Board history. {count} is a number up to 9999. Use the Zones Check-In’s zone.yellow.name.', fill: { count: '1' },
+    'history.line.zoneYellow': { note: 'A zone and its check-ins, in Board history. {count} is a number up to 9999. Use Zones’ zone.yellow.name.', fill: { count: '1' },
       en: 'Yellow {count}',
       es: 'Amarilla {count}',
       ru: 'Жёлтая {count}',
       uk: 'Жовта {count}' },
-    'history.line.zoneRed': { note: 'A zone and its check-ins, in Board history. {count} is a number up to 9999. Use the Zones Check-In’s zone.red.name.', fill: { count: '1' },
+    'history.line.zoneRed': { note: 'A zone and its check-ins, in Board history. {count} is a number up to 9999. Use Zones’ zone.red.name.', fill: { count: '1' },
       en: 'Red {count}',
       es: 'Roja {count}',
       ru: 'Красная {count}',
@@ -5621,4 +5621,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.', 'history.line.tot.']
 };
-self.BOARD21_WORDS_BUILD = '4f0cc0d1';
+self.BOARD21_WORDS_BUILD = '3eda0b88';

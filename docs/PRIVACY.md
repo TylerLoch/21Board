@@ -16,8 +16,8 @@ Board Sync is on. 21Board has no servers to store data and does not store accoun
 ## What can hold student information
 
 - **Names.** Picker, To Do, Notes, Calendar marks such as birthdays, and the names of pins and pages.
-- **How the class feels.** Zones Check-In keeps a count for each zone, with no names.
-- **Photos.** Pictures in a Player, a First/Then Board's My cards, every picture added to the Symbol Picker, the board's
+- **How the class feels.** Zones keeps a count for each zone, with no names.
+- **Photos.** Pictures in a Player, a First/Then window's My cards, every picture added to the Symbol Picker, the board's
   background photo, and the Photos folder inside the Drive folder.
 
 A *Blank template* leaves out content, pins, and the background photo. It keeps page names, settings, and every picture
@@ -37,7 +37,7 @@ should see it.
 - **Each device's file in the Drive folder** is a full copy of the board. An unlinked device's file goes 60 days after
   it left. A device no longer used leaves its file and its Board history copies until someone deletes them.
 - **A picture in Photos** that nothing uses is deleted after 7 days.
-- **Zones Check-In** clears each day when *Clear each day* is on.
+- **Zones** clears each day when *Clear each day* is on.
 
 ## Sites 21Board contacts
 
