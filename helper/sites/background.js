@@ -58,7 +58,7 @@
     async function catchUp(p, again) {
       const all = await quiet(nav.getAllFrames({ tabId: p.tab })) || [], site = all.find(f => f.parentDocumentId === p.doc);
       if (p.site || !site || !R.web(site.url)) return;
-      if (!p.mini) { p.site = site.errorOccurred ? null : { frame: site.frameId, doc: site.documentId, url: site.url, tapped: true }; follow(p); return; }
+      if (!p.mini) { p.site = site.errorOccurred ? null : { frame: site.frameId, doc: site.documentId, url: site.url, tapped: true }; return; }
       if (again) p.site = site.errorOccurred ? null : { frame: site.frameId, doc: site.documentId, url: site.url, tapped: true };
       else if (site.errorOccurred) tell(p, { op: 'failed', url: site.url, refused: true, tapped: false, signin: R.signin(site.url) });
       else at(p, site, { late: true });
@@ -145,6 +145,7 @@
       if (!p.site) return;
       const all = await frames(p.tab), docs = [], add = doc => { for (const f of all) if (f.documentId === doc || (doc && f.parentDocumentId === doc)) if (!docs.includes(f)) { docs.push(f); if (f.documentId !== doc) add(f.documentId); } };
       add(p.site.doc);
+      if (!docs.some(f => f.documentId === p.site.doc)) docs.push({ documentId: p.site.doc, url: p.site.url });
       for (const f of docs) if (p.follow) watch(p, f.documentId, f.url); else quiet(chrome.tabs.sendMessage(p.tab, { b21: 'sites', op: 'follow', on: false }, { documentId: f.documentId }));
     }
     // A frame came inside a website.

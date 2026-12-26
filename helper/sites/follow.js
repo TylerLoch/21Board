@@ -4,8 +4,8 @@
 // own copy of the website, so what's sent is where and what, never the page.
 //
 // Never sent, and never done: anything in a password box, or in a form that has one, a card number, a one-time code, or a
-// file. The background page never puts this in a sign-in page, or in one on the never list. A form that posts is sent
-// once, by the device where a person sent it (again.js holds it back here).
+// file. The background page never puts this in a sign-in page, or in one on the never list. What a tap sends, such as a
+// form, a post, or a point, is sent once, by the device where a person tapped (again.js).
 //
 // One of the two leads: the one a person touched last. Only it says what happens, so nothing comes back as an echo.
 (() => {
@@ -14,11 +14,18 @@
   const alive = () => !!(chrome.runtime && chrome.runtime.id);
   self.b21follow = alive;
   const SITE = window.parent !== window.top && window.parent.parent === window.top;   // the website itself, not a frame inside it
+  const SEND_MS = 32;
   let on = true, sound = 'starter';   // sound: 'here', 'there', or 'starter' (where it was started)
-  const tell = (m, fast) => { if (on && alive()) chrome.runtime.sendMessage({ b21: 'sites', op: 'act', m: Object.assign({ u: SITE ? location.pathname : undefined }, m, { o: location.host }), fast: !!fast }).catch(() => {}); };
+  const pass = (m, fast) => { if (on && alive()) chrome.runtime.sendMessage({ b21: 'sites', op: 'act', m: Object.assign({ u: SITE ? location.pathname : undefined }, m, { o: location.host }), fast: !!fast }).catch(() => {}); };
+  // In order. A tap waits a moment first, to see whether it sends something (once): then it stays here.
+  const line = [];
+  let wrote = -1e9;
+  const next = () => { while (line.length && line[0].ready) { const x = line.shift(); if (x.m) pass(x.m); } };
+  const tell = (m, fast) => { if (fast || !line.length) return pass(m, fast); line.push({ m, ready: true }); };
+  const once = (m, since) => { const x = { m, ready: false }; line.push(x); setTimeout(() => { if (wrote >= since) x.m = null; x.ready = true; next(); }, SEND_MS); };
   const now = () => performance.now(), doc = document, root = () => doc.scrollingElement || doc.documentElement;
   let mine = 0, theirs = 0;   // when a person touched this page last, here and there
-  const leads = () => mine > theirs, hand = () => { mine = now(); };
+  const leads = () => mine > theirs, hand = () => { if (theirs > mine) document.dispatchEvent(new Event('b21-mine')); mine = now(); };
   self.b21hand = hand;        // (frame.js: a drag in Zoom scrolls this page, and that's a person too)
 
   // ---- Finding the same thing on the other device: by its place in the page, checked against what it is and says.
@@ -94,7 +101,7 @@
 
   // ---- Out: scrolls. Each part that scrolled, as it scrolls, and once more when it rests.
   const moved = new Map();   // the part (or the page) -> its rest timer
-  let frame = 0;
+  let frame = 0, scrolled = 0;
   function where(el, rest) {
     const page = el === root();
     return { k: 'scroll', d: page ? 0 : named(el, !rest), x: Math.round(el.scrollLeft), y: Math.round(el.scrollTop), w: el.scrollWidth - el.clientWidth, h: el.scrollHeight - el.clientHeight, a: rest ? anchor(el) : undefined };
@@ -110,7 +117,7 @@
     if (!on || !leads() || now() - mine > 4000 || !(el instanceof Element)) return;
     clearTimeout(moved.get(el));
     moved.set(el, setTimeout(() => { moved.delete(el); if (leads() && el.isConnected) tell(where(el, true)); }, 130));
-    if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (leads()) for (const x of moved.keys()) if (x.isConnected) tell(where(x), true); });
+    if (!frame && now() - scrolled > 14) frame = requestAnimationFrame(() => { frame = 0; scrolled = now(); if (leads()) for (const x of moved.keys()) if (x.isConnected) tell(where(x), true); });
   }, { capture: true, passive: true });
 
   // ---- Out: taps, drags, keys, choices, and words
@@ -154,14 +161,15 @@
   addEventListener('submit', e => {
     const f = e.target, by = e.submitter;
     if (!(f instanceof HTMLFormElement)) return;
-    const g = gone = { e, tap: !!tapNow };
+    const g = gone = { e, tap: !!tapNow, at: now() };
     setTimeout(() => {
       if (gone === g) gone = null;
       if (!on || !leads()) return;
       if (!e.defaultPrevented) { if (/^post$/i.test((by && by.getAttribute('formmethod')) || f.getAttribute('method') || '')) tell({ k: 'post' }); }
-      else if (!g.tap && !f.querySelector('input[type=password]')) tell({ k: 'submit', d: named(f), by: by ? named(by) : undefined });   // (Enter, in a search box)
+      else if (!g.tap && !f.querySelector('input[type=password]')) once({ k: 'submit', d: named(f), by: by ? named(by) : undefined }, g.at);   // (Enter, in a search box)
     }, 0);
   }, true);
+  doc.addEventListener('b21-sent', () => { wrote = now(); });
   doc.addEventListener('b21-post', () => { if (on && leads()) tell({ k: 'post' }); });   // (again.js: the page posted a form by itself)
 
   function tap(e) {
@@ -190,7 +198,7 @@
       }
       if (!plain || (gone && !gone.e.defaultPrevented)) return;
       if (box && /^(checkbox|radio)$/.test(box.type)) m.on = box.checked;
-      tell(m);
+      once(m, my);
     };
   }
   addEventListener('click', tap, true);
@@ -215,7 +223,8 @@
     const t = first(e);
     if (!on || !e.isTrusted || !t || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || secret(t)) return;
     if (typed(t) && !KEYS.test(e.key)) return;   // (its words go over as words)
-    tell({ k: 'key', e: e.type === 'keyup' ? 'keyup' : 'keydown', d: t === doc.body || t === doc.documentElement ? 0 : named(t), key: e.key, code: e.code, n: e.keyCode, s: e.shiftKey || undefined, re: e.repeat || undefined });
+    const go = e.key === 'Enter' && e.type === 'keydown' ? m => once(m, now()) : tell;
+    go({ k: 'key', e: e.type === 'keyup' ? 'keyup' : 'keydown', d: t === doc.body || t === doc.documentElement ? 0 : named(t), key: e.key, code: e.code, n: e.keyCode, s: e.shiftKey || undefined, re: e.repeat || undefined });
   }
   addEventListener('keydown', key, true); addEventListener('keyup', key, true);
 

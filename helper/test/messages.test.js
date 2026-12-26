@@ -165,3 +165,43 @@ test('early.js turns register() off only in a website window, and leaves nothing
   const off = up => { const register = () => {}, C = function () {}; C.prototype.register = register; const g = { ServiceWorkerContainer: C, location: { ancestorOrigins: up }, DOMException, Promise }; g.self = g; vm.runInNewContext(code, g); assert.ok(!('B21' in g)); return C.prototype.register !== register; };
   assert.deepEqual([[us, us], [], [us], ['https://evil.example', us], [us, 'https://evil.example'], [us, us, us]].map(off), [true, false, false, false, false, false]);
 });
+
+// ---- Live sync (follow.js): what a person does goes only from a followed website to its own window, and back.
+const DEEP = BOARD.concat([[7, 6, 'https://game.example/play', 'game'], [8, 6, 'https://game.example/play?b', 'game b'], [9, 0, 'https://board.example/widgets/youtube-player/index.html', 'player'], [10, 9, 'https://docs.google.com/presentation/d/x/embed', 'deck']]);
+const site = (o = {}) => Object.assign({ id: 'helper', tab: { id: 1 }, frameId: 6, documentId: 'site', url: 'https://kids.example/', origin: 'https://kids.example' }, o);
+const act = (m, o = {}) => Object.assign({ b21: 'sites', op: 'act', m }, o), follows = w => w.did.injected.filter(o => (o.files || []).includes('sites/follow.js')).map(o => o.target.documentIds[0]);
+
+test('a website is followed only while its window asks, in every frame of it, and never a sign-in page or the never list', async () => {
+  const w = await start({ frames: { 1: DEEP.map(f => f.slice()) } });
+  await w.ask(act({ k: 'tap' }), site()); assert.equal(w.said('act').length, 0, 'nothing goes over before the window asks');
+  await w.ask({ b21: 'sites', op: 'follow', on: true, sound: 'here' }, mini()); await settle();
+  assert.deepEqual(follows(w).sort(), ['game', 'game b', 'site']);
+  await w.ask(act({ k: 'tap' }), site()); await w.ask(act({ k: 'tap' }), site({ frameId: 8, documentId: 'game b' }));
+  assert.deepEqual(w.did.sent.filter(s => s[2].op === 'act').map(s => [s[1], s[2].f]), [['mini', []], ['mini', [['https://game.example/play', 1]]]]);
+  // back in: to the website, and to the same frame inside it
+  w.did.sent.length = 0;
+  await w.ask(act({ k: 'tap' }, { f: [] }), mini()); await w.ask(act({ k: 'tap' }, { f: [['https://game.example/play', 1]] }), mini()); await w.ask(act({ k: 'tap' }, { f: [['https://elsewhere.example/', 0]] }), mini()); await settle();
+  assert.deepEqual(w.did.sent.filter(s => s[2].op === 'act').map(s => s[1]), ['site', 'game b']);
+  // a website can't ask, nor speak for a window that isn't its own
+  await w.ask({ b21: 'sites', op: 'follow', on: true, sound: 'here' }, site()); w.did.sent.length = 0;
+  await w.ask(act({ k: 'tap' }), site({ documentId: 'nobody' })); assert.equal(w.said('act').length, 0);
+  // the next page: a sign-in page and the never list aren't followed
+  w.did.injected.length = 0;
+  for (const url of ['https://accounts.google.com/in', 'https://mail.google.com/box']) await w.emit('onCommitted', nav({ url }));
+  assert.deepEqual(follows(w), []);
+  await w.emit('onCommitted', nav({ url: 'https://kids.example/3' })); assert.deepEqual(follows(w), ['site2']);
+  // off again
+  w.did.sent.length = 0; await w.ask({ b21: 'sites', op: 'follow', on: false }, mini()); await settle();
+  assert.ok(w.did.sent.some(s => s[2].op === 'follow' && s[2].on === false)); w.did.sent.length = 0;
+  await w.ask(act({ k: 'tap' }), site({ documentId: 'site2' })); assert.equal(w.said('act').length, 0);
+});
+
+test('a Player gets one thing from the Helper: its Google file is followed. No other script goes in it', async () => {
+  const w = world({ frames: { 1: DEEP.map(f => f.slice()) }, tabs: { 1: 1 } }), player = mini({ frameId: 9, documentId: 'player', url: 'https://board.example/widgets/youtube-player/index.html' });
+  await w.sites.ready; await w.ask({ b21: 'sites', op: 'hello', locked: false, kiosk: false }, player); await settle();
+  assert.deepEqual(w.did.injected.map(o => o.target.documentIds && o.target.documentIds[0]).filter(d => d === 'deck'), []);
+  await w.ask({ b21: 'sites', op: 'follow', on: true, sound: 'starter' }, player); await settle();
+  assert.deepEqual(follows(w), ['deck']); assert.ok(!w.did.injected.some(o => (o.files || []).includes('sites/frame.js')));
+  await w.ask(act({ k: 'slide', s: 'id.p' }), site({ frameId: 10, documentId: 'deck', url: 'https://docs.google.com/presentation/d/x/embed', origin: 'https://docs.google.com' }));
+  assert.deepEqual(w.did.sent.filter(s => s[2].op === 'act').map(s => s[1]), ['player']);
+});

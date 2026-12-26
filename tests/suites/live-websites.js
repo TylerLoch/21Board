@@ -13,7 +13,7 @@ module.exports = T => {
     <section><button id="count">Tapped 0 times</button> <button class="row">Red</button><button class="row">Green</button><button class="row">Blue</button> <a id="two" href="/two?from=one">Page two</a> <a id="tab" href="/tab" target="_blank">New tab</a> <a id="far" href="#end">To the end</a> <button id="spa">Lesson 3</button> <a id="spal" href="/lesson/4">Lesson 4</a></section>
     <section><input id="name" placeholder="Your answer"> <label><input type="checkbox" id="done"> Done</label> <label><input type="radio" name="pick" value="a"> A</label><label><input type="radio" name="pick" value="b"> B</label> <select id="grade"><option>First</option><option>Second</option><option>Third</option></select> <textarea id="notes"></textarea></section>
     <section><form id="login"><input id="user" name="who"><input id="pw" type="password"></form> <input id="card" autocomplete="cc-number"></section>
-    <section><form id="post" method="post" action="/sent"><input name="x" value="1"><button id="send">Send</button></form> <form id="ajax"><input id="q"><button>Search</button></form> <button id="sneaky">Send it all</button></section>
+    <section><form id="post" method="post" action="/sent"><input name="x" value="1"><button id="send">Send</button></form> <form id="ajax"><input id="q"><button>Search</button></form> <button id="sneaky">Send it all</button> <button id="point">Give a point</button> <button id="late">Give one later</button> <button id="ask">Ask</button></section>
     <section><div id="box"><div>Scroll me</div></div><div id="slider"><div id="knob"></div></div><div id="map">Map</div><div id="deep"></div></section>
     <section><video id="film" src="/film.webm" width="200" preload="auto"></video> <button id="play">Play</button> <iframe id="game" src="https://game.example/play" width="320" height="160"></iframe></section>
     <div class="tall">tall</div><div id="end">The end</div><div class="tall">more</div><pre id="log"></pre>
@@ -30,6 +30,9 @@ module.exports = T => {
       for (const id of ['done', 'grade', 'notes', 'user', 'pw', 'card']) $(id).addEventListener('change', e => log(id + ' ' + (e.target.type === 'checkbox' ? e.target.checked : e.target.value)));
       document.querySelectorAll('[name=pick]').forEach(r => { r.onchange = () => log('pick ' + r.value); });
       $('ajax').onsubmit = e => { e.preventDefault(); log('search ' + $('q').value); }; $('sneaky').onclick = () => $('post').submit();
+      const post = (url, body) => fetch(url, { method: 'POST', body }).then(r => log('sent ' + url), e => log(e.name + ' ' + url));
+      $('point').onclick = () => { log('point'); post('/api/points', '{}'); }; $('late').onclick = () => { log('later'); setTimeout(() => { const x = new XMLHttpRequest(); x.open('POST', '/api/late'); x.onload = () => log('sent late'); x.onabort = () => log('stopped late'); x.send('{}'); }, 200); };
+      $('ask').onclick = () => { log('ask'); post('/graphql', JSON.stringify({ query: 'query Class { name }' })); post('/log_event', '{}'); };
       const s = $('slider'), k = $('knob'); k.onpointerdown = e => { k.setPointerCapture(e.pointerId); const x0 = e.clientX - k.offsetLeft; k.onpointermove = m => { k.style.left = Math.max(0, Math.min(270, m.clientX - x0)) + 'px'; }; k.onpointerup = () => { k.onpointermove = null; log('slid'); }; };
       let zoom = 0; $('map').addEventListener('wheel', e => { e.preventDefault(); zoom += e.deltaY; $('map').textContent = 'Map ' + zoom; }, { passive: false });
       const sh = $('deep').attachShadow({ mode: 'closed' }); sh.innerHTML = '<button>Inside</button>'; sh.firstChild.onclick = () => log('inside'); window.deepButton = sh.firstChild;
@@ -157,9 +160,23 @@ module.exports = T => {
     // forms: a search the page handles runs on both, one that posts is sent once
     await tapOn(a, '#q'); await A.p.keyboard.type('volcano'); await A.p.keyboard.press('Enter');
     ok(await eventually(async () => /search volcano$/.test(await log(B)), 1500) && (await log(B)).split('search').length === 2, 'a search, by Enter, once');
-    await tapOn(a, '#send'); await A.p.waitForTimeout(1500);   // (a second copy would have been sent by then)
-    ok(asks.filter(x => x === 'post /sent').length === 1, `a form that posts is sent once (${asks.join(', ')})`);
+    // a tap that sends something is sent once, by the device where it was tapped
+    await tapOn(a, '#point'); await tapOn(a, '#late'); await A.p.waitForTimeout(1200);   // (a second copy would have been sent by then)
+    const n = x => asks.filter(q => q === 'post ' + x).length;
+    ok(n('/api/points') === 1 && !/point/.test(await log(B)), `a tap that gives a point gives one (${n('/api/points')})`);
+    ok(n('/api/late') === 1 && /later \| stopped late$/.test(await log(B)), `so does one that sends a moment later (${n('/api/late')}, ${(await log(B)).slice(-60)})`);
+    await tapOn(b, '#point');
+    ok(await eventually(async () => n('/api/points') === 2, 1500), 'and a person at the smartboard can give one right after');
+    await tapOn(a, '#ask');
+    ok(await eventually(async () => n('/graphql') === 2 && n('/log_event') === 2, 2000), 'a tap that only asks for something asks on both');
+    await tapOn(a, '#sneaky'); await A.p.waitForTimeout(1200);
+    ok(n('/sent') === 1, `a form the page sends by itself, once (${n('/sent')})`);
     ok(await a.evaluate(() => document.title) === 'Sent' && await b.evaluate(() => document.title) === 'Class site', 'and the smartboard stays on it');
+    await mini(A).click('#back'); await eventually(async () => await (await web(A)).evaluate(() => document.title) === 'Class site', 4000); await A.p.waitForTimeout(900);
+    const c = await web(A); asks.length = 0;
+    await tap(A, c, '#send'); await A.p.waitForTimeout(1500);   // (a second copy would have been sent by then)
+    ok(asks.filter(x => x === 'post /sent').length === 1, `a form that posts is sent once (${asks.join(', ')})`);
+    ok(await c.evaluate(() => document.title) === 'Sent', 'and the laptop goes on');
   }),
 
   suite('Live sync, websites: links, Back, Forward, Refresh, Zoom, and a video in Mini Browser show on both devices', async (A, B, asks) => {
