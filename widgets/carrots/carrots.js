@@ -278,7 +278,8 @@
     for (const part of [.17, .27, .4]) {
       const bh = part === .17 && at.h || Math.max(at.h, clamp(H * part, 28, 190));
       Object.assign(rewardEl.style, { left: at.x + 'px', top: Math.max(gap, Math.min(at.y, floor - bh)) + 'px', width: at.w + 'px', height: bh + 'px' });
-      if (fit(rewardEl, Math.min(bh * .6, W * .1, 96), 10) >= Math.min(15, bh * .4)) break;
+      const size = fit(rewardEl, Math.min(bh * .6, W * .1, 96), 10);
+      if (size > 10.2 && size >= Math.min(15, bh * .4)) break;   // (at 10 it may not fit at all)
     }
     // (One long word can be wider than the window. Only then does it break.)
     if (rewardEl.scrollWidth > rewardEl.clientWidth + 1) span.style.overflowWrap = 'anywhere';
@@ -546,7 +547,7 @@
       const goal = how === 'going' && old ? old.goal : p.goal, done = had.count >= goal;
       r = { count: done ? 0 : Math.min(had.count, p.goal - 1), round: had.round + (done ? 1 : 0), seed: had.seed };
       // A newly picked creature or picture comes now, not after a surprise.
-      if (old && L.byKey[p.mode].opts.some(o => o.pick && p.opts[o.key] !== old.opts[o.key] && p.opts[o.key] !== o.def)) Object.assign(r, { round: 0, seed: newSeed() });
+      if (old && L.byKey[p.mode].opts.some(o => o.pick && p.opts[o.key] !== old.opts[o.key] && p.opts[o.key] !== 'surprise')) Object.assign(r, { round: 0, seed: newSeed() });
     }
     const recent = [p.mode].concat(cfg.recent.filter(k => k !== p.mode)).slice(0, RECENT);
     cfg = { play: p, sound: cfg.sound, modes: { ...cfg.modes, [p.mode]: p }, recent };

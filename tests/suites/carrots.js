@@ -123,6 +123,28 @@ module.exports = T => {
   // ---- What only one mode does, tested in its own suite, on its own board
   const extra = async p => (await state(p)).extra;
   const OWN = {
+    // Where I tap: the bubble that's tapped pops, in two tabs, and ‹ brings back the last one.
+    'bubble-wrap': async ({ ctx, page, check, m }) => check('pops where the teacher taps, in two tabs', async wrong => {
+      await start(page, m.key, { goal: 6, opts: { order: 'tap' } }); await sizeTo(page, 560, 420);
+      const two = await ctx.newPage(); two.on('pageerror', e => wrong.push('second tab: ' + e.message));
+      await two.goto(BASE); await boardUp(two); await must(plays(two, m.key), 'the bubbles in the second tab');
+      const b = await tf(page).locator('#win').boundingBox(), at = async (x, y) => page.mouse.click(b.x + b.width * x, b.y + b.height * y);
+      const is = async (what, want) => { for (const [tab, p] of [['', page], ['second tab: ', two]]) if (!await until(p, w => window.__carrots.state().extra.popped.join() === w, want)) wrong.push(`${tab}${what}: ${(await extra(p)).popped}`); };
+      await at(.84, .75); await is('the last bubble', '5'); await at(.5, .25); await is('one in the middle', '5,1');
+      await back(page); await is('‹', '5'); await at(.16, .25); await is('the first bubble', '5,0');
+      await two.close();
+    }),
+    // Each carrot stays on the windowsill with what it earned, until the settings' Clear switch.
+    'carrot-patch': async ({ ctx, page, check, m }) => check('each carrot stays on the windowsill, in two tabs', async wrong => {
+      await start(page, m.key, { goal: 3, reward: 'own', words: { reward: 'Pizza' } });
+      const two = await ctx.newPage(); two.on('pageerror', e => wrong.push('second tab: ' + e.message));
+      await two.goto(BASE); await boardUp(two); await must(plays(two, m.key), 'the planter in the second tab');
+      await tap(page, 3); await must(idle(page), 'the ending'); await again(page);
+      if (!await until(two, () => (window.__carrots.state().extra.sill.slice(-1)[0] || {}).words === 'Pizza')) wrong.push('no carrot on the sill in the second tab');
+      await two.close();
+      await start(page, m.key, { goal: 3 }, 'going', true);
+      if ((await extra(page)).sill.length) wrong.push('a carrot is still there after Clear');
+    }),
     // The pet and its name are the same in two tabs. A new egg puts it on the shelf, and the next one is another pet.
     'egg-hatch': async ({ ctx, page, check, m }) => check('the class names the pet, and it joins the shelf, in two tabs', async wrong => {
       await start(page, m.key, { goal: 3, opts: { pet: 'owl' } });

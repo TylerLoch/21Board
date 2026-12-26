@@ -229,13 +229,15 @@ self.BOARD21_WIDGETS = [
     entry: 'widgets/carrots/index.html',
     // Each mode has two files, its code and its picture: one name here for both.
     files: ['widgets/carrots/index.html', 'widgets/carrots/words.js', 'widgets/carrots/list.js', 'widgets/carrots/carrots.js', 'widgets/carrots/screens.js', 'widgets/carrots/preview.html', 'widgets/carrots/kit.js',
-      ...['aquarium', 'bedtime', 'big-sneeze', 'boss-fight', 'bunny-hop', 'carrot-on-a-stick', 'class-stock', 'class-vs-me',
-        'clear-the-storm', 'coloring-page', 'constellation', 'cow-balloons', 'decrypt', 'domino-run', 'dot-to-dot', 'egg-hatch',
-        'elevator', 'fancy-potato', 'final-drive', 'firefly-jar', 'fog-of-war', 'frog-choir', 'frozen-surprise', 'garden', 'hippo-bath',
-        'hungry-blob', 'hungry-friend', 'hungry-monster', 'ice-cream-tower', 'installing', 'long-cat', 'magic-beanstalk', 'marble-jar',
-        'marquee', 'moon', 'music-box', 'pebble-jar', 'penguin-slide', 'pinata', 'pom-pom-jar', 'pull-the-carrot', 'quilt', 'skyline',
-        'snail', 'snake', 'sneak-past-the-dragon', 'split-flap-secret', 'stained-glass', 'sticker-book', 'sunrise', 'the-drop',
-        'treasure-chest', 'tug-of-war', 'volcano', 'wobbly-tower', 'zoom-out']
+      ...['aquarium', 'bedtime', 'big-sneeze', 'boss-fight', 'bridge', 'bubble-wrap', 'bunny-hop', 'carrot-on-a-stick',
+        'carrot-patch', 'chain-reaction', 'class-stock', 'class-vs-me', 'clear-the-storm', 'coloring-page', 'constellation',
+        'cow-balloons', 'decrypt', 'domino-run', 'dot-to-dot', 'egg-hatch', 'elevator', 'fancy-potato', 'final-drive',
+        'firefly-jar', 'fog-of-war', 'frog-choir', 'frozen-surprise', 'garden', 'hippo-bath', 'hungry-blob', 'hungry-friend',
+        'hungry-monster', 'ice-block', 'ice-cream-tower', 'installing', 'lantern-path', 'long-cat', 'magic-beanstalk', 'marble-jar',
+        'marquee', 'moon', 'music-box', 'one-class-band', 'out-for-delivery', 'pebble-jar', 'peekaboo', 'penguin-slide', 'pinata',
+        'pom-pom-jar', 'pull-the-carrot', 'quilt', 'rocket', 'skyline', 'snail', 'snake', 'sneak-past-the-dragon', 'snowball',
+        'split-flap-secret', 'stained-glass', 'sticker-book', 'sunrise', 'the-drop', 'treasure-chest', 'tug-of-war', 'volcano',
+        'wobbly-tower', 'zoom-out']
         .flatMap(k => ['widgets/carrots/modes/' + k + '.js', 'widgets/carrots/pics/' + k + '.webp'])],
     languages: ['en', 'es', 'ru', 'uk'],
     app: { menu: 'strip', first: ['choose', 'settings', 'startOver', 'recent'], undo: ['startOver'] },   // The strip: a tab would sit on what the class reads.

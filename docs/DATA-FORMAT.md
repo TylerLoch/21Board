@@ -897,8 +897,11 @@ fancy things that potato wore, 3 to 20, and its number, from 0. Skyline keeps `{
 crane is on, from 0, and each tower's floors and gold stars, for 8 towers at most. The active tower's floors are the run's
 `count`. Class vs. me keeps `{ run, mine }`: the teacher's points in this round, for each the class's steps when it was
 scored, and a number that names the round. Points of another round read as none. Garden keeps `{ sill }`: the last 12
-flowers, such as `"poppy"`, oldest first. Fog of war keeps `{ run, cleared }`: the squares with no fog, by number from 0, in
-the order the class cleared them, and the number that names the round, as Class vs. me's does.
+flowers, such as `"poppy"`, oldest first. Fog of war keeps `{ run, cleared }`: the squares with no fog, by number from
+0, in the order the class cleared them, and the number that names the round, as Class vs. me's does. Carrot patch keeps
+`{ sill }`: the last 12 carrots, each with its finish line, `{ key }` for a ready-made one or `{ words }` for the
+teacher's. Bubble wrap keeps `{ run, seq }` when the teacher taps the bubbles: the ones popped in this round, in order,
+by their number from 0, and a number that names the round.
 
 Its config is `{ mode, modes, words, sound, recent }`. `mode` is the key of the mode that plays, from
 `widgets/carrots/list.js`, such as `"egg-hatch"`. With none, or one this release doesn't have, the window has no mode.
