@@ -50,6 +50,14 @@ self.CARROTS_LIST = (() => {
     { key: 'class-vs-me', top: true, cat: 'team', name: 'mode.classVsMe', goal: [3, 10, 30], opts: [
       { key: 'lead', label: 'classVsMe.lead', hint: 'classVsMe.lead.hint', def: '3', values: { 2: null, 3: null, 5: null, none: 'classVsMe.lead.none' } },
       { key: 'team', label: 'classVsMe.team', text: 14, ghost: 'classVsMe.klass' }, { key: 'name', label: 'classVsMe.name', text: 14, ghost: 'classVsMe.me' }] },
+    { key: 'rocket', kit: true, cat: 'team', name: 'mode.rocket', goal: [3, 10, 20], opts: [
+      { key: 'look', label: 'rocket.look', def: 'build', values: { build: 'rocket.look.build', go: 'rocket.look.go' } },
+      { key: 'st1', label: 'rocket.first', hint: 'rocket.first.hint', text: 20, ghost: 'rocket.station.s1' }] },
+    { key: 'chain-reaction', cat: 'team', name: 'mode.chainReaction', goal: [3, 8, 24], opts: [
+      { key: 'job', label: 'chainReaction.job', hint: 'chainReaction.job.hint', pick: true, def: 'surprise', values: { surprise: 'surprise', pancake: 'chainReaction.job.pancake', flower: 'chainReaction.job.flower', party: 'chainReaction.job.party' } },
+      { key: 'names', label: 'chainReaction.names', hint: 'chainReaction.names.hint', def: true }] },
+    { key: 'bridge', cat: 'team', name: 'mode.bridge', goal: [3, 10, 30], opts: [
+      { key: 'land', label: 'bridge.land', hint: 'bridge.land.hint', pick: true, def: 'meadow', values: { meadow: 'bridge.land.meadow', canyon: 'bridge.land.canyon', snow: 'bridge.land.snow', candy: 'bridge.land.candy' } }] },
 
     // ---- Goals
     { key: 'volcano', kit: true, top: true, cat: 'goal', name: 'mode.volcano', goal: [3, 10, 50], goalBy: { count: { number: [10, 100, 1000] } }, opts: [
@@ -68,6 +76,7 @@ self.CARROTS_LIST = (() => {
     { key: 'skyline', cat: 'goal', name: 'mode.skyline', goal: [3, 10, 30], keeps: 'skyline.clear', keepsRun: true, opts: [
       { key: 'towers', label: 'skyline.towers', hint: 'skyline.towers.hint', def: '6', values: { 1: null, 2: null, 3: null, 4: null, 5: null, 6: null, 7: null, 8: null } }] },
     { key: 'magic-beanstalk', cat: 'goal', name: 'mode.magicBeanstalk', goal: [2, 10, 30], opts: [] },
+    { key: 'carrot-patch', kit: true, cat: 'goal', name: 'mode.carrotPatch', goal: [3, 10, 30], keeps: 'carrotPatch.clear', opts: [] },
 
     // ---- Rewards
     { key: 'treasure-chest', kit: true, cat: 'reward', name: 'mode.treasureChest', goal: [2, 6, 40], opts: [
@@ -79,6 +88,7 @@ self.CARROTS_LIST = (() => {
       { key: 'secret', label: 'marquee.secret', hint: 'marquee.secret.hint', def: false }, { key: 'crowd', label: 'marquee.crowd', def: true }] },
     { key: 'snake', cat: 'reward', name: 'mode.snake', goal: [3, 10, 40], letters: true, rewardMax: 24, opts: [
       { key: 'order', label: 'snake.order', def: 'mixed', values: { mixed: 'snake.order.mixed', inorder: 'snake.order.inorder' } }] },
+    { key: 'out-for-delivery', top: true, cat: 'reward', name: 'mode.outForDelivery', goal: [3, 10, 30], opts: [] },
 
     // ---- Silly
     { key: 'long-cat', cat: 'silly', name: 'mode.longCat', goal: [3, 12, 40], opts: [] },
@@ -93,6 +103,7 @@ self.CARROTS_LIST = (() => {
       { key: 'ending', label: 'hungryFriend.ending', hint: 'hungryFriend.ending.hint', def: 'burp', values: { burp: 'hungryFriend.ending.burp', polite: 'hungryFriend.ending.polite' } },
       { key: 'fur', label: 'hungryFriend.fur', def: 'blue', values: { blue: 'hungryFriend.fur.blue', purple: 'hungryFriend.fur.purple', green: 'hungryFriend.fur.green' } }] },
     { key: 'wobbly-tower', top: true, cat: 'silly', name: 'mode.wobblyTower', goal: [3, 10, 24], opts: [] },
+    { key: 'snowball', top: true, cat: 'silly', name: 'mode.snowball', goal: [2, 10, 30], opts: [] },
 
     // ---- Calm
     { key: 'stained-glass', cat: 'calm', name: 'mode.stainedGlass', goal: [2, 12, 40], opts: [
@@ -103,6 +114,7 @@ self.CARROTS_LIST = (() => {
     { key: 'coloring-page', cat: 'calm', name: 'mode.coloringPage', goal: [2, 10, 40], opts: [
       { key: 'pic', label: 'coloringPage.pic', hint: 'coloringPage.pic.hint', pick: true, def: 'surprise', values: { surprise: 'surprise', whale: 'coloringPage.pic.whale', lion: 'coloringPage.pic.lion', turtle: 'coloringPage.pic.turtle' } }] },
     { key: 'aquarium', cat: 'calm', name: 'mode.aquarium', goal: [3, 10, 30], opts: [{ key: 'spots', label: 'aquarium.spots', hint: 'aquarium.spots.hint', def: true }] },
+    { key: 'lantern-path', cat: 'calm', name: 'mode.lanternPath', goal: [3, 10, 24], opts: [] },
 
     // ---- Mystery
     { key: 'egg-hatch', top: true, cat: 'mystery', name: 'mode.eggHatch', goal: [2, 8, 30], keeps: 'eggHatch.empty', opts: [
@@ -121,6 +133,13 @@ self.CARROTS_LIST = (() => {
     { key: 'frozen-surprise', cat: 'mystery', name: 'mode.frozenSurprise', goal: [2, 8, 30], opts: [
       { key: 'inside', label: 'frozenSurprise.inside', hint: 'frozenSurprise.inside.hint', pick: true, def: 'surprise', values: { surprise: 'surprise', mammoth: 'frozenSurprise.inside.mammoth', flamingo: 'frozenSurprise.inside.flamingo',
         sloth: 'frozenSurprise.inside.sloth', cactus: 'frozenSurprise.inside.cactus', yeti: 'frozenSurprise.inside.yeti', narwhal: 'frozenSurprise.inside.narwhal' } }] },
+    { key: 'bubble-wrap', kit: true, cat: 'mystery', name: 'mode.bubbleWrap', goal: [6, 24, 48], opts: [
+      { key: 'order', label: 'bubbleWrap.order', def: 'order', values: { order: 'bubbleWrap.order.order', tap: 'bubbleWrap.order.tap' } }] },
+    { key: 'ice-block', cat: 'mystery', name: 'mode.iceBlock', goal: [2, 8, 30], opts: [
+      { key: 'friend', label: 'iceBlock.friend', hint: 'iceBlock.friend.hint', pick: true, def: 'surprise', values: { surprise: 'surprise', frog: 'iceBlock.friend.frog', dodo: 'iceBlock.friend.dodo', alien: 'iceBlock.friend.alien', fish: 'iceBlock.friend.fish' } }] },
+    { key: 'peekaboo', top: true, cat: 'mystery', name: 'mode.peekaboo', goal: [2, 8, 30], opts: [
+      { key: 'who', label: 'peekaboo.pick', hint: 'peekaboo.pick.hint', pick: true, def: 'surprise', values: { surprise: 'surprise', bunny: 'peekaboo.who.bunny', fox: 'peekaboo.who.fox', panda: 'peekaboo.who.panda', elephant: 'peekaboo.who.elephant', giraffe: 'peekaboo.who.giraffe', flamingo: 'peekaboo.who.flamingo', skunk: 'peekaboo.who.skunk', trex: 'peekaboo.who.trex' } },
+      { key: 'level', label: 'peekaboo.level', hint: 'peekaboo.level.hint', def: 'easy', values: { easy: 'peekaboo.level.easy', tricky: 'peekaboo.level.tricky' } }] },
 
     // ---- Journey
     { key: 'carrot-on-a-stick', cat: 'journey', name: 'mode.carrotOnAStick', goal: [3, 10, 30], opts: [] },
@@ -141,7 +160,10 @@ self.CARROTS_LIST = (() => {
       { key: 'style', label: 'theDrop.style', def: 'party', values: { party: 'theDrop.style.party', arcade: 'theDrop.style.arcade', hiphop: 'theDrop.style.hiphop' } },
       { key: 'beat', label: 'theDrop.beat', hint: 'theDrop.beat.hint', def: false }] },
     { key: 'frog-choir', cat: 'music', name: 'mode.frogChoir', goal: [3, 8, 24], opts: [
-      { key: 'notes', label: 'frogChoir.notes', hint: 'frogChoir.notes.hint', def: true }, { key: 'names', label: 'frogChoir.names', def: true }] }
+      { key: 'notes', label: 'frogChoir.notes', hint: 'frogChoir.notes.hint', def: true }, { key: 'names', label: 'frogChoir.names', def: true }] },
+    { key: 'one-class-band', top: true, cat: 'music', name: 'mode.oneClassBand', goal: [2, 9, 30], opts: [
+      { key: 'song', label: 'oneClassBand.song', hint: 'oneClassBand.song.hint', pick: true, def: 'parade', values: { parade: 'oneClassBand.song.parade', calypso: 'oneClassBand.song.calypso', swing: 'oneClassBand.song.swing' } },
+      { key: 'riffs', label: 'oneClassBand.riffs', hint: 'oneClassBand.riffs.hint', def: true }] }
   ];
   const byKey = Object.fromEntries(MODES.map(m => [m.key, m])), rewardBy = Object.fromEntries(REWARDS.map(r => [r.key, r]));
   // A mode's goal range with these options: [fewest, first, most].

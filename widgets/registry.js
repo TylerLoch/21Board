@@ -230,6 +230,7 @@ self.BOARD21_WIDGETS = [
     // Each mode has two files, its code and its picture: one name here for both.
     files: ['widgets/carrots/index.html', 'widgets/carrots/words.js', 'widgets/carrots/list.js', 'widgets/carrots/carrots.js', 'widgets/carrots/screens.js', 'widgets/carrots/preview.html', 'widgets/carrots/kit.js',
       ...['aquarium', 'big-sneeze', 'bunny-hop', 'carrot-on-a-stick', 'class-stock', 'class-vs-me', 'clear-the-storm', 'coloring-page',
+        'bridge', 'bubble-wrap', 'carrot-patch', 'chain-reaction', 'ice-block', 'lantern-path', 'one-class-band', 'out-for-delivery', 'peekaboo', 'rocket', 'snowball',
         'constellation', 'decrypt', 'domino-run', 'dot-to-dot', 'egg-hatch', 'elevator', 'fancy-potato', 'final-drive', 'frog-choir',
         'frozen-surprise', 'hippo-bath', 'hungry-friend', 'hungry-monster', 'ice-cream-tower', 'long-cat', 'magic-beanstalk', 'marble-jar',
         'marquee', 'moon', 'pebble-jar', 'penguin-slide', 'pom-pom-jar', 'pull-the-carrot', 'quilt', 'skyline', 'snail', 'snake',
