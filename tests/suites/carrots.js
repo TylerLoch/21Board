@@ -121,6 +121,10 @@ module.exports = T => {
       await tower(1); await is('back to the first', 1);
       await page.keyboard.press('2'); await is('by a key', 2);
       await two.close();
+      // The settings' Clear switch: every tower and star, and the floors of the one the class is on.
+      await tap(page); await start(page, m.key, { goal: 3, opts: { towers: '4' } }, 'going', true);
+      const x = await state(page);
+      if (x.count || x.extra.active !== 1 || x.extra.towers.flat().some(Boolean)) wrong.push(`${JSON.stringify(x.extra.towers)} and ${x.count} after Clear`);
     })
   };
 
