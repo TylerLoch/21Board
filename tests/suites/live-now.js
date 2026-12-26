@@ -91,14 +91,16 @@ module.exports = T => {
     ok(await eventually(async () => await box(A, a[1]) === await box(B, b[1]), 500) && await B.p.evaluate(ik => !window.__board21.state.wins.get(ik).el.classList.contains('maximized'), b[1]), 'dragged off the edges, it shows its own size there at once');
     await g.up();
     ok(await eventually(async () => await kept(A, a[1]) === await kept(B, b[1]) && await B.p.evaluate(ik => !window.__board21.state.insts.get(ik).maximized, b[1]), 1500), 'and keeps it');
-    // the smartboard shows another page: nothing moves there, and the drop is saved for that page
+    // the smartboard shows another page, as when it waits for someone (its turns aren't said here): nothing moves there, and
+    // the drop is saved for that page
+    await B.p.evaluate(() => { const T = window.__board21.twins; window.__turned = T.turned; T.turned = () => {}; });
     await B.p.evaluate(() => window.__board21.pages.add ? window.__board21.pages.add() : null); await B.p.waitForTimeout(900);
     const uid = await A.p.evaluate(() => window.__board21.state.board.uid), away = await B.p.evaluate(() => window.__board21.state.board.uid);
     if (away !== uid) {
       g = await grab(A, a[0]); await g.move(70, 40); await A.p.waitForTimeout(150); await g.up();
       const wid = await A.p.evaluate(ik => window.__board21.state.insts.get(ik).wid, a[0]);
       ok(await eventually(async () => { const w = (await shownBoard(B.p))[uid].wins[wid], v = (await shownBoard(A.p))[uid].wins[wid]; return JSON.stringify(w) === JSON.stringify(v); }, 3000), 'on another page there, the drop is kept for this one');
-      await B.p.evaluate(async uid => { const W = window.__board21; for (const [k, i] of W.pages.info) if (i.uid === uid) await W.pages.go(k); }, uid); await B.p.waitForTimeout(600);
+      await B.p.evaluate(async uid => { const W = window.__board21; for (const [k, i] of W.pages.info) if (i.uid === uid) await W.pages.go(k); W.twins.turned = window.__turned; }, uid); await B.p.waitForTimeout(600);
       b[0] = await ikOf(B.p, wid);
     }
     // the connection drops mid-drag
