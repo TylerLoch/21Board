@@ -137,6 +137,35 @@ module.exports = T => {
       if (next[0] !== next[1] || next[0] === 'owl') wrong.push(`the next pets are ${next}`);
       await two.close();
     }),
+    // The flower goes to the windowsill, in two tabs, and the next seed is another flower.
+    garden: async ({ ctx, page, check, m }) => check('each flower stays on the windowsill, in two tabs', async wrong => {
+      await start(page, m.key, { goal: 2, opts: { flower: 'poppy' } });
+      const two = await ctx.newPage(); two.on('pageerror', e => wrong.push('second tab: ' + e.message));
+      await two.goto(BASE); await boardUp(two); await must(plays(two, m.key), 'the garden in the second tab');
+      await tap(page, 2); await must(idle(page), 'the ending'); await again(page);
+      for (const [tab, p] of [['', page], ['second tab: ', two]]) if (!await until(p, () => window.__carrots.state().extra.sill.join() === 'poppy')) wrong.push(tab + 'on the sill: ' + (await extra(p)).sill);
+      const next = [(await extra(page)).kind, (await extra(two)).kind];
+      if (next[0] !== next[1] || next[0] === 'poppy') wrong.push(`the next flowers are ${next}`);
+      await two.close();
+    }),
+    // The squares the class calls clear in two tabs, and are still clear in a window that opens later. ‹ brings one back.
+    'fog-of-war': async ({ ctx, page, check, m }) => check('the square the class calls clears, in two tabs', async wrong => {
+      await start(page, m.key, { goal: 6 });
+      const open = async () => { const p = await ctx.newPage(); p.on('pageerror', e => wrong.push('another tab: ' + e.message)); await p.goto(BASE); await boardUp(p); await must(plays(p, m.key), 'the map in another tab'); return p; };
+      const two = await open();
+      const is = async (what, want, pages = [page, two]) => { for (const p of pages) if (!await until(p, l => window.__carrots.state().extra.cleared.join() === l, want)) wrong.push(`${what}: ${(await extra(p)).cleared}, not ${want}`); };
+      const called = [5, 0, 3];
+      for (const i of called) {
+        const x = await extra(page), b = await tf(page).locator('#win').boundingBox(), [left, top] = x.squares[i];
+        await page.mouse.click(b.x + left + x.size / 2, b.y + top + x.size / 2); await must(idle(page), 'a square');
+      }
+      await is('three calls', called.join());
+      await tap(page); await must(idle(page), 'the parrot’s own pick');
+      const all = (await extra(page)).cleared.join(); await is('a tap anywhere', all);
+      const three = await open(); await is('a window opened later', all, [three]);
+      await back(page); await is('‹', all.split(',').slice(0, -1).join(), [page, two, three]);
+      await two.close(); await three.close();
+    }),
     // A new potato leaves the last one's portrait on the wall, and has the next number.
     'fancy-potato': async ({ page, check, m }) => check('each potato’s portrait stays on the wall', async wrong => {
       await start(page, m.key, { goal: 3 });
