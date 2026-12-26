@@ -3999,6 +3999,9 @@ math .ce-rep { text-decoration: overline; text-decoration-thickness: .07em; }
         var l = context &amp;&amp; context.live;
         return !!(l &amp;&amp; l.on) &amp;&amp; (l.smartboard ? l.smartboard !== l.me : !startedHere);
       },
+      /** Someone is typing in something the board can't see, such as a website: a page turned on the other device waits, for
+       *  this many seconds from the last call (20, and 300 at most). 0: they're done. */
+      typing: function (seconds) { if (context &amp;&amp; context.live &amp;&amp; !standalone) post('typing', { seconds: seconds === undefined ? 20 : Number(seconds) || 0 }); },
       /** The built-in Player's: asks the other device for a file it has, by its key. The answers come as 'livefile'. */
       file: function (key) { post('livefile', { k: String(key) }); }
     },

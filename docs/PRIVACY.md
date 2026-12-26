@@ -12,8 +12,8 @@ Board Sync is on. 21Board has no servers to store data and does not store accoun
   teacher's school Google account. Pictures stay on each device. See [Board in Chrome](../README.md#board-in-chrome-experiment).
 - **The other device,** with Live sync, on the labs build only. The board goes straight from one device to the other,
   encrypted. With Board Sync on, each open device also writes a small live file to the folder, with its name and a
-  public key. Never the board. A video file or a big PDF in a Player, and what a teacher does in a website, cross the
-  same way and aren't kept. Passwords never cross. See [Live sync](../README.md#live-sync).
+  public key. Never the board. A video file or a big PDF in a Player, and what a teacher does in a website and its answer,
+  cross the same way and aren't kept. Passwords never cross. See [Live sync](../README.md#live-sync).
 - **21Board apps.** Each app, such as Picker, keeps its own work on the device, apart from the board.
 - **Files a teacher exports.** A `.21board` file goes where the teacher saves it.
 

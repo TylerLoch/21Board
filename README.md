@@ -737,8 +737,8 @@ kept. After a reload, it crosses again. A PDF's page and zoom follow.
 keys, typing, videos, links, Back, Forward, Refresh, and Zoom show on both. In a Player, so do a Google file's scrolls
 and taps, and a deck's slides. Without the Helper, the address, Refresh, and Zoom go over.
 
-- **What you send goes once,** from the device where you tapped, such as a form, a post, or a point. The other device
-  shows it once the website does, or after Refresh.
+- **What you send goes once,** from the device where you tapped, such as a form, a post, or a point. Both show what the
+  website says back.
 - **Never sent to the other device:** passwords, sign-in names, card numbers, and anything on a sign-in page or the
   Helper's never list.
 - **Each device has its own copy of the website.** One that knows who's signed in, or starts a new game each time, can

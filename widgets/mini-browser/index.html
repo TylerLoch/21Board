@@ -271,7 +271,11 @@
   //   where: { ago }  a website just came up here: whoever touched theirs last says where it is
   //   again           Refresh        view: { v }  a zoom, or none, as it's made
   const twin = (() => {
-    let mine = 0, theirs = 0, posted = -1e9, wanted = '', wantT = 0, last = '', came = 0, heldAt = -1, work = false, stay = false, was = '';
+    let mine = 0, theirs = 0, posted = -1e9, wanted = '', wantT = 0, came = 0, heldAt = -1, stay = false, was = '';
+    // last: the address it followed last, when, and where that led here. away: somewhere else, as a page for people signed
+    // in does. Then what's done here stays here, until it's on the same page again. work: someone typed here, and till: how
+    // long that comes first.
+    let last = '', ledAt = -1e9, ended = '', away = false, acted = -1e9, work = -1e9, till = 0;   // (acted: a tap from there was done here)
     const now = () => performance.now(), hand = () => { mine = now(); }, leads = () => mine > theirs, tidy = u => { const a = E.address(u, OWN); return a.url || ''; };
     const path = u => { try { return new URL(u).pathname; } catch (e) { return ''; } };
     // An address that holds a key to someone's account, as a sign-in hands one back, never goes over.
@@ -281,33 +285,37 @@
     const S = self.B21SiteLive({
       shows: () => screen === 'site' && !!frame,
       out(m, way) {
-        if (m.k === 'typed') { work = true; Board21.live.typing(); return true; }          // (what someone typed here isn't thrown away for a page turned there)
-        if (m.k === 'held') { heldAt = now(); return true; }                               // (the copy here waits for something it may not send)
+        if (m.k === 'typed') { work = now(); till = now() + (m.long ? 300000 : 3000); Board21.live.typing(m.long ? 300 : 20); return true; }   // (what someone typed here isn't thrown away for a page turned there)
+        if (m.k === 'held') { heldAt = m.n ? now() : -1; return true; }                    // (the copy here waits for something it may not send)
+        if (/^(want|give|rich)$/.test(m.k)) return false;                                  // (the website's answers, between the two copies)
+        if (away) return true;
         if (m.k === 'hi') { if (!way.length) S.send({ k: 'where', ago: mine ? now() - mine : null }); return false; }
-        if (m.k === 'lost') { if (!stay && !work) S.send({ k: 'lost' }); return true; }
+        if (m.k === 'lost') { if (!stay && now() - work > 20000) S.send({ k: 'lost' }); return true; }
         if (!(m.k === 'media' && (m.beat || m.sounds))) hand();
         if (m.k === 'post') { posted = now(); return true; }   // (the other device stays on the form: sent twice would be one too many)
         return false;
       },
       into(m, way) {
-        if (m.k !== 'hi' && !(m.k === 'media' && (m.beat || m.sounds))) theirs = now();
+        if (!/^(hi|want|give|rich)$/.test(m.k) && !(m.k === 'media' && (m.beat || m.sounds))) theirs = now();
+        if (/^(tap|up|key|words|submit)$/.test(m.k)) acted = now();
         if (m.k === 'go' && !way.length) { follow(m.to, 0, { from: m.u, tapped: true }); return true; }
         return false;
       }
     });
     // To the page the other device's website is on. A tap that was done here too may lead there by itself, so it waits a
-    // moment. An address that led somewhere else here, as to a sign-in, isn't tried again until there's another one.
+    // moment. An address that led somewhere else here, as to a sign-in, isn't tried again while that still shows.
     function follow(u, ms, o = {}) {
       const to = tidy(u);
       clearTimeout(wantT);
       if (!to || screen !== 'site' || !frame || keyed(to)) return;
-      if (work && o.from && o.from !== path(helper.now())) return;   // (someone typed here, on another page than that one)
-      if (to === last && !o.tapped) return;
+      if (now() < till || (now() - work < 20000 && o.from && o.from !== path(helper.now()))) return;   // (someone types here, or did on another page than that one)
+      const led = () => to === last && (ended ? tidy(helper.now()) === ended : now() - ledAt < 15000);
+      if (!o.tapped && led()) return;
       wanted = to;
       wantT = setTimeout(() => {
         const here = helper.now(), stuck = heldAt > came;   // (stuck: it's there, but what the page asked for on the way was held)
-        if (leads() || wanted !== to || (!stuck && (here === to || (o.same && near(here, to)))) || helper.bound() === to) return;
-        last = to;
+        if (leads() || wanted !== to || (!o.tapped && led()) || (!stuck && (here === to || (o.same && near(here, to)))) || helper.bound() === to) return;
+        last = to; ledAt = now(); ended = '';
         if (helper.here) helper.go(to);
         else { const c = check(to); if (!c.why && siteNow() !== to && !helper.refuses(c.src)) { used = true; busy(true); frame.src = c.src; } }
       }, ms);
@@ -315,8 +323,13 @@
     // The website is somewhere new. Not said of one opened here: that's saved, and goes over with it.
     function went(u, o) {
       const from = path(was), sent = now() - posted < 10000 && !o.sent;
-      was = u; came = now(); work = false; stay = sent; posted = -1e9;
-      if (leads()) last = '';
+      was = u; came = now(); stay = sent; posted = -1e9;
+      if (work > 0 || till) { work = -1e9; till = 0; Board21.live.typing(0); }
+      const there = tidy(u);
+      if (o.kind === 'open') { last = ended = ''; away = false; }
+      else if (last && !leads() && now() - ledAt < 15000 && acted < ledAt) { ended = there; away = there !== last && !near(there, last); }
+      else if (away) { if (there === last || near(there, last)) away = false; return; }
+      else if (leads()) last = '';
       if (!S.on || !leads() || o.kind === 'open' || o.kind === 'stay' || sent || keyed(u)) return;
       S.send({ k: 'at', u, from, dir: o.dir || undefined, same: o.same || undefined });
     }
@@ -324,12 +337,13 @@
       if (!m || typeof m !== 'object') return;
       if (m.k === 'at' && typeof m.u === 'string') {
         theirs = now();
-        if (m.dir && helper.near(m.dir) === tidy(m.u)) { clearTimeout(wantT); helper.step(m.dir); return; }
+        if (now() < till) return;
+        if (m.dir && helper.near(m.dir) === tidy(m.u)) { clearTimeout(wantT); last = tidy(m.u); ledAt = now(); ended = ''; helper.step(m.dir); return; }
         follow(m.u, m.same ? 600 : 150, { from: m.from, same: m.same });
       } else if (m.k === 'where') { const u = helper.now(); if (u && mine && !keyed(u) && !(m.ago !== null && m.ago < now() - mine)) S.send({ k: 'at', u }); }
       else if (m.k === 'lost') { const u = helper.now(); if (u && !keyed(u)) S.send({ k: 'at', u }); }
-      else if (m.k === 'step' && (m.dir === 1 || m.dir === -1)) { theirs = now(); step(m.dir, true); }
-      else if (m.k === 'again') { theirs = now(); last = ''; refresh(true); }
+      else if (m.k === 'step' && (m.dir === 1 || m.dir === -1)) { theirs = now(); if (now() >= till) step(m.dir, true); }
+      else if (m.k === 'again') { theirs = now(); if (now() >= till) { last = ''; refresh(true); } }
       else if (m.k === 'view' && !mode && screen === 'site') {
         const v = readView(m.v), had = JSON.stringify([kind, want && E.saveView(want)]);
         kind = v.kind; want = v.want; was0(v.was);

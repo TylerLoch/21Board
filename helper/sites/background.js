@@ -141,13 +141,15 @@
       quiet(chrome.scripting.executeScript({ target, injectImmediately: true, files: ['sites/follow.js'] })).then(() => quiet(chrome.tabs.sendMessage(p.tab, { b21: 'sites', op: 'follow', on: !!p.follow, sound: p.follow && p.follow.sound }, { documentId: doc })));
     }
     // On, off, or another device has the sound: every frame of the website hears so.
+    function within(all, p) { const docs = [], add = doc => { for (const f of all) if (f.documentId === doc || (doc && f.parentDocumentId === doc)) if (!docs.includes(f)) { docs.push(f); if (f.documentId !== doc) add(f.documentId); } }; add(p.site.doc); return docs; }
     async function follow(p) {
       if (!p.site) return;
-      const all = await frames(p.tab), docs = [], add = doc => { for (const f of all) if (f.documentId === doc || (doc && f.parentDocumentId === doc)) if (!docs.includes(f)) { docs.push(f); if (f.documentId !== doc) add(f.documentId); } };
-      add(p.site.doc);
+      const docs = within(await frames(p.tab), p);
       if (!docs.some(f => f.documentId === p.site.doc)) docs.push({ documentId: p.site.doc, url: p.site.url });
       for (const f of docs) if (p.follow) watch(p, f.documentId, f.url); else quiet(chrome.tabs.sendMessage(p.tab, { b21: 'sites', op: 'follow', on: false }, { documentId: f.documentId }));
     }
+    // Every other frame of the website hears that a copy (again) or a person (mine) is at work in this one (again.js).
+    const arm = (all, p, doc, what) => { for (const f of within(all, p)) if (f.documentId !== doc && followed(f.url)) quiet(chrome.tabs.sendMessage(p.tab, { b21: 'sites', op: 'arm', what }, { documentId: f.documentId })); };
     // A frame came inside a website.
     async function inside(d) {
       if (!Array.from(pages.values()).some(p => p.tab === d.tabId && p.follow && p.site)) return;
@@ -318,7 +320,8 @@
         }
         if (m.op === 'follow') { p.follow = m.on ? { sound: /^(here|there|starter)$/.test(m.sound) ? m.sound : 'starter' } : null; if (!p.site) await catchUp(p, true); await follow(p); }
         if (m.op === 'act' && p.follow && p.site && Array.isArray(m.f) && m.f.length < 9 && m.m && typeof m.m === 'object') {
-          const to = m.f.length ? alongWay(await frames(tab), p, m.f) : p.site.doc;
+          const all = await frames(tab), to = m.f.length ? alongWay(all, p, m.f) : p.site.doc;
+          if (to && /^(tap|down|up|key|words|submit)$/.test(m.m.k)) arm(all, p, to, 'again');
           if (to) quiet(chrome.tabs.sendMessage(tab, { b21: 'sites', op: 'act', m: m.m }, { documentId: to }));
           return null;
         }
@@ -328,6 +331,11 @@
         if (m.op === 'small' && typeof m.url === 'string') small(p, m.url);
         if (m.op === 'reload' && p.site) quiet(chrome.tabs.sendMessage(tab, { b21: 'sites', op: 'reload' }, { documentId: p.site.doc }));
         if (m.op === 'scroll' && p.site && [m.x, m.y, m.dx, m.dy, m.id].every(num)) quiet(chrome.tabs.sendMessage(tab, { b21: 'sites', op: 'scroll', x: m.x, y: m.y, dx: m.dx, dy: m.dy, id: m.id }, { documentId: p.site.doc }));
+        return null;
+      }
+      if (m.op === 'arm') {   // follow.js, too
+        const q = /^(mine|typed|stale)$/.test(m.what) && await siteOf(tab, doc);
+        if (q && q.follow && q.site) arm(await frames(tab), q, doc, m.what);
         return null;
       }
       if (m.op === 'act') {   // follow.js

@@ -144,11 +144,17 @@ nothing is kept.
 - **Never there:** sign-in pages and the never list.
 - **Only where both show the same website.** Text typed in one website never goes into another.
 - **What a tap sends goes once.** Both devices may be signed in to one account, so only the device where the person
-  tapped sends anything, such as a post or a point. On the other, the scripts hold what the page would send for 15
-  seconds after a copied tap, or until someone touches that device. On a WebSocket, for two and a half seconds. Reading,
-  searches, and GraphQL queries still go, and so does what the page was sending anyway.
-- **Never twice through a form.** Where a form leads to a page with no address of its own, the other device stays where
-  it is until the next link.
+  tapped sends anything, such as a post or a point. On the other, the scripts hold what the page would send until someone
+  touches that device. Reading, searches, and GraphQL queries still go, and so does what the page was sending anyway. On a
+  WebSocket, the hold lasts two and a half seconds.
+- **The website's answer goes over.** The other device's copy gets it in place of its own, so both show the same: up to
+  300 KB for each, straight across, and never kept. An answer from an address that signs someone in never goes. With no
+  answer, the copy loads the page again once nobody's busy.
+- **Someone's own words come first.** While someone types in a website, taps on the other device wait, and nothing loads
+  over it. After someone writes in an editor, the other device loads the page again at its first tap, so nobody works on
+  an old copy.
+- **Forms.** Where a form leads to a page with no address of its own, the other device stays where it is until the next
+  link.
 - **It stops** as soon as the two aren't live.
 
 Both devices need Helper 1.1.0 or newer.

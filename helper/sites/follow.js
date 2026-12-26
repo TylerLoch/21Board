@@ -1,11 +1,12 @@
 // 21Board Helper, websites: Live sync. In a website window, and in the frames inside it, while the teacher's other device
 // shows the same one. What a person does here goes to that device, and what a person does there is done here again: a
 // scroll, a tap, a drag, a key, a choice, words typed in a box, and a video's play, pause, and seek. Each device has its
-// own copy of the website, so what's sent is where and what, never the page.
+// own copy of the website, so what's sent is where and what, never the page. Only the website's answer to a tap goes too.
 //
 // Never sent, and never done: anything in a password box, or in a form that has one, a card number, a one-time code, or a
 // file. The background page never puts this in a sign-in page, or in one on the never list. A copy never sends anything: a
-// form, a post, or a point goes out once, from the device where a person tapped (again.js).
+// form, a post, or a point goes out once, from the device where a person tapped, and the website's answer to it comes over
+// (again.js).
 //
 // One of the two leads: the one a person touched last. Only it says what happens, so nothing comes back as an echo.
 (() => {
@@ -18,7 +19,11 @@
   const tell = (m, fast) => { if (on && alive()) chrome.runtime.sendMessage({ b21: 'sites', op: 'act', m: Object.assign({ u: SITE ? location.pathname : undefined }, m, { o: location.host }), fast: !!fast }).catch(() => {}); };
   const now = () => performance.now(), doc = document, root = () => doc.scrollingElement || doc.documentElement;
   let mine = 0, theirs = 0;   // when a person touched this page last, here and there
-  const leads = () => mine > theirs, hand = () => { mine = now(); doc.dispatchEvent(new Event('b21-mine')); };
+  const leads = () => mine > theirs, note = (name, v) => doc.dispatchEvent(new CustomEvent('b21-' + name, { detail: JSON.stringify(v === undefined ? 0 : v) }));   // (to again.js)
+  // The other frames of this website hear it too: a tap in a game's frame can have the page around it send the score.
+  let armed = '', armedAt = 0;
+  const arm = what => { if (what === armed && now() - armedAt < 1500) return; armed = what; armedAt = now(); if (alive()) chrome.runtime.sendMessage({ b21: 'sites', op: 'arm', what }).catch(() => {}); };
+  const hand = () => { mine = now(); note('mine'); arm('mine'); };
   self.b21hand = hand;        // (frame.js: a drag in Zoom scrolls this page, and that's a person too)
 
   // ---- Finding the same thing on the other device: by its place in the page, checked against what it is and says.
@@ -110,7 +115,7 @@
   hide(); addEventListener('focusin', hide, true); addEventListener('load', hide);
   // An address that holds a key to someone's account, as a sign-in hands one back.
   const KEYED = /[?#&;](\w*token|code|state|ticket|session\w*|sid|auth\w*|api_?key|key|sig|signature|jwt|saml\w*|pass\w*)=/i;
-  const typed = el => !!el && (el.isContentEditable || el.localName === 'textarea' || (el.localName === 'input' && !/^(button|submit|reset|checkbox|radio|range|color|image|file)$/.test(el.type)));
+  const typedIn = el => !!el && (el.isContentEditable || el.localName === 'textarea' || (el.localName === 'input' && !/^(button|submit|reset|checkbox|radio|range|color|image|file)$/.test(el.type)));
 
   // ---- Out: scrolls. Each part that scrolled, as it scrolls, and once more when it rests.
   const moved = new Map();   // the part (or the page) -> its rest timer
@@ -136,7 +141,7 @@
   // ---- Out: taps, drags, keys, choices, and words
   let press = null, viaLabel = null, sent = null;
   const isPlain = e => e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey;
-  for (const t of ['pointerdown', 'wheel', 'keydown', 'touchstart', 'touchmove']) addEventListener(t, e => { if (e.isTrusted) hand(); }, { capture: true, passive: true });
+  for (const t of ['pointerdown', 'wheel', 'keydown', 'touchstart', 'touchmove']) addEventListener(t, e => { if (e.isTrusted) { if (/down$/.test(t) && reloaded()) { e.stopImmediatePropagation(); return; } hand(); } }, { capture: true, passive: true });
   addEventListener('pointerdown', e => {
     const t = first(e);
     if (!on || !e.isTrusted || !isPlain(e) || !t || !e.isPrimary || secret(t)) { press = null; return; }
@@ -182,7 +187,28 @@
       else if (!g.tap && !f.querySelector('input[type=password]')) tell({ k: 'submit', d: named(f), by: by ? named(by) : undefined });   // (Enter, in a search box)
     }, 0);
   }, true);
-  doc.addEventListener('b21-held', () => { if (on && !leads()) tell({ k: 'held' }); });   // (to this device's own window)
+  // ---- This copy, out of date. stale: someone wrote in an editor there, and its words don't come over. spoiled: the page here
+  // waits for an answer that never came. Both are put right by loading the page again: a spoiled one once nobody's busy, and
+  // either one before a person's first tap here, so nobody works on an old copy. Never where someone typed.
+  let stale = false, spoiled = 0;
+  const outdated = () => SITE && on && !typedEver && (stale || spoiled > 0);
+  const reloaded = () => {
+    if (!outdated()) return false;
+    stale = false; spoiled = 0; location.reload();
+    // (The rest of that tap would still land in the old page.)
+    for (const t of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'dblclick', 'auxclick', 'keydown', 'keypress', 'keyup', 'beforeinput']) addEventListener(t, e => { if (e.isTrusted) { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); } }, { capture: true, passive: false });
+    return true;
+  };
+  const heard = f => e => { let v = null; try { v = JSON.parse(e.detail); } catch (x) { return; } f(v); };
+  doc.addEventListener('b21-held', heard(n => { spoiled = +n || 0; if (on) tell({ k: 'held', n: spoiled }); }));   // (to this device's own window too)
+  doc.addEventListener('b21-want', heard(v => { if (on && v) tell({ k: 'want', i: cut(v.i, 40), m: cut(v.m, 20), p: cut(v.p, 3000), b: cut(v.b, 400) }); }));
+  doc.addEventListener('b21-give', heard(v => {
+    if (!on || !v) return;
+    const d = typeof v.d === 'string' ? v.d : '', of = Math.max(1, Math.ceil(d.length / PART));
+    if (of > PARTS) return;
+    for (let n = 0; n < of; n++) tell({ k: 'give', i: cut(v.i, 40), s: +v.s || 0, t: cut(v.t, 200), n, of, d: d.slice(n * PART, (n + 1) * PART) });
+  }));
+  const PART = 15000, PARTS = 30, parts = new Map(), cut = (s, n) => String(s === undefined ? '' : s).slice(0, n);   // (an answer comes over in parts)
   doc.addEventListener('b21-post', () => { if (on && leads()) tell({ k: 'post' }); });   // (again.js: the page posted a form by itself)
 
   function tap(e) {
@@ -237,19 +263,29 @@
     const t = first(e);
     if (!on || !e.isTrusted || !t || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || secret(t)) return;
     if (t.isContentEditable) return;             // (an editor: its words don't go over, so nothing does. A line break in an empty copy could be saved over what's written here.)
-    if (typed(t) && !KEYS.test(e.key)) return;   // (its words go over as words)
+    if (typedIn(t) && !KEYS.test(e.key)) return;   // (its words go over as words)
     tell({ k: 'key', e: e.type === 'keyup' ? 'keyup' : 'keydown', d: t === doc.body || t === doc.documentElement ? 0 : named(t), key: e.key, code: e.code, n: e.keyCode, s: e.shiftKey || undefined, re: e.repeat || undefined });
   }
   addEventListener('keydown', key, true); addEventListener('keyup', key, true);
 
-  let typedAt = -1e9;
-  addEventListener('input', e => { const t = first(e); if (on && e.isTrusted && t && now() - typedAt > 2000) { typedAt = now(); tell({ k: 'typed' }); } }, true);
+  // Someone types here. Its window hears so: a page turned there waits. And what's done there waits for a pause here, or
+  // isn't done at all while a letter is written: it could take the words away, or hold back this page's own save of them.
+  let typedAt = -1e9, typedLong = false, typedEver = false, typedSaid = -1e9, richAt = -1e9;
+  const typing = t => {
+    typedLong = (typedLong && now() - typedAt < 20000) || t.isContentEditable || t.localName === 'textarea'; typedAt = now();
+    if (!typedEver) { typedEver = true; note('typed'); arm('typed'); }
+    if (now() - typedSaid > 2000) { typedSaid = now(); tell({ k: 'typed', long: typedLong || undefined }); }
+    // (An editor's words don't go over, so the copy there has an old letter. It loads again before anyone works on it.)
+    if (t.isContentEditable && now() - richAt > 10000) { richAt = now(); if (location.hostname !== 'docs.google.com') tell({ k: 'rich' }); }
+  };
+  const busy = () => now() - typedAt < (typedLong ? 20000 : 3000), line = [];
+  const next = () => { while (line.length && !busy()) act(line.shift()); if (line.length) setTimeout(next, 200); };
+  addEventListener('input', e => { const t = first(e); if (on && e.isTrusted && t && typedIn(t)) typing(t); }, true);
   const said = new Map();   // a box -> its timer, so fast typing goes over a few times a second
   function value(e) {
     const t = first(e);
     if (!on || !e.isTrusted || !t || !t.matches('input, textarea, select') || /^(checkbox|radio|button|submit|image|reset)$/.test(t.type) || secret(t)) return;
     hand();
-    if (now() - typedAt > 2000) { typedAt = now(); tell({ k: 'typed' }); }   // (to this device's own window: a page turn waits)
     const go = done => { said.delete(t); if (t.isConnected && t.value.length < 8000) tell({ k: 'words', d: named(t), v: t.value, i: t.localName === 'select' ? t.selectedIndex : undefined, end: done || undefined }); };
     clearTimeout(said.get(t));
     if (e.type === 'change') go(1); else said.set(t, setTimeout(go, 70));
@@ -283,6 +319,7 @@
   }, true);
   setInterval(() => {
     if (!on) return;
+    if (spoiled > 0 && !leads() && now() - theirs > 5000 && reloaded()) return;
     for (const [el, s] of shared) {
       if (!el.isConnected) { shared.delete(el); continue; }
       hush(el, s); sounds(el, s);
@@ -291,15 +328,15 @@
   }, 2000);
   function media(m) {
     const all = Array.from(doc.querySelectorAll('video, audio')), el = find(m.d) || (all.length === 1 ? all[0] : null);
-    if (!(el instanceof HTMLMediaElement)) return;
+    if (!(el instanceof HTMLMediaElement) || (m.beat && leads())) return;   // (a beat from before a person here took over)
     let s = shared.get(el);
+    if (m.beat && s && now() < s.fix) return;
     if (m.sounds) { if (s) { s.heard = now(); hush(el, s); } return; }
     if (!s) shared.set(el, s = fresh());
     s.want = { p: !!m.p, t: +m.t || 0, r: +m.r || 1, at: now() };
     if (!m.beat) { s.slack = 0.6; s.blocked = false; }
     s.by = 'there';
     const off = m.live ? 0 : el.currentTime - s.want.t, far = Math.abs(off) > (m.p ? s.slack : 0.05);
-    if (m.beat && now() < s.fix) return;
     hush(el, s);
     if (el.paused === !m.p && !far && Math.abs(el.playbackRate - s.want.r) < 0.01) return;
     s.held = now() + 1200; s.fix = now() + 4000;
@@ -339,7 +376,7 @@
   const both = (el, a, b, p, more) => { pointer(el, a, p, more); pointer(el, b, p, more); };
   const over = (el, p) => { both(el, 'pointerover', 'mouseover', p); pointer(el, 'pointerenter', p, { bubbles: false }); pointer(el, 'mouseenter', p, { bubbles: false }); both(el, 'pointermove', 'mousemove', p); };
   const target = m => { const t = find(m.d), c = m.c ? find(m.c) : null; return t && (!m.c || (c && (c === t || c.contains(t)))) ? t : c || (m.c ? null : t); };
-  const again = () => doc.dispatchEvent(new CustomEvent('b21-again'));   // (again.js: what follows is a copy)
+  const again = () => note('again');   // (again.js: what follows is a copy)
   let drag = null;
   const set = (el, v) => { const P = el.localName === 'textarea' ? HTMLTextAreaElement : el.localName === 'select' ? HTMLSelectElement : HTMLInputElement; Object.getOwnPropertyDescriptor(P.prototype, 'value').set.call(el, v); };
   const does = {
@@ -383,6 +420,14 @@
     },
     go(m) { if (/^https?:/i.test(m.to) && !SITE) location.assign(m.to); },   // (a link in a frame inside the website. The website's own go through its window.)
     media, slide(m) { goSlide(m.s); },
+    rich() { if (SITE) stale = true; else arm('stale'); },
+    want(m) { note('ask', { i: cut(m.i, 40), m: cut(m.m, 20), p: cut(m.p, 3000), b: cut(m.b, 400) }); },
+    give(m) {
+      if (!(m.of >= 1 && m.of <= PARTS && m.n >= 0 && m.n < m.of) || typeof m.d !== 'string') return;
+      const had = parts.get(m.i) || []; had[m.n] = m.d; parts.set(m.i, had);
+      if (parts.size > 20) parts.delete(parts.keys().next().value);
+      if (had.filter(d => d !== undefined).length === m.of) { parts.delete(m.i); note('got', { i: m.i, s: m.s, t: m.t, d: had.join('') }); }
+    },
     // The other device just got this page: where is it here? Only the one a person touched last answers, or the first of the two.
     hi(m) {
       if (theirs > mine && !m.first) return;
@@ -415,16 +460,22 @@
   const astray = new Set();   // pages it has asked to go to, once each: a website can keep a page of its own for each person
   chrome.runtime.onMessage.addListener((m, from) => {
     if (from.id !== chrome.runtime.id || !m || m.b21 !== 'sites') return;
-    if (m.op === 'follow') { on = !!m.on; if (typeof m.sound === 'string') { sound = m.sound; for (const [el, s] of shared) if (el.isConnected) hush(el, s); } if (!on) for (const [el, s] of shared) { if (s.hushed) { s.hushed = false; el.muted = false; } } return; }
+    if (m.op === 'arm') { if (m.what === 'stale') { if (SITE) stale = true; } else if (/^(again|mine|typed)$/.test(m.what)) { if (m.what === 'typed') typedEver = true; note(m.what); } return; }
+    if (m.op === 'follow') { on = !!m.on; note('on', on); if (typeof m.sound === 'string') { sound = m.sound; for (const [el, s] of shared) if (el.isConnected) hush(el, s); } if (!on) for (const [el, s] of shared) { if (s.hushed) { s.hushed = false; el.muted = false; } } return; }
     if (m.op !== 'act' || !on || !m.m || !Object.prototype.hasOwnProperty.call(does, m.m.k)) return;
+    if (/^(want|give|rich)$/.test(m.m.k)) { if (m.m.o === location.host) does[m.m.k](m.m); return; }
+    if (!/^(hi|media|slide|scroll)$/.test(m.m.k) && (busy() || line.length)) { if (typedLong) line.length = 0; else { if (!line.length) setTimeout(next, 200); if (line.length < 100) line.push(m); } return; }
+    act(m);
+  });
+  function act(m) {
     // Another website is here, or another page of this one: nothing is done to it, and the window goes to that page (lost).
     if (m.m.o !== location.host || (SITE && m.m.u !== undefined && spotless(m.m.u) !== spotless(location.pathname) && !astray.has(m.m.u))) {
-      if (SITE && typedAt < 0 && !/^(hi|media|scroll|move|up)$/.test(m.m.k)) { astray.add(m.m.u); tell({ k: 'lost' }); }   // (never from a page someone typed in here)
+      if (SITE && !typedEver && !/^(hi|media|scroll|move|up)$/.test(m.m.k)) { astray.add(m.m.u); tell({ k: 'lost' }); }   // (never from a page someone typed in here)
       return;
     }
     if (m.m.k !== 'hi' && !(m.m.k === 'media' && (m.m.sounds || m.m.beat))) theirs = now();
     try { does[m.m.k](m.m); } catch (e) { /* the page had its own idea */ }
-  });
+  }
   const hello = () => tell({ k: 'hi' });
   if (doc.readyState === 'complete') hello(); else addEventListener('load', hello, { once: true });
 })();

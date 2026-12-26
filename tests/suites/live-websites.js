@@ -64,7 +64,7 @@ module.exports = T => {
   // Another, where one of the two devices is signed in, and what's sent is kept apart by device.
   const EDITS = `<!doctype html><title>Class site</title><style>body{margin:0;font:18px system-ui}button,input,select,a{margin:4px;padding:8px}#editor{min-height:40px;border:1px solid}</style>
     <div id="editor" contenteditable>Old letter</div><ul id="list"><li>Ana <button>Remove</button></li><li>Ben <button>Remove</button></li><li>Cal <button>Remove</button></li></ul>
-    <button id="later">Archive</button> <button id="retry">Save</button> <button id="beacon">Read</button> <button id="chat">Say hello</button> <select id="sel"><option>Absent</option><option>Here</option></select> <span id="said"></span>
+    <button id="later">Archive</button> <button id="retry">Save</button> <button id="beacon">Read</button> <button id="chat">Say hello</button> <button id="quiz">Answer</button> <select id="sel"><option>Absent</option><option>Here</option></select> <span id="said"></span>
     <p><input id="pw" type="password"> <button id="eye">Show</button> <input id="code" name="code" placeholder="Verification code"> <input id="passage" name="passage-answer"></p><a id="enter" href="/enter">Sign in</a> <a id="dash" href="/dash">My classes</a>
     <script>const $ = id => document.getElementById(id), post = u => fetch(u, { method: 'POST', body: '{}' });
       $('editor').onkeydown = () => { window.keys = 1; };
@@ -73,12 +73,14 @@ module.exports = T => {
       const save = k => post('/api/retry').catch(() => { $('said').textContent = 'Could not save'; if (k) setTimeout(() => save(k - 1), 700); }); $('retry').onclick = () => setTimeout(() => save(2), 60);
       $('beacon').onclick = () => navigator.sendBeacon('/api/beacon', 'x'); $('sel').onchange = () => post('/api/pick');
       const s = new WebSocket('wss://class.example/live'); $('chat').onclick = () => s.send('hello');
+      let right = 0; $('quiz').onclick = async () => { $('quiz').disabled = true; right += +(await (await post('/api/answer')).json()).right; $('quiz').disabled = false; $('quiz').textContent = right + ' right'; };
+      let slow; $('editor').addEventListener('input', () => { clearTimeout(slow); slow = setTimeout(() => fetch('/api/letter', { method: 'POST', body: $('editor').innerText }), 1500); });
       $('eye').onclick = () => { $('pw').type = $('pw').type === 'password' ? 'text' : 'password'; };</script>`;
   const PRIVATE = (who, asks) => (q, r, u) => {
     const send = (body, h = {}, st = 200) => { r.writeHead(st, Object.assign({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }, h)); r.end(body); };
     if (/\.(png|ico)$/.test(u.pathname)) return send('', {}, 404);
     asks.push(who + ' ' + u.pathname);
-    if (q.method === 'POST') { q.resume(); return send('ok'); }
+    if (q.method === 'POST') { q.resume(); return u.pathname === '/api/answer' ? send('{"right":1}', { 'Content-Type': 'application/json' }) : send('ok'); }
     if (u.pathname === '/enter') return send(who === 'B' ? '<!doctype html><title>In</title><h1>Signing in</h1>' : '<!doctype html><title>In</title><script>setTimeout(() => location.replace("/callback#access_token=SECRET123&token_type=bearer"), 200)</script>');
     if (u.pathname === '/callback') return send('<!doctype html><title>Back</title><h1>Signed in</h1>');
     if (u.pathname === '/dash') return who === 'B' ? send('', { Location: '/login' }, 302) : send('<!doctype html><title>Dash</title><h1>My classes</h1><textarea id="answer"></textarea><div style="height:3000px">long</div>');
@@ -156,7 +158,7 @@ module.exports = T => {
     await tapOn(a, 'label:has(#done)');
     ok(await eventually(async () => await b.locator('#done').isChecked(), 1500) && await a.locator('#done').isChecked(), 'a tick, by its label');
     await tapOn(b, '#done');
-    ok(await eventually(async () => !await a.locator('#done').isChecked(), 1500) && !await b.locator('#done').isChecked(), 'and off again from the other');
+    ok(await eventually(async () => !await a.locator('#done').isChecked(), 4500) && !await b.locator('#done').isChecked(), 'and off again from the other, once the laptop’s typing pauses');
     await tapOn(a, '[name=pick][value=b]'); await a.locator('#grade').selectOption('Third');
     ok(await eventually(async () => await b.locator('[name=pick][value=b]').isChecked(), 1500), 'one of two choices');
     // (Playwright's selectOption isn't a person's: a real one goes by the keyboard)
@@ -188,8 +190,8 @@ module.exports = T => {
     // a tap that sends something is sent once, by the device where it was tapped
     await tapOn(a, '#point'); await tapOn(a, '#late'); await A.p.waitForTimeout(1200);   // (a second copy would have been sent by then)
     const n = x => asks.filter(q => q === 'post ' + x).length;
-    ok(n('/api/points') === 1 && /point \| later$/.test(await log(B)), `a tap that gives a point is done on both, and gives one (${n('/api/points')}, ${(await log(B)).slice(-60)})`);
-    ok(n('/api/late') === 1, `so does one that sends a moment later (${n('/api/late')})`);
+    ok(n('/api/points') === 1 && /point \| sent \/api\/points/.test(await log(B)), `a tap that gives a point gives one, and both show the website’s answer (${n('/api/points')}, ${(await log(B)).slice(-60)})`);
+    ok(n('/api/late') === 1 && /later \| sent late$/.test(await log(B)), `so does one that sends a moment later (${n('/api/late')})`);
     await tapOn(b, '#point');
     ok(await eventually(async () => n('/api/points') === 2, 1500), 'and a person at the smartboard can give one right after');
     await tapOn(a, '#ask');
@@ -281,10 +283,15 @@ module.exports = T => {
     await open(A, B);
     await A.p.evaluate(() => window.__board21.pages.step(1)); await must(eventually(async () => B.p.evaluate(() => window.__board21.pages.pos() === 1), 6000), 'the second page'); await A.p.evaluate(() => window.__board21.pages.step(-1)); await must(eventually(async () => B.p.evaluate(() => window.__board21.pages.pos() === 0), 6000), 'the first page again');
     await must(eventually(async () => (await Promise.all([A, B].map(d => web(d).then(f => f.locator('#editor').count()).catch(() => 0)))).every(Boolean), 8000), 'the website there again'); await A.p.waitForTimeout(700);
-    const a = await web(A), b = await web(B), n = x => ['A', 'B'].map(w => asks.filter(q => q === w + ' ' + x).length).join(' '), at = d => web(d).then(f => f.evaluate(() => location.pathname + location.search + location.hash)).catch(() => null);
+    const a = await web(A); let b = await web(B); const n = x => ['A', 'B'].map(w => asks.filter(q => q === w + ' ' + x).length).join(' '), at = d => web(d).then(f => f.evaluate(() => location.pathname + location.search + location.hash)).catch(() => null);
     // an editor: its words don't go over, and neither does a key that would change the copy and save it
     await tap(A, a, '#editor'); await A.p.keyboard.type('Dear families'); await A.p.keyboard.press('Enter'); await A.p.keyboard.type('Thank you'); await A.p.waitForTimeout(700);
     ok(/Dear families\s+Thank you/.test(await a.locator('#editor').innerText()) && await b.locator('#editor').innerText() === 'Old letter' && !await b.evaluate(() => window.keys), 'writing in an editor, and Enter there, stay on the laptop');
+    // the smartboard has an old letter now: its first tap loads the page again
+    await b.evaluate(() => { window.old = 1; }); await tap(B, b, '#quiz').catch(() => {}); await A.p.waitForTimeout(1500);   // (nothing may be sent meanwhile)
+    ok(await eventually(async () => !await (await web(B)).evaluate(() => window.old).catch(() => 1), 4000) && n('/api/answer') === '0 0', `the smartboard loads the page again before anyone works on its old copy (${n('/api/answer')})`);
+    ok(/^[1-9]\d* 0$/.test(n('/api/letter')), `and the letter is saved by the laptop alone (${n('/api/letter')})`);
+    await must(eventually(async () => await (await web(B)).locator('#editor').count() === 1, 5000), 'the page there again'); await A.p.waitForTimeout(700); b = await web(B);
     // the right row, where the lists differ
     await b.evaluate(() => { const li = document.createElement('li'); li.innerHTML = 'Zoe <button>Remove</button>'; document.getElementById('list').prepend(li); wire(); });
     await tap(A, a, '#list li:nth-of-type(2) button');
@@ -294,23 +301,27 @@ module.exports = T => {
     await a.locator('#sel').focus(); await A.p.keyboard.press('ArrowDown'); await A.p.waitForTimeout(3200);   // (a second copy would have been sent by then)
     ok(['/api/later', '/api/retry', '/api/beacon', '/api/pick', 'ws hello'].every(x => n(x) === '1 0'), `each is sent once, by the laptop (${['/api/later', '/api/retry', '/api/beacon', '/api/pick', 'ws hello'].map(n).join(', ')})`);
     ok(await b.locator('#sel').inputValue() === 'Here' && await b.locator('#said').innerText() === '', 'and the smartboard shows the pick, and no error');
+    // the page waits for the website's answer: the smartboard gets it too
+    for (let i = 1; i < 4; i++) { await tap(A, a, '#quiz'); await must(eventually(async () => await a.locator('#quiz').innerText() === i + ' right', 3000), 'an answer'); }
+    ok(await eventually(async () => await b.locator('#quiz').innerText() === '3 right' && !await b.locator('#quiz').isDisabled(), 2500) && n('/api/answer') === '3 0', `each answer shows on both, sent once (${await b.locator('#quiz').innerText()}, ${n('/api/answer')})`);
     // a password shown, a code, and a key in an address
     await tap(A, a, '#pw'); await A.p.keyboard.type('Sunny'); await tap(A, a, '#eye'); await tap(A, a, '#pw'); await A.p.keyboard.type('day7'); await tap(A, a, '#code'); await A.p.keyboard.type('481920'); await tap(A, a, '#passage'); await A.p.keyboard.type('Because');
     ok(await eventually(async () => await b.locator('#passage').inputValue() === 'Because', 2000) && await b.locator('#pw').inputValue() === '' && await b.locator('#code').inputValue() === '', 'a password, shown or not, and a one-time code stay, and an answer goes over');
     await tap(A, await web(A), '#enter');
-    ok(await eventually(async () => /^\/callback#access_token=/.test(await at(A)), 4000), 'a sign-in that ends in an address with a key in it'); await A.p.waitForTimeout(1200);
+    ok(await eventually(async () => /^\/callback#access_token=/.test(await at(A)), 4000), 'a sign-in that ends in an address with a key in it'); await A.p.waitForTimeout(1200);   // (it would be there by then)
     ok(!/token/.test(await at(B) || ''), `stays there too (${await at(B)})`);
     // signed in on the laptop alone: the smartboard shows the sign-in page, and is left alone there
-    await type(A, 'class.example/'); await A.p.waitForTimeout(2000);
+    await type(A, 'class.example/'); await A.p.waitForTimeout(2000);   // (both copies settle, and nothing says when)
     await tap(A, await web(A), '#dash');
     ok(await eventually(async () => await at(A) === '/dash' && await at(B) === '/login', 4000), `a page for someone signed in (${await at(A)}, ${await at(B)})`);
-    asks.length = 0; await A.p.waitForTimeout(3000);
+    asks.length = 0; await A.p.waitForTimeout(3000);   // (nothing may load meanwhile)
     ok(asks.length === 0, `neither loads again and again (${asks.slice(0, 3).join(', ')})`);
     await tap(B, await web(B), '#user'); await B.p.keyboard.type('teacher'); await B.p.waitForTimeout(500);
     ok(await (await web(B)).locator('#user').inputValue() === 'teacher' && await at(A) === '/dash', 'someone can sign in there, and the laptop stays on its page');
+    await tap(A, await web(A), 'h1'); await A.p.waitForTimeout(400);
     // a page turned on the smartboard waits for the laptop's typing
     await tap(A, await web(A), '#answer'); await A.p.keyboard.type('My long answer');
-    await B.p.evaluate(() => window.__board21.pages.step(1)); await A.p.waitForTimeout(1500);
+    await B.p.evaluate(() => window.__board21.pages.step(1)); await A.p.waitForTimeout(1500);   // (it would have turned by then)
     ok(await A.p.evaluate(() => window.__board21.pages.pos()) === 0 && /^My long answer$/.test(await (await web(A)).locator('#answer').inputValue()), 'a page turned on the smartboard doesn’t take away what the laptop is typing');
   }, { site: PRIVATE })
   ];

@@ -1474,8 +1474,9 @@
         var l = context && context.live;
         return !!(l && l.on) && (l.smartboard ? l.smartboard !== l.me : !startedHere);
       },
-      /** Someone is typing in something the board can't see, such as a website: a page turned on the other device waits. */
-      typing: function () { if (context && context.live && !standalone) post('typing'); },
+      /** Someone is typing in something the board can't see, such as a website: a page turned on the other device waits, for
+       *  this many seconds from the last call (20, and 300 at most). 0: they're done. */
+      typing: function (seconds) { if (context && context.live && !standalone) post('typing', { seconds: seconds === undefined ? 20 : Number(seconds) || 0 }); },
       /** The built-in Player's: asks the other device for a file it has, by its key. The answers come as 'livefile'. */
       file: function (key) { post('livefile', { k: String(key) }); }
     },

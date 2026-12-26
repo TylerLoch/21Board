@@ -102,6 +102,13 @@ module.exports = T => {
     // an all-pages import or a copy: only the last page shown goes over
     await A.p.evaluate(() => window.__board21.pages.duplicate());
     ok(await together('3 of 3', 8000), `a copied page shows on both (${await pageNo(A)}, ${await pageNo(B)})`);
+    // both turn at the same moment, to two pages: one gives way, the same one on each, so they never trade pages
+    for (let i = 0; i < 3; i++) {
+      await A.p.waitForTimeout(3200);   // (two turns count as one moment for 3 seconds)
+      if (await pageNo(A) !== '2 of 3') { await step(A, await pageNo(A) === '3 of 3' ? -1 : 1); await must(together('2 of 3'), 'the middle page on both'); await A.p.waitForTimeout(3200); }   // (as above)
+      await Promise.all([step(A, -1), A.p.waitForTimeout(i * 12).then(() => step(B, 1))]); await A.p.waitForTimeout(1200);   // (apart by a little each time, and then nothing more may move)
+      ok(await uid(A) === await uid(B), `both turn at once: the same page shows on both (${await pageNo(A)}, ${await pageNo(B)})`);
+    }
     await done(errors, A, B);
   }],
 
