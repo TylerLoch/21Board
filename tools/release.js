@@ -143,7 +143,7 @@ function calendarWarning(text, today) {
   return `The district calendar ${when}. Add the next school year to widgets/ccsd21.js. See README, Calendar.`;
 }
 
-module.exports = { stamp, keyCheck, calendarWarning };
+module.exports = { stamp, keyCheck, calendarWarning, SLOTS };
 
 if (require.main === module) {
   const ROOT = path.join(__dirname, '..');

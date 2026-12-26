@@ -4,10 +4,11 @@
  *
  *   node tools/ci-wait.js                  the run for HEAD
  *   node tools/ci-wait.js <commit>         the run for that commit or branch
- *   node tools/ci-wait.js --save-timings   also saves each suite's seconds in this run to tests/timings.json, in place
- *                                          of the old ones, to balance the parts. Never from a run started by hand.
+ *   node tools/ci-wait.js --save-timings   also saves what each suite took and used in this run, to tests/timings.json
+ *                                          and tests/uses.json, in place of the old ones. Never from a run started by
+ *                                          hand, or one of only some suites.
  *
- * .github/workflows/tests.yml runs tests/quick.js, then tests/run.js in 15 parts at once, on every push. This prints
+ * .github/workflows/tests.yml runs tests/quick.js, then tests/run.js in up to 15 parts at once, on every push. This prints
  * nothing while it waits, so Claude can run it in the background for free. If the quick checks failed, it prints them,
  * since the parts never started. If GitHub had already tested the same files, the parts skipped, and it prints the run
  * that tested them. After failures, it says how often each failing suite failed in the last 30 days (tools/flakes.js).
@@ -20,7 +21,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const TIMINGS = path.join(ROOT, 'tests', 'timings.json');
+const TIMINGS = path.join(ROOT, 'tests', 'timings.json'), USES = path.join(ROOT, 'tests', 'uses.json');
 const MAX_FAILS = 40;   // past this, something broke everywhere: the log says the rest
 const args = process.argv.slice(2);
 const save = args.includes('--save-timings');
@@ -130,7 +131,8 @@ const errorTail = lines => {
   }
 
   let passed = 0, failed = 0, broken = 0, shown = 0, more = 0, longest = 0;
-  const times = {}, fails = [], failing = new Map();
+  const times = {}, uses = {}, fails = [], failing = new Map();
+  let some = '';   // (only some suites ran: the line that says which)
   for (const job of jobs.filter(j => j.name !== QUICK)) {
     const k = (/\d+/.exec(job.name) || [job.name])[0];
     if (job.conclusion === 'skipped') { broken++; console.log(`Part ${k}: didn’t run.`); continue; }
@@ -138,6 +140,10 @@ const errorTail = lines => {
     longest = Math.max(longest, took);
     const log = await logOf(job), { lines, summary } = log;
     Object.assign(times, log.times);
+    for (const s of lines) {
+      if (s.startsWith('Suite uses: ')) try { const [t, file, list] = JSON.parse(s.slice(12)); uses[t] = { file, uses: list }; } catch (e) { /* cut off */ }
+      else if (/^Only the \d+ suites that use /.test(s)) some = s;
+    }
     let said = '';
     for (const f of log.fails) {
       if (shown >= MAX_FAILS) { more++; continue; }
@@ -157,6 +163,7 @@ const errorTail = lines => {
     if (step) failing.set(`Stopped in “${step.name}”`, k);
     for (const s of errorTail(lines)) console.log('    ' + s.slice(0, 300));
   }
+  if (some) console.log(some);
   if (fails.length) console.log('\n' + fails.join('\n'));
   if (more) console.log(`and ${more} more failures. See ${run.html_url}`);
   // A suite that failed in other runs too may be a flake. node tools/flakes.js has the details.
@@ -176,14 +183,18 @@ const errorTail = lines => {
   if (run.conclusion === 'cancelled') console.log('The run was stopped. A newer push stops an older run.');
 
   // Only this run's times, so a suite renamed or removed leaves no old time behind.
-  const whole = !broken && Object.keys(times).length > 0;
+  const whole = !broken && !some && Object.keys(times).length > 0;
   if (save) {
-    if (!whole) console.log('Timings not saved. Every part has to finish.');
+    if (some) console.log('Timings not saved. Only some suites ran. Use a run of them all, such as the weekly one.');
+    else if (!whole) console.log('Timings not saved. Every part has to finish.');
     else if (run.event === 'workflow_dispatch') console.log('Timings not saved. A run started by hand can record words, which slows it. Use one from a push.');
     else {
       const all = Object.entries(times).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
       fs.writeFileSync(TIMINGS, JSON.stringify(Object.fromEntries(all), null, 2) + '\n');
-      console.log(`Saved ${all.length} suites’ times to tests/timings.json. Commit it.`);
+      // One suite to a line, so a change shows.
+      const used = Object.keys(uses).sort((a, b) => a.localeCompare(b));
+      if (used.length) fs.writeFileSync(USES, '{\n' + used.map(t => `  ${JSON.stringify(t)}: ${JSON.stringify(uses[t])}`).join(',\n') + '\n}\n');
+      console.log(`Saved ${all.length} suites’ times to tests/timings.json, and what ${used.length} of them use to tests/uses.json. Commit both.`);
     }
   } else if (whole) {
     let old = {};

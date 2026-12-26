@@ -24,6 +24,8 @@ const CHECKS = [
   ['tools/words.js'],
   ['tests/words.js'],
   ['tests/waits.js'],
+  ['tests/docs.js'],
+  ['tests/changed.js'],
   ['tests/calc-engine.js'],
   ['tests/calendar-engine.js'],   // in Central time, as its suite runs it
   ['tests/mini-browser-engine.js'],

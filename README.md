@@ -279,7 +279,8 @@ tools/vendor.js         Lists the third-party files and their hashes. See Third-
 tools/make-glossary.py  Builds docs/GLOSSARY.md and tools/glossary.json from one list
 tools/test-halves.js    Runs tests/run.js as two halves at once. See Tests.
 tools/ci-wait.js        Waits for GitHub to test a push and prints the failures. See Tests.
-tools/ci-tested.js      Finds a GitHub run that already tested the same files. See Tests.
+tools/ci-tested.js      Says how much of the tests a push needs. See Tests.
+tools/changed.js        What a commit changed: which widgets, and which docs. See Tests.
 tools/flakes.js         Shows which suites fail on GitHub, and how often. See Tests.
 tools/release-workflow.js  Builds, reviews, and fixes a release with Claude Code. See docs/RELEASING.md.
 tools/release-name.js   Names a release's run after the release, and checks the script runs. See docs/RELEASING.md.
@@ -292,6 +293,7 @@ tests/suites/<area>.js  The browser tests, one file per area, such as calculator
 tests/lib.js            What the suites share: ok(), page helpers, fixtures, and stand-in sites
 tests/titles.js         How typed words match a suite's title, for tests/run.js and tools/flakes.js
 tests/timings.json      How long each suite takes, to split the tests evenly
+tests/uses.json         What each suite uses, so a push tests only what it changed
 .github/workflows/tests.yml  Runs the tests on GitHub for every push. See Tests.
 .github/workflows/vendor.yml  Asks npm each month for newer third-party versions. See Third-party files.
 ```
@@ -1155,20 +1157,29 @@ For a deeper run, `MERGE_LANG` and `MERGE_OLD` make language changes and devices
 `node tools/test-halves.js` runs the whole of `tests/run.js` as two halves at once, in about 40 minutes, and adds up
 the results. It takes a filter too. It won't start while 15 or more test runs are going.
 
-GitHub runs the whole of `tests/run.js` for every push, in 15 parts at once, in about 15 minutes. It installs the
-fonts the tests are written with, so text measures the same. `.github/fonts/` makes Inter the system font too, for text the board's own font doesn't draw.
-First it runs `node tests/quick.js`, and the parts start only once that passes. A push whose files already passed
-skips the parts, such as main after a merge of a tested branch, or a change to `docs/whats-new/` alone.
-`tools/ci-tested.js` finds the run that tested them. A run started by hand, or run again, never skips.
+GitHub tests every push. First it runs `node tests/quick.js`, and `tests/run.js` starts only once that passes. How much
+of it runs depends on what changed since a commit that passed (`tools/ci-tested.js`):
+
+- **Nothing a test uses,** such as main after a merge of a tested branch: none of it.
+- **Only some widgets or docs:** the suites that use them, in as few parts as they need. For a widget with a `modes/`
+  folder, one mode's file and picture need only that mode's suite.
+- **Anything they share,** such as `board.js`, the SDK, the rest of `widgets/registry.js`, or `tests/lib.js`: every
+  suite, in 15 parts at once, in about 15 minutes.
+
+Every suite also runs once a week, on Sunday, and in a run started by hand or run again. `node tools/changed.js <commit>`
+says what changed since a commit, and which suites that needs. `tests/uses.json` has what each suite uses: the widgets it
+opens, and the files it reads. A suite that isn't in it always runs, and so does each suite in a file of suites that
+changed. GitHub installs the fonts the tests are written with, so text measures the same. `.github/fonts/` makes Inter
+the system font too, for text the board's own font doesn't draw.
 `node tools/ci-wait.js` waits for the pushed commit's run, then prints each part and every failure, or the quick
 checks' failures, or the run that already tested the files. It prints nothing while it waits. It needs the GitHub
-CLI, `gh`. Add `--save-timings` to save how long each suite took in that run to
-`tests/timings.json`, in place of the old times. It says when the file is out of date. `PART=k/n` uses those times to
+CLI, `gh`. After a run of every suite, add `--save-timings` to save how long each one took to `tests/timings.json`, and
+what it used to `tests/uses.json`. It says when they're out of date. `PART=k/n` uses those times to
 give each part about the same work.
 
 `node tests/quick.js` runs the checks that need no browser, all at once, in about 10 seconds. They cover the release
-stamp, the built files, the words, the third-party files, the tests' waits, and the Calculator's, Calendar's, and
-Mini Browser's engines. Most of them run in a suite too.
+stamp, the built files, the words, the docs that follow the code, the third-party files, the tests' waits, and the
+Calculator's, Calendar's, and Mini Browser's engines. Most of them run in a suite too.
 
 `node tests/waits.js` fails a new wait of 1 s or more that doesn't say why, and an `eventually()` whose answer is
 dropped. It counts `waitForTimeout`, `sleep()`, and waits in the page. A helper's wait counts at each call. A wait it
