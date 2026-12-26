@@ -897,13 +897,14 @@ fancy things that potato wore, 3 to 20, and its number, from 0. Skyline keeps `{
 crane is on, from 0, and each tower's floors and gold stars, for 8 towers at most. The active tower's floors are the run's
 `count`.
 
-Its config is `{ mode, goal, reward, opts, words, sound, recent }`. `mode` is a mode's key in `widgets/carrots/list.js`,
-such as `"egg-hatch"`. With none, or one this release doesn't have, the window has no mode. `goal` is in the mode's range
-there. `reward` is a ready-made one's key, such as `"youDidIt"`, or `"own"` for the teacher's words in `words.reward`, 60
-characters at most. `opts` is the mode's choices, by their keys. `words` holds everything the teacher typed: the reward, and
-any of the mode's options that take words. `sound` is `"on"`, `"quiet"`, or `"off"`, and on when it's missing. `recent` is
-the last 5 modes started, newest first, each `{ mode, goal, reward, opts, words }`. A template leaves out `words` and
-`recent`. Anything a mode doesn't know reads as its first choice.
+Its config is `{ mode, modes, words, sound, recent }`. `mode` is the key of the mode that plays, from
+`widgets/carrots/list.js`, such as `"egg-hatch"`. With none, or one this release doesn't have, the window has no mode.
+`modes` has the settings of every mode used in the window, by its key: `{ "volcano": { goal, reward, opts } }`. `goal` is in
+the mode's range there. `reward` is what the finish line says: a ready-made one's key, such as `"youDidIt"`, or `"own"` for
+the teacher's words. `opts` is the mode's choices, by their keys. `words` holds everything the teacher typed, by mode:
+`{ "volcano": { "reward": "Pajama day" } }`. That's the finish line, 60 characters at most, and any of the mode's options
+that take words. `sound` is `"on"`, `"quiet"`, or `"off"`, and on when it's missing. `recent` is the keys of the last 5 modes
+started, newest first. A template leaves out `words`. Anything a mode doesn't know reads as its first choice.
 
 Chance (`dice`) was Dice until 2026.12.12-5, and keeps its id. Its config is `{ mode, count, showTotal, coinCount,
 d20Count, showCounts, sound }`. `mode` is `"dice"`, `"coin"`, or `"d20"`, and a missing or unknown one is Dice. `count`

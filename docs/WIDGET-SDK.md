@@ -853,8 +853,9 @@ app: { menu: 'strip', first: ['hide', 'clear-history'], undo: ['clear-history'] 
 - `menu`: where the app's name ⌄ goes when there's no title bar to draw in. `'tab'` is a small tab over the widget's
   top edge. `'strip'` is a slim bar above the widget. Anything else reads as `'tab'`.
 - `first`: menu rows that go in the app's first menu, such as the Calculator's Hide the answer and Clear history. An
-  action, an on/off row, a number row, or a run of choices, by any of its ids. They show in the widget's order, each
-  group under its heading. The
+  action, an on/off row, a number row, or a run of choices, by any of its ids. The start before a colon brings every
+  checked row that has it, as `recent` does for Carrots' `recent:volcano`. They show in the widget's order, each group
+  under its heading. The
   [21Board menus](https://docs.google.com/spreadsheets/d/1S3jnZvJCcuEJ8bLR4BzVJM5ZQqXHWxSY80CxXWJvmQ4/edit) Sheet's
   App menu column marks them. Every other row goes on Settings.
 - `pip`: `true` where Mini window helps, such as 21Timer.

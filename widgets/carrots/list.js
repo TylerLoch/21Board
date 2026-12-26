@@ -4,10 +4,12 @@
  * A mode:
  *   key       its name in saved data and its files: modes/<key>.js and pics/<key>.webp. Never change it.
  *   cat       its category, one of CATS.
- *   name      its row in words.js. Every word in this file is a row's key.
+ *   name      its row in words.js. Every word in this file is a row's key. The row after it, <name>.say, is its one line on
+ *             the first screen. A mode with no such row shows none.
  *   goal      [fewest steps, the goal at first, most steps].
  *   goalBy    { option: { value: [fewest, first, most] } }: another range while that option has that value.
- *   letters   true: the mode spells the reward, so its goal starts at the reward's number of letters.
+ *   letters   true: the mode spells the reward, so its goal starts at the reward's number of letters. (The reward is what
+ *             teachers know as the finish line: the words the class reads at the goal.)
  *   rewardMax the most letters its reward can have, when it's fewer than 60.
  *   kit       true: it's built on kit.js.
  *   keeps     the row for the switch that empties what it keeps between rounds, such as its shelf. It shows once there's some.
@@ -31,9 +33,9 @@ self.CARROTS_LIST = (() => {
     { key: 'pajamas', label: 'reward.pajamas', prize: true }, { key: 'dance', label: 'reward.dance', prize: true }
   ];
   const CATS = [
-    { key: 'team', label: 'cat.team' }, { key: 'goal', label: 'cat.goal' }, { key: 'reward', label: 'cat.reward' },
-    { key: 'silly', label: 'cat.silly' }, { key: 'calm', label: 'cat.calm' }, { key: 'mystery', label: 'cat.mystery' },
-    { key: 'journey', label: 'cat.journey' }, { key: 'music', label: 'cat.music' }
+    { key: 'team', label: 'cat.team', color: '#2563eb' }, { key: 'goal', label: 'cat.goal', color: '#15803d' }, { key: 'reward', label: 'cat.reward', color: '#c2740a' },
+    { key: 'silly', label: 'cat.silly', color: '#d0317f' }, { key: 'calm', label: 'cat.calm', color: '#0e8a9c' }, { key: 'mystery', label: 'cat.mystery', color: '#7c3aed' },
+    { key: 'journey', label: 'cat.journey', color: '#c2521a' }, { key: 'music', label: 'cat.music', color: '#c5283d' }
   ];
   const MODES = [
     // ---- Teamwork

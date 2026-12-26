@@ -41,7 +41,8 @@
  *                writes from this entry. name: the app's name, if not the widget's. menu: where its name ⌄ goes when
  *                it has no title bar to draw in, 'tab' (a small tab over the top edge) or 'strip' (a slim bar above
  *                the widget). first: the menu rows that show in the app's first menu, as the menus Sheet's App menu
- *                column marks them. Every other row goes in its Settings. pip: true where Mini window helps. undo:
+ *                column marks them, by id. An id's start brings every checked row that has it: recent, for Carrots'
+ *                recent:volcano. Every other row goes in its Settings. pip: true where Mini window helps. undo:
  *                menu rows that erase work at once, so the app offers Undo after them. switches: id starts whose
  *                checked rows are always switches, never one choice. See sdk/app.js and README, "21Board apps".
  *   devOnly      true = only listed when Developer mode is on (Settings).
@@ -227,18 +228,19 @@ self.BOARD21_WIDGETS = [
     version: '1.0.0',
     entry: 'widgets/carrots/index.html',
     // Each mode has two files, its code and its picture: one name here for both.
-    files: ['widgets/carrots/index.html', 'widgets/carrots/words.js', 'widgets/carrots/list.js', 'widgets/carrots/carrots.js', 'widgets/carrots/screens.js', 'widgets/carrots/kit.js',
+    files: ['widgets/carrots/index.html', 'widgets/carrots/words.js', 'widgets/carrots/list.js', 'widgets/carrots/carrots.js', 'widgets/carrots/screens.js', 'widgets/carrots/preview.html', 'widgets/carrots/kit.js',
       ...['big-sneeze', 'carrot-on-a-stick', 'class-stock', 'clear-the-storm', 'coloring-page', 'constellation', 'decrypt', 'domino-run', 'dot-to-dot',
         'egg-hatch', 'elevator', 'fancy-potato', 'frog-choir', 'hippo-bath', 'hungry-monster', 'ice-cream-tower', 'long-cat', 'marble-jar', 'marquee',
         'moon', 'pebble-jar', 'pom-pom-jar', 'pull-the-carrot', 'skyline', 'snail', 'snake', 'split-flap-secret', 'stained-glass', 'the-drop',
         'treasure-chest', 'tug-of-war', 'volcano']
         .flatMap(k => ['widgets/carrots/modes/' + k + '.js', 'widgets/carrots/pics/' + k + '.webp'])],
     languages: ['en', 'es', 'ru', 'uk'],
+    app: { menu: 'strip', first: ['choose', 'settings', 'startOver', 'recent'], undo: ['startOver'] },   // The strip: a tab would sit on what the class reads.
     color: '#0f766e',
     icon: '<svg viewBox="0 0 24 24"><path d="M8.8 8.8c1.9-1.9 4.9-2 6.7-.3 1.7 1.8 1.6 4.8-.3 6.7-2.7 2.7-6.9 4.7-12.2 5.7 1-5.3 3-9.4 5.8-12.1z"/><path d="M15.5 8.5l5-5"/><path d="M15.5 8.5c-1.2-1.9-1.2-4 0-6"/><path d="M15.5 8.5c1.9 1.2 4 1.2 6 0"/><path d="M8.7 11.3l2.1 2.1"/><path d="M6.7 15.4l1.7 1.7"/></svg>',
     window: { width: 560, height: 420, minWidth: 200, minHeight: 160 }, // its two screens grow the window while open (setMinSize)
     clash: 'later',
-    typed: ['words', 'recent'],   // a template keeps the mode, its goal, and its options, not the teacher's own reward
+    typed: ['words'],   // a template keeps each mode's goal and options, not the words the teacher typed
     permissions: []
   },
   {

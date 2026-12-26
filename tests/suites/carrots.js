@@ -71,6 +71,55 @@ module.exports = T => {
 
   const LONG = 'A picnic outside with music, games, and popcorn for everyone!';
 
+  // The widget by itself in a page (the SDK on its own), at any size, with something playing when recent has it. many: a
+  // list of 67 modes, made of the ones here over and over.
+  const alone = async (browser, w, h, { lang = 'en', dark = false, many = false, recent = null } = {}) => {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: dark ? 'dark' : 'light' }), page = await ctx.newPage();
+    const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    if (many) {
+      await ctx.addInitScript(() => {
+        let list;
+        Object.defineProperty(window, 'CARROTS_LIST', { configurable: true, get: () => list, set: l => {
+          for (let i = 0; l.MODES.length < 67; i++) { const m = { ...l.MODES[i], key: 'x-' + i }; l.MODES.push(m); l.byKey[m.key] = m; }
+          list = l;
+        } });
+      });
+      await page.route(/\/pics\/x-/, r => r.fulfill({ path: path.join(ROOT, 'widgets/carrots/pics/moon.webp') }));
+      await page.route(/\/modes\/x-/, r => r.fulfill({ path: path.join(ROOT, 'widgets/carrots/modes/moon.js') }));
+    }
+    if (recent) await ctx.addInitScript(r => { try { localStorage['21board:standalone:carrots'] ||= JSON.stringify({ data: null, config: { mode: r[0], modes: {}, words: {}, sound: 'on', recent: r } }); } catch (e) { /* no storage here */ } }, recent);
+    await page.goto(BASE + 'widgets/carrots/index.html#b21-bare&b21-lang=' + lang);
+    await must(eventually(() => page.evaluate(() => !!window.__carrots && (window.__carrots.screen() || window.__carrots.state().up))), 'Carrots on its own');
+    await page.addStyleTag({ content: '[data-b21-chrome], [data-b21-note] { display: none !important; }' });
+    if (recent) await page.evaluate(() => { const m = document.querySelector('select[data-b21-chrome]'); m.value = 'choose'; m.dispatchEvent(new Event('change')); });
+    await must(eventually(() => page.evaluate(() => window.__carrots.screen())), 'the first screen');
+    return { ctx, page, errors, q: s => page.locator('#crScreen').locator(s) };
+  };
+  const stored = p => p.evaluate(() => JSON.parse(localStorage['21board:standalone:carrots']));
+  // What's wrong with a screen: words cut off, broken inside a word, too small, or out of the window, and buttons too small
+  // to tap or under another.
+  const fits = p => p.evaluate(() => {
+    const root = document.getElementById('crScreen').shadowRoot, bad = [], W = innerWidth, H = innerHeight, shown = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
+    const box = root.querySelector('.screen'), scrolls = e => e.closest('.ls, .hits, .sb, .chs');
+    if (box.scrollWidth > box.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1) bad.push('the screen is bigger than the window');
+    for (const s of root.querySelectorAll('.ls, .hits, .sb')) if (shown(s) && s.scrollWidth > s.clientWidth + 1) bad.push(`.${s.className} scrolls sideways`);
+    for (const e of root.querySelectorAll('h1, h2, p, span, small, button, input, select')) {
+      if (!shown(e) || e.closest('.sr')) continue;
+      const r = e.getBoundingClientRect(), own = [...e.childNodes].filter(n => n.nodeType === 3 && n.data.trim()), said = (e.textContent || e.placeholder || e.getAttribute('aria-label') || '').trim().slice(0, 40), name = `“${said}”`;
+      if (own.length || e.matches('input')) {
+        if (parseFloat(getComputedStyle(e).fontSize) < 13.9) bad.push(`${name} is ${getComputedStyle(e).fontSize}`);
+        if (!e.matches('input') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') bad.push(`${name} is cut off`);
+        if (e.matches('input[placeholder]') && !e.value) { const c = document.createElement('canvas').getContext('2d'), s = getComputedStyle(e); c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; if (c.measureText(e.placeholder).width > e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) + 1) bad.push(`${name} doesn’t fit its box`); }
+        for (const n of own) for (const w of n.data.matchAll(/[\p{L}\p{N}’]+/gu)) { const g = document.createRange(); g.setStart(n, w.index); g.setEnd(n, w.index + w[0].length); if (g.getClientRects().length > 1) bad.push(`“${w[0]}” breaks`); }
+      }
+      if (!scrolls(e) && (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1)) bad.push(`${name} is out of the window`);
+      if (e.matches('button, select, .tx, .stp input') && (r.width < 43.5 || r.height < 41.5)) bad.push(`${name} is ${Math.round(r.width)} × ${Math.round(r.height)}`);
+      if (e.matches('button') && !scrolls(e)) { const top = root.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (top !== e && !e.contains(top)) bad.push(`${name} is under something`); }
+    }
+    const slot = root.querySelector('.pvf, .lvf'); if (shown(slot) && !slot.closest('.S') && slot.clientHeight < 60) bad.push(`the mode has ${slot.clientHeight} px`);
+    return bad;
+  });
+
   // ---- What only one mode does, tested in its own suite, on its own board
   const extra = async p => (await state(p)).extra;
   const OWN = {
@@ -132,46 +181,51 @@ module.exports = T => {
   ['Carrots: a new window, the two screens, and Start', async browser => {
     const { ctx, page, errors } = await board(browser);
     const f = tf(page), V = LIST.byKey.volcano, [low, usual, most] = V.goal, big = V.goalBy.count.number[1];
-    // Every mode shows once, under its category, with its name and picture.
-    const tiles = await F(page).evaluate(async () => {
-      const root = document.getElementById('crScreen').shadowRoot, all = [...root.querySelectorAll('.tile')];
-      await Promise.all(all.map(t => t.querySelector('img').decode().catch(() => {})));
-      return { title: root.querySelector('h1').textContent, close: !!root.querySelector('header button'), cats: [...root.querySelectorAll('h2')].map(x => x.textContent),
-        tiles: all.map(t => [t.dataset.mode, t.querySelector('span').textContent, t.querySelector('img').naturalWidth]), w: innerWidth };
+    // Every mode is in the list once, under its category, with its name and picture.
+    const list = await F(page).evaluate(async () => {
+      const root = document.getElementById('crScreen').shadowRoot, all = [...root.querySelectorAll('.li')];
+      await Promise.all(all.map(t => { const i = t.querySelector('img'); i.loading = 'eager'; return i.decode().catch(() => {}); }));
+      return { title: root.querySelector('h1').textContent, mark: root.querySelector('.mark svg').getBoundingClientRect().width, close: [...root.querySelectorAll('.h.pick button')].length, cats: [...root.querySelectorAll('.lh')].map(x => x.textContent),
+        chips: [...root.querySelectorAll('.cp')].map(x => x.textContent), rows: all.map(t => [t.dataset.mode, t.querySelector('span').textContent, t.querySelector('img').naturalWidth]) };
     });
-    const cats = LIST.CATS.filter(c => LIST.MODES.some(m => m.cat === c.key)), order = cats.flatMap(c => LIST.MODES.filter(m => m.cat === c.key));
-    ok(tiles.title === EN.t('choose') && !tiles.close && tiles.cats.join() === cats.map(c => EN.t(c.label)).join() && tiles.tiles.map(t => t[0]).join() === order.map(m => m.key).join() && order.length === LIST.MODES.length,
-      `a new window opens on every mode, by category, with nothing to close (${tiles.cats}; ${tiles.tiles.map(t => t[0])})`);
-    ok(tiles.tiles.every(([k, name, w]) => name === EN.t(LIST.byKey[k].name) && w > 100), `each tile has its mode's name and picture (${tiles.tiles.filter(t => t[2] <= 100).map(t => t[0]) || 'all'})`);
-    // Its settings, and back to the modes. The window makes room for a screen, and nothing is saved yet.
+    const cats = LIST.CATS.filter(c => LIST.MODES.some(m => m.cat === c.key)), order = cats.flatMap(c => LIST.MODES.filter(m => m.cat === c.key)), names = cats.map(c => EN.t(c.label)).join();
+    ok(list.title === EN.t('choose') && list.mark > 15 && list.close === 2 && list.cats.join() === names && list.chips.join() === names && list.rows.map(t => t[0]).join() === order.map(m => m.key).join() && order.length === LIST.MODES.length,
+      `a new window opens on every mode, by category, under the title and the widget's own icon, with nothing to close (${JSON.stringify(list).slice(0, 300)})`);
+    ok(list.rows.every(([k, name, w]) => name === EN.t(LIST.byKey[k].name) && w > 100), `each has its mode's name and picture (${list.rows.filter(t => t[2] <= 100).map(t => t[0]) || 'all'})`);
+    // A tap shows the mode beside the list, with its line. Choose opens its settings, and back. Nothing is saved yet.
     await page.evaluate(k => window.__board21.setRect(k, { x: 40, y: 40, w: 200, h: 200 }), K);
-    ok(await until(page, () => innerWidth >= 440 && innerHeight >= 380), 'the smallest window grows while a screen shows');
-    await f.locator('[data-mode="volcano"]').click();
-    const box = f.locator('.stepper input');
-    ok(await f.locator('h1').textContent() === EN.t('mode.volcano') && await box.inputValue() === String(V.goal[1]), 'a tile opens its settings, with its usual goal');
-    await f.locator('header button').click();
-    await f.locator('[data-mode="volcano"]').click();
+    ok(await until(page, () => innerWidth >= 700 && innerHeight >= 500), 'the smallest window grows while a screen shows');
+    await f.locator('.li[data-mode="volcano"]').click();
+    ok(await f.locator('.pvb h2').textContent() === EN.t('mode.volcano') && await f.locator('.pvb p').textContent() === EN.t('mode.volcano.say') && await f.locator('.li[aria-current="true"]').count() === 1, 'a tap on a mode shows it beside the list, with its line');
+    await f.locator('.pvb .go').click();
+    const box = f.locator('.stp input');
+    ok(await f.locator('h1').textContent() === EN.t('mode.volcano') && await box.inputValue() === String(V.goal[1]), 'Choose opens its settings, with its usual goal');
+    await f.locator('.lvh button').first().click();
+    ok(await f.locator('.li[aria-current="true"]').getAttribute('data-mode') === 'volcano', 'Back comes back to the same row');
+    await f.locator('.pvb .go').click();
     ok(!(await saved(page)) && !(await conf(page)), 'nothing is saved before Start');
-    // The goal: − and +, typed, and kept in the mode's range, which an option can change.
-    await f.locator('.stepper button').nth(1).click(); await f.locator('.stepper button').nth(1).click(); await f.locator('.stepper button').nth(0).click();
+    // The goal: − and +, a quick one, typed, and kept in the mode's range, which an option can change.
+    const less = f.locator('.stp button').nth(0), plus = f.locator('.stp button').nth(1);
+    await plus.click(); await plus.click(); await less.click();
     const g1 = await box.inputValue();
     await box.fill('9999'); await box.blur(); const g2 = await box.inputValue();
+    await f.locator('[data-goal="20"]').click(); const g0 = await box.inputValue();
     await f.locator('[data-value="number"]').click(); const g3 = await box.inputValue();
-    await f.locator('.stepper button').nth(1).click(); const g4 = await box.inputValue();
+    await plus.click(); const g4 = await box.inputValue();
     await f.locator('[data-value="steps"]').click(); await box.fill(String(low)); await box.blur();
-    ok([g1, g2, g3, await box.inputValue()].join() === [usual + 1, most, big, low].join() && +g4 > big, `the goal goes up and down, takes a typed number, and stays in range (${[g1, g2, g3, g4]})`);
-    // The reward: a ready-made one, then the teacher's own words.
+    ok([g1, g2, g0, g3, await box.inputValue()].join() === [usual + 1, most, 20, big, low].join() && +g4 > big, `the goal goes up and down, takes a typed number, and stays in range (${[g1, g2, g0, g3, g4]})`);
+    // The finish line: a ready-made one, then the teacher's own words.
     await f.locator('[data-reward="movie"]').click();
     const chip = await f.locator('[data-reward][aria-pressed="true"]').textContent();
     await f.locator('.own').fill('  Slime Friday  ');
-    ok(chip === EN.t('reward.movie') && await f.locator('[data-reward][aria-pressed="true"]').count() === 0, `one reward at a time: a ready-made one, or the box (${chip})`);
+    ok(await f.locator('.fl', { hasText: EN.t('reward') }).count() === 1 && chip === EN.t('reward.movie') && await f.locator('[data-reward][aria-pressed="true"]').count() === 0, `one finish line at a time: a ready-made one, or the box (${chip})`);
     await f.locator('[data-value="stars"]').click();
     ok(await f.locator('.start').isVisible(), 'Start is in view');
     await f.locator('.start').click();
     await must(plays(page, 'volcano'), 'the volcano playing');
-    const c = await conf(page), d = await saved(page), s = await state(page);
-    ok(c.mode === 'volcano' && c.goal === low && c.reward === 'own' && c.words.reward === 'Slime Friday' && c.opts.erupt === 'stars' && c.recent.length === 1 && c.recent[0].mode === 'volcano',
-      `Start saves the mode, its goal, reward, and options, and puts it in Recent (${JSON.stringify(c)})`);
+    const c = await conf(page), d = await saved(page), s = await state(page), v = c.modes.volcano;
+    ok(c.mode === 'volcano' && v.goal === low && v.reward === 'own' && c.words.volcano.reward === 'Slime Friday' && v.opts.erupt === 'stars' && c.recent.join() === 'volcano',
+      `Start saves the mode, its goal, finish line, and options, and puts it in Recent (${JSON.stringify(c)})`);
     ok(d.runs.volcano.count === 0 && d.runs.volcano.seed > 0 && s.count === 0 && s.goal === low && s.reward === 'Slime Friday', `it starts at 0 (${JSON.stringify(d)})`);
     ok(await until(page, () => innerWidth === 200 && innerHeight === 160), 'the window goes back to its own size');
     ok(await page.evaluate(k => window.__board21.state.wins.get(k).subtitle, K) === EN.t('mode.volcano'), 'the title bar names the mode');
@@ -179,16 +233,230 @@ module.exports = T => {
     await ctx.close();
   }],
 
-  ['Carrots: a reward spelled out sets the goal, and a new window in another tab follows', async browser => {
+  // Alone in a page of its own, so the window can be any size, with a list as long as it will be one day: 67 modes.
+  ['Carrots: the list with 67 modes: categories, search, Surprise me, and the keyboard', async browser => {
+    const { ctx, page, q, errors } = await alone(browser, 720, 530, { many: true, recent: ['moon', 'volcano', 'long-cat', 'elevator', 'decrypt'] });
+    ok(await q('.li').count() === 72 && await q('.li').first().getAttribute('data-mode') === 'moon' && await q('.lh').first().textContent() === EN.t('recent') && (await q('.li[aria-current="true"]').getAttribute('data-in')) === 'recent', 'Recent is at the top of the list, newest first, and the mode that plays is the one shown');
+    // Each category's button brings its heading to the top, down the list and back up, and is marked. So does scrolling.
+    const at = () => page.evaluate(() => { const r = document.getElementById('crScreen').shadowRoot, l = r.querySelector('.ls'), top = l.getBoundingClientRect().top; return { on: (r.querySelector('.cp[aria-current="true"]') || { dataset: {} }).dataset.cat, top: [...l.children].filter(s => s.getBoundingClientRect().top <= top + 2).pop().dataset.cat, end: l.scrollTop + l.clientHeight >= l.scrollHeight - 2, seen: [...l.children].filter(s => { const y = s.getBoundingClientRect().top - top; return y > -2 && y < l.clientHeight - 60; }).map(s => s.dataset.cat) }; });
+    const wrong = [];
+    for (const k of ['silly', 'journey', 'goal', 'music', 'team', 'recent']) {
+      await q(`.cp[data-cat="${k}"]`).click();
+      if (!await eventually(async () => { const a = await at(); return a.on === k && (a.top === k || a.end) && a.seen.includes(k); }, 3000)) wrong.push(k + ' ' + JSON.stringify(await at()));
+    }
+    await q('.ls').hover(); await page.mouse.wheel(0, 1500);
+    if (!await eventually(async () => { const a = await at(); return a.on !== 'recent' && a.on === a.top; }, 3000)) wrong.push('scrolled ' + JSON.stringify(await at()));
+    ok(!wrong.length, 'a category’s button goes to its part of the list, and scrolling marks it: ' + (wrong.join(' | ') || 'all'));
+    // The last row can be reached, and shows.
+    const last = q('.li').last(); await last.scrollIntoViewIfNeeded(); await last.click();
+    ok(await last.getAttribute('aria-current') === 'true' && await q('.pvb h2').textContent() === await last.locator('span').textContent(), 'the last mode of 67 can be reached and shown');
+    // A mode whose line isn't written yet shows none.
+    await page.evaluate(() => { delete window.CARROTS_WORDS['mode.elevator.say']; });
+    await q('.li[data-mode="elevator"]').last().click();
+    ok(await q('.pvb h2').textContent() === EN.t('mode.elevator') && !await q('.pvb p').isVisible(), 'a mode with no line yet shows its name alone');
+    await last.click();
+    // The keyboard: Tab goes to the list once, the arrows go along it, and Enter shows a mode.
+    await page.keyboard.press('Home'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter');
+    const kb = await q('.li[aria-current="true"]').getAttribute('data-mode');
+    await page.keyboard.press('Tab');
+    const next = await page.evaluate(() => document.getElementById('crScreen').shadowRoot.activeElement.className);
+    ok(kb === 'volcano' && next === 'go' && await q('.li[tabindex="0"]').count() === 1, `with a keyboard, the arrows go along the list, Enter shows a mode, and Tab goes on to Choose (${kb}, ${next})`);
+    // Search: the start of any word in the name, the line, or the category.
+    const hits = () => q('.hit').evaluateAll(all => all.map(b => b.dataset.mode).filter(k => !/^x-/.test(k)));
+    const scroll = await page.evaluate(() => { const l = document.getElementById('crScreen').shadowRoot.querySelector('.ls'); l.scrollTop = 1000; return l.scrollTop; }); await page.waitForTimeout(100);
+    await q('[data-find]').click();
+    const all = await q('.hit').count();
+    await page.keyboard.type('mar'); const byName = await hits();
+    await q('.sf input').fill('magma'); const byLine = await hits(), t0 = Date.now();
+    await q('.sf input').fill(EN.t('cat.calm').toUpperCase()); const byCat = await hits();
+    await q('.sf input').fill('zzz'); const none = await q('.none').textContent();
+    ok(all === 67 && byName[0] === 'marble-jar' && byLine.join() === 'volcano' && byCat.join() === LIST.MODES.filter(m => m.cat === 'calm').map(m => m.key).join() && none === EN.t('search.none') && await q('[role="status"]').last().textContent() === none && Date.now() - t0 < 2500,
+      `Search finds a mode by its name, its line, or its category, and says when there’s none (${byName} / ${byLine} / ${byCat} / ${none})`);
+    await page.keyboard.press('Escape');
+    const kept = await page.evaluate(() => document.getElementById('crScreen').shadowRoot.querySelector('.ls').scrollTop);
+    ok(await q('.ls').isVisible() && !await q('.sf').isVisible() && await page.evaluate(() => window.__carrots.screen()) && kept > 900 && kept === scroll, `Escape closes the search, and the list is back where it was (${kept})`);
+    // A result opens its settings, and Back comes back to the results.
+    await q('[data-find]').click(); await q('.sf input').fill('egg'); await q('.hit[data-mode="egg-hatch"]').click();
+    const h1 = await q('h1').textContent(); await q('.lvh button').first().click();
+    ok(h1 === EN.t('mode.eggHatch') && await q('.sf input').inputValue() === 'egg' && (await hits()).includes('egg-hatch'), 'a result opens its settings, and Back comes back to the results');
+    await page.keyboard.press('Escape');
+    // Surprise me: the settings of one that isn't in Recent, and Another gives another.
+    const got = new Set();
+    await q('.h.pick .sup').click();
+    for (let i = 0; i < 6; i++) { got.add(await q('.lvf > img').getAttribute('src')); await q('.lvh .sup').click(); }
+    ok(got.size > 2 && ![...got].some(s => /(moon|volcano|long-cat|elevator|decrypt)\./.test(s)) && !(await stored(page)).config.modes.volcano, `Surprise me opens the settings of a mode that isn’t in Recent, and Another one more (${[...got]})`);
+    await q('.lvh button').first().click(); await page.keyboard.press('Escape');
+    ok(await eventually(() => page.evaluate(() => !window.__carrots.screen() && window.__carrots.state().mode === 'moon')), 'closed, the mode that was playing still is');
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+    // In another language, the words are found in it, and in English.
+    const uk = await alone(browser, 720, 530, { lang: 'uk' });
+    await uk.q('[data-find]').click();
+    const found = async s => { await uk.q('.sf input').fill(s); return (await uk.q('.hit').evaluateAll(all => all.map(b => b.dataset.mode))).join(); };
+    const words = [await found(UK.t('mode.volcano').slice(0, 4)), await found('volc'), await found(UK.t('cat.calm').toLowerCase())];
+    ok(words[0] === 'volcano' && words[1] === 'volcano' && words[2] === LIST.MODES.filter(m => m.cat === 'calm').map(m => m.key).join(), `in Ukrainian, Search finds Ukrainian words and English ones (${words.join(' / ')})`);
+    await uk.ctx.close();
+  }],
+
+  ['Carrots: the mode that plays on the two screens', async browser => {
     const { ctx, page, errors } = await board(browser);
-    const f = tf(page), goal = () => f.locator('.stepper input').inputValue();
-    await f.locator('[data-mode="split-flap-secret"]').click();
+    const f = tf(page), pre = () => page.frames().filter(x => /carrots\/preview\.html/.test(x.url()) && !x.isDetached());
+    const now = async () => { const p = pre(); if (p.length !== 1) return null; return p[0].evaluate(() => { const c = window.__carrots; return c && { ...c.state(), w: innerWidth, focus: document.hasFocus() }; }).catch(() => null); };
+    const showing = (test, ms = 15000) => eventually(async () => { const s = await now(); return !!s && s.up && await f.locator('iframe.on').count() === 1 && test(s); }, ms);
+    const first = LIST.MODES.find(m => m.cat === LIST.CATS.find(c => LIST.MODES.some(x => x.cat === c.key)).key).key;
+    ok(await showing(s => s.mode === first && s.count > 0), 'the first mode plays beside the list by itself');
+    // Another one takes its place. It goes to the goal, and starts again.
+    await f.locator('.li[data-mode="moon"]').click();
+    ok(await showing(s => s.mode === 'moon' && s.goal === 6), 'another mode takes its place, one at a time');
+    await must(eventually(async () => { const p = pre()[0]; return p && await p.evaluate(() => { if (!window.__carrots.state().up) return false; Carrots.setCount(5); return true; }); }), 'the moon at 5');
+    ok(await showing(s => s.count === 6 && s.again) && await showing(s => s.run.round === 1), 'it reaches the goal and starts again');
+    ok((await now()).sound === 'off' && await pre()[0].evaluate(() => !Carrots.snd.ctx) && !(await saved(page)) && !(await conf(page)), 'it makes no sound and saves nothing');
+    // The settings: the same mode, as they are set. A new finish line shows the goal, with its words.
+    await f.locator('.pvb .go').click();
+    ok(await showing(s => s.mode === 'moon' && s.goal === 10 && s.count >= 5), 'the settings show the mode with its goal, part of the way');
+    await f.locator('.own').click(); await page.keyboard.type('Sock');
+    ok(await showing(s => s.reward === 'Sock' && s.count === 10 && s.again), 'new words for the finish line show at the goal');
+    // It starts over by itself, and the box keeps the keyboard.
+    ok(await showing(s => s.run.round === 1), 'and it plays on from there');
+    await page.keyboard.type('s!');
+    ok(await f.locator('.own').inputValue() === 'Socks!' && !(await now() || {}).focus, 'the box keeps the keyboard all along');
+    await f.locator('.stp button').nth(1).click();
+    ok(await showing(s => s.goal === 11 && s.count < 11), 'a new goal shows part of the way there');
+    // None once the screen closes, or while the page is hidden.
+    await F(page).evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.__hide }); window.__hide = true; document.dispatchEvent(new Event('visibilitychange')); });
+    ok(await eventually(async () => !pre().length), 'none plays while the window is hidden');
+    await F(page).evaluate(() => { window.__hide = false; document.dispatchEvent(new Event('visibilitychange')); });
+    ok(await showing(s => s.goal === 11), 'and it’s back once it shows');
+    await f.locator('.start').click(); await must(plays(page, 'moon'), 'the moon');
+    ok(await eventually(async () => !pre().length) && (await saved(page)).runs.moon.count === 0, 'none is left once it starts');
+    // Reduce motion: the list has the picture, and the settings have the mode, standing still.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await ZC.choose(page, 'Choose a Carrot…', K); await page.waitForTimeout(900);
+    const calm = [pre().length, await f.locator('.pvf img').count()];
+    await f.locator('.pvb .go').click();
+    ok(await showing(s => s.rm && s.count > 0), 'with Reduce motion, the settings show a step');
+    const n = (await now()).count; await page.waitForTimeout(1700);   // (a step comes every 1.2 s, where one comes)
+    ok(calm.join() === '0,1' && (await now()).count === n, `with Reduce motion, the list has the picture, and nothing plays (${calm}; ${n})`);
+    // Where the frame can't reach the window around it, the picture shows.
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+    if (errors.length) ok(false, 'no page errors: ' + errors.splice(0).join(' | '));
+    await page.route(/carrots\/preview\.html/, r => r.fulfill({ contentType: 'text/html', headers: { 'Content-Security-Policy': 'sandbox allow-scripts' }, body: fs.readFileSync(path.join(ROOT, 'widgets/carrots/preview.html'), 'utf8') }));
+    if (await F(page).evaluate(() => !window.__carrots.screen())) await ZC.choose(page, 'Choose a Carrot…', K);
+    await page.waitForTimeout(1200);   // (as long as a frame that works takes to show, and more)
+    ok(await f.locator('iframe').count() === 1 && await f.locator('iframe.on').count() === 0 && await f.locator('.pvf img').isVisible(), 'sealed off from the window around it, the picture shows');
+    await ctx.close();
+  }],
+
+  ['Carrots: each one remembers its own settings', async browser => {
+    const { ctx, page, errors } = await board(browser);
+    const f = tf(page), pickOne = async k => { if (await F(page).evaluate(() => !window.__carrots.screen())) await ZC.choose(page, 'Choose a Carrot…', K); await f.locator(`.li[data-mode="${k}"]`).last().click(); await f.locator('.pvb .go').click(); };
+    await pickOne('elevator');
+    await f.locator('.stp input').fill('30'); await f.locator('.own').fill('Kickball'); await f.locator('[data-opt="music"]').click(); await f.locator('[data-opt="stop1"]').fill('4 Snack');
+    await f.locator('.start').click(); await must(plays(page, 'elevator'), 'the elevator');
+    // Six more, so it's out of Recent.
+    for (const k of ['marble-jar', 'moon', 'long-cat', 'tug-of-war', 'stained-glass', 'volcano']) await start(page, k, { goal: 9, reward: 'dance' });
+    const c = await conf(page);
+    ok(c.recent.join() === 'volcano,stained-glass,tug-of-war,long-cat,moon' && Object.keys(c.modes).length === 7 && !('goal' in c), `Recent is the last 5, and every mode used keeps its settings (${JSON.stringify(c).slice(0, 400)})`);
+    const seen = async () => [await f.locator('.stp input').inputValue(), await f.locator('.own').inputValue(), await f.locator('[data-opt="music"]').getAttribute('aria-checked'), await f.locator('[data-opt="stop1"]').inputValue()].join();
+    await page.reload(); await boardUp(page); await must(plays(page, 'volcano'), 'the volcano after a reload');
+    await pickOne('elevator'); const again1 = await seen();
+    await f.locator('.lvh button').first().click(); await f.locator('.li[data-mode="marble-jar"]').last().click(); await f.locator('.pvb .go').click();
+    const other = [await f.locator('.stp input').inputValue(), await f.locator('.own').inputValue(), await f.locator('[data-reward][aria-pressed="true"]').getAttribute('data-reward')].join();
+    ok(again1 === '30,Kickball,true,4 Snack' && other === '9,,dance', `chosen again, a mode has the goal, finish line, words, and options it had, and another has its own (${again1} / ${other})`);
+    await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+    // What was saved before Recent was a list of keys still reads.
+    await F(page).evaluate(() => Board21.saveConfig({ mode: 'long-cat', goal: 7, reward: 'own', words: { reward: 'Tacos' }, opts: {}, sound: 'quiet', recent: [{ mode: 'long-cat', goal: 7, reward: 'own', words: { reward: 'Tacos' } }, { mode: 'volcano', goal: 5, reward: 'movie', opts: { erupt: 'lava' }, words: {} }] }));
+    await page.reload(); await boardUp(page); await must(plays(page, 'long-cat'), 'the cat from the older shape');
+    const s = await state(page), last = await F(page).evaluate(() => Carrots.host.last('volcano'));
+    ok(s.goal === 7 && s.reward === 'Tacos' && s.sound === 'quiet' && last.goal === 5 && last.opts.erupt === 'lava' && /Recent.*Long cat.*Volcano/.test(await menuOf(page)), `the older shape reads too (${JSON.stringify([s.goal, s.reward, last])})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+
+  ['Carrots: the two screens by touch, and to a screen reader', async browser => {
+    const { ctx, page, errors } = await board(browser, { hasTouch: true });
+    const f = tf(page), cdp = await ctx.newCDPSession(page), mid = async s => { const b = await f.locator(s).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    const swipe = async (s, dx, dy) => {
+      const [x, y] = await mid(s);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
+      for (let i = 1; i <= 10; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx * i / 10, y: y + dy * i / 10, id: 1 }] }); await page.waitForTimeout(16); }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(400);
+    };
+    const place = () => page.evaluate(k => { const r = document.querySelector(`.win[data-ikey="${k}"]`).getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y)].join(); }, K);
+    const scrolled = (s, k) => f.locator(s).evaluate((e, k) => Math.round(e[k]), k);
+    // (With Recent there, the categories take more room than the window has.)
+    await start(page, 'moon'); await ZC.choose(page, 'Choose a Carrot…', K); await must(until(page, () => innerWidth >= 700), 'room for the list');
+    await page.waitForTimeout(400); const was = await place();
+    // A swipe scrolls the list, the categories, and the settings. It never picks a mode, and never moves the window.
+    await swipe('.ls', 0, -110); await swipe('.chs', -120, 0);
+    const list = [await scrolled('.ls', 'scrollTop'), await scrolled('.chs', 'scrollLeft')], first = await f.locator('.li[aria-current="true"]').getAttribute('data-mode');
+    await f.locator('.cp[data-cat="goal"]').tap(); await f.locator('.li[data-mode="volcano"]').tap();
+    const seen = await f.locator('.pvb h2').textContent();
+    await f.locator('.pvb .go').tap(); await swipe('.sb', 0, -90);
+    const form = await scrolled('.sb', 'scrollTop');
+    ok(list[0] > 60 && list[1] > 30 && first === 'moon' && seen === EN.t('mode.volcano') && form > 40 && await place() === was, `a swipe scrolls, a tap picks, and the window stays put (${list}, ${form}, ${was} → ${await place()})`);
+    // Options goes down to the mode's own, and back up.
+    await f.locator('.sb').evaluate(e => { e.scrollTop = 0; });
+    await f.locator('.op').tap(); const down = await eventually(async () => { const [a, b] = await Promise.all([f.locator('[data-value="number"]').boundingBox(), f.locator('.sb').boundingBox()]); return a.y >= b.y && a.y + a.height <= b.y + b.height + 1; }, 3000);
+    await f.locator('.op').tap(); const up = await eventually(async () => await scrolled('.sb', 'scrollTop') < 2, 3000);
+    ok(down && up, `Options goes to the mode's own options, and back up (${down}, ${up})`);
+    // What a screen reader hears: a heading for each screen and each category, a name for each button, and nothing of the
+    // mode that plays.
+    await f.locator('.stp button').first().tap(); const goal = await f.locator('.stp').ariaSnapshot();
+    const set = await f.locator('#crScreen').ariaSnapshot();
+    await f.locator('.lvh button').first().tap(); const all = await f.locator('#crScreen').ariaSnapshot();
+    const has = (text, ...rows) => rows.filter(r => !text.includes(r));
+    const lost = has(set, `heading "${EN.t('mode.volcano')}" [level=1]`, `button "${EN.t('goBack')}"`, `group "${EN.t('reward')}"`, `button "${EN.t('reward.youDidIt')}" [pressed]`, `textbox "${EN.t('reward.own')}"`, `group "${EN.t('volcano.erupt')}"`, `button "${EN.t('b21.start')}"`)
+      .concat(has(goal, `button "${EN.t('goal.less')}"`, `textbox "${EN.t('goal')}"`, `button "${EN.t('goal.more')}"`), has(all, `heading "${EN.t('choose')}" [level=1]`, `button "${EN.t('search')}"`, `button "${EN.t('surpriseMe')}"`, `heading "${EN.t('cat.goal')}" [level=2]`, `button "${EN.t('mode.volcano')}"`, EN.t('mode.volcano.say'), `button "${EN.t('pick')}"`));
+    ok(!lost.length && !/iframe|1 of|of 6/.test(set + all), `a screen reader hears each heading, button, and box by name, and nothing of the mode that plays (${lost.join(' | ') || 'all'})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+
+  // Every size a window or an app can have, light and dark, in four languages, with 67 modes in the list.
+  ['Carrots: the two screens fit, from the smallest window to a full board', async browser => {
+    const SIZES = [[300, 240], [360, 700], [393, 808], [500, 356], [600, 480], [720, 530], [820, 1130], [1000, 700], [2400, 1310]];
+    // The longest mode names, lines, and options there are, and one that has them all.
+    const modes = LIST.MODES.map(m => m.key).sort((a, b) => LIST.byKey[b].opts.length - LIST.byKey[a].opts.length).slice(0, 2);
+    for (const [lang, dark] of [['en', false], ['es', true], ['ru', false], ['uk', true]]) {
+      const { ctx, page, q, errors } = await alone(browser, 720, 530, { many: true, lang, dark, recent: ['moon', 'volcano', 'long-cat', 'elevator', 'decrypt'] });
+      const bad = [], W = wordsOf('carrots', lang), check = async (what, w, h) => { for (const b of await fits(page)) bad.push(`${w} × ${h} ${what}: ${b}`); };
+      for (const [w, h] of SIZES) {
+        await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(120);
+        if (await q('.h.look').isVisible()) await q('.h.look .ib').click();
+        if (await q('h1').textContent() !== W.t('choose') || !await q('h1').isVisible() || !await q('.mark svg').isVisible()) bad.push(`${w} × ${h}: no title, or no icon beside it`);
+        await check('the list', w, h);
+        await q(`.li[data-mode="tug-of-war"]`).last().click(); await check('a mode', w, h);
+        if (await q('.h.look').isVisible()) await q('.h.look .ib').click();
+        await q('[data-find]').click(); await check('search', w, h); await q('.sf .ib').click();
+      }
+      for (const k of modes) {
+        await page.setViewportSize({ width: 1000, height: 700 });
+        await q(`.li[data-mode="${k}"]`).last().click(); await q('.pvb .go').click();
+        for (const [w, h] of SIZES) {
+          await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(120);
+          await check(`${k}’s settings`, w, h);
+          if (!await q('.start').isVisible()) bad.push(`${w} × ${h} ${k}: no Start`);
+        }
+        await page.setViewportSize({ width: 1000, height: 700 }); await q('.lvh button').first().click();
+      }
+      bad.push(...errors);
+      ok(!bad.length, `${lang}, ${dark ? 'dark' : 'light'}: nothing is cut off, covered, or too small to read or tap, from 300 × 240 to a full board ${[...new Set(bad)].slice(0, 12).join(' | ')}${bad.length > 12 ? ` and ${bad.length - 12} more` : ''}`);
+      await ctx.close();
+    }
+  }],
+
+  ['Carrots: a finish line spelled out sets the goal, and a new window in another tab follows', async browser => {
+    const { ctx, page, errors } = await board(browser);
+    const f = tf(page), goal = () => f.locator('.stp input').inputValue();
+    await f.locator('.li[data-mode="split-flap-secret"]').click(); await f.locator('.pvb .go').click();
     const letters = async s => String(EN.t(s).match(/\p{L}/gu).length);
     const g0 = await goal();
     await f.locator('[data-reward="recess"]').click(); const g1 = await goal();
     await f.locator('.own').fill('Hot cocoa 4 all'); const g2 = await goal();
-    await f.locator('.stepper button').nth(1).click(); await f.locator('.own').fill('Cocoa'); const g3 = await goal();
-    ok(g0 === await letters('reward.youDidIt') && g1 === await letters('reward.recess') && g2 === '12' && g3 === '13', `the goal follows the reward's letters until the teacher sets it (${[g0, g1, g2, g3]})`);
+    await f.locator('.stp button').nth(1).click(); await f.locator('.own').fill('Cocoa'); const g3 = await goal();
+    ok(g0 === await letters('reward.youDidIt') && g1 === await letters('reward.recess') && g2 === '12' && g3 === '13', `the goal follows the words' letters until the teacher sets it (${[g0, g1, g2, g3]})`);
     // The same window in another tab, where nobody has touched it, makes way for what's started here.
     const two = await ctx.newPage(); two.on('pageerror', e => errors.push(e.message));
     await two.goto(BASE); await boardUp(two); 
@@ -242,26 +510,29 @@ module.exports = T => {
     const recent = async () => (await menuOf(page)).split(' | ').map(x => x.trim());
     await must(eventually(async () => (await recent()).length > 9), 'the menu with Recent');
     const m = await recent();
+    ok(/^Choose a Carrot…,—,Change settings…,Start over \(off\),Sound/.test(m.join()), `a line between Choose a Carrot… and the settings of the one that plays (${m})`);
     ok(m.slice(-6).join() === ['[Recent]', '✓ Volcano', '☐ Tug of war', '☐ Long cat', '☐ The drop', '☐ Egg hatch'].join(), `Recent has the last 5 modes, each once, newest first, with the one that shows checked (${m})`);
     // A tap on one plays it with the settings it had, where the class left it.
     await tap(page, 3); await idle(page);
     await choose('Long cat'); await must(plays(page, 'long-cat'), 'the cat from Recent');
     await choose('Volcano'); await must(plays(page, 'volcano'), 'the volcano from Recent');
     const v = await state(page), vc = await conf(page);
-    ok(v.goal === 7 && vc.opts.erupt === 'popcorn' && v.count === 3, `a mode from Recent has its settings and its steps (${v.count} of ${v.goal}, ${vc.opts.erupt})`);
+    ok(v.goal === 7 && vc.modes.volcano.opts.erupt === 'popcorn' && v.count === 3, `a mode from Recent has its settings and its steps (${v.count} of ${v.goal}, ${vc.modes.volcano.opts.erupt})`);
     // Change settings… keeps the steps. ✕ and Escape change nothing.
+    await F(page).evaluate(() => { window.__edits = []; Board21.editing = on => window.__edits.push(on); });
     await choose('Change settings…');
-    ok(await f.locator('h1').textContent() === EN.t('mode.volcano') && await f.locator('.stepper input').inputValue() === '7' && await f.locator('[data-value="popcorn"]').getAttribute('aria-pressed') === 'true', 'Change settings… shows the ones that play');
+    ok(await f.locator('h1').textContent() === EN.t('mode.volcano') && await f.locator('.stp input').inputValue() === '7' && await f.locator('[data-value="popcorn"]').getAttribute('aria-pressed') === 'true', 'Change settings… shows the ones that play');
     await f.locator('[data-value="stars"]').click(); await page.keyboard.press('Escape');
-    ok(await until(page, () => !window.__carrots.screen()) && (await conf(page)).opts.erupt === 'popcorn' && (await state(page)).count === 3, 'Escape closes it, and nothing changes');
+    ok(await until(page, () => !window.__carrots.screen()) && (await conf(page)).modes.volcano.opts.erupt === 'popcorn' && (await state(page)).count === 3, 'Escape closes it, and nothing changes');
+    ok((await F(page).evaluate(() => window.__edits)).join() === 'true,false', 'the board hears of the edit as it starts and ends');
     await choose('Change settings…');
-    await f.locator('.stepper input').fill('4'); await f.locator('[data-reward="recess"]').click(); await f.locator('.start').click();
+    await f.locator('.stp input').fill('4'); await f.locator('[data-reward="recess"]').click(); await f.locator('.start').click();
     await must(until(page, () => window.__carrots && window.__carrots.state().up && window.__carrots.state().goal === 4), 'the new goal');
     ok((await state(page)).count === 3 && (await state(page)).reward === EN.t('reward.recess'), 'Start carries on with the new settings, from the same step');
     // Choose a Carrot…, then the same mode, is a new start.
-    await choose('Choose a Carrot…'); await f.locator('[data-mode="volcano"]').click(); await f.locator('.start').click();
+    await choose('Choose a Carrot…'); await f.locator('.li[data-mode="volcano"]').last().click(); await f.locator('.pvb .go').click(); await f.locator('.start').click();
     await must(until(page, () => window.__carrots && window.__carrots.state().up && window.__carrots.state().count === 0), 'a new start');
-    ok((await conf(page)).goal === 4, 'a mode chosen again starts at 0, with the settings it had');
+    ok((await conf(page)).modes.volcano.goal === 4, 'a mode chosen again starts at 0, with the settings it had');
     // Start over is there once there's a step.
     const has = async s => (await recent()).includes(s);
     const at0 = await has('Start over (off)');
@@ -330,11 +601,11 @@ module.exports = T => {
     ok((await state(page)).count === 1 && /Choose a Carrot… \(off\)/.test(locked) && /Treasure chest \(off\)/.test(locked), `a locked board still takes steps, and its menu can't change the mode (${locked})`);
     await unlockBoard(page);
     // Board history names the reward and the steps.
-    const line = await page.evaluate(k => { const b = window.__board21, H = b.history; return [H.excerptOf(b.state.data.get(k), 'carrots', b.state.conf.get(k)), H.excerptOf({ runs: { volcano: { count: 7 } } }, 'carrots', { mode: 'volcano', goal: 10, reward: 'movie' }), H.excerptOf({}, 'carrots', null)].join(' | '); }, K);
+    const line = await page.evaluate(k => { const b = window.__board21, H = b.history; return [H.excerptOf(b.state.data.get(k), 'carrots', b.state.conf.get(k)), H.excerptOf({ runs: { volcano: { count: 7 } } }, 'carrots', { mode: 'volcano', modes: { volcano: { goal: 10, reward: 'movie' } } }), H.excerptOf({}, 'carrots', null)].join(' | '); }, K);
     ok(line === 'Pizza party, 1 of 5 | 7 of 10 | ', `Board history's line (${line})`);
-    // A template has the mode, its goal, and its options. The teacher's words, Recent, and the steps stay out.
+    // A template has the mode, its goal, and its options. The teacher's words and the steps stay out.
     const tpl = await page.evaluate(() => window.__board21.buildExport('template')), one = tpl.instances.find(i => i.widgetId === 'carrots');
-    ok(one.config.mode === 'treasure-chest' && one.config.goal === 5 && !/Pizza/.test(JSON.stringify(one)) && !one.config.recent && !one.data, `a template leaves out the teacher's words (${JSON.stringify(one.config)})`);
+    ok(one.config.mode === 'treasure-chest' && one.config.modes['treasure-chest'].goal === 5 && one.config.recent.join() === 'treasure-chest' && !/Pizza/.test(JSON.stringify(one)) && !one.config.words && !one.data, `a template leaves out the teacher's words (${JSON.stringify(one.config)})`);
     // Whatever was saved, it opens: a goal out of range, steps past it, an unknown option, a reward with no words.
     await F(page).evaluate(() => { Board21.save({ runs: { volcano: { count: 1e9, round: -2, seed: 'x' }, nope: 1 }, keep: 'x' }); return Board21.saveConfig({ mode: 'volcano', goal: 999, reward: 'own', words: { reward: 7 }, opts: { erupt: 'toString', count: null }, sound: 3, recent: [null, { mode: 'constructor' }, { mode: 'long-cat', goal: 'x' }] }); });
     await page.reload(); await boardUp(page); await must(plays(page, 'volcano'), 'the volcano after a reload'); await idle(page);
@@ -343,6 +614,11 @@ module.exports = T => {
     await page.evaluate(k => window.__board21.resetWin(k), K);
     if (await page.locator('#modal.open .btn').count()) await page.locator('#modal.open .btn', { hasText: /Reset/ }).first().click();
     ok(await until(page, () => !!window.__carrots && !window.__carrots.state().mode && !document.getElementById('crCss').textContent, null, 10000), 'Reset… goes back to no mode');
+    // Odd in the new shape too: settings for a mode that isn't here, words that aren't words, and a Recent of anything.
+    const read = await F(page).evaluate(() => { const all = []; for (const c of [{ mode: 'nope', modes: { nope: {}, __proto__: null }, words: 3, recent: 'x' }, { mode: 'moon', modes: { moon: 'x', volcano: { goal: 'x', reward: 'own' } }, words: { volcano: { reward: {} } }, recent: ['moon', 'moon', 4, null, 'constructor', 'volcano'] }]) { Board21.saveConfig(c); all.push(c); } return all.length; });
+    await page.reload(); await boardUp(page); await must(plays(page, 'moon'), 'the moon');
+    const kept = await F(page).evaluate(() => [Carrots.host.recent().join(), Carrots.host.last('volcano').reward, Carrots.host.last('moon').goal].join());
+    ok(read === 2 && kept === 'moon,volcano,youDidIt,10', `odd settings by mode read as the nearest sound ones (${kept})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
