@@ -1166,7 +1166,7 @@ of it runs depends on what changed since a commit that passed (`tools/ci-tested.
 - **Anything they share,** such as `board.js`, the SDK, the rest of `widgets/registry.js`, or `tests/lib.js`: every
   suite, in 15 parts at once, in about 15 minutes.
 
-Every suite also runs once a week, on Sunday, and in a run started by hand or run again. `node tools/changed.js <commit>`
+Every suite also runs each morning at 5:20 Central, and in a run started by hand or run again. `node tools/changed.js <commit>`
 says what changed since a commit, and which suites that needs. `tests/uses.json` has what each suite uses: the widgets it
 opens, and the files it reads. A suite that isn't in it always runs, and so does each suite in a file of suites that
 changed. GitHub installs the fonts the tests are written with, so text measures the same. `.github/fonts/` makes Inter

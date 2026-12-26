@@ -185,7 +185,7 @@ const errorTail = lines => {
   // Only this run's times, so a suite renamed or removed leaves no old time behind.
   const whole = !broken && !some && Object.keys(times).length > 0;
   if (save) {
-    if (some) console.log('Timings not saved. Only some suites ran. Use a run of them all, such as the weekly one.');
+    if (some) console.log('Timings not saved. Only some suites ran. Use a run of them all, such as the one each morning.');
     else if (!whole) console.log('Timings not saved. Every part has to finish.');
     else if (run.event === 'workflow_dispatch') console.log('Timings not saved. A run started by hand can record words, which slows it. Use one from a push.');
     else {

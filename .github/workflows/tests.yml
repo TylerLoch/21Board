@@ -1,6 +1,6 @@
 # Runs tests/quick.js, then tests/run.js in up to 15 parts at once, on every push. The parts start only once the quick
 # checks pass. A push whose files already passed skips the parts, such as main after a --no-ff merge of a tested branch.
-# A push that changes only some widgets or docs runs only the suites that use them (tools/ci-tested.js). Once a week, by
+# A push that changes only some widgets or docs runs only the suites that use them (tools/ci-tested.js). Each morning, by
 # hand, and run again, every suite runs. tools/ci-wait.js waits for a run and prints the failures. To change the number
 # of parts, change the list under matrix, and PARTS in tools/ci-tested.js. PART reads the count from the matrix. Started by hand with words_record, it also records the board's words.
 # tests/recorder.js has the details.
@@ -8,8 +8,11 @@ name: Tests
 
 on:
   push:
+  # 5:20 every morning in Central time, on main. GitHub's clock is UTC, so there's one line for summer and one for winter,
+  # and the first job stops the wrong one.
   schedule:
-    - cron: '23 10 * * 0'
+    - cron: '20 10 * * *'
+    - cron: '20 11 * * *'
   workflow_dispatch:
     inputs:
       words_record:
@@ -37,6 +40,7 @@ jobs:
       tested: ${{ steps.tested.outputs.run }}
       changed: ${{ steps.tested.outputs.changed }}
       parts: ${{ steps.tested.outputs.parts }}
+      other: ${{ steps.season.outputs.other }}
     steps:
       # The last 30 commits, to see what changed since one that passed.
       - uses: actions/checkout@v5
@@ -46,6 +50,15 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+
+      - name: Keep to 5:20 Central
+        id: season
+        if: github.event_name == 'schedule'
+        run: |
+          if [ "$(TZ=America/Chicago date +%z)" = '-0500' ]; then now='20 10 * * *'; else now='20 11 * * *'; fi
+          [ "$LINE" = "$now" ] || echo 'other=yes' >> "$GITHUB_OUTPUT"
+        env:
+          LINE: ${{ github.event.schedule }}
 
       # If this step breaks, the parts run.
       - name: See what needs testing
@@ -62,7 +75,7 @@ jobs:
   test:
     name: Part ${{ matrix.part }}
     needs: quick
-    if: needs.quick.outputs.tested == ''
+    if: needs.quick.outputs.tested == '' && needs.quick.outputs.other == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
