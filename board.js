@@ -11834,6 +11834,15 @@
         };
         return [['a', a], ['b', b]].map(([s, count]) => ui('history.line.tot', { word: word(s), count })).join(', ');
       },
+      // The steps so far in the mode its config shows, after the teacher's own reward ("Pajama day, 7 of 10"). A ready-made
+      // reward says nothing about the class, so then only the steps. None yet: no line.
+      carrots: (d, c) => {
+        const at = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {}), runs = at(d.runs), mode = strOf(at(c).mode);
+        const run = Object.prototype.hasOwnProperty.call(runs, mode) ? at(runs[mode]) : {}, goal = at(c).goal, n = run.count;
+        if (!Number.isInteger(n) || !Number.isInteger(goal) || n < 1 || goal > 1000) return '';
+        const steps = ui('history.line.steps', { n: Math.min(n, goal).toLocaleString('en-US'), goal: goal.toLocaleString('en-US') }), words = c.reward === 'own' ? strOf(at(c.words).reward) : '';
+        return words ? ui('history.line.reward', { words, steps }) : steps;
+      },
       image: d => typeof d.src === 'string' && d.src ? strOf(d.name) || ui('history.line.pastedPicture') : '',   // (a Picture window's content, and the Player's picture)
       // The place and the day its forecast arrived ("Wheeling forecast, Nov 23"), not the forecast's numbers. A window
       // with no settings saved is on Wheeling. A saved forecast for another place than the window's says nothing.

@@ -781,8 +781,8 @@ Add an entry to `widgets/registry.js`:
 
 `clash: 'later'` is for a widget whose content is only a setting or scratch work: the Timer's time, the Stopwatch's
 run and records, the Clock's set time and mark, the Chance window's dice, coin, and counts, the Traffic Light's light, the Player's video, slides, or
-picture and its History, the Calculator's problem and History, Mini Browser's website, and the forecast a Weather
-window saved. When Board Sync finds a window's content changed on two devices at once, it keeps the later change, and
+picture and its History, the Calculator's problem and History, Mini Browser's website, Carrots' steps, and the forecast a
+Weather window saved. When Board Sync finds a window's content changed on two devices at once, it keeps the later change, and
 Board history keeps the other. Without `clash`, it keeps both, the other as a labeled copy beside the window. Leave it
 out when the content holds anything typed, such as notes or names, so nothing anyone typed is lost.
 

@@ -887,6 +887,21 @@ for none, which shows This or That, or the word as typed, 40 characters at most.
 on unless they're `false`. `paused` and `showPercent` are on only when `true`. Anything else reads as the first idea,
 the first pair, and 0 votes.
 
+Carrots (`carrots`) saves `{ runs, keep }`. `runs` has a run for the mode that plays and for each other mode in Recent, by
+the mode's key: `{ "volcano": { count, round, seed } }`. `count` is the steps so far, 0 to 1000. `round` is how many times
+the class has started again at the goal. `seed`, a whole number from 1 to 2147483646, is what the round's pictures are
+drawn from, so every device draws the same ones. A mode with no run starts at 0. `keep` is what a mode keeps between rounds,
+by its key. Egg hatch keeps `{ shelf, name }`: the last 40 pets, each `{ kind, name }`, and the name of the one that's out.
+Names are as typed, 14 characters at most.
+
+Its config is `{ mode, goal, reward, opts, words, sound, recent }`. `mode` is a mode's key in `widgets/carrots/list.js`,
+such as `"egg-hatch"`. With none, or one this release doesn't have, the window has no mode. `goal` is in the mode's range
+there. `reward` is a ready-made one's key, such as `"youDidIt"`, or `"own"` for the teacher's words in `words.reward`, 60
+characters at most. `opts` is the mode's choices, by their keys. `words` holds everything the teacher typed: the reward, and
+any of the mode's options that take words. `sound` is `"on"`, `"quiet"`, or `"off"`, and on when it's missing. `recent` is
+the last 5 modes started, newest first, each `{ mode, goal, reward, opts, words }`. A template leaves out `words` and
+`recent`. Anything a mode doesn't know reads as its first choice.
+
 Chance (`dice`) was Dice until 2026.12.12-5, and keeps its id. Its config is `{ mode, count, showTotal, coinCount,
 d20Count, showCounts, sound }`. `mode` is `"dice"`, `"coin"`, or `"d20"`, and a missing or unknown one is Dice. `count`
 is 1 to 6 dice, 2 when missing. `coinCount` and `d20Count` are 1 to 3, 1 when missing. `showTotal`, `showCounts`, and
