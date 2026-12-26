@@ -229,10 +229,12 @@ self.BOARD21_WIDGETS = [
     entry: 'widgets/carrots/index.html',
     // Each mode has two files, its code and its picture: one name here for both.
     files: ['widgets/carrots/index.html', 'widgets/carrots/words.js', 'widgets/carrots/list.js', 'widgets/carrots/carrots.js', 'widgets/carrots/screens.js', 'widgets/carrots/preview.html', 'widgets/carrots/kit.js',
-      ...['big-sneeze', 'carrot-on-a-stick', 'class-stock', 'clear-the-storm', 'coloring-page', 'constellation', 'decrypt', 'domino-run', 'dot-to-dot',
-        'egg-hatch', 'elevator', 'fancy-potato', 'frog-choir', 'hippo-bath', 'hungry-monster', 'ice-cream-tower', 'long-cat', 'marble-jar', 'marquee',
-        'moon', 'pebble-jar', 'pom-pom-jar', 'pull-the-carrot', 'skyline', 'snail', 'snake', 'split-flap-secret', 'stained-glass', 'the-drop',
-        'treasure-chest', 'tug-of-war', 'volcano']
+      ...['aquarium', 'big-sneeze', 'bunny-hop', 'carrot-on-a-stick', 'class-stock', 'class-vs-me', 'clear-the-storm', 'coloring-page',
+        'constellation', 'decrypt', 'domino-run', 'dot-to-dot', 'egg-hatch', 'elevator', 'fancy-potato', 'final-drive', 'frog-choir',
+        'frozen-surprise', 'hippo-bath', 'hungry-friend', 'hungry-monster', 'ice-cream-tower', 'long-cat', 'magic-beanstalk', 'marble-jar',
+        'marquee', 'moon', 'pebble-jar', 'penguin-slide', 'pom-pom-jar', 'pull-the-carrot', 'quilt', 'skyline', 'snail', 'snake',
+        'sneak-past-the-dragon', 'split-flap-secret', 'stained-glass', 'the-drop', 'treasure-chest', 'tug-of-war', 'volcano', 'wobbly-tower',
+        'zoom-out']
         .flatMap(k => ['widgets/carrots/modes/' + k + '.js', 'widgets/carrots/pics/' + k + '.webp'])],
     languages: ['en', 'es', 'ru', 'uk'],
     app: { menu: 'strip', first: ['choose', 'settings', 'startOver', 'recent'], undo: ['startOver'] },   // The strip: a tab would sit on what the class reads.

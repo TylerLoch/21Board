@@ -43,6 +43,9 @@
  *   again()        optional. The class starts over at the goal: keep what this round leaves (C.keep). Only where it's tapped.
  *   kept()         optional. What it keeps changed elsewhere, and nothing else did.
  *   bump(dir)      optional. A tap at the goal, or ‹ at 0.
+ *   takeBack(look) optional. ‹, before it's a step: take back something of the mode's own that came last, such as the
+ *                  teacher's point, and return true. look: only say if there is something, so ‹ and Start over work at 0.
+ *   over()         optional. The menu's Start over: whatever this run added to what's kept goes.
  *   tap(e)         optional. A tap in the window, before it's a step. true: it was taken.
  *   theme(dark), motion(less), sound(on), lock(locked)   optional. It changed.
  *   rewardBox(w, h)   optional. Where the shell's banner goes: { x, y, w, h }. It can grow taller than h, and stays above the
@@ -283,8 +286,9 @@
   }
 
   // ---- The window's own buttons ---------------------------------------------------------------------------------------------
+  const begun = () => S.count > 0 || !!(M && M.takeBack && M.takeBack(true));
   function syncButtons() {
-    back.hidden = !up; back.disabled = S.count === 0;
+    back.hidden = !up; back.disabled = !begun();
     if (S.count < S.goal) { clearTimeout(againT); clearTimeout(lateT); again.hidden = true; again.classList.remove('show'); placeReward(); }
   }
   // The mode's last button, once its ending is over, with the reward's banner if it's the shell's.
@@ -348,6 +352,7 @@
   function step(n) {
     if (!live()) return;
     silent = false;
+    if (n < 0 && M.takeBack && M.takeBack(false)) return;
     const from = S.count, to = clamp(from + n, 0, S.goal), dir = n < 0 ? -1 : 1;
     if (to === from) { if (M.bump) M.bump(dir); return; }
     show(from, to, { dir, reason: 'step' });
@@ -379,7 +384,10 @@
   }
   // The menu's Start over: back to 0. At the goal it's a new round, but a mode keeps nothing of the last.
   function startOver() {
-    if (!live() || locked || !S.count) return;
+    if (!live() || locked || !begun()) return;
+    holding = true;
+    if (M.over) M.over();
+    holding = false;
     if (atGoal()) run.round++;
     replaced(0);
     save();
@@ -413,7 +421,7 @@
       show(from, 0, { reason: 'again', remote: true });
     } else if (round || (kept && !M.kept)) replaced(count);
     else {
-      if (kept) M.kept();
+      if (kept) { M.kept(); syncButtons(); setMenu(); }
       if (Math.abs(count - from) === 1) show(from, count, { dir: count - from, reason: 'step', remote: true });
       else if (count !== from) { show(from, count, { instant: true, reason: 'set', remote: true }); settle(); }
     }
@@ -569,7 +577,7 @@
     const p = cfg.play, rows = [
       { id: 'choose', label: ui('menu.choose'), icon: ICONS.choose, disabled: locked }, { separator: true },
       { id: 'settings', label: ui('menu.settings'), icon: ICONS.settings, disabled: locked || !p },
-      { id: 'startOver', label: ui('menu.startOver'), icon: ICONS.startOver, disabled: locked || !p || !S.count },
+      { id: 'startOver', label: ui('menu.startOver'), icon: ICONS.startOver, disabled: locked || !p || !begun() },
       { id: 'sound', label: ui('menu.sound'), icon: ICONS.sound, value: ui('sound.' + cfg.sound), sub: ['on', 'quiet', 'off'].map(v => ({ id: 'sound:' + v, label: ui('sound.' + v), checked: cfg.sound === v })) }
     ];
     if (cfg.recent.length) rows.push({ separator: true }, { heading: true, label: ui('menu.recent') },
@@ -662,6 +670,7 @@
       data.keep[cfg.play.mode] = clone(v);
       clearTimeout(keepT); keepT = 0;
       if (soon) keepT = setTimeout(save, 600); else save();
+      if (up && !holding) { syncButtons(); setMenu(); }
     },
     // Where ‹ goes: 'right' trades places with the last button, 'top' is the top right corner, and nothing is its own place.
     swap(to) { win.classList.toggle('cr-swap', to === 'right'); win.classList.toggle('cr-top', to === 'top'); },

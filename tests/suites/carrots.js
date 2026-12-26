@@ -145,6 +145,24 @@ module.exports = T => {
       const x = await extra(page);
       if (x.hall.length !== was + 1 || x.hall[was] !== 3 || x.round !== was + 1) wrong.push(`the wall is ${x.hall}, and this is potato ${x.round}`);
     }),
+    // The teacher's own points stay, in two tabs. ‹ takes back whichever point came last, at 0 too, and Start over takes all.
+    'class-vs-me': async ({ ctx, page, check, m }) => check('the teacher scores too, in two tabs', async wrong => {
+      await start(page, m.key, { goal: 5, opts: { lead: '2' }, words: { name: 'Ms. Lee' } });
+      const two = await ctx.newPage(); two.on('pageerror', e => wrong.push('second tab: ' + e.message));
+      await two.goto(BASE); await boardUp(two); await must(plays(two, m.key), 'the race in the second tab');
+      const mug = () => tf(page).locator('#mebtn').click();
+      const is = async (what, me, count) => {
+        for (const [tab, p] of [['', page], ['second tab: ', two]]) if (!await until(p, ([a, b]) => { const s = window.__carrots.state(); return s.extra.me === a && s.count === b && s.extra.name === 'Ms. Lee'; }, [me, count])) wrong.push(`${tab}${what}: ${(await extra(p)).me} to ${(await state(p)).count}`);
+      };
+      for (let i = 0; i < 3; i++) await mug();
+      await is('three taps on the mug, and it naps 2 ahead', 2, 0);
+      await back(page); await is('‹ at 0', 1, 0);
+      await tap(page); await is('a point for the class', 1, 1);
+      await back(page); await is('‹ after the class’s point', 1, 0);
+      await mug(); await tap(page); await ZC.choose(page, 'Start over', K); await is('Start over', 0, 0);
+      await mug(); await tap(page, 5); await must(idle(page), 'the ending'); await again(page); await is('Race again', 0, 0);
+      await two.close();
+    }),
     // The usual stops, the teacher's own in any of the ways they're typed, and none.
     elevator: async ({ page, check, m }) => check('stops where the teacher says', async wrong => {
       const at = async o => { await start(page, m.key, Object.assign({ goal: 20 }, o)); return (await extra(page)).stops.map(s => s.join(' ')).join(); };

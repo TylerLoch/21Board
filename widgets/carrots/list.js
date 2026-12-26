@@ -44,6 +44,11 @@ self.CARROTS_LIST = (() => {
     { key: 'pull-the-carrot', cat: 'team', name: 'mode.pullTheCarrot', goal: [2, 6, 15], opts: [] },
     { key: 'domino-run', cat: 'team', name: 'mode.dominoRun', goal: [3, 10, 30], opts: [
       { key: 'pic', label: 'dominoRun.pic', hint: 'dominoRun.pic.hint', pick: true, def: 'surprise', values: { surprise: 'surprise', heart: 'dominoRun.pic.heart', star: 'dominoRun.pic.star', smile: 'dominoRun.pic.smile', carrot: 'dominoRun.pic.carrot', rocket: 'dominoRun.pic.rocket', cat: 'dominoRun.pic.cat', crown: 'dominoRun.pic.crown' } }] },
+    { key: 'quilt', cat: 'team', name: 'mode.quilt', goal: [3, 12, 40], opts: [
+      { key: 'friend', label: 'quilt.friend', hint: 'quilt.friend.hint', pick: true, def: 'surprise', values: { surprise: 'surprise', bear: 'quilt.friend.bear', cat: 'quilt.friend.cat', penguin: 'quilt.friend.penguin', dragon: 'quilt.friend.dragon' } }] },
+    { key: 'class-vs-me', cat: 'team', name: 'mode.classVsMe', goal: [3, 10, 30], opts: [
+      { key: 'lead', label: 'classVsMe.lead', hint: 'classVsMe.lead.hint', def: '3', values: { 2: null, 3: null, 5: null, none: 'classVsMe.lead.none' } },
+      { key: 'team', label: 'classVsMe.team', text: 14, ghost: 'classVsMe.klass' }, { key: 'name', label: 'classVsMe.name', text: 14, ghost: 'classVsMe.me' }] },
 
     // ---- Goals
     { key: 'volcano', kit: true, cat: 'goal', name: 'mode.volcano', goal: [3, 10, 50], goalBy: { count: { number: [10, 100, 1000] } }, opts: [
@@ -61,6 +66,7 @@ self.CARROTS_LIST = (() => {
     { key: 'pebble-jar', cat: 'goal', name: 'mode.pebbleJar', goal: [3, 10, 30], opts: [] },
     { key: 'skyline', cat: 'goal', name: 'mode.skyline', goal: [3, 10, 30], keeps: 'skyline.clear', keepsRun: true, opts: [
       { key: 'towers', label: 'skyline.towers', hint: 'skyline.towers.hint', def: '6', values: { 1: null, 2: null, 3: null, 4: null, 5: null, 6: null, 7: null, 8: null } }] },
+    { key: 'magic-beanstalk', cat: 'goal', name: 'mode.magicBeanstalk', goal: [2, 10, 30], opts: [] },
 
     // ---- Rewards
     { key: 'treasure-chest', kit: true, cat: 'reward', name: 'mode.treasureChest', goal: [2, 6, 40], opts: [
@@ -82,6 +88,10 @@ self.CARROTS_LIST = (() => {
     { key: 'ice-cream-tower', cat: 'silly', name: 'mode.iceCreamTower', goal: [3, 10, 25], opts: [] },
     { key: 'hungry-monster', cat: 'silly', name: 'mode.hungryMonster', goal: [3, 10, 30], opts: [] },
     { key: 'big-sneeze', cat: 'silly', name: 'mode.bigSneeze', goal: [3, 10, 30], opts: [] },
+    { key: 'hungry-friend', cat: 'silly', name: 'mode.hungryFriend', goal: [2, 10, 30], opts: [
+      { key: 'ending', label: 'hungryFriend.ending', hint: 'hungryFriend.ending.hint', def: 'burp', values: { burp: 'hungryFriend.ending.burp', polite: 'hungryFriend.ending.polite' } },
+      { key: 'fur', label: 'hungryFriend.fur', def: 'blue', values: { blue: 'hungryFriend.fur.blue', purple: 'hungryFriend.fur.purple', green: 'hungryFriend.fur.green' } }] },
+    { key: 'wobbly-tower', cat: 'silly', name: 'mode.wobblyTower', goal: [3, 10, 24], opts: [] },
 
     // ---- Calm
     { key: 'stained-glass', cat: 'calm', name: 'mode.stainedGlass', goal: [2, 12, 40], opts: [
@@ -91,6 +101,7 @@ self.CARROTS_LIST = (() => {
     { key: 'clear-the-storm', cat: 'calm', name: 'mode.clearTheStorm', goal: [2, 10, 30], opts: [] },
     { key: 'coloring-page', cat: 'calm', name: 'mode.coloringPage', goal: [2, 10, 40], opts: [
       { key: 'pic', label: 'coloringPage.pic', hint: 'coloringPage.pic.hint', pick: true, def: 'surprise', values: { surprise: 'surprise', whale: 'coloringPage.pic.whale', lion: 'coloringPage.pic.lion', turtle: 'coloringPage.pic.turtle' } }] },
+    { key: 'aquarium', cat: 'calm', name: 'mode.aquarium', goal: [3, 10, 30], opts: [{ key: 'spots', label: 'aquarium.spots', hint: 'aquarium.spots.hint', def: true }] },
 
     // ---- Mystery
     { key: 'egg-hatch', cat: 'mystery', name: 'mode.eggHatch', goal: [2, 8, 30], keeps: 'eggHatch.empty', opts: [
@@ -106,10 +117,23 @@ self.CARROTS_LIST = (() => {
         owl: 'constellation.fig.owl', bunny: 'constellation.fig.bunny', turtle: 'constellation.fig.turtle', dragon: 'constellation.fig.dragon' } }] },
     { key: 'dot-to-dot', cat: 'mystery', name: 'mode.dotToDot', goal: [3, 10, 40], opts: [
       { key: 'pic', label: 'dotToDot.pic', hint: 'dotToDot.pic.hint', pick: true, def: 'surprise', values: { surprise: 'surprise', whale: 'dotToDot.pic.whale', rocket: 'dotToDot.pic.rocket', dino: 'dotToDot.pic.dino', butterfly: 'dotToDot.pic.butterfly', cat: 'dotToDot.pic.cat', elephant: 'dotToDot.pic.elephant' } }] },
+    { key: 'frozen-surprise', cat: 'mystery', name: 'mode.frozenSurprise', goal: [2, 8, 30], opts: [
+      { key: 'inside', label: 'frozenSurprise.inside', hint: 'frozenSurprise.inside.hint', pick: true, def: 'surprise', values: { surprise: 'surprise', mammoth: 'frozenSurprise.inside.mammoth', flamingo: 'frozenSurprise.inside.flamingo',
+        sloth: 'frozenSurprise.inside.sloth', cactus: 'frozenSurprise.inside.cactus', yeti: 'frozenSurprise.inside.yeti', narwhal: 'frozenSurprise.inside.narwhal' } }] },
 
     // ---- Journey
     { key: 'carrot-on-a-stick', cat: 'journey', name: 'mode.carrotOnAStick', goal: [3, 10, 30], opts: [] },
     { key: 'snail', cat: 'journey', name: 'mode.snail', goal: [3, 10, 30], opts: [] },
+    { key: 'penguin-slide', cat: 'journey', name: 'mode.penguinSlide', goal: [3, 10, 40], opts: [
+      { key: 'trick', label: 'penguinSlide.trick', def: 'surprise', values: { surprise: 'surprise', flop: 'penguinSlide.trick.flop', flip: 'penguinSlide.trick.flip', spin: 'penguinSlide.trick.spin', ball: 'penguinSlide.trick.ball' } },
+      { key: 'judges', label: 'penguinSlide.judges', def: true }] },
+    { key: 'final-drive', cat: 'journey', name: 'mode.finalDrive', goal: [2, 10, 30], opts: [
+      { key: 'ball', label: 'finalDrive.ball', def: 'soccer', values: { soccer: 'finalDrive.ball.soccer', football: 'finalDrive.ball.football' } }] },
+    { key: 'zoom-out', cat: 'journey', name: 'mode.zoomOut', goal: [2, 10, 40], opts: [
+      { key: 'way', label: 'zoomOut.way', def: 'out', values: { out: 'zoomOut.way.out', in: 'zoomOut.way.in' } }] },
+    { key: 'bunny-hop', cat: 'journey', name: 'mode.bunnyHop', goal: [2, 10, 30], opts: [
+      { key: 'stones', label: 'bunnyHop.stones', def: '1', values: { 1: 'bunnyHop.stones.by1', 2: 'bunnyHop.stones.by2', 5: 'bunnyHop.stones.by5', 10: 'bunnyHop.stones.by10', down: 'bunnyHop.stones.down', blank: 'bunnyHop.stones.blank' } }] },
+    { key: 'sneak-past-the-dragon', cat: 'journey', name: 'mode.sneakPastTheDragon', goal: [3, 10, 30], opts: [] },
 
     // ---- Music
     { key: 'the-drop', cat: 'music', name: 'mode.theDrop', goal: [3, 8, 40], opts: [
