@@ -66,11 +66,13 @@ self.CARROTS_LIST = (() => {
     { key: 'hippo-bath', cat: 'silly', name: 'mode.hippoBath', goal: [2, 10, 40], opts: [
       { key: 'look', label: 'hippoBath.look', def: 'turns', values: { turns: 'hippoBath.look.turns', beard: 'hippoBath.look.beard', stache: 'hippoBath.look.stache',
         wig: 'hippoBath.look.wig', horn: 'hippoBath.look.horn' } }] },
+    { key: 'ice-cream-tower', cat: 'silly', name: 'mode.iceCreamTower', goal: [3, 10, 25], opts: [] },
 
     // ---- Calm
     { key: 'stained-glass', cat: 'calm', name: 'mode.stainedGlass', goal: [2, 12, 40], opts: [
       { key: 'pic', label: 'stainedGlass.pic', hint: 'stainedGlass.pic.hint', pick: true, def: 'surprise', values: { surprise: 'surprise', fox: 'stainedGlass.pic.fox', owl: 'stainedGlass.pic.owl',
         whale: 'stainedGlass.pic.whale', butterfly: 'stainedGlass.pic.butterfly' } }] },
+    { key: 'moon', cat: 'calm', name: 'mode.moon', goal: [2, 10, 30], opts: [] },
 
     // ---- Mystery
     { key: 'egg-hatch', cat: 'mystery', name: 'mode.eggHatch', goal: [2, 8, 30], keeps: 'eggHatch.empty', opts: [
@@ -79,6 +81,9 @@ self.CARROTS_LIST = (() => {
     { key: 'split-flap-secret', cat: 'mystery', name: 'mode.splitFlapSecret', goal: [2, 8, 30], letters: true, rewardMax: 28, opts: [
       { key: 'order', label: 'splitFlapSecret.order', def: 'mixed', values: { mixed: 'splitFlapSecret.order.mixed', inorder: 'splitFlapSecret.order.inorder' } },
       { key: 'pigeon', label: 'splitFlapSecret.pigeon', def: true }] },
+
+    // ---- Journey
+    { key: 'carrot-on-a-stick', cat: 'journey', name: 'mode.carrotOnAStick', goal: [3, 10, 30], opts: [] },
 
     // ---- Music
     { key: 'the-drop', cat: 'music', name: 'mode.theDrop', goal: [3, 8, 40], opts: [

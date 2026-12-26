@@ -891,7 +891,68 @@ Board21.words({
       en: 'Ten frames',
       es: 'Marcos de diez',
       ru: 'Рамки на десять',
-      uk: 'Рамки на десять' }
+      uk: 'Рамки на десять' },
+
+    // ---- Moon
+    'mode.moon': { note: 'A mode’s name. The moon grows a little each step until it’s full, while a wolf pup learns to howl.', to: 'teacher',
+      en: 'Moon',
+      es: 'Luna',
+      ru: 'Луна',
+      uk: 'Місяць' },
+    'moon.phase.newMoon': { note: 'The moon’s name at 0 steps, big under the picture. Glossary: moon phases.',
+      en: 'New moon',
+      es: 'Luna nueva',
+      ru: 'Новолуние',
+      uk: 'Молодик' },
+    'moon.phase.crescent': { note: 'The moon’s name as it starts to grow, as for New moon.',
+      en: 'Crescent moon',
+      es: 'Luna creciente',
+      ru: 'Растущий серп',
+      uk: 'Молодий місяць' },
+    'moon.phase.half': { note: 'The moon’s name when its right half is lit, as for New moon. The first quarter.',
+      en: 'Half moon',
+      es: 'Cuarto creciente',
+      ru: 'Первая четверть',
+      uk: 'Перша чверть' },
+    'moon.phase.gibbous': { note: 'The moon’s name between half and full, as for New moon.',
+      en: 'Gibbous moon',
+      es: 'Gibosa creciente',
+      ru: 'Растущая луна',
+      uk: 'Прибутний місяць' },
+    'moon.phase.full': { note: 'The moon’s name at the goal, as for New moon.',
+      en: 'Full moon!',
+      es: '¡Luna llena!',
+      ru: 'Полнолуние!',
+      uk: 'Повня!' },
+    'moon.awoo': { note: 'The sound of the wolf pup’s howl, in a speech bubble at the goal.',
+      en: 'Awoo!',
+      es: '¡Auuu!',
+      ru: 'У-у-у!',
+      uk: 'У-у-у!' },
+
+    // ---- Ice cream tower
+    'mode.iceCreamTower': { note: 'A mode’s name. Scoops of ice cream stack up on a cone, and at the goal a cherry dives in.', to: 'teacher',
+      en: 'Ice cream tower',
+      es: 'Torre de helado',
+      ru: 'Башня из мороженого',
+      uk: 'Вежа з морозива' },
+    'iceCreamTower.again': { note: 'The button at the goal. A new cone comes, with no scoops. A cone is the crisp one for ice cream.', max: 12,
+      en: 'New cone',
+      es: 'Otro cono',
+      ru: 'Новый рожок',
+      uk: 'Новий ріжок' },
+
+    // ---- Carrot on a stick
+    'mode.carrotOnAStick': { note: 'A mode’s name. A bunny runs after a carrot that hangs from a stick, and eats it at the goal.', to: 'teacher',
+      en: 'Carrot on a stick',
+      es: 'Zanahoria en un palo',
+      ru: 'Морковка на палочке',
+      uk: 'Морквинка на паличці' },
+    'carrotOnAStick.yum': { note: 'What the bunny says at the goal, over the reward.',
+      en: 'Yum!',
+      es: '¡Qué rico!',
+      ru: 'Вкуснятина!',
+      uk: 'Смакота!' }
   },
   board: {
     'menu.choose': { note: 'Menu row. It opens the screen with every mode. Carrot is the brand: it stays in Latin letters, and never declines.',
@@ -935,7 +996,7 @@ Board21.words({
       ru: 'Недавние',
       uk: 'Нещодавні' }
   },
-  dynamic: ['sound.', 'eggHatch.pet.', 'theDrop.layer.', 'fancyPotato.item.', 'stainedGlass.say.']
+  dynamic: ['sound.', 'eggHatch.pet.', 'theDrop.layer.', 'fancyPotato.item.', 'stainedGlass.say.', 'moon.phase.']
 });
 // Common words used here (edit them in sdk/board21.js):
 // b21.start  Start | Iniciar | Старт | Старт
