@@ -4780,8 +4780,8 @@ self.BOARD21_WORDS = {
     'live.manual.hint': { note: 'Under Connect another device. Both devices show each change as it’s made. The &nbsp; keeps the last two words on one line.',
       en: 'Changes show on both right&nbsp;away.',
       es: 'Los cambios se ven en los dos al&nbsp;instante.',
-      ru: 'Изменения сразу появляются на&nbsp;обоих.',
-      uk: 'Зміни одразу з’являються на&nbsp;обох.' },
+      ru: 'Изменения сразу видны на обоих&nbsp;устройствах.',
+      uk: 'Зміни одразу видно на обох&nbsp;пристроях.' },
     'live.manual.showCode': { note: 'Button in Settings › Live sync. Shows a code to type on the other device.', max: 16,
       en: 'Show code',
       es: 'Mostrar código',
@@ -5758,4 +5758,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.', 'history.line.tot.']
 };
-self.BOARD21_WORDS_BUILD = '61f7426b';
+self.BOARD21_WORDS_BUILD = '1123a85b';

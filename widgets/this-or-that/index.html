@@ -421,11 +421,12 @@
   // ---- The reveal: turning Show votes on, both counts climb to the result over 1.5 s
   let disp = null, revealed = false, revealRaf = 0;
   function stopReveal() { cancelAnimationFrame(revealRaf); disp = null; }
-  function reveal() {
+  // quiet: turned on in another copy of the board, whose own sound plays.
+  function reveal(quiet) {
     stopReveal();
     const done = () => { revealed = true; say(SIDES.map(s => t('say.count', { word: shownWord(s), count: fmt(state[s]) })).join('. ')); };
     if (reduced() || !(state.a + state.b)) { done(); render(); return; }
-    Sound.rising();
+    if (!quiet) Sound.rising();
     const t0 = now(), A = state.a, B = state.b, D = 1500;
     disp = { a: 0, b: 0 }; render();
     const step = () => {
@@ -982,7 +983,14 @@
 
   // ---- Changed in another copy of the board (the smartboard and a laptop), or by an import
   Board21.on('data', d => { state = readState(d); if (disp) stopReveal(); render(); });
-  Board21.on('config', c => { config = readConfig(c); if (!config.sound) Sound.stop(); render(); fitSoon(); });
+  // (Show votes turned on there: the counts climb here too, for the class that watches this screen.)
+  Board21.on('config', c => {
+    const shown = config.showVotes;
+    config = readConfig(c);
+    if (!config.sound) Sound.stop();
+    if (!config.showVotes) { stopReveal(); revealed = false; } else if (!shown && view === 'face') reveal(true);
+    render(); fitSoon();
+  });
   // A locked board: no hold, and Edit closes.
   Board21.on('lock', on => {
     locked = !!on;

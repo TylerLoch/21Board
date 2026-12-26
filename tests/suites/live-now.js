@@ -132,6 +132,13 @@ module.exports = T => {
     // both at the very same moment: the later one wins, with no copy of the window
     await Promise.all([vote(A, a[0], 'a'), vote(B, b[0], 'b')]);
     ok(await eventually(async () => await votes(A, a[0]) === await votes(B, b[0]), 4000) && await winsOf(A) === 3 && await winsOf(B) === 3, `both tap at the same moment: both show the same votes (${await votes(A, a[0])}), and no copy of the window`);
+    // Show votes, chosen on the laptop: the counts climb on the smartboard too, for the class that watches it
+    const count = d => F(d, d === A ? a[0] : b[0]).locator('#face .card .n').allInnerTexts().then(l => l.join('-'));
+    await menu(A, a[0], 'votes');   // (off: a new one shows them)
+    ok(await eventually(async () => await data(A, a[0]) === await data(B, b[0]) && (await data(B, b[0])).includes('"showVotes":false'), 2000), 'Show votes off goes over');
+    await B.p.evaluate(ik => { const w = window.__board21.state.wins.get(ik).iframe.contentWindow, seen = window.__climb = [], t = () => { const n = [...w.document.querySelectorAll('#face .card .n')].map(x => x.textContent).join('-'); if (n !== seen[seen.length - 1]) seen.push(n); requestAnimationFrame(t); }; t(); }, b[0]);
+    await menu(A, a[0], 'votes');
+    ok(await eventually(async () => await count(B) === await count(A) && (await B.p.evaluate(() => window.__climb.length)) >= 4, 4000), `Show votes: the counts climb on both (${(await B.p.evaluate(() => window.__climb)).slice(0, 8).join(', ')})`);
     // an open menu on the smartboard holds its own window, and no other
     await B.p.click(`.win[data-ikey="${b[0]}"] .win-label`); await B.p.waitForSelector('#menu.open');
     const before = await votes(B, b[0]), light = await data(B, b[1]);
