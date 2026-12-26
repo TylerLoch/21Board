@@ -926,9 +926,9 @@ module.exports = T => {
       `its first menu has Choose a Carrot…, the settings, Start over, and Recent (${one.join(' | ')}; ${two.join(' | ')}; ${want.join(' | ')})`);
     // Start over clears the steps, and Undo brings them back.
     await pick(p, W.ui('menu.startOver')); await plays('volcano', 0);
-    const undo = p.locator('#toast button'); await eventually(() => p.evaluate(() => document.getElementById('toast').classList.contains('on')).then(Boolean), 3000);
+    const undo = p.locator('#toast button'), up = await eventually(() => p.evaluate(() => document.getElementById('toast').classList.contains('on')), 3000);
     const said = await p.locator('#toast span').innerText(); await undo.click();
-    ok(said.trim() === aw('cleared') && await plays('volcano', 1), `Start over goes back to 0, and Undo brings the steps back (${said})`);
+    ok(up && said.trim() === aw('cleared') && await plays('volcano', 1), `Start over goes back to 0, and Undo brings the steps back (${said})`);
     // Recent goes back to a mode. Sound is with the other settings.
     await connected(p); await openList(p); await p.locator('#pop [data-id="recent:moon"]').click();
     ok(await plays('moon', 0), 'a tap in Recent plays that mode');
@@ -940,9 +940,8 @@ module.exports = T => {
     ok(await plays('moon', 0) && r['conf:carrots:1'].recent.join() === 'moon,volcano' && r['data:carrots:1'].runs.volcano.count === 1, 'the app keeps its modes and their steps');
     // Under the small tab, a mode and a screen start below it, so it covers nothing.
     const q = await openApp(ctx, 'carrots', '?menu=tab', { ins: DEV.ipad.ins }), tops = async () => wframe(q).evaluate(() => [document.getElementById('win').getBoundingClientRect().top, document.getElementById('crScreen').getBoundingClientRect().top, Board21.context.window.tab]);
-    await eventually(async () => wframe(q).evaluate(() => window.__carrots.screen()));
-    const t = await tops();
-    ok(t[2] > 40 && t[0] === t[1] && Math.abs(t[0] - t[2]) < 1, `with the small tab, everything starts below it (${t})`);
+    const there = await eventually(async () => wframe(q).evaluate(() => window.__carrots.screen())), t = await tops();
+    ok(there && t[2] > 40 && t[0] === t[1] && Math.abs(t[0] - t[2]) < 1, `with the small tab, everything starts below it (${t})`);
     await ctx.close();
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],

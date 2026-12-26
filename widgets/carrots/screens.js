@@ -50,6 +50,7 @@
     h1, h2, p { margin: 0; }
     h1, h2 { outline: none !important; }
     :focus-visible { outline: 3u solid var(--b21-text); outline-offset: -3u; }
+    :is(.go:not(.op), .li[aria-current="true"], .cp[aria-current="true"]):focus-visible { outline-color: var(--b21-on-accent); }
     .ic { width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; pointer-events: none; }
     img { display: block; pointer-events: none; object-fit: cover; background: var(--b21-surface-2); }
 
@@ -259,6 +260,7 @@
   // ---- Words
   const table = self.CARROTS_WORDS || {}, sayOf = m => (table[m.name + '.say'] ? m.name + '.say' : '');
   const plain = s => s.toLowerCase().normalize('NFD').replace(/[\p{M}’'ʼ]/gu, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const lettersOf = (m, words) => (words.slice(0, m.rewardMax || L.WORDS_MAX).match(/[\p{L}\p{N}]/gu) || []).length;
   const catOf = m => L.CATS.find(c => c.key === m.cat) || L.CATS[0];
   const groups = L.CATS.map(c => ({ ...c, list: L.MODES.filter(m => m.cat === c.key) })).filter(c => c.list.length);
   // Search: every word typed starts a word of the name, the line, or the category, in the window's language or in English.
@@ -342,7 +344,8 @@
     const pane = h('div', { class: 'pv' }, slot, h('div', { class: 'pvb' }, h('div', { 'aria-live': 'polite' }, name, line), choose()));
     const two = h('div', { class: 'two' }, list, pane), finding = () => at.find !== null;
 
-    const go = m => { at.top = list.scrollTop; settings(m, null); };
+    const go = m => settings(m, null);
+    const toTop = () => { list.scrollTop = at.top; };   // (hidden, a list can lose its place)
     function look(m, group, tapped) {
       at.row = { mode: m.key, in: group };
       for (const b of $$('.li', list)) { const on = b.dataset.mode === m.key && b.dataset.in === group; b.setAttribute('aria-current', String(on)); b.tabIndex = on ? 0 : -1; }
@@ -352,17 +355,17 @@
       line.textContent = say ? t(say) : ''; line.hidden = !say;
       if (tapped) { at.looking = true; view.classList.add('looking'); if (size === 'S') small.focus({ preventScroll: true }); }
       // (A short goal, so the end comes soon. One that spells its words keeps a step for each letter.)
-      const p = host.read({ mode: m.key });
-      if (!finding()) show({ m, p: m.letters ? p : host.read({ ...p, goal: 6 }), at: 0, still: true }, tapped ? 260 : 60);
+      const goal = m.letters ? lettersOf(m, t(L.REWARDS[0].label)) : 6;
+      if (!finding()) show({ m, p: host.read({ mode: m.key, goal }), at: 0, still: true }, tapped ? 260 : 60);
     }
-    const toList = () => { at.looking = false; view.classList.remove('looking'); play(); const b = $('.li[tabindex="0"]', list); if (b) b.focus(); };
+    const toList = () => { at.looking = false; view.classList.remove('looking'); toTop(); play(); const b = $('.li[tabindex="0"]', list); if (b) b.focus(); };
 
     // A category's button brings its part of the list to the top. As the list scrolls, the one at the top is marked.
     let tapped = '';
     const mark1 = key => { for (const c of chips.children) { const on = c.dataset.cat === key; if (on && c.getAttribute('aria-current') !== 'true') slide(chips, { left: c.offsetLeft - (chips.clientWidth - c.offsetWidth) / 2 }); c.setAttribute('aria-current', String(on)); } };
     const spy = () => { const s = [...list.children], end = list.scrollTop + list.clientHeight >= list.scrollHeight - 2 && list.scrollTop > 0; mark1(tapped || (end ? s[s.length - 1] : s.filter(x => x.offsetTop <= list.scrollTop + 4).pop() || s[0]).dataset.cat); };
     function jump(key) { tapped = key; mark1(key); slide(list, { top: $(`section[data-cat="${key}"]`, list).offsetTop }); }
-    list.addEventListener('scroll', spy, { passive: true });
+    list.addEventListener('scroll', () => { if (!list.clientHeight) return; at.top = list.scrollTop; spy(); }, { passive: true });
     for (const type of ['wheel', 'touchmove', 'pointerdown', 'keydown']) list.addEventListener(type, () => { tapped = ''; }, { passive: true });
     chips.addEventListener('scroll', chipEdges, { passive: true });
     chips.addEventListener('wheel', e => { if (e.deltaY && !e.deltaX) { chips.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
@@ -383,7 +386,7 @@
       at.find = q;
       chips.hidden = two.hidden = q !== null; field.hidden = hits.hidden = q === null;
       $('.h.pick [data-find]', head).setAttribute('aria-expanded', String(q !== null));
-      if (q === null) { if (was) { drop(); look(L.byKey[at.row.mode], at.row.in); chipEdges(); $('.h.pick [data-find]').focus({ preventScroll: true }); } return; }
+      if (q === null) { if (was) { toTop(); drop(); look(L.byKey[at.row.mode], at.row.in); chipEdges(); $('.h.pick [data-find]').focus({ preventScroll: true }); } return; }
       if (!typing) { input.value = q; drop(); input.focus({ preventScroll: true }); }
       const got = find(q);
       hits.replaceChildren(got.length ? h('div', { class: 'gg' }, got.map(m => h('button', { class: 'hit', type: 'button', 'data-mode': m.key, on: { click: () => go(m) } }, Object.assign(pic(m), { loading: 'lazy' }), h('span', { text: t(m.name) })))) : h('p', { class: 'none', text: t('search.none') }));
@@ -395,7 +398,7 @@
 
     const finder = button('ib', 'find', t('search'), () => search(finding() ? null : ''));
     finder.dataset.find = '';
-    const head = h('div', {}, h('div', { class: 'h pick' }, mark, h('h1', { tabindex: '-1', text: t('choose') }), finder, surprise(t('surpriseMe'), t('surpriseMe'), () => { at.top = list.scrollTop; lucky(null); }), close ? button('ib', 'x', t('close'), close) : null),
+    const head = h('div', {}, h('div', { class: 'h pick' }, mark, h('h1', { tabindex: '-1', text: t('choose') }), finder, surprise(t('surpriseMe'), t('surpriseMe'), () => lucky(null)), close ? button('ib', 'x', t('close'), close) : null),
       h('div', { class: 'h look' }, button('ib', 'back', t('goBack'), toList), small, choose()));
     put('pick', head, h('div', { class: 'bar' }, chips, field), two, hits, said);
     leave = () => { if (finding()) search(null); else if (size === 'S' && at.looking) toList(); else if (close) close(); };
@@ -405,8 +408,7 @@
     const from = at.row && all.some(c => c.key === at.row.in && c.list.some(m => m.key === at.row.mode)) ? at.row : { mode: all[0].list[0].key, in: all[0].key };
     look(L.byKey[from.mode], from.in);
     view.classList.toggle('looking', at.looking);
-    list.scrollTop = at.top;
-    spy(); chipEdges();
+    toTop(); spy(); chipEdges();
     if (finding()) search(at.find);
     else if (was && size !== 'S') $('.li[tabindex="0"]', list).focus({ preventScroll: true });
   }
@@ -455,7 +457,7 @@
     function drawReward() {
       chips.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.reward === p.reward)));
       own.classList.toggle('on', p.reward === 'own');
-      if (m.letters && !goalSet) goalTo((words().slice(0, max).match(/[\p{L}\p{N}]/gu) || []).length || range()[1]);
+      if (m.letters && !goalSet) goalTo(lettersOf(m, words()) || range()[1]);
     }
     own.addEventListener('input', () => { p.reward = own.value.trim() ? 'own' : p.reward === 'own' ? L.REWARDS[0].key : p.reward; drawReward(); live(true); });
     own.addEventListener('focus', () => { if (own.value.trim() && p.reward !== 'own') { p.reward = 'own'; drawReward(); live(true); } });
