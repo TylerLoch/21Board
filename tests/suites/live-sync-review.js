@@ -277,7 +277,7 @@ module.exports = T => {
     await O.p.click('#live-card [data-lv="cancel"]');
     // L2 and L4: the words keep together, and "a code"
     const hint = await O.p.evaluate(() => document.querySelector('#settings .live-group .hint').textContent);
-    ok(hint.includes('a second'), `“a second” keeps together (${JSON.stringify(hint)})`);
+    ok(hint.includes('right\u00a0away'), `“right away” keeps together (${JSON.stringify(hint)})`);
     const away = await O.p.evaluate(() => { const L = window.__board21.live; L.pair = { dev: 'zzzzzzzzzzzz', name: 'the smartboard', key: 'x', role: 'host', seenAt: Date.now() }; const h = L.settings(); L.pair = null; return h; });
     ok(away.includes('Show or enter a code to connect again.'), 'Not connected: “a code”, not “the code”');
     await O.p.evaluate(() => window.__board21.live.enter());

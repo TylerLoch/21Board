@@ -296,6 +296,7 @@ module.exports = T => {
 
     // ---- A2: going live sends one file a side for the connection, then nothing while idle. A drop and its heal write no
     // device file, and a heal's connection sends at most one more.
+    await S.p.waitForTimeout(3000);   // (each answers what came once, when changes have rested 1.5 s)
     const sent0 = [await sentFiles(S.p), await sentFiles(L.p)];
     await S.p.waitForTimeout(4000);
     const sent1 = [await sentFiles(S.p), await sentFiles(L.p)];

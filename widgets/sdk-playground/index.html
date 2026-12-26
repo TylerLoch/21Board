@@ -282,7 +282,8 @@
       { call: 'Board21.save', args: [['data', 'json', json({ count: 1 })]] },
       { call: 'Board21.load' },
       { call: 'Board21.saveConfig', args: [['config', 'json', json({ big: true })]] },
-      { call: 'Board21.loadConfig' }
+      { call: 'Board21.loadConfig' },
+      { call: 'Board21.editing', args: [['on', 'bool', 'true']] }
     ]],
     ['Window', null, [
       { call: 'Board21.window.setSize', args: [['width', 'num', '480'], ['height', 'num', '320']] },

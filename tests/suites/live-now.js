@@ -3,7 +3,8 @@
 // matching service is a stand-in in Node (lib.js, matchServer).
 'use strict';
 module.exports = T => {
-  const { ok, addWin, ikOf, eventually, matchServer, liveDev, liveState, pairLive, openSettings, linkFolder, liveSwitch, shownBoard, deliver, syncNow, stubWeather, ttPlan, ttRun, ytShow } = T;
+  const { ok, addWin, ikOf, eventually, matchServer, liveDev, liveState, pairLive, openSettings, linkFolder, liveSwitch, shownBoard, deliver, syncNow, stubWeather, ttPlan, ttRun, ytShow, autoWaits,
+    liveRecord, liveName, ownFile } = T;
 
   const F = (d, ik) => d.p.frameLocator(`.win[data-ikey="${ik}"] iframe`);
   const data = (d, ik) => d.p.evaluate(ik => JSON.stringify([window.__board21.state.data.get(ik) || null, window.__board21.state.conf.get(ik) || null]), ik);
@@ -332,6 +333,90 @@ module.exports = T => {
     ok(await eventually(() => same(ik['name-picker']), 1500), 'a pick is on both at once, so both screens play it'); await A.p.waitForTimeout(7000); await quiet('a pick');   // (the show plays to its end, then nothing for 3 s)
     ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
     for (const d of [A, B]) await d.c.close();
+  }],
+  ['Live sync in real time: a second tab on the laptop (its edit held, also one open before going live, its drags, its end, and a page replaced under it)', async browser => {
+    const errors = [], server = matchServer({ codes: ['K7QX'] }), long = d => d.p.evaluate(() => Object.assign(window.__board21.link.waits, { busy: 12000, focus: 60000, race: 1500 }));
+    const A = await liveDev(browser, 'Room 12 laptop', errors, server), B = await liveDev(browser, 'Room 12 smartboard', errors, server);
+    const a = await addWin(A.p, 'this-or-that'), t = await addWin(A.p, 'traffic-light'), n = await addWin(A.p, 'name-picker'); await A.p.waitForTimeout(600);
+    const tab = async () => { const p = await A.c.newPage(); p.on('pageerror', e => errors.push('tab 2: ' + e.message)); await p.goto(A.p.url()); await p.waitForFunction(() => window.__board21 && window.__board21.store.loaded && window.__board21.live.started, null, { timeout: 15000 }); await p.waitForTimeout(900); const d = { c: A.c, p, label: 'tab 2' }; await long(d); return d; };
+    const twin = async i => ikOf(B.p, await A.p.evaluate(i => window.__board21.state.insts.get(i).wid, i)), word = (d, i) => F(d, i).locator('#edit .card[data-side="a"] .word');
+    // Edit opened in the second tab, then the first goes live
+    let C = await tab(); await menu(C, a, 'edit');
+    await pairLive(A, B); await closeSettings(A, B); await long(A); await long(B); await A.p.waitForTimeout(900);
+    const b = await twin(a), tb = await twin(t);
+    await word(C, a).fill('Tacos'); await A.p.waitForTimeout(1200);   // (many rounds: nothing must come of it)
+    ok((await data(A, a)).includes('Tacos') && !(await data(B, b)).includes('Tacos'), 'an edit in the second tab, open before the first went live, is held');
+    await F(C, a).locator('#done').click();
+    ok(await eventually(async () => (await data(B, b)).includes('Tacos'), 2500), 'and goes over at Done');
+    // the second tab closes with Edit open
+    await menu(C, a, 'edit'); await word(C, a).fill('Soup'); await A.p.waitForTimeout(700);
+    ok(!(await data(B, b)).includes('Soup'), 'held again');
+    await C.p.close();
+    ok(await eventually(async () => (await data(B, b)).includes('Soup'), 4000), 'that tab closes: what it saved goes over');
+    await F(B, b).locator('#face .card[data-side="b"] .tap').click();
+    ok(await eventually(async () => await data(A, a) === await data(B, b), 2500), 'and the smartboard’s votes come again');
+    // a drag there, and a reload in the middle of it
+    C = await tab(); const saved = await kept(B, tb), g = await grab(C, t); await g.move(-170, 90); await A.p.waitForTimeout(250);
+    const mid = await box(B, tb); await C.p.reload();
+    ok(mid !== saved && await eventually(async () => await box(B, tb) === saved, 2500), `a drag in the second tab shows too, and its page reloading calls it off (${mid}, then ${await box(B, tb)})`);
+    // a page replaced in the first tab, with an edit open in the second
+    await C.p.waitForFunction(() => window.__board21 && window.__board21.live && window.__board21.live.started, null, { timeout: 15000 }); await C.p.waitForTimeout(900);
+    await menu(C, n, 'edit'); await F(C, n).locator('#list').fill('Half\nTyped'); await A.p.waitForTimeout(800);
+    await A.p.evaluate(async () => { const W = window.__board21, x = await W.buildExport(); x.instances.find(i => i.widgetId === 'name-picker').data = { names: ['Ava', 'Ben', 'Cam'] }; await W.applyImport(x, 'replace'); });
+    await A.p.waitForTimeout(1500);   // (the second tab reads the board again)
+    const names = d => d.p.evaluate(async () => (await window.__board21.store.getAll()).filter(r => /^data:.*name-picker/.test(r.key)).map(r => (r.value.names || []).join()).join(' | '));
+    ok(await names(A) === 'Ava,Ben,Cam' && await eventually(async () => await names(B) === 'Ava,Ben,Cam', 3000), `a file opened in the first tab: the second’s half-typed names never save over it (${await names(A)})`);
+    ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
+    for (const d of [A, B]) await d.c.close();
+  }],
+  ['Live sync in real time: an editor let go holds again at the next key, a move that comes late is dropped, news waiting costs nothing, and two people in one note get one copy', async browser => {
+    const errors = [], { A, B, a, b, end } = await pair(browser, errors, ['this-or-that', 'traffic-light', 'notes']);
+    // let go after 5 minutes, then typed in again
+    await menu(A, a[0], 'edit'); const word = F(A, a[0]).locator('#edit .card[data-side="a"] .word'); await word.fill('Rice');
+    await A.p.evaluate(() => { const E = window.__board21.edits, was = E.idle; E.idle = -1; E.tick(); E.idle = was; });
+    ok(await eventually(async () => (await data(B, b[0])).includes('Rice'), 2500), 'an editor left alone lets go');
+    await word.fill('Rice and beans'); await A.p.waitForTimeout(900);
+    ok(!(await data(B, b[0])).includes('beans'), 'typed in again, it’s held again');
+    // news waits for the edit, and costs no rounds meanwhile
+    await F(B, b[0]).locator('#face .card[data-side="b"] .tap').click(); await A.p.waitForTimeout(900);
+    await A.p.evaluate(() => { const L = window.__board21.link, f = L.attempt; window.__n = 0; L.attempt = function () { window.__n++; return f.apply(this, arguments); }; });
+    await A.p.waitForTimeout(3000);   // (it was a round a second)
+    const rounds = await A.p.evaluate(() => window.__n);
+    ok(rounds <= 1, `a vote waits for the open edit: ${rounds} rounds in 3 s`);
+    await F(A, a[0]).locator('#done').click();
+    ok(await eventually(async () => (await data(B, b[0])).includes('beans') && await data(A, a[0]) === await data(B, b[0]), 2500), 'and both agree at Done');
+    // a move that comes after the drag was called off: the second channel has no order
+    const was = await kept(B, b[1]), late = await A.p.evaluate(ik => { const W = window.__board21, w = W.state.wins.get(ik), n = Date.now(), m = (n, e, x) => ({ op: 'move', p: W.state.board.uid, w: w.inst.wid, s: W.state.board.scale || 0.8, r: [x, 90, 170, 420], n, e }); return [m(n, 0, 60), m(n + 2, 2, 80), m(n + 1, 0, 70)]; }, a[1]);
+    await B.p.evaluate(l => { for (const m of l) window.__board21.live.gotNow(m); }, late); await B.p.waitForTimeout(400);
+    ok(await box(B, b[1]) === was, `called off, then a late move: it stays at its saved place (${await box(B, b[1])})`);
+    // both type in one note at once, stop, and type on; then both leave it
+    for (const [d, ik] of [[A, a[2]], [B, b[2]]]) { await d.p.evaluate(ik => window.__board21.focusWin(ik), ik); await F(d, ik).locator('body').click({ position: { x: 60, y: 60 } }); }
+    for (let i = 0; i < 3; i++) { await Promise.all([A.p.keyboard.type(` laptop${i}`, { delay: 40 }), B.p.keyboard.type(` board${i}`, { delay: 40 })]); await A.p.waitForTimeout(2200); }   // (longer than the 1.5 s a typed window waits)
+    ok(await winsOf(A) === 3 && await winsOf(B) === 3 && (await data(B, b[2])).includes('board0 board1 board2') && (await data(A, a[2])).includes('laptop0 laptop1 laptop2'), 'both type in one note at once, on and off: each keeps their own words, and no window comes up');
+    for (const d of [A, B]) await d.p.mouse.click(640, 700);
+    const notes = d => d.p.evaluate(() => [...window.__board21.state.insts].filter(([, i]) => i.widgetId === 'notes' && i.open).map(([k]) => (window.__board21.state.data.get(k) || {}).text).sort().join(' | '));
+    ok(await eventually(async () => await winsOf(A) === 4 && await winsOf(B) === 4 && await notes(A) === await notes(B), 8000) && /board2/.test(await notes(A)) && /laptop2/.test(await notes(A)), `once they leave it, both notes are on both, one of them a copy (${await notes(A)})`);
+    await end();
+  }],
+  ['Live sync in real time: with Board Sync on, an edit stays held while a dropped connection comes back by itself', async browser => {
+    const errors = [], server = matchServer({ mode: 'new' }), dev = async (l, o) => { const d = await liveDev(browser, l, errors, server, o); await autoWaits(d.p); await d.p.evaluate(() => { window.__board21.history.cfgv.skipOpen = true; }); return d; };
+    const S = await dev('Room 3 smartboard', { screen: { width: 3840, height: 2160 } }), L = await dev('Room 3 laptop'), a = await addWin(L.p, 'this-or-that');
+    const up = d => d.p.evaluate(() => { const L = window.__board21.live; return L.open() && !!L.dc && L.dc.readyState === 'open'; }).catch(() => false);
+    await linkFolder(L.p); ok(await eventually(async () => !!(await liveRecord(L.p)), 5000), 'the laptop’s live file is in the folder');
+    await deliver(L.p, S.p, { files: [await ownFile(L.p), await liveName(L.p)] }); await linkFolder(S.p); await syncNow(S.p); await deliver(S.p, L.p);
+    const pump = async (ms = 20000) => { for (const stop = Date.now() + ms; Date.now() < stop; await L.p.waitForTimeout(600)) { if (await up(L) && await up(S)) return true; await deliver(L.p, S.p, { files: [await liveName(L.p)] }); await deliver(S.p, L.p, { files: [await liveName(S.p)] }); } return false; };
+    ok(await pump(), 'two devices on one folder go live by themselves'); await L.p.waitForTimeout(1500);   // (the first round settles)
+    const b = await ikOf(S.p, await L.p.evaluate(ik => window.__board21.state.insts.get(ik).wid, a)), word = F(L, a).locator('#edit .card[data-side="a"] .word');
+    await L.p.evaluate(ik => window.__board21.focusWin(ik), a); await menu(L, a, 'edit'); await word.fill('Half typed'); await L.p.waitForTimeout(1200);   // (many rounds)
+    ok(!(await data(S, b)).includes('Half typed'), 'an edit on the laptop is held');
+    server.drop(S.label); server.drop(L.label); await L.p.waitForTimeout(300);
+    await L.p.evaluate(() => { const pc = window.__board21.live.pc; if (pc) pc.close(); });
+    ok(await eventually(async () => !(await up(L)), 5000) && await pump(40000), 'the Wi-Fi drops, and they come back by themselves'); await L.p.waitForTimeout(2000);   // (its rounds)
+    ok(!(await data(S, b)).includes('Half typed'), 'the edit, still open, is still held');
+    await F(L, a).locator('#done').click();
+    ok(await eventually(async () => (await data(S, b)).includes('Half typed'), 3000), 'and goes over at Done');
+    ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
+    for (const d of [S, L]) await d.c.close();
   }],
   ['Live sync in real time: one device rings', async browser => {
     const errors = [], { A, B, a, b, end } = await pair(browser, errors, ['timer']);

@@ -39,7 +39,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.25-6';
-  const BOARD_BUILD = '1123a85b';
+  const BOARD_BUILD = '42890004';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -1352,6 +1352,7 @@
   function waiting(key) { return Writer.pending.has(key) || (Writer.running && Writer.batch.has(key)); }
   function applyNews(key, rec, drop) {
     if (rec && rec.m) {
+      Edits.merged(key, rec.value);
       if (waiting(key)) { Raced.miss(key, Known.get(key) || 0); return false; }
       return applyRecord(key, rec);
     }
@@ -1422,6 +1423,7 @@
 
   async function rebuildAll(opts = {}) {
     if (Store.lost) return;   // (there is nothing to read: what this tab holds is the board, see Writer.restore)
+    Edits.clear();   // (the board as a whole was replaced: an edit open here never saves over it)
     rebuilds++;
     Menu.close();
     for (const w of S.wins.values()) w.destroy();
@@ -1525,11 +1527,12 @@
   // settings the merge both removed starts again; copies that arrive on the page shown flash.
   function applyMerged(keys, recs) {
     if (!Store.loaded) return;
-    if (Inter.active) { keys.forEach(k => Inter.deferredKeys.add(k)); return; }
+    if (Inter.active) { keys.forEach((k, i) => Edits.merged(k, recs[i] ? recs[i].value : null)); keys.forEach(k => Inter.deferredKeys.add(k)); return; }
     const before = new Set(S.insts.keys()), emptied = new Map(), pinsEmptied = new Map();
     keys.forEach((k, i) => {
       const p = Keys.parse(k), rec = recs[i];
       const wid = (p.kind === 'pdata' || p.kind === 'pconf') && ((S.pins.get(p.ikey) || {}).inst || {}).wid;
+      if (!rec) Edits.merged(k, null);
       if (applyNews(k, rec, false) && !rec) {
         if (p.board === S.boardId && (p.kind === 'data' || p.kind === 'conf')) emptied.set(p.ikey, (emptied.get(p.ikey) || 0) + 1);
         if (wid) pinsEmptied.set(wid, (pinsEmptied.get(wid) || 0) + 1);
@@ -4096,22 +4099,24 @@
   // done. Until then this device's rounds read it as it was when the edit began (mask, in Link.readLocal), and news for
   // it waits (Link.busyWins). An edit ends at Done, when the widget restarts or its window closes, and once nothing was
   // saved for EDIT_IDLE_MS, so an editor left open never keeps a window from the other devices for good.
-  const EDIT_IDLE_MS = 5 * 60e3;
+  const EDIT_IDLE_MS = 5 * 60e3, EDIT_SAY_MS = 20000, EDIT_OTHER_MS = 90000;
   const Edits = {
-    map: new Map(),     // `${page}:${ikey}` -> { win, was: Map(record key -> its value when the edit began), at }
+    map: new Map(),     // `${page}:${ikey}` -> { win, b, was: Map(record key -> its value when the edit began), at, said }
     others: new Map(),  // the same, of this device's other tabs: id -> { was, at } (the tab that holds the link runs the rounds)
-    idle: EDIT_IDLE_MS,
-    of(win) { return this.map.get(`${S.boardId}:${win.ikey}`) || null; },
+    left: new Map(),    // edits let go with their editor still open: id -> win. The next save there holds it again
+    idle: EDIT_IDLE_MS, t: 0,
+    id(win) { return `${S.boardId}:${win.ikey}`; },
+    of(win) { return this.map.get(this.id(win)) || null; },
     has(win) { const e = this.of(win); return !!e && e.win === win; },
     set(win, on) {
-      const id = `${S.boardId}:${win.ikey}`, e = this.map.get(id);
-      if (!on) { if (e) this.done(id); return; }
+      const id = this.id(win), e = this.map.get(id);
+      this.left.delete(id);
+      if (!on) { this.done(id); return; }
       if (e && e.win === win) { e.at = performance.now(); return; }
-      this.map.set(id, { win, b: S.boardId, was: this.now(win), at: performance.now() });
-      if (!this.t) this.t = setInterval(() => this.tick(), 5000);
-      this.say(id);
+      this.map.set(id, { win, b: S.boardId, was: this.now(win), at: performance.now(), said: 0 });
+      this.watch(); this.say(id);
     },
-    t: 0,
+    watch() { if (!this.t) this.t = setInterval(() => this.tick(), 5000); },
     // Its content and settings, or its pin's.
     now(win) {
       const pin = Pins.ofWin(win.ikey), ik = win.ikey, b = S.boardId;
@@ -4119,37 +4124,49 @@
     },
     // Crop moves the window's own edges, and To Do grows as a name is typed: its place waits with the edit. Once someone
     // here moves it by hand, its place goes over as any does (moved).
-    place(win) { const e = this.of(win), k = Keys.inst(S.boardId, win.ikey); if (e && !e.was.has(k)) { e.was.set(k, win.inst); this.say(`${S.boardId}:${win.ikey}`); } },
-    moved(win) { const e = this.of(win); if (e && !win.rt.crop && e.was.delete(Keys.inst(S.boardId, win.ikey))) this.say(`${S.boardId}:${win.ikey}`); },
-    saved(win) { const e = this.of(win); if (!e) return; const t = performance.now(); if (t - e.at > 30000) { e.at = t; this.say(`${S.boardId}:${win.ikey}`); } e.at = t; },
+    place(win) { const e = this.of(win), k = Keys.inst(S.boardId, win.ikey); if (e && !e.was.has(k)) { e.was.set(k, win.inst); this.say(this.id(win)); } },
+    moved(win) { const e = this.of(win); if (e && !win.rt.crop && e.was.delete(Keys.inst(S.boardId, win.ikey))) this.say(this.id(win)); },
+    // Before each save. (Let go, and typed in again: held again, as it is before this save.)
+    saved(win) { if (this.left.get(this.id(win)) === win) this.set(win, true); const e = this.of(win); if (e) e.at = performance.now(); },
+    // Done. While live it's saved again now: what someone changed on the other device meanwhile is the earlier change.
     done(id) {
       const e = this.map.get(id);
       if (!e) return;
-      this.map.delete(id);
-      this.say(id);
-      if (!Live.near()) return;
-      // (saved again now: what someone changed on the other device while it was being edited here is the earlier change)
+      this.map.delete(id); this.say(id);
+      if (!Live.holds()) return;
       if (e.b === S.boardId) for (const [k, v] of this.now(e.win)) if (v !== undefined && v !== null && !sameJSON(v, e.was.get(k))) Writer.put(k, Keys.parse(k).kind, v);
       Link.changed(Array.from(e.was.keys()));
     },
-    forget(win) { for (const [id, e] of Array.from(this.map)) if (e.win === win) this.done(id); },
+    forget(win) { for (const [id, e] of Array.from(this.map)) if (e.win === win) this.done(id); for (const [id, w] of Array.from(this.left)) if (w === win) this.left.delete(id); },
+    // The board as a whole was replaced: nothing here is saved over it.
+    clear() { for (const id of Array.from(this.map.keys())) { this.map.delete(id); this.say(id); } this.left.clear(); },
+    // An editor still open is let go: nothing typed for a while, or the page is on its way out.
+    letGo(id) { const e = this.map.get(id); this.done(id); if (e) this.left.set(id, e.win); },
     tick() {
       const t = performance.now();
-      for (const [id, e] of Array.from(this.map)) if (t - e.at > this.idle) this.done(id);
-      for (const [id, e] of Array.from(this.others)) if (t - e.at > this.idle + 60000) this.others.delete(id);
+      for (const [id, e] of Array.from(this.map)) if (t - e.at > this.idle) this.letGo(id); else if (t - e.said > EDIT_SAY_MS) this.say(id);
+      for (const [id, e] of Array.from(this.others)) if (t - e.at > EDIT_OTHER_MS) this.heard({ id });
       if (!this.map.size && !this.others.size) { clearInterval(this.t); this.t = 0; }
     },
     // Live began with an edit open: what it has so far went out before, so the edit is held from here on.
     rebase() { for (const e of this.map.values()) for (const [k, v] of this.now(e.win)) e.was.set(k, v); },
-    // The tab that holds the link hears of an edit in another tab, and of its end.
-    say(id) { const e = this.map.get(id); if (Live.chan && !Live.held) try { Live.chan.postMessage({ op: 'edit', id: TAB_ID + '|' + id, was: e ? Array.from(e.was) : null }); } catch (err) { /* closed */ } },
-    heard(m) { if (Array.isArray(m.was)) { this.others.set(m.id, { was: new Map(m.was), at: performance.now() }); if (!this.t) this.t = setInterval(() => this.tick(), 5000); } else if (this.others.delete(m.id) && Live.near()) Link.want('full', 0); },
+    // A merge stored just as an edit began, and shown now: the edit is on top of it.
+    merged(key, value) { for (const m of [this.map, this.others]) for (const e of m.values()) if (e.was.has(key)) e.was.set(key, value); },
+    // The tab that holds the link hears of an edit in another tab, again every EDIT_SAY_MS while it lasts, and of its end.
+    // One it stops hearing of (that tab crashed) ends EDIT_OTHER_MS later.
+    say(id) {
+      const e = this.map.get(id);
+      if (e) e.said = performance.now();
+      if (Live.chan && !Live.held) try { Live.chan.postMessage({ op: 'edit', id: TAB_ID + '|' + id, was: e ? Array.from(e.was) : null }); } catch (err) { /* closed */ }
+    },
+    sayAll() { for (const id of this.map.keys()) this.say(id); },
+    heard(m) { if (Array.isArray(m.was)) { this.others.set(m.id, { was: new Map(m.was), at: performance.now() }); this.watch(); } else if (this.others.delete(m.id) && Live.holds()) Link.want('full', 0); },
     // The windows a round leaves alone, by record key.
-    keys() { const out = new Set(); if (Live.near()) for (const m of [this.map, this.others]) for (const e of m.values()) for (const k of e.was.keys()) out.add(k); return out; },
-    // A round's records, with each held window as it was. (rev: not the stored one's, so its fingerprints are worked out
-    // again once the edit is done, see Merge.read's hcache.)
+    keys() { const out = new Set(); if (Live.holds()) for (const m of [this.map, this.others]) for (const e of m.values()) for (const k of e.was.keys()) out.add(k); return out; },
+    // A round's records, with each held window as it was. (masked: its fingerprints aren't kept by its revision, see
+    // Merge.read's hcache.)
     mask(recs) {
-      if (!Live.near() || (!this.map.size && !this.others.size)) return recs;
+      if (!Live.holds() || (!this.map.size && !this.others.size)) return recs;
       const was = new Map();
       for (const m of [this.others, this.map]) for (const e of m.values()) for (const [k, v] of e.was) was.set(k, v);
       const out = [];
@@ -4157,20 +4174,22 @@
         if (!was.has(rec.key)) { out.push(rec); continue; }
         const v = was.get(rec.key);
         was.delete(rec.key);
-        if (v !== undefined && v !== null) out.push(sameJSON(v, rec.value) ? rec : Object.assign({}, rec, { rev: rec.rev + 0.5, value: v }));
+        if (v !== undefined && v !== null) out.push(sameJSON(v, rec.value) ? rec : Object.assign({}, rec, { masked: true, value: v }));
       }
-      for (const [key, v] of was) if (v !== undefined && v !== null) out.push({ key, type: Keys.parse(key).kind, rev: 0.5, updatedAt: 0, value: v });
+      for (const [key, v] of was) if (v !== undefined && v !== null) out.push({ key, type: Keys.parse(key).kind, rev: 0, updatedAt: 0, masked: true, value: v });
       return out;
     }
   };
 
   // Echo: a window moved or resized on the other device shows here as it's dragged. Nothing is saved: the drop comes with
   // the next round, and until then the window stays where the drag left it. {op: 'move', p: page uid, w: wid, s: the
-  // page's Size there, r: [x, y, w, h], n: a count that only goes up, e: 1 dropped, 2 let go without moving}.
-  const ECHO_MS = 15, ECHO_REST_MS = 3000;
+  // page's Size there, r: [x, y, w, h], n: a count that only goes up, by that device's clock, so in each of its tabs, e: 1
+  // dropped, 2 let go without moving}.
+  const ECHO_MS = 15, ECHO_REST_MS = 3000, ECHO_STILL_MS = 30000;
   const Echo = {
     n: 0, sentAt: 0, raf: 0,
-    map: new Map(),   // ikey -> { win, r (here), n, end, base (its saved place when the drag began), t }
+    map: new Map(),   // ikey -> { win, r (here), end, base (its saved place when the drag began), t }
+    last: new Map(),  // ikey -> the last n heard: an older one comes late, and never starts a drag again
     // Out: from a drag here (Inter.step and end). A crop's edges wait with its edit.
     tell(win, r, end = 0) {
       if (!Live.near() || !win.inst || !win.inst.wid || win.rt.crop) return;
@@ -4178,23 +4197,24 @@
       if (!end && t - this.sentAt < ECHO_MS) return;
       this.sentAt = t;
       const q = v => Math.round(v * 100) / 100;
-      Live.now({ op: 'move', p: S.board.uid, w: win.inst.wid, s: boardScale(), r: [q(r.x), q(r.y), q(r.w), q(r.h)], n: ++this.n, e: end }, end > 0);
+      Live.now({ op: 'move', p: S.board.uid, w: win.inst.wid, s: boardScale(), r: [q(r.x), q(r.y), q(r.w), q(r.h)], n: this.n = Math.max(this.n + 1, Date.now()), e: end }, end > 0);
     },
     // In: from the live device.
     hear(m) {
       if (!m || m.p !== S.board.uid || typeof m.w !== 'string' || !Array.isArray(m.r) || m.r.length !== 4 || !m.r.every(v => Number.isFinite(v) && Math.abs(v) < 1e5) || !(m.s > 0) || !Number.isFinite(m.n)) return;
       let win = null;
       for (const [ik, i] of S.insts) if (i.wid === m.w) { win = i.open ? S.wins.get(ik) : null; break; }
-      if (!win || Inter.holds(win) || Edits.has(win)) return;
+      if (!win || Inter.holds(win) || Edits.has(win) || m.n <= (this.last.get(win.ikey) || 0)) return;
+      this.last.set(win.ikey, m.n);
       let e = this.map.get(win.ikey);
-      if (e && (e.win !== win || m.n <= e.n)) { if (e.win === win) return; e = null; }
+      if (e && e.win !== win) { this.drop(e.win); e = null; }
       if (m.e === 2) { if (e) { this.drop(win); win.layout(); } return; }
       if (!e || e.end) { e = { win, base: e ? e.base : win.inst.rect, t: 0 }; this.map.set(win.ikey, e); }
       const k = boardScale() / m.s;
       e.r = scaleRect({ x: m.r[0], y: m.r[1], w: Math.max(20, m.r[2]), h: Math.max(TITLE_H + 10, m.r[3]) }, k);
-      e.n = m.n; e.end = m.e === 1;
+      e.end = m.e === 1;
       clearTimeout(e.t);
-      if (e.end) e.t = setTimeout(() => this.rest(win), ECHO_REST_MS);
+      e.t = setTimeout(() => this.rest(win), e.end ? ECHO_REST_MS : ECHO_STILL_MS);   // (still: a drag not heard of for that long, its tab gone)
       if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; for (const x of this.map.values()) if (x.win.inst && x.r) { x.win.el.classList.remove('maximized'); x.win.applyRect(x.r); } });
     },
     // The place a window shows now, for its layout: the drag's, until the drop's own record is here.
@@ -4214,9 +4234,7 @@
     },
     drop(win) { const e = this.map.get(win.ikey); if (e) { clearTimeout(e.t); this.map.delete(win.ikey); } },
     // The connection dropped mid-drag: every window goes back to its saved place.
-    clear() { for (const e of Array.from(this.map.values())) if (!e.end) { this.drop(e.win); if (e.win.inst) e.win.layout(); } },
-    // A place in the ordinary way for a window this device's own hand takes over.
-    take(win) { this.drop(win); }
+    clear() { this.last.clear(); for (const e of Array.from(this.map.values())) if (!e.end) { this.drop(e.win); if (e.win.inst) e.win.layout(); } }
   };
 
   // =====================================================================
@@ -4281,7 +4299,7 @@
         if (Math.hypot(it.x - it.sx, it.y - it.sy) < slop) return;
         if (it.refused || Lock.refuse()) { it.refused = true; return; }   // locked (section 12b)
         it.moved = true;
-        Echo.take(it.win);
+        Echo.drop(it.win);   // (this hand has it now)
         it.win.keepAt = null;   // (moved by hand: no longer kept where a picture opened it, section 15c)
         // A corner or edge drag: the widget hears when it starts and ends (Board21.on('resizestart'), 'resizeend'). Any
         // other change of size, such as Zoom to fill, a page, or the browser, sends neither.
@@ -10378,6 +10396,7 @@
       // neither stamped nor merged, and this device's own file, which may hold its latest version, is merged only in
       // the round that applies the mode.)
       if (mode && Array.from(local.pages.values()).some(P => P.held && !P.gone && state.pages.has(P.uid) && !ledger.mine[P.uid])) { this.want('full', this.waits.quiet); return; }
+      this.joined = state;
       const photos = await this.photosFor(r, state, local, merging, deadline), pics = await this.picsFor(state, local, deadline);
       const hmax = await BoardHistory.maxBoard().catch(() => 0);
       const T = Date.now(), histFailed = new Set();
@@ -10637,8 +10656,9 @@
       // (not a uid a page that is here has too: Import › Replace all pages, whose old pages wait for their Undo)
       for (const b of this.undoPages(r.settings, now)) if (uidOf.get(b) && !live.has(uidOf.get(b))) pages.add(uidOf.get(b));
       for (const key of this.busyWins(r, now).keys()) { const k = Keys.parse(key); wins.add(`${/^(pin|pdata|pconf)$/.test(k.kind) ? Merge.PIN_B : k.board}:${k.ikey}`); }
-      return { pages, wins, gate: false, photos: null };
+      return { pages, wins, restful: this.restful, gate: false, photos: null };
     },
+    joined: null, restful: new Set(),
     busyWins(r, now) {
       const out = new Map(), uidOf = new Map(), pending = k => Writer.pending.has(k) || (Writer.running && Writer.batch.has(k));
       // (While live, a window waits only while it's edited here, its menu is open, or someone types in it: both devices
@@ -10646,6 +10666,10 @@
       const live = Live.fast(), edited = Edits.keys(), text = w => { try { const a = w.iframe.contentDocument.activeElement; return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); } catch (e) { return true; } };
       const mostSaved = live ? 0 : this.waits.busy, mostFocus = live ? Live.waits.typing : this.waits.focus, mostOther = live ? Live.waits.typing : this.waits.busy;
       const held = (w, keys) => keys.some(x => edited.has(x)) || (live && !!w && Menu.win === w);
+      // (Two people type in one note at once: each keeps their own words on screen while the keyboard is in it, and the
+      // other's come as a copy once, not at every pause.)
+      const clash = (w, uid, wid) => { const P = this.joined && this.joined.pages.get(uid), SW = P && P.wins.get(wid); return !!w && w.widget.id === 'notes' && !!SW && !!SW.parts.data && SW.parts.data.clash; };
+      this.restful = new Set();   // (held by an edit or a menu alone: its end asks for a round, so none is owed meanwhile)
       for (const rec of r.recs) { const k = Keys.parse(rec.key); if (k.kind === 'board' && rec.value) uidOf.set(k.board, rec.value.uid); }
       for (const rec of r.recs) {
         const k = Keys.parse(rec.key);
@@ -10656,7 +10680,10 @@
         const saved = w && w.lastSaveAt ? performance.now() - w.lastSaveAt : Infinity;
         const typed = keys.slice(1).some(key => { const x = r.by.get(key), age = x ? now - (x.updatedAt || 0) : -1; return x && !x.m && !(live && x.by === TAB_ID) && age >= 0 && age < mostOther; });
         const pinned = rec.value.pin && Pins.byWid(rec.value.pin);
-        if (saved < mostSaved || (w && document.activeElement === w.iframe && saved < mostFocus && (!live || text(w))) || typed || keys.some(pending) || held(w, pinned ? keys.concat(Keys.pdata(pinned.ik)) : keys)) {
+        const wid0 = rec.value.wid || `${k.widgetId}@${num(rec.value.createdAt, 0)}`, most = live && clash(w, uidOf.get(k.board), wid0) ? this.waits.focus : mostFocus;
+        const busy = saved < mostSaved || (w && document.activeElement === w.iframe && saved < most && (!live || text(w))) || typed || keys.some(pending), rest = !busy && held(w, pinned ? keys.concat(Keys.pdata(pinned.ik)) : keys);
+        if (rest) this.restful.add(`${k.board}:${k.ikey}`);
+        if (busy || rest) {
           const wid = rec.value.wid || `${k.widgetId}@${num(rec.value.createdAt, 0)}`;
           out.set(rec.key, uidOf.get(k.board) + ' ' + wid);
           // (a pin with a busy window is held too)
@@ -13732,7 +13759,7 @@
       // (o.hcache, a Map the caller keeps between rounds: a record's fingerprints are worked out again only when its revision changes)
       const cache = o.hcache instanceof Map ? o.hcache : null, seen = cache ? new Set() : null;
       const hOf = (rec, tag, f) => {
-        if (!cache || !rec) return f();
+        if (!cache || !rec || rec.masked) return f();
         const k = `${rec.key}#${tag}`, c = cache.get(k);
         seen.add(k);
         if (c && c.rev === rec.rev) return c.h;
@@ -14343,7 +14370,7 @@
       for (const f of local.fixes || []) { ifRev[f.key] = revOf(f.key); W.set(f.key, f.del ? { key: f.key, del: true } : Object.assign({}, f, { rev: Math.max(revOf(f.key) + 1, now) })); }
       // (switching to another folder's board isn't held back by a busy window: what it showed is in the Board history
       // version saved before switching, §3.5)
-      const holdP = new Set(o.holds && o.holds.pages || []), holdW = new Set(mode === 'take' ? [] : o.holds && o.holds.wins || []), histFailed = new Set(o.histFailed || []);
+      const restful = o.holds && o.holds.restful || new Set(), holdP = new Set(o.holds && o.holds.pages || []), holdW = new Set(mode === 'take' ? [] : o.holds && o.holds.wins || []), histFailed = new Set(o.histFailed || []);
       const dropHere = new Set(o.dropHere || []);   // (this device's own pages that an earlier take still has to remove here)
       const photos = o.photos || {}, isLater = o.isLater || (() => false), isSingle = o.isSingle || (() => false);
       // (a content's pictures from Photos, o.pics, checked against its version's fingerprint: the content, or undefined
@@ -14532,7 +14559,7 @@
           const busy = !!LW && !LP.gone && !(M && M.gone) && holdW.has(`${b}:${LW.ikey}`);   // (a page coming back isn't shown: nothing in it is busy)
           if (busy) {   // all its parts keep this device's version (and the round is owed, if the merge would change it)
             useN(LW.widgetId, LW.n); if (mw0) nm.w[wid] = mw0;
-            if (!SW || !shownW.has(wid) || WIN_PARTS.some(k => SW.parts[k] && (SW.parts[k].main.src !== 'local' || SW.parts[k].pending.length))) sum.held++;
+            if (!SW || !shownW.has(wid) || WIN_PARTS.some(k => SW.parts[k] && (SW.parts[k].main.src !== 'local' || SW.parts[k].pending.length))) { if (!restful.has(`${b}:${LW.ikey}`)) sum.held++; }
             continue;
           }
           if (!SW) {
@@ -15324,7 +15351,6 @@
         this.t = toast(text, button ? { action: button, timeout: 0, onAction: run, noTranslate: true } : { timeout: 0, noTranslate: true });
         this.t.board = S.boardId;   // (an Undo of this page: it goes when another page is shown)
       }
-      if (quiet && joined && !$('button', this.t)) return;   // (a live update joining the message that is up: it still goes on time)
       clearTimeout(this.timer);
       const t = this.t;
       this.timer = setTimeout(() => { if (this.t === t) this.drop(); }, PAGE_UNDO_MS);
@@ -15921,7 +15947,7 @@
   const LIVE_SCAN_MS = 10000;                // while live: a round reads the Drive folder this often at most (Link.attempt)
   const LIVE_TYPING_MS = 1500;               // while live: a window typed in this recently keeps its own version for now
   const LIVE_NOW = '21board-now';            // the second data channel's label: a window's moves, as they're made (Echo)
-  const LIVE_NEAR_MS = 60000;                // a dropped connection this new may come right back: edits stay held (Edits)
+  const LIVE_NEAR_MS = 90000;                // a connection that dropped this recently may come right back (Live.near)
   const LIVE_TICK_MS = 1000;                 // while live: a round if one is owed, the heartbeat, and the waits
   const LIVE_HIGH = 1048576, LIVE_LOW = 262144;   // a file's chunks wait while this much is buffered, until it's down to this
   const LIVE_MAX_IN = 20e6;                  // a gzipped file told about bigger than this is refused (as a Drive file's limit)
@@ -15991,9 +16017,12 @@
     open() { return !!(this.conn && this.conn.proven && this.state === 'live'); },
     // Live here, or in the tab that holds the link: changes follow at once.
     fast() { return this.open() || (!this.held && !!this.remote && this.remote.state === 'live'); },
-    // Live, or it was a moment ago and is reconnecting: an edit stays held through a short Wi-Fi drop.
+    // Live, or it was a moment ago: the Wi-Fi dropped, or the other device reloads, and it may come right back.
     near() { return this.fast() || (this.goneAt > 0 && performance.now() - this.goneAt < this.waits.near); },
-    goneAt: 0,
+    // Edits stay held (Edits). With no folder, nothing else brings this board to the other device, so for as long as it
+    // takes. With one, an edit goes to the folder as before once the connection is gone for good.
+    holds() { return this.near() || (this.goneAt > 0 && !Link.dir); },
+    goneAt: 0,   // when live ended without anyone ending it (performance.now), or 0
     // Every device in from is the live peer: a merge of live changes only (Board history's pace, BoardHistory.beforeMerge).
     only(from) { const devs = new Set(this.fileList().map(f => f.dev)); return !!(from && from.length && from.every(d => devs.has(d))); },
     // Board Sync's door with no Drive folder or board in Chrome (Link.door): LiveDir, while a pair is remembered or a
@@ -16077,20 +16106,22 @@
       this.refresh();
     },
     refresh() { if (typeof Settings !== 'undefined' && Settings.isOpen) Settings.refresh(); },
-    // The state changed, in this tab or the one that holds the link. A drop may heal (near). Stop, or another end, lets
-    // the edits go.
+    // The state changed, in this tab or the one that holds the link.
     turned(s, was) {
-      const live = s === 'live', gone = this.goneAt;
-      if (live && was !== 'live') { if (!gone || performance.now() - gone >= this.waits.near) Edits.rebase(); this.goneAt = 0; }
-      else if (!live) {
-        this.goneAt = s === 'lost' ? gone || performance.now() : 0;
-        if (was === 'live') Echo.clear();
-        if (s === 'lost') setTimeout(() => this.apart(), this.waits.near + 500); else this.apart();
+      const live = s === 'live';
+      if (live && was !== 'live') { if (!this.holds()) Edits.rebase(); this.goneAt = 0; Edits.sayAll(); Echo.clear(); }
+      else if (!live && was === 'live') {
+        this.goneAt = performance.now();
+        Echo.clear();
+        setTimeout(() => this.apart(), this.waits.near + 500);
       }
-      if (live !== (was === 'live') || !this.goneAt !== !gone) Timers.soon();   // (one ring between the two: Timers.ringInfo)
+      if (live !== (was === 'live')) Timers.soon();   // (one ring between the two: Timers.ringInfo)
     },
-    apart() { if (!this.near() && Edits.map.size) Link.changed(Array.from(Edits.map.values()).flatMap(e => Array.from(e.was.keys()))); },
-    tell() { if (this.held && this.chan) try { this.chan.postMessage({ op: 'state', state: this.state, name: this.peerName(), met: this.met, pair: !!this.pair, auto: !!(this.pair && this.pair.auto) }); } catch (e) { /* closed */ } },
+    // Gone for good: the time is up, or someone ended it (over: Stop, on either device, the switch, another folder,
+    // Erase everything). What was held goes the ordinary way.
+    apart() { if (this.near()) return; Timers.soon(); if (!this.holds() && Edits.map.size) Link.changed(Array.from(Edits.map.values()).flatMap(e => Array.from(e.was.keys()))); },
+    over() { this.goneAt = 0; this.tell(); this.apart(); },
+    tell() { if (this.held && this.chan) try { this.chan.postMessage({ op: 'state', state: this.state, name: this.peerName(), met: this.met, pair: !!this.pair, auto: !!(this.pair && this.pair.auto), gone: this.goneAt > 0 }); } catch (e) { /* closed */ } },
 
     // ---- the socket to matchWSS (only while a code is shown, typed, live, or being reconnected)
     openSocket() {
@@ -16861,13 +16892,13 @@
       if (this.conn) this.send({ op: 'bye', why: 'stop' });
       await sleep(150);
       await this.left('stop');
-      this.end('off', true);
+      this.end('off', true); this.over();
     },
     // The other device stopped (or has another board): both forget the pair. The boards stay as they are.
     async stopped(why) {
       const name = this.peerName();
       await this.left(why);
-      this.end('off', true);
+      this.end('off', true); this.over();
       toast(why === 'board' ? `${cap(name)} has another board now. Live sync stopped.` : `${cap(name)} stopped live sync.`, { noTranslate: true });
     },
     async stopFor(why) {
@@ -16875,7 +16906,7 @@
       this.send({ op: 'bye', why });
       await sleep(150);
       await this.left(why);
-      this.end('off', true);
+      this.end('off', true); this.over();
       toast(`${cap(name)} has another board now. Live sync stopped.`, { noTranslate: true });
     },
     // Board Sync's ledger notes the peer left, so it no longer holds deletions back (Merge.gc).
@@ -16886,7 +16917,7 @@
     },
     forgetPair() {
       if (this.conn) return;
-      this.end('off', true);
+      this.end('off', true); this.over();
     },
     // Everything closed. forget: the pair and the peer's file go too.
     end(state, forget) {
@@ -16899,7 +16930,7 @@
       this.letGo();
     },
     // Erase everything (Link.forget): the store is cleared; this forgets in memory.
-    forget() { if (this.started) this.end('off'); this.pair = null; this.files.clear(); LiveDir.files.clear(); this.stats = { sent: 0, got: 0, refused: 0 }; this.letGo(); },
+    forget() { if (this.started) { this.end('off'); this.goneAt = 0; } this.pair = null; this.files.clear(); LiveDir.files.clear(); this.stats = { sent: 0, got: 0, refused: 0 }; this.letGo(); },
 
     // ---- through the folder (labs): with Board Sync on and the switch on, each open device writes
     // its own live file in the folder's root, and the device that knocks hosts. A knock is a code this device holds for one
@@ -17075,7 +17106,7 @@
       }
       this.leftDir = dir; this.viewOnly = null; this.wFailAt = -1e9;   // (a refused or failed write was about this folder)
       if (this.conn && this.pair && this.pair.auto) { this.send({ op: 'bye', why: 'off' }); await sleep(150); }
-      this.autoStop(true);
+      this.autoStop(true); this.over();
       await this.removeLive(dir);
       this.letGo();
     },
@@ -17085,7 +17116,7 @@
       if (!on) { this.auto = false; this.savePair(); await this.leaveFolder(); this.refresh(); return; }
       if (this.conn && this.pair && !this.pair.auto) { this.send({ op: 'bye', why: 'stop' }); await sleep(150); }
       this.auto = true; this.leftDir = null;
-      if (this.pair && !this.pair.auto) this.end('off', true);   // (a manual pair is forgotten: the switch is the mode)
+      if (this.pair && !this.pair.auto) { this.end('off', true); this.over(); }   // (a manual pair is forgotten: the switch is the mode)
       this.savePair();
       this.refresh();
       this.autoCheck();
@@ -17459,7 +17490,7 @@
       const p = this.pair, peer = p && this.peers.get(p.dev);
       if (p) this.byes.set(p.dev, peer ? peer.ver : '');
       this.dropInfo = null; this.pending = null;
-      this.end('off', true);
+      this.end('off', true); if (why === 'off') this.over();
       this.closeSpare();
       this.decide();
     },
@@ -17699,6 +17730,8 @@
       else if (this.pair) this.claim();
       // (Safari and the iPad: Board Sync's start doesn't run there, so the hide send is here too)
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && this.open() && !Link.supported) { Link.urgent = true; Link.round('send'); } });
+      window.addEventListener('pagehide', () => { for (const id of Array.from(Edits.map.keys())) { const e = Edits.map.get(id); Edits.map.delete(id); Edits.left.set(id, e.win); Edits.say(id); } });   // (its edits end with this tab; back from the browser's cache, the next save holds one again)
+      window.addEventListener('pagehide', () => { for (const it of Inter.map.values()) if (it.moved && it.result) Echo.tell(it.win, it.result, 2); });   // (and so does a drag)
       window.addEventListener('pagehide', () => { if (this.conn) this.send({ op: 'bye', why: 'away' }); this.closeWrite(); });   // (the other device sees the drop at once; the live file says closed)
       // Through the folder: the switch, the folder, and the lock looked at each second (autoBeat); the network back, and the
       // page shown.
@@ -17740,7 +17773,7 @@
     },
     onChan(m) {
       if (m.op === 'round' && this.held) { if (Link.ready()) Link.want(m.kind === 'send' ? 'send' : 'full', 0); }
-      else if (m.op === 'state' && !this.held) { const was = (this.remote || {}).state || 'off'; this.remote = m; if (m.state !== was) this.turned(m.state, was); this.refresh(); }
+      else if (m.op === 'state' && !this.held) { const was = (this.remote || {}).state || 'off'; this.remote = m; if (m.state !== was) this.turned(m.state, was); if (m.state !== 'live' && !m.gone && this.goneAt) { this.goneAt = 0; this.apart(); } Edits.sayAll(); this.refresh(); }
       else if (m.op === 'now' && this.held) this.now(m.m, m.sure);
       else if (m.op === 'echo') Echo.hear(m.m);
       else if (m.op === 'edit' && this.held) Edits.heard(m);
