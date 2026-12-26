@@ -1021,6 +1021,13 @@
         if (context) context.ring = m.ring && typeof m.ring === 'object' ? m.ring : null;
         emit('ring', clone(context ? context.ring : null));
         break;
+      // Live sync: another device shows this board too, or none does any more (Board21.live).
+      case 'live':
+        if (context) context.live = m.live && typeof m.live === 'object' ? m.live : null;
+        emit('live', Board21.live.on);
+        break;
+      case 'twin': emit('twin', m.m); break;
+      case 'livefile': emit('livefile', { key: m.k, state: m.state, got: m.got, size: m.size }); break;   // (the built-in Player's)
     }
   });
 
@@ -1448,6 +1455,27 @@
       if (!!on === isEditing) return;
       isEditing = !!on;
       readyPromise.then(function () { post('editing', { on: !!on }); });
+    },
+
+    // ---- Live sync: the same window on the teacher's other device (docs/WIDGET-SDK.md, "Two devices at once").
+    // What you save goes over by itself. This is for what you never save, such as where a video is. Nothing here is kept.
+    live: {
+      /** true while another live device shows this board. The 'live' event says when it changes, and once more when this
+       *  device's tab comes back to the front. */
+      get on() { return !!(context && context.live && context.live.on); },
+      /** One of the two devices, the same one each time, for when nobody has touched either. */
+      get lead() { return !!(context && context.live && context.live.lead); },
+      /** Sends a value (what JSON takes, up to 20,000 characters) to the same window there, which gets it as the 'twin' event.
+       *  opts.fast: for a value that the next one replaces, such as a place while something moves. It may get lost, so send the last one without it. */
+      send: function (msg, opts) { if (context && context.live && !standalone) post('twin', { m: jsonSafe(msg, 'live.send() value'), fast: !!(opts && opts.fast) }); },
+      /** Whether this device keeps its sound off, so a class hears one of the two: the smartboard sounds where there is
+       *  one, else the device where it was started (startedHere). */
+      quiet: function (startedHere) {
+        var l = context && context.live;
+        return !!(l && l.on) && (l.smartboard ? l.smartboard !== l.me : !startedHere);
+      },
+      /** The built-in Player's: asks the other device for a file it has, by its key. The answers come as 'livefile'. */
+      file: function (key) { post('livefile', { k: String(key) }); }
     },
 
     // ---- Window control. Sizes are the content area (excluding the title bar), in CSS px.

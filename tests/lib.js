@@ -596,7 +596,7 @@ const YT_LABEL = { [VID]: 'Rick Astley - Never Gonna Give You Up…', [VID2]: 'B
 const OEMBED = id => `https://www.youtube.com/oembed?url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}&format=json`;
 // The address YouTube's frame gets: more is a start time, such as '&start=90'; cc the window's language while Show
 // captions is on (as it is at first), or '' with it off.
-const EMBED = (id, more = '', cc = 'en') => `https://www.youtube.com/embed/${id}?rel=0&iv_load_policy=3&playsinline=1${more}${cc ? '&cc_load_policy=1&cc_lang_pref=' + cc : ''}`;
+const EMBED = (id, more = '', cc = 'en') => `https://www.youtube.com/embed/${id}?rel=0&iv_load_policy=3&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(new URL(BASE).origin)}${more}${cc ? '&cc_load_policy=1&cc_lang_pref=' + cc : ''}`;
 // What YouTube's Share › Embed gives for a video, and for a playlist ("videoseries" is no video's id).
 const EMBED_CODE = `<iframe width="560" height="315" src="https://www.youtube.com/embed/${VID}?si=AbCdEf123" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
 const PLAYLIST_EMBED = 'https://www.youtube.com/embed/videoseries?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG';

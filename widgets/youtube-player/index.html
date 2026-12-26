@@ -9,6 +9,7 @@
   {"id": "youtube-player", "name": "Player", "version": "1.0.0", "window": {"width": 480, "height": 270, "minWidth": 160, "minHeight": 120}, "languages": ["en", "es", "ru", "uk"]}
 </script>
 <script src="video-links.js"></script>
+<script src="live.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Player</title>
 <style>
@@ -369,7 +370,7 @@
   const SOURCES = {
     youtube: {
       name: 'YouTube', isId, starts: true,
-      embed: (v, c) => `${EMBED_HOST}/embed/${v.videoId}?rel=0&iv_load_policy=3&playsinline=1${v.start ? '&start=' + v.start : ''}${c.captions !== false ? '&cc_load_policy=1&cc_lang_pref=' + lang() : ''}`,
+      embed: (v, c) => `${EMBED_HOST}/embed/${v.videoId}?rel=0&iv_load_policy=3&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}${v.start ? '&start=' + v.start : ''}${c.captions !== false ? '&cc_load_policy=1&cc_lang_pref=' + lang() : ''}`,
       page: v => `https://www.youtube.com/watch?v=${v.videoId}${v.start ? '&t=' + v.start + 's' : ''}`,
       frame: { allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write', referrer: 'strict-origin-when-cross-origin' },
       oembed: v => 'https://www.youtube.com/oembed?url=' + encodeURIComponent(`https://www.youtube.com/watch?v=${v.videoId}`) + '&format=json'
@@ -441,6 +442,8 @@
   let boxed = !canPaste;  // the link box shows in Paste link's place: the browser can't read the clipboard, or said no (pasteLink)
   let history = [];       // the History, newest first: [{ source, videoId, hash, resourceKey, published, videoUrl, start, slide, title }]
   let config = readConfig(null);   // the window's settings for a deck (see the top)
+  // Live sync: what's done to a video or a PDF here shows on the other device too (live.js).
+  const live = self.B21PlayerLive({ zoomed: m => hearZoom(m), has: key => { if (lacks() && fkeyOf(fileOf()) === key) without(fview); }, began: () => { if (lacks()) without(fview); else if (fileOf()) haveIt(); } });
   const titles = new Map();   // titleKey → the title YouTube or Vimeo gave this page (see Titles, above)
   let changing = false;   // the link box shows in place of a saved video, picture, or video file (see 'data'): Cancel puts it back
   let frame = null;       // the player's frame, while it shows
@@ -609,9 +612,11 @@
     player.appendChild(f);
     frame = f;
     scaleFrame();
+    if (video.source === 'youtube') live.video(titleKey(video), say => live.youtube(f, EMBED_HOST, say));
+    else if (video.source === 'vimeo') live.video(titleKey(video), say => live.vimeo(f, say));
   }
   // Removing the frame ends the site's page in it, and so the sound.
-  function dropFrame() { if (frame) { frame.remove(); frame = null; } }
+  function dropFrame() { if (frame) { live.off(); frame.remove(); frame = null; } }
   // Text size, a Google file's: its page laid out at the window's size divided by the size, then enlarged, so the text
   // is bigger and the page still fits across. The wheel and a finger still scroll it.
   function scaleFrame() {
@@ -1151,7 +1156,7 @@
       const key = pdfKey(pdf);
       keepOpened(key, file);
       Promise.resolve(h).then(x => keepFile(key, x || null), () => keepFile(key, null));
-      fview = 'play'; ++fgen;
+      fview = 'play'; ++fgen; haveIt();
     }
     closePdf();
     doc = d; docOf = docId(pdf); sizes.set(1, first);
@@ -1162,6 +1167,26 @@
     if (!again) takeShape(pdf, config.pageBar !== false ? pageBarHeight() : 0);
   }
 
+  // Its zoom and place on the other live device: as they change here, and once more as they rest. A page turn goes with
+  // the window's settings anyway, but this is faster.
+  const pdfId = () => pdf.name + '|' + pdf.bytes + '|' + pdf.pages;
+  let zoomT = 0;
+  function tellZoom(turned) {
+    if (!live.on || !pdf || !view.dw) return;
+    const m = { k: 'z', id: pdfId(), n: pageNow, z: Math.round(zoomBy * 1000) / 1000, x: Math.round(1e4 * (view.W / 2 - ox) / view.dw) / 1e4, y: Math.round(1e4 * (view.H / 2 - oy) / view.dh) / 1e4 };
+    clearTimeout(zoomT);
+    if (turned) { live.send(m); return; }
+    live.send(m, true);
+    zoomT = setTimeout(() => tellZoom(true), 140);
+  }
+  function hearZoom(m) {
+    if (!pdf || pdfv.hidden || m.id !== pdfId() || !(m.n >= 1) || touches.size) return;
+    if (m.n !== pageNow) { config.page = Math.min(Math.round(m.n), pdf.pages); showPdf(); setMenu(); }
+    zoomBy = Math.min(MAX_ZOOM, Math.max(1, +m.z || 1));
+    layoutPdf();
+    ox = view.W / 2 - (+m.x || 0) * view.dw; oy = view.H / 2 - (+m.y || 0) * view.dh;
+    layoutPdf();
+  }
   let doc = null, docOf = '', docGen = 0, docWhy = '';   // the PDF open in PDF.js (its src), or why it can't open
   let zoomed = null, zoomDrawn = '';   // the part in view drawn sharp over the page, past MAX_PIXELS: see drawPage
   const sizes = new Map();   // page → its { w, h } in points
@@ -1293,7 +1318,7 @@
     Board21.saveConfig(Object.assign({}, config)).catch(() => {});
     showPdf();
     if (back) { oy = -1e9; layoutPdf(); }
-    setMenu();
+    setMenu(); tellZoom(true);
   }
   // Zoom to z (1 to 4) with the point (x, y) of the page's place staying where it is.
   function zoomAt(z, x, y) {
@@ -1302,7 +1327,7 @@
     const f = to / zoomBy;
     ox = x - (x - ox) * f; oy = y - (y - oy) * f;
     zoomBy = to;
-    layoutPdf();
+    layoutPdf(); tellZoom();
   }
   const pans = () => view.dw > view.W + 1 || view.dh > view.H + 1;
   pprev.addEventListener('click', () => turn(pageNow - 1));
@@ -1315,7 +1340,7 @@
     const step = { ArrowLeft: -1, PageUp: -1, ArrowRight: 1, PageDown: 1, ' ': e.shiftKey ? -1 : 1 }[k];
     if (step && !(onButton && k === ' ')) { e.preventDefault(); turn(pageNow + step); }
     else if (k === 'Home' || k === 'End') { e.preventDefault(); turn(k === 'Home' ? 1 : pdf.pages); }
-    else if ((k === 'ArrowUp' || k === 'ArrowDown') && pans()) { e.preventDefault(); oy += k === 'ArrowUp' ? 60 : -60; layoutPdf(); }
+    else if ((k === 'ArrowUp' || k === 'ArrowDown') && pans()) { e.preventDefault(); oy += k === 'ArrowUp' ? 60 : -60; layoutPdf(); tellZoom(); }
   });
   // The wheel: Ctrl+wheel (and a trackpad's pinch) zooms. A page taller than the window scrolls; past its end, the next
   // gesture turns the page. The whole page showing: one page per gesture (a gesture: wheel events 250 ms apart at most).
@@ -1332,7 +1357,7 @@
     if (pans()) {
       const x0 = ox, y0 = oy;
       ox -= dx; oy -= dy;
-      layoutPdf();
+      layoutPdf(); tellZoom();
       if (Math.abs(oy - y0) > 0.5 || Math.abs(ox - x0) > 0.5) { wheelDone = true; return; }
       if (!fresh) return;
     }
@@ -1360,11 +1385,11 @@
     if (g.two && b) {
       const z = Math.min(MAX_ZOOM, Math.max(1, g.z0 * Math.hypot(a.x - b.x, a.y - b.y) / g.d0)), f = z / g.z0, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
       zoomBy = z; ox = mx - (g.mx - g.ox0) * f; oy = my - (g.my - g.oy0) * f;
-      layoutPdf();
+      layoutPdf(); tellZoom();
     } else if (!g.two) {
       const dx = a.x - g.x0, dy = a.y - g.y0;
       if (!g.moved && Math.hypot(dx, dy) > (SLOP[g.kind] || 10)) g.moved = true;
-      if (g.moved && g.pans) { ox = g.ox0 + dx; oy = g.oy0 + dy; layoutPdf(); }
+      if (g.moved && g.pans) { ox = g.ox0 + dx; oy = g.oy0 + dy; layoutPdf(); tellZoom(); }
     }
   });
   const lift = e => {
@@ -1523,11 +1548,12 @@
   // fview: what the window shows for vfile, or a PDF over 10 MB: 'play' (the video, or the PDF), 'wait' (finding it),
   // 'ask' (its name and Play, or Show), 'again', 'missing', 'away', 'denied', 'cant' (a message and Select file…), or ''
   // (not looked for yet).
-  let fview = '', vurl = '', vkey = '', vhandle = null, fgen = 0, muted = false, hideT = 0;   // (vurl: the blob: URL playing it, this page only, for vkey)
-  const FSTATES = ['ask', 'again', 'missing', 'away', 'denied', 'cant'];
-  const FMSG = { again: 'file.again', missing: 'file.missing', away: 'file.away', denied: 'file.denied', cant: 'file.cant' };
+  let fview = '', vurl = '', vkey = '', vhandle = null, fgen = 0, muted = false, hushed = false, filmed = false, hideT = 0;   // (vurl: the blob: URL playing it, this page only, for vkey)
+  // 'coming': on its way from the other live device (Live sync), which has it.
+  const FSTATES = ['ask', 'again', 'missing', 'away', 'denied', 'cant', 'coming'];
+  const FMSG = { coming: 'file.coming', again: 'file.again', missing: 'file.missing', away: 'file.away', denied: 'file.denied', cant: 'file.cant' };
   // The same for a PDF over 10 MB, which shows rather than plays.
-  const PMSG = { again: 'pdf.again', missing: 'file.missing', away: 'file.away', denied: 'pdf.denied', cant: 'pdf.broken' };
+  const PMSG = { coming: 'file.coming', again: 'pdf.again', missing: 'file.missing', away: 'file.away', denied: 'pdf.denied', cant: 'pdf.broken' };
   // What's looked for on this device: the video file, or a PDF over 10 MB; and its fileKey.
   const fileOf = () => vfile || (bigPdf() ? pdf : null);
   const fkeyOf = f => (f === vfile ? fileKey(f) : pdfKey(f));
@@ -1594,7 +1620,7 @@
       dropVideo();
       vfile = { name, size: f.size, w, h: vh };
       setUrl(url, key); fview = 'play'; ++fgen;
-      save(); show(); takeShape(vfile);
+      save(); show(); takeShape(vfile); haveIt();
     };
     probe.muted = true; probe.preload = 'metadata';
     probe.onloadedmetadata = () => end(true);
@@ -1612,26 +1638,45 @@
     fview = 'wait'; show();
     const h = await findFile(key);
     if (n !== fgen || fileOf() !== f) return;
-    if (!h) { fview = 'away'; show(); return; }
-    if (h === true) { fview = 'again'; show(); return; }
+    if (!h) { without('away'); return; }
+    if (h === true) { without('again'); return; }
     let state = 'granted';
     try { state = await h.queryPermission({ mode: 'read' }); } catch (e) { /* (no permissions on handles) */ }
     if (n !== fgen || fileOf() !== f) return;
     if (state === 'granted') { openHandle(h, n); return; }
-    vhandle = h; fview = 'ask'; show();
+    vhandle = h; without('ask');
   }
+  // Not here: the other live device is asked for it (board.js, LiveBulk), and until it's here, or if it isn't there
+  // either, the window says what it would have said (view).
+  let coming = null;
+  function without(view) {
+    coming = live.on ? { key: fkeyOf(fileOf()), view, pct: 0 } : null;
+    fview = coming ? 'coming' : view;
+    show();
+    if (coming) live.askFile(coming.key);
+  }
+  Board21.on('livefile', m => {
+    if (!coming || m.key !== coming.key || !fileOf() || fkeyOf(fileOf()) !== m.key) return;
+    if (m.state === 'part') { coming.pct = m.size > 0 ? Math.floor(100 * m.got / m.size) : 0; if (fview === 'coming') showFile(); return; }
+    const view = coming.view;
+    coming = null;
+    if (m.state === 'got') loadFile(); else if (fview === 'coming') { fview = view; show(); }
+  });
+  // The other device has it now, or has just come.
+  const lacks = () => !!fileOf() && fview !== 'coming' && fview !== 'cant' && FSTATES.includes(fview);
+  const haveIt = () => { if (live.on && fview === 'play') live.send({ k: 'has', key: fkeyOf(fileOf()) }); };
   async function openHandle(h, n, go) {
     const f = fileOf(), isVideo = f === vfile;
     let file;
     try { file = await h.getFile(); } catch (e) {
       if (n !== fgen || fileOf() !== f) return;
-      fview = e && e.name === 'NotAllowedError' ? 'denied' : 'missing'; show(); return;
+      without(e && e.name === 'NotAllowedError' ? 'denied' : 'missing'); return;
     }
     if (n !== fgen || fileOf() !== f) return;
-    if (!isVideo && file.size !== f.bytes) { fview = 'missing'; show(); return; }   // (another file by that name now)
+    if (!isVideo && file.size !== f.bytes) { without('missing'); return; }   // (another file by that name now)
     keepOpened(fkeyOf(f), file);
     if (isVideo) setUrl(URL.createObjectURL(file), fkeyOf(f));
-    fview = 'play'; show();
+    fview = 'play'; show(); haveIt();
     if (go && isVideo) playVideo();
   }
   // Play (Show, for a PDF), where Chrome asks again to view the file: the tap asks, then it plays or shows.
@@ -1646,6 +1691,7 @@
   function setUrl(url, key) { if (vurl && vurl !== url) URL.revokeObjectURL(vurl); vurl = url; vkey = key; }
   // The video goes: it stops, and its blob: URL with it.
   function dropVideo() {
+    if (filmed) { filmed = false; live.off(); }
     if (vel.getAttribute('src')) { try { vel.pause(); } catch (e) { /* gone */ } vel.removeAttribute('src'); vel.load(); }
     if (vurl) { URL.revokeObjectURL(vurl); vurl = ''; vkey = ''; }
     vhandle = null;
@@ -1665,13 +1711,16 @@
     if (b.dataset.tAriaLabel !== name) { b.dataset.tAriaLabel = name; b.setAttribute('aria-label', Board21.t(name)); }
     if (b.dataset.kind !== kind) { b.dataset.kind = kind; b.querySelector('svg').innerHTML = MARKS[kind]; }
     $('fname').textContent = f.name; $('fname').hidden = !asking;
-    $('fmsg').textContent = key ? Board21.t(key, { name: f.name }) : ''; $('fmsg').hidden = !key;
-    $('fplay').hidden = !asking; $('fselect').hidden = asking;
+    const about = { name: f.name, percent: coming ? coming.pct : 0 };
+    $('fmsg').textContent = key ? Board21.t(key, about) : ''; $('fmsg').hidden = !key;
+    $('fplay').hidden = !asking; $('fselect').hidden = asking || fview === 'coming';
     if (isVideo && fview === 'play' && vel.getAttribute('src') !== vurl) {
-      vel.loop = !!config.loopVideo; vel.muted = muted;
+      vel.loop = !!config.loopVideo;
+      hush(false);
       vel.src = vurl;
       vid.classList.add('show');
       paint();
+      live.video('file:' + vkey, say => live.file(vel, hush, say)); filmed = true;
     }
     fitFile();
   }
@@ -1706,7 +1755,13 @@
   vel.addEventListener('click', () => (vel.paused || vel.ended ? playVideo() : vel.pause()));
   $('bigplay').addEventListener('click', playVideo);
   $('vpp').addEventListener('click', () => (vel.paused || vel.ended ? playVideo() : vel.pause()));
-  $('vsnd').addEventListener('click', () => { muted = !muted; vel.muted = muted; $('vsnd').classList.toggle('off', muted); $('vsnd').setAttribute('aria-pressed', String(!muted)); });
+  // The sound: off by its button, or while the other live device has it (hushed). A tap on the button brings it back here.
+  function hush(on) {
+    hushed = on;
+    const off = muted || hushed;
+    vel.muted = off; $('vsnd').classList.toggle('off', off); $('vsnd').setAttribute('aria-pressed', String(!off));
+  }
+  $('vsnd').addEventListener('click', () => { muted = !(muted || hushed); hush(false); });
   $('vseek').addEventListener('input', () => { if (vel.duration > 0 && isFinite(vel.duration)) { vel.currentTime = vel.duration * $('vseek').value / 1000; paint(); } });
   vid.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') showBar(); });
 

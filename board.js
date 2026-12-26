@@ -2692,6 +2692,7 @@
           if (Timers.follows(this)) context.timers = Timers.forInit(this);   // (the Traffic Light and the Clock only)
           if (Timers.rings(this)) { context.ring = Timers.ringInfo(); this.ringSig = JSON.stringify(context.ring); }   // (Board Sync's ring device: the Timer and the Task Timer)
           if (Timers.isToDo(this)) context.schedule = Timers.scheduleForInit(this);   // (the Task Timer a To Do can follow)
+          context.live = Twins.front ? Twins.info() : null;   // (Live sync: the same window on the other device, section 8b)
           this.post('init', { context });
           this.loadingEl.classList.add('done');
           Pictures.deliver(this);   // (a picture pasted or dropped on the board, for this new window: section 15c)
@@ -2704,6 +2705,8 @@
         case 'key': touched(); if (m.key === 'Escape') closePopups(); break;   // (a key or the wheel: someone is there)
         case 'save': this.saveContent('data', m.data, m.reqId, m.seen); break;
         case 'saveConfig': this.saveContent('conf', m.config, m.reqId, m.seen); break;
+        case 'twin': Twins.out(this, m.m, m.fast === true); break;   // (to the same window on the other live device)
+        case 'livefile': if (this.widget.id === 'youtube-player') LiveBulk.ask(m.k); break;
         case 'editing': Edits.set(this, m.on === true); break;   // (its edit interface opened or closed: section 8b)
         case 'getInfo': this.ack(m.reqId, true, this.info()); break;
         case 'window': this.windowOp(String(m.op), Array.isArray(m.args) ? m.args : []); break;
@@ -4235,6 +4238,193 @@
     drop(win) { const e = this.map.get(win.ikey); if (e) { clearTimeout(e.t); this.map.delete(win.ikey); } },
     // The connection dropped mid-drag: every window goes back to its saved place.
     clear() { this.last.clear(); for (const e of Array.from(this.map.values())) if (!e.end) { this.drop(e.win); if (e.win.inst) e.win.layout(); } }
+  };
+
+  // Twins: each window and the same window on the other live device talk to each other (Board21.live), so what is never
+  // saved goes over too, such as where a video is or how far a website is scrolled. Page turns go this way as well, and
+  // the bytes of a file one device plays from where it is (LiveBulk). Only one tab of a device takes part: the one shown last (front).
+  //   {op: 'w', p: page uid, w: wid, m}   a window's message, from the widget. fast: only the newest matters, so it may be lost
+  //   {op: 'page', p, k?, v?}             the page this device went to. k and v: said once as live begins (place)
+  //   {op: 'ask' | 'none', k}             a Player's file, by its key (the widget's fileKey)
+  const TWIN_MAX = 20000, TWIN_FAST = 1100, TWIN_RATE = 150, TWIN_IDLE_MS = 20000, TWIN_ARRIVE_MS = 30000;
+  const Twins = {
+    front: document.visibilityState === 'visible', sig: '', on: false,
+    openAt: document.visibilityState === 'visible' ? Date.now() : 0, lastTick: Date.now(), turnedAt: 0, endedAt: 0, said: null,
+    want: null, wantT: 0, going: false, tokens: TWIN_RATE, tokenAt: 0,
+    start() {
+      document.addEventListener('visibilitychange', () => { this.openAt = document.visibilityState === 'visible' ? Date.now() : 0; if (this.openAt) this.claim(); });
+      window.addEventListener('focus', () => this.claim());
+      // (asleep and awake again: on show from now on)
+      setInterval(() => { const t = Date.now(); if (t - this.lastTick > 40000 && this.openAt) this.openAt = t; this.lastTick = t; }, 10000);
+      if (this.front) this.claim(true);
+    },
+    claim(first) {
+      if (this.front && !first) return;
+      this.front = true;
+      if (Live.chan) try { Live.chan.postMessage({ op: 'front' }); } catch (e) { /* closed */ }
+      this.tell(true);
+    },
+    // What a window hears of the other device: null while there is none. lead: the one of the two that goes first where
+    // nobody has touched either. smartboard: which of the two is it, where one is (Merge.ringer): the sound comes from there.
+    info() {
+      if (!Live.twin()) return null;
+      const me = Link.dev(), other = Live.twinDev();
+      return { on: true, me, other, lead: me < other, smartboard: Merge.ringer({ [other]: { name: Live.twinName() } }, me, Link.device().label) };
+    },
+    // Live began or ended, or this tab came to the front (again): each window hears so.
+    tell(again) {
+      const i = this.front ? this.info() : null, sig = JSON.stringify(i);
+      if (sig === this.sig && !(again && i)) return;
+      const began = !!i && !this.on;
+      this.sig = sig; this.on = !!i;
+      for (const w of S.wins.values()) if (w.connected) w.post('live', { live: i });
+      if (began) { this.said = Object.assign({ op: 'page', p: S.board.uid }, this.place()); this.send(this.said); }
+      else if (!i) { this.want = null; clearTimeout(this.wantT); if (this.front) { this.endedAt = Date.now(); LiveBulk.end(); } }
+    },
+    // fast: on the lossy channel. The rest arrives, in order.
+    send(m, fast) { if (this.on) Live.act(m, fast); },
+    // From a widget. (A widget that never stops talking is held to TWIN_RATE a second.)
+    out(win, msg, fast) {
+      if (!this.on || !win.inst || !win.inst.wid || msg === undefined) return;
+      const t = performance.now();
+      this.tokens = Math.min(TWIN_RATE * 2, this.tokens + (t - this.tokenAt) * TWIN_RATE / 1000); this.tokenAt = t;
+      if (this.tokens < 1) return;
+      this.tokens--;
+      const m = { op: 'w', p: S.board.uid, w: win.inst.wid, m: msg };
+      let n = 0;
+      try { n = JSON.stringify(m).length; } catch (e) { return; }
+      if (n > TWIN_MAX) { console.warn('21Board: a window’s live message is too long', win.widget.id, n); return; }
+      this.send(m, !!fast && n <= TWIN_FAST);
+    },
+    hear(m) {
+      if (!m || typeof m !== 'object') return;
+      if (m.op === 'ask' || m.op === 'none') { LiveBulk.hear(m); return; }
+      if (!this.front) return;
+      if (m.op === 'page') { this.turn(m); return; }
+      if (m.op !== 'w' || m.p !== S.board.uid || typeof m.w !== 'string') return;
+      for (const [ik, i] of S.insts) if (i.wid === m.w) { const w = i.open ? S.wins.get(ik) : null; if (w && w.connected) w.post('twin', { m: m.m }); return; }
+    },
+
+    // ---- pages
+    // Someone here went to a page: the other device goes there too, and this one stays, wherever that one was headed.
+    turned(uid) { this.want = null; clearTimeout(this.wantT); this.turnedAt = Date.now(); this.send({ op: 'page', p: uid }); },
+    // As live begins, one of the two goes to the other's page. After a drop, to the page turned to last meanwhile. Else to
+    // the one that has been on show longer, so a laptop just opened never moves the class.
+    place() { return this.endedAt && this.turnedAt > this.endedAt ? { k: 1, v: this.turnedAt - Date.now() } : { k: 0, v: this.openAt ? Date.now() - this.openAt : 0 }; },
+    turn(m) {
+      if (!Pages.enabled() || typeof m.p !== 'string') return;
+      if (m.k !== undefined) {
+        const a = this.said || this.place();
+        if (this.turnedAt && Date.now() - this.turnedAt < 1000) return;   // (someone here just turned)
+        if (m.k < a.k || (m.k === a.k && (m.v < a.v || (m.v === a.v && Live.twinDev() > Link.dev())))) return;
+      }
+      this.want = { p: m.p, at: performance.now() };
+      this.go();
+    },
+    // Someone is in the middle of something here: it waits for them. Settings and a list left open don't count for long.
+    busy() {
+      if (Inter.active || Pages.busy || dialogResolve || $('#sync-setup.open')) return true;
+      for (const e of Edits.map.values()) if (S.wins.get(e.win.ikey) === e.win) return true;
+      if (Date.now() - touchedAt > TWIN_IDLE_MS) return false;
+      if (Settings.isOpen || HistorySheet.isOpen || EmojiSheet.win) return true;
+      const f = document.activeElement;
+      try { const a = f && f.contentDocument ? f.contentDocument.activeElement : f; return !!a && Date.now() - touchedAt < 3000 && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName)) && a.type !== 'range'; } catch (e) { return false; }
+    },
+    async go() {
+      const w = this.want;
+      clearTimeout(this.wantT);
+      if (!w || this.going) return;
+      const b = w.p === S.board.uid ? S.boardId : Pages.byUid(w.p);
+      if (b === S.boardId) { this.want = null; return; }
+      if (!b && performance.now() - w.at > TWIN_ARRIVE_MS) { this.want = null; return; }   // (a page that never came)
+      if (!b || this.busy()) { this.wantT = setTimeout(() => this.go(), b ? 250 : 80); return; }   // (a new page comes with the next round)
+      this.going = true;
+      try { if (await Pages.go(b, { live: true }) && this.want === w) this.want = null; } finally { this.going = false; }
+      if (this.want) this.wantT = setTimeout(() => this.go(), 100);
+    }
+  };
+
+  // LiveBulk: a Player's video file, or a PDF over 10 MB, from the device that has it to the other, straight across and in
+  // memory only. The board's page keeps the files opened in this tab (window.__b21PlayerFiles, the Player's own list). Asked
+  // for by its key, and sent only while a Player on this board shows it. One at a time, on a channel of its own, so taps never wait for it.
+  const BULK_MAX = 4e9, BULK_HIGH = 1048576, BULK_PART = 262144, BULK_KEEP = 8388608;
+  const LiveBulk = {
+    waiting: new Map(),   // key -> what the windows waiting for it here were told last: { got, size }
+    outs: [], sending: null, inn: null, askT: new Map(),
+    files() { return window.__b21PlayerFiles || (window.__b21PlayerFiles = new Map()); },
+    keyOf(d) { const f = d && (d.file || (d.pdf && !d.pdf.src ? { name: d.pdf.name, size: d.pdf.bytes } : null)); return f && typeof f.name === 'string' ? f.name + '\n' + f.size : ''; },
+    tell(k, m) { for (const w of S.wins.values()) if (w.connected && w.widget.id === 'youtube-player' && this.keyOf(winData(w.ikey)) === k) w.post('livefile', Object.assign({ k }, m)); },
+    // A Player here has no file: the other device is asked.
+    ask(k) {
+      if (typeof k !== 'string' || !k || k.length > 400 || !Twins.on) { this.tell(k, { state: 'none' }); return; }
+      if (this.files().has(k)) { this.tell(k, { state: 'got' }); return; }
+      if (this.waiting.has(k)) { const at = this.waiting.get(k); this.tell(k, { state: 'part', got: at.got, size: at.size }); return; }
+      this.waiting.set(k, { got: 0, size: 0 });
+      Twins.send({ op: 'ask', k });
+    },
+    hear(m) {
+      if (typeof m.k !== 'string') return;
+      if (m.op === 'none') { if (this.waiting.delete(m.k)) this.tell(m.k, { state: 'none' }); return; }
+      // Asked: the tab that has it hands it to the one that holds the link.
+      const f = this.files().get(m.k), shown = Array.from(S.wins.values()).some(w => this.keyOf(winData(w.ikey)) === m.k);
+      if (f && shown && f.size <= BULK_MAX) { if (Live.held) this.give(m.k, f); else if (Live.chan) try { Live.chan.postMessage({ op: 'give', k: m.k, file: f }); } catch (e) { /* closed */ } }
+      else if (Live.held) { clearTimeout(this.askT.get(m.k)); this.askT.set(m.k, setTimeout(() => { this.askT.delete(m.k); Live.act({ op: 'none', k: m.k }); }, 600)); }   // (another tab may have it)
+    },
+    give(k, f) {
+      clearTimeout(this.askT.get(k)); this.askT.delete(k);
+      if (this.sending === k || this.outs.some(o => o.k === k)) return;
+      this.outs.push({ k, f });
+      if (!this.sending) this.run();
+    },
+    async run() {
+      while (this.outs.length) {
+        const { k, f } = this.outs.shift(), c = Live.conn, dc = c && c.bulk;
+        if (!dc || dc.readyState !== 'open') { this.outs = []; return; }
+        this.sending = k;
+        try {
+          const most = Math.min(65536, (c.pc.sctp && c.pc.sctp.maxMessageSize) || 65536);
+          dc.send(JSON.stringify({ op: 'file', k, name: f.name, type: f.type, lm: f.lastModified, size: f.size }));
+          for (let at = 0; at < f.size; at += BULK_PART) {
+            const part = await f.slice(at, at + BULK_PART).arrayBuffer();
+            for (let i = 0; i < part.byteLength; i += most) {
+              while (dc.readyState === 'open' && dc.bufferedAmount > BULK_HIGH) await sleep(8);
+              if (dc.readyState !== 'open') throw new Error('the channel closed');
+              dc.send(part.slice(i, i + most));
+            }
+            c.said = Date.now();
+          }
+        } catch (e) { console.warn('21Board: Live sync couldn’t send a file', e); if (dc.readyState === 'open') try { dc.send(JSON.stringify({ op: 'cut', k })); } catch (x) { /* closed */ } }
+        this.sending = null;
+      }
+    },
+    data(d) {
+      if (typeof d === 'string') {
+        let m; try { m = JSON.parse(d); } catch (e) { return; }
+        if (m.op === 'cut') { const i = this.inn; this.inn = null; if (i) this.hear({ op: 'none', k: i.k }); return; }
+        if (m.op !== 'file' || typeof m.k !== 'string') return;
+        const ok = this.asked(m.k) && m.size > 0 && m.size <= BULK_MAX;
+        this.inn = { k: m.k, ok, name: String(m.name || '').slice(0, 255), type: String(m.type || '').slice(0, 100), lm: +m.lm || 0, size: +m.size, got: 0, part: [], n: 0, blobs: [], at: 0 };
+        return;
+      }
+      const i = this.inn;
+      if (!i) return;
+      i.got += d.byteLength;
+      if (i.ok) { i.part.push(d); i.n += d.byteLength; if (i.n >= BULK_KEEP) { i.blobs.push(new Blob(i.part)); i.part = []; i.n = 0; } }   // (the browser keeps a Blob where it likes, so a long video doesn't fill the memory)
+      const now = performance.now();
+      if (i.got >= i.size) {
+        this.inn = null;
+        if (i.ok && i.got === i.size) this.got(i.k, new File(i.blobs.concat(i.part), i.name, { type: i.type, lastModified: i.lm }), true);
+      } else if (i.ok && now - i.at > 250) { i.at = now; this.part(i.k, i.got, i.size, true); }
+    },
+    others: new Map(),   // what other tabs of this device asked for: key -> when
+    asked(k) { return this.waiting.has(k) || performance.now() - (this.others.get(k) || -1e9) < 36e5; },
+    part(k, got, size, say) { if (this.waiting.has(k)) { this.waiting.set(k, { got, size }); this.tell(k, { state: 'part', got, size }); } if (say && this.others.has(k) && Live.chan) try { Live.chan.postMessage({ op: 'part', k, got, size }); } catch (e) { /* closed */ } },
+    got(k, file, say) {
+      if (this.waiting.delete(k)) { this.files().set(k, file); this.tell(k, { state: 'got' }); }
+      if (say && this.others.delete(k) && Live.chan) try { Live.chan.postMessage({ op: 'took', k, file }); } catch (e) { /* closed */ }
+    },
+    // The connection went: nothing more comes.
+    end() { this.inn = null; this.outs = []; this.others.clear(); for (const k of Array.from(this.waiting.keys())) { this.waiting.delete(k); this.tell(k, { state: 'none' }); } }
   };
 
   // =====================================================================
@@ -5865,17 +6055,23 @@
     async go(b, opts = {}) {
       if (!Store.loaded || (this.busy && !opts.inner)) return false;
       if (b === S.boardId) return true;
-      if (Inter.active) { toast(ui('common.finishMovingWindows')); return false; }
-      const own = !opts.inner;
+      if (Inter.active) { if (!opts.live) toast(ui('common.finishMovingWindows')); return false; }
+      const own = !opts.inner, turns = !opts.follow && !opts.live && !opts.auto;   // (auto: the page shown was deleted elsewhere)
       if (own) this.busy = true;
+      if (own && turns) Twins.turned((this.info.get(b) || {}).uid);   // (the other live device turns at the same moment)
       try {
         // (Board Sync: a round that is putting other content on the board finishes first, see Link.swap.)
         await Link.swap(async () => { await this.leave(); await this.show(b, opts); });
       } finally { if (own) this.busy = false; }
       if (!opts.follow && S.settings.activeBoard !== S.boardId) updateSettings({ activeBoard: S.boardId });
       this.follow();   // (another tab may have gone elsewhere meanwhile)
+      if (!own && turns) this.saySoon();
       return S.boardId === b;
     },
+    // A new page, a copy, an import: the other live device hears once it's all here.
+    sayT: 0,
+    saySoon() { clearTimeout(this.sayT); this.sayT = setTimeout(() => { if (this.busy) this.saySoon(); else Twins.turned(S.board.uid); }, 60); },
+    byUid(uid) { for (const b of this.ids()) if ((this.info.get(b) || {}).uid === uid) return b; return 0; },
     async leave() {
       // (A field being typed in, such as this device's name in Settings, is saved first. Not one in a dialog or Board
       // Sync's set-up, which stays open: its last step, while the board it took is shown.)
@@ -10530,7 +10726,7 @@
       if (heldShown && gen === this.gen) {
         const ids = Pages.ids(), uid = S.board.uid, i = ids.indexOf(S.boardId);
         const to = ids.find((b, k) => k > i && (Pages.info.get(b) || {}).uid !== uid) || ids.find(b => b !== S.boardId);
-        if (to) setTimeout(async () => { if (S.board.uid === uid && await Pages.go(to, { quiet: true })) { MergeUI.left = uid; this.want('full', 0); } }, 0);   // (MergeUI: its Undo goes back to it)
+        if (to) setTimeout(async () => { if (S.board.uid === uid && await Pages.go(to, { quiet: true, auto: true })) { MergeUI.left = uid; this.want('full', 0); } }, 0);   // (MergeUI: its Undo goes back to it)
       }
       return after;
     },
@@ -15947,6 +16143,7 @@
   const LIVE_SCAN_MS = 10000;                // while live: a round reads the Drive folder this often at most (Link.attempt)
   const LIVE_TYPING_MS = 1500;               // while live: a window typed in this recently keeps its own version for now
   const LIVE_NOW = '21board-now';            // the second data channel's label: a window's moves, as they're made (Echo)
+  const LIVE_ACT = '21board-act', LIVE_BULK = '21board-file';   // two more: what windows say to each other and page turns (Twins), and a Player's file (LiveBulk)
   const LIVE_NEAR_MS = 90000;                // a connection that dropped this recently may come right back (Live.near)
   const LIVE_TICK_MS = 1000;                 // while live: a round if one is owed, the heartbeat, and the waits
   const LIVE_HIGH = 1048576, LIVE_LOW = 262144;   // a file's chunks wait while this much is buffered, until it's down to this
@@ -16116,12 +16313,13 @@
         setTimeout(() => this.apart(), this.waits.near + 500);
       }
       if (live !== (was === 'live')) Timers.soon();   // (one ring between the two: Timers.ringInfo)
+      Twins.tell();
     },
     // Gone for good: the time is up, or someone ended it (over: Stop, on either device, the switch, another folder,
     // Erase everything). What was held goes the ordinary way.
     apart() { if (this.near()) return; Timers.soon(); if (!this.holds() && Edits.map.size) Link.changed(Array.from(Edits.map.values()).flatMap(e => Array.from(e.was.keys()))); },
     over() { this.goneAt = 0; this.tell(); this.apart(); },
-    tell() { if (this.held && this.chan) try { this.chan.postMessage({ op: 'state', state: this.state, name: this.peerName(), met: this.met, pair: !!this.pair, auto: !!(this.pair && this.pair.auto), gone: this.goneAt > 0 }); } catch (e) { /* closed */ } },
+    tell() { if (this.held && this.chan) try { this.chan.postMessage({ op: 'state', state: this.state, name: this.peerName(), met: this.met, pair: !!this.pair, auto: !!(this.pair && this.pair.auto), gone: this.goneAt > 0, twin: this.twin(), dev: this.twinDev() }); } catch (e) { /* closed */ } },
 
     // ---- the socket to matchWSS (only while a code is shown, typed, live, or being reconnected)
     openSocket() {
@@ -16260,7 +16458,7 @@
     wireNow(c, dc) {
       c.quick = dc;
       dc.onmessage = e => {
-        if (c !== this.conn || c.closed || typeof e.data !== 'string' || e.data.length > 600) return;
+        if (c !== this.conn || c.closed || typeof e.data !== 'string' || e.data.length > 4000) return;
         c.heard = Date.now();
         try { this.gotNow(JSON.parse(e.data)); } catch (err) { /* not one */ }
       };
@@ -16274,7 +16472,41 @@
       if (q && q.readyState === 'open' && q.bufferedAmount < 8192) { try { q.send(JSON.stringify(m)); } catch (e) { /* closed */ } }
       if (sure) this.sendOn(c, m);
     },
+    // What windows say to each other, page turns, and files, each on a channel of its own.
+    wireMore(c, dc) {
+      const kind = dc.label === LIVE_ACT ? 'does' : dc.label === LIVE_BULK ? 'bulk' : '';
+      if (!kind || c[kind]) return false;
+      c[kind] = dc;
+      dc.binaryType = 'arraybuffer';
+      dc.onmessage = e => {
+        if (c !== this.conn || c.closed) return;
+        c.heard = Date.now();
+        try { if (kind === 'bulk') LiveBulk.data(e.data); else if (typeof e.data === 'string' && e.data.length <= 4 * TWIN_MAX) this.gotAct(JSON.parse(e.data)); } catch (err) { console.warn('21Board: Live sync message', err); }
+      };
+      dc.onopen = () => { if (c === this.conn) this.twinsOn(); };
+      if (dc.readyState === 'open') this.twinsOn();
+      return true;
+    },
+    // Two boards that agree, and both know how: windows and pages follow each other (Twins).
+    twin() { return this.held ? !!(this.open() && this.met && this.conn.does && this.conn.does.readyState === 'open') : !!(this.remote && this.remote.state === 'live' && this.remote.twin); },
+    twinDev() { return this.held ? (this.conn && this.conn.peer && this.conn.peer.dev) || '' : (this.remote && this.remote.dev) || ''; },
+    twinName() { return this.held ? this.peerName() : (this.remote && this.remote.name) || ''; },
+    twinsOn() { this.tell(); Twins.tell(); },
+    act(m, fast) {
+      const c = this.conn;
+      if (!this.held) { if (this.chan) try { this.chan.postMessage({ op: 'act', m, fast }); } catch (e) { /* closed */ } return; }
+      if (!this.twin()) return;
+      const dc = fast && c.quick && c.quick.readyState === 'open' ? c.quick : c.does;
+      if (dc === c.quick && dc.bufferedAmount > 8192) return;
+      try { dc.send(JSON.stringify(m)); c.said = Date.now(); } catch (e) { /* closed */ }
+    },
+    gotAct(m) {
+      if (!m || !/^(w|page|ask|none)$/.test(m.op)) return;
+      Twins.hear(m);
+      if (this.chan) try { this.chan.postMessage({ op: 'twin', m }); } catch (e) { /* closed */ }
+    },
     gotNow(m) {
+      if (m && m.op === 'w') { this.gotAct(m); return; }
       if (!m || m.op !== 'move') return;
       Echo.hear(m);
       if (this.chan) try { this.chan.postMessage({ op: 'echo', m }); } catch (e) { /* closed */ }
@@ -16295,7 +16527,7 @@
       if (this.role !== 'host' || m.app !== LIVE_APP || /^m=(audio|video)/m.test(sdp) || !/^m=application/m.test(sdp)) { this.say({ type: 'disconnectPeer' }); this.stranger21(); return; }
       if (this.trial) this.closeConn(this.trial);
       const c = this.trial = this.newConn({ guest: false, sid: m.senderId || null });
-      c.pc.ondatachannel = e => { if (e.channel.label === LIVE_NOW && c.proven && !c.quick) { this.wireNow(c, e.channel); return; } if (e.channel.label !== LIVE_LABEL) { try { e.channel.close(); } catch (x) { /* closed */ } this.failConn(c, 'label'); return; } c.dc = e.channel; this.wire(c); };
+      c.pc.ondatachannel = e => { if (e.channel.label === LIVE_NOW && c.proven && !c.quick) { this.wireNow(c, e.channel); return; } if (c.proven && this.wireMore(c, e.channel)) return; if (e.channel.label !== LIVE_LABEL) { try { e.channel.close(); } catch (x) { /* closed */ } this.failConn(c, 'label'); return; } c.dc = e.channel; this.wire(c); };
       await c.pc.setRemoteDescription({ type: 'offer', sdp });
       c.remote = true; this.flush(c);
       await c.pc.setLocalDescription(await c.pc.createAnswer());
@@ -16329,7 +16561,7 @@
     hello(c) {
       if (c.helloSent) return;
       c.helloSent = true;
-      this.sendOn(c, Object.assign({ op: 'hello', app: LIVE_APP, v: LIVE_V, min: LIVE_MIN, now: 1, build: BOARD_BUILD, nonce: c.nonce }, c.guest && !this.typed && this.pair && this.pair.pid ? { pid: this.pair.pid } : {}));
+      this.sendOn(c, Object.assign({ op: 'hello', app: LIVE_APP, v: LIVE_V, min: LIVE_MIN, now: 1, act: 1, build: BOARD_BUILD, nonce: c.nonce }, c.guest && !this.typed && this.pair && this.pair.pid ? { pid: this.pair.pid } : {}));
     },
     fps(c) {
       const mine = LiveMath.fingerprint(c.pc.localDescription && c.pc.localDescription.sdp), theirs = LiveMath.fingerprint(c.pc.remoteDescription && c.pc.remoteDescription.sdp);
@@ -16356,7 +16588,7 @@
         case 'file': case 'pic': this.fileStart(c, m); break;
         case 'want': if (typeof m.file === 'string') { const f = m.file; c.picQ = (c.picQ || Promise.resolve()).then(() => this.answerWant(c, f)).catch(e => { console.warn('21Board: Live sync couldn’t send a photo', e); this.sendOn(c, { op: 'none', file: f }); }); } break;   // (one at a time)
         case 'none': if (typeof m.file === 'string') this.wantDone(m.file, null); break;
-        case 'met': this.theirsMet = true; if (this.mineMet && !this.met) { this.met = true; this.refresh(); } break;
+        case 'met': this.theirsMet = true; if (this.mineMet && !this.met) { this.met = true; this.refresh(); this.twinsOn(); } break;
         case 'code': if (this.pair && this.pair.role === 'guest' && typeof m.code === 'string' && m.code.length <= 12) { this.pair = Object.assign({}, this.pair, { code: m.code, codeAt: Date.now() }); this.savePair(); } break;
         case 'free': if (this.role === 'host' || (this.pair && this.pair.role === 'host')) this.say({ type: 'disconnectPeer' }); break;
         case 'stop': this.stopped('stop'); break;
@@ -16573,6 +16805,7 @@
       this.conn = c; this.trial = null; this.theirs = []; this.answer = false;
       if (old && old !== c) this.closeConn(old);
       if (c.guest && c.theirHello && c.theirHello.now) try { this.wireNow(c, c.pc.createDataChannel(LIVE_NOW, { ordered: false, maxRetransmits: 0 })); } catch (e) { /* the drops still come */ }
+      if (c.guest && c.theirHello && c.theirHello.act) for (const l of [LIVE_ACT, LIVE_BULK]) try { this.wireMore(c, c.pc.createDataChannel(l, { ordered: true })); } catch (e) { /* pages and windows don't follow */ }
       const p = c.peer, back = !!this.saidLost, again = !!(this.pair && this.pair.dev === p.dev);
       if (c.kind === 'code') {
         if (!again) { this.files.clear(); LiveDir.files.clear(); }
@@ -16637,7 +16870,7 @@
       if (this.mineMet) return;
       this.mineMet = true;
       this.send({ op: 'met' });
-      if (this.theirsMet) this.met = true;
+      if (this.theirsMet) { this.met = true; this.twinsOn(); }
       this.refresh();
     },
 
@@ -17726,6 +17959,7 @@
       if (!this.supported() || this.started) return;
       this.started = true;
       try { this.chan = new BroadcastChannel('21board-live'); this.chan.onmessage = e => this.onChan(e.data || {}); this.chan.postMessage({ op: 'tell' }); } catch (e) { this.chan = null; }   // (tell: the tab that holds the link says how it stands)
+      Twins.start();
       if (!(navigator.locks && navigator.locks.request)) { this.held = true; this.beat(true); this.resume(); }
       else if (this.pair) this.claim();
       // (Safari and the iPad: Board Sync's start doesn't run there, so the hide send is here too)
@@ -17773,9 +18007,15 @@
     },
     onChan(m) {
       if (m.op === 'round' && this.held) { if (Link.ready()) Link.want(m.kind === 'send' ? 'send' : 'full', 0); }
-      else if (m.op === 'state' && !this.held) { const was = (this.remote || {}).state || 'off'; this.remote = m; if (m.state !== was) this.turned(m.state, was); if (m.state !== 'live' && !m.gone && this.goneAt) { this.goneAt = 0; this.apart(); } Edits.sayAll(); this.refresh(); }
+      else if (m.op === 'state' && !this.held) { const was = (this.remote || {}).state || 'off'; this.remote = m; if (m.state !== was) this.turned(m.state, was); if (m.state !== 'live' && !m.gone && this.goneAt) { this.goneAt = 0; this.apart(); } Edits.sayAll(); Twins.tell(); this.refresh(); }
       else if (m.op === 'now' && this.held) this.now(m.m, m.sure);
       else if (m.op === 'echo') Echo.hear(m.m);
+      else if (m.op === 'front') { if (Twins.front) { Twins.front = false; Twins.tell(); } }
+      else if (m.op === 'twin') Twins.hear(m.m);
+      else if (m.op === 'act' && this.held) { if (m.m && m.m.op === 'ask') LiveBulk.others.set(m.m.k, performance.now()); this.act(m.m, m.fast); }
+      else if (m.op === 'give' && this.held) LiveBulk.give(m.k, m.file);
+      else if (m.op === 'part') LiveBulk.part(m.k, m.got, m.size);
+      else if (m.op === 'took') LiveBulk.got(m.k, m.file);
       else if (m.op === 'edit' && this.held) Edits.heard(m);
       else if (m.op === 'tell' && this.held && this.state !== 'off') this.tell();
       else if (m.op === 'look' && this.held && this.autoRun && performance.now() - (this.lookAsked || 0) > 500) { this.lookAsked = performance.now(); this.look().catch(() => {}); }   // (a front tab: a hidden holder looks at its pace)
@@ -19552,7 +19792,7 @@
     },
     wordsReport: () => ui.report(),
     winLang: ikey => { const w = S.wins.get(ikey); return w ? w.frameLang : null; },
-    pins: Pins, timers: Timers, edits: Edits, images: MyImages, PIN_UID: Merge.PIN_UID, PIN_N: Merge.PIN_N, SYNC_V: Merge.SYNC_V, picsOfFile: o => picsOfFile(o), tabId: TAB_ID
+    pins: Pins, timers: Timers, edits: Edits, twins: Twins, bulk: LiveBulk, images: MyImages, PIN_UID: Merge.PIN_UID, PIN_N: Merge.PIN_N, SYNC_V: Merge.SYNC_V, picsOfFile: o => picsOfFile(o), tabId: TAB_ID
   };
 
   // (A problem after the board is up is logged, as before; before that, the teacher is told.)

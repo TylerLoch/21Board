@@ -277,7 +277,7 @@ self.BOARD21_WIDGETS = [
     description: 'Show a video, a Google file, a picture, or a PDF.',
     version: '1.0.0',
     entry: 'widgets/youtube-player/index.html',
-    files: ['widgets/youtube-player/index.html', 'widgets/youtube-player/video-links.js', 'widgets/youtube-player/words.js'],   // (the board loads video-links.js too)
+    files: ['widgets/youtube-player/index.html', 'widgets/youtube-player/video-links.js', 'widgets/youtube-player/live.js', 'widgets/youtube-player/words.js'],   // (the board loads video-links.js too)
     languages: ['en', 'es', 'ru', 'uk'],
     color: '#b91c1c',
     icon: '<svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="3.5"/><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor"/></svg>',
