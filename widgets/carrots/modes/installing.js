@@ -371,7 +371,8 @@ Carrots.mode({
       const cs = getComputedStyle(win);
       const btn = parseFloat(cs.getPropertyValue('--btn')) || 40, gap = parseFloat(cs.getPropertyValue('--btn-gap')) || 8;
       const pad = Math.round(clamp(Math.min(w, hh) * .025, 4, 26));
-      const band = btn + gap * 2;
+      // (On a full board ‹ and the last button stand above the board's own, and the dialog above them.)
+      const corner = Math.max(...['--cr-l', '--cr-r'].map(k => parseFloat(cs.getPropertyValue(k)) || 0)), band = btn + gap * 2 + corner;
       const CA = { x: pad, y: pad, w: w - pad * 2, h: hh - pad - band };
       const land = CA.w / CA.h >= 1.15;
       let hw = 0, hH = 0;

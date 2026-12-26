@@ -139,7 +139,7 @@ module.exports = T => {
     }),
     // The flower goes to the windowsill, in two tabs, and the next seed is another flower.
     garden: async ({ ctx, page, check, m }) => check('each flower stays on the windowsill, in two tabs', async wrong => {
-      await start(page, m.key, { goal: 2, opts: { flower: 'poppy' } });
+      await start(page, m.key, { goal: 2, opts: { flower: 'poppy' } }, 'new', true);
       const two = await ctx.newPage(); two.on('pageerror', e => wrong.push('second tab: ' + e.message));
       await two.goto(BASE); await boardUp(two); await must(plays(two, m.key), 'the garden in the second tab');
       await tap(page, 2); await must(idle(page), 'the ending'); await again(page);
