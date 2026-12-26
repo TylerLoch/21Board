@@ -572,8 +572,7 @@
       { id: 'startOver', label: ui('menu.startOver'), icon: ICONS.startOver, disabled: locked || !p || !S.count },
       { id: 'sound', label: ui('menu.sound'), icon: ICONS.sound, value: ui('sound.' + cfg.sound), sub: ['on', 'quiet', 'off'].map(v => ({ id: 'sound:' + v, label: ui('sound.' + v), checked: cfg.sound === v })) }
     ];
-    // (The heading's id: the registry's app.first names it, so an app has the whole group in its first menu.)
-    if (cfg.recent.length) rows.push({ separator: true }, { id: 'recent', heading: true, label: ui('menu.recent') },
+    if (cfg.recent.length) rows.push({ separator: true }, { heading: true, label: ui('menu.recent') },
       ...cfg.recent.map(k => ({ id: 'recent:' + k, label: ui(L.byKey[k].name), checked: !!p && k === p.mode, disabled: locked, keepOpen: false })));
     const k = JSON.stringify(rows);
     if (k !== menuWas) { menuWas = k; Board21.menu.set(rows); }

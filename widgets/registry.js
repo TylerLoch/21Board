@@ -41,7 +41,8 @@
  *                writes from this entry. name: the app's name, if not the widget's. menu: where its name ⌄ goes when
  *                it has no title bar to draw in, 'tab' (a small tab over the top edge) or 'strip' (a slim bar above
  *                the widget). first: the menu rows that show in the app's first menu, as the menus Sheet's App menu
- *                column marks them. A heading's id there brings every row under it. Every other row goes in its Settings. pip: true where Mini window helps. undo:
+ *                column marks them, by id. An id's start brings every checked row that has it: recent, for Carrots'
+ *                recent:volcano. Every other row goes in its Settings. pip: true where Mini window helps. undo:
  *                menu rows that erase work at once, so the app offers Undo after them. switches: id starts whose
  *                checked rows are always switches, never one choice. See sdk/app.js and README, "21Board apps".
  *   devOnly      true = only listed when Developer mode is on (Settings).

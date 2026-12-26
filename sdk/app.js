@@ -952,19 +952,18 @@
   // The protocol has no word for "one of these": the rule guesses it from the ids. A start once seen with more or fewer
   // than one checked stays switches (peek: only look, so the name ⌄ can ask without deciding that). A row that app.first
   // names goes in the first menu, under its section's heading: an action, link, note, switch, or number row, or a run of
-  // choices (by any of its ids, or the start they share). When app.first names a heading, every such row under it does
-  // (Carrots' Recent, whose rows change). Every other row goes on the back, and colors and submenus always do. line: a
-  // line comes before the section.
+  // choices (by any of its ids, or the start they share), or a checked row alone by its start (Carrots' recent:volcano,
+  // while there's only one). Every other row goes on the back, and colors and submenus always do. line: a line comes before the section.
   var prefixOf = function (id) { var m = /^(.+)[:-][^:-]+$/.exec(id || ''); return m ? m[1] : ''; };
   var isSwitch = function (id) { return SWITCHES.some(function (s) { return String(id || '').indexOf(s) === 0; }); };
   var notRadio = {};
   function sections(peek) {
     var out = [], cur = null, line = false;
-    var start = function (lab, ln) { cur = { heading: lab || '', line: !!ln, id: '', items: [] }; out.push(cur); };
+    var start = function (lab, ln) { cur = { heading: lab || '', line: !!ln, items: [] }; out.push(cur); };
     start('');
     S.menu.forEach(function (i) {
       if (i.separator) { start('', true); return; }
-      if (i.heading) { if (cur.items.length || cur.heading) start(i.label); else cur.heading = i.label; cur.id = i.id; return; }
+      if (i.heading) { if (cur.items.length || cur.heading) start(i.label); else cur.heading = i.label; return; }
       cur.items.push(i);
     });
     out.forEach(function (sec) {
@@ -991,7 +990,6 @@
         rows.push({ kind: 'toggle', item: i }); k++;
       }
       if (rows.some(function (r) { return r.kind === 'info'; })) rows.forEach(function (r) { if (r.kind === 'action') r.kind = 'link'; });
-      rows.forEach(function (r) { r.group = sec.id; });
       sec.rows = rows;
     });
     // (An empty section's line goes to the next one.)
@@ -999,9 +997,8 @@
   }
   var inFirst = function (id) { return FIRST.indexOf(id) >= 0; };
   var upFront = function (r) {
-    if (r.group && inFirst(r.group) && r.kind !== 'sub' && r.kind !== 'swatches') return true;
     if (r.kind === 'radio') return inFirst(prefixOf(r.items[0].id)) || r.items.some(function (x) { return inFirst(x.id); });
-    return /^(action|link|info|toggle|choices)$/.test(r.kind) && inFirst(r.item.id);
+    return /^(action|link|info|toggle|choices)$/.test(r.kind) && (inFirst(r.item.id) || (r.kind === 'toggle' && inFirst(r.item.id.split(':')[0])));
   };
   // The first menu's own sections, each with only its first rows, in the widget's order, and a line before one where the
   // widget has a line between them. A row the widget isn't showing now isn't there.

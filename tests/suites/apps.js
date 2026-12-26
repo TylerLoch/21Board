@@ -147,14 +147,14 @@ module.exports = T => {
     return out;
   });
   const pick = async (p, text) => { await p.locator('#pop [role="menuitem"]', { hasText: text }).first().click(); await p.waitForTimeout(150); };
-  const settings = async p => { await openList(p); if (await popOpen(p)) await pick(p, aw('settings')); await eventually(() => isFlipped(p), 3000); await p.waitForTimeout(150); };
+  const settings = async p => { await openList(p); if (await popOpen(p)) { await p.click('#pop [data-id="app:settings"]'); await p.waitForTimeout(150); } await eventually(() => isFlipped(p), 3000); await p.waitForTimeout(150); };
   // Reset…, at the foot of Settings: its question.
   const askReset = async p => { if (!await isFlipped(p)) await settings(p); const r = p.locator('#rows [data-id="app:reset"]'); if (await r.count()) await r.click(); await p.waitForTimeout(150); };
   const backLabels = p => p.$$eval('#rows button.row', bs => bs.map(b => (b.querySelector('.lab') || b).innerText.trim()));
   // The first menu the registry asks for, as listRows reads it: the widget's rows that app.first names and it shows now,
   // in its order, greyed ones greyed, a number row as its choices, each group under its heading, and a line where the
   // widget has one between them; then Mini window where app.pip asks and the browser has one, and Settings, with a line
-  // between each part. (A group runs from a line or a heading to the next.)
+  // between each part. (A group runs from a line or a heading to the next. A row can be named by its id's start: recent, for recent:volcano.)
   const firstMenu = async (p, id) => {
     const a = appOf(id).app, first = a.first || [], items = await p.evaluate(() => window.__wmenu || []);
     const pip = !!a.pip && await p.evaluate(() => 'documentPictureInPicture' in window);
@@ -166,7 +166,7 @@ module.exports = T => {
       else if (i.heading) g.head = i.label;
       else {
         g.any = true;
-        if (first.includes(i.id) && !i.swatches && !i.sub) g.rows.push(i.choices ? '(' + i.choices.map(c => c.label).join(' ') + ')' : (i.disabled ? '(off) ' : '') + i.label);
+        if ((first.includes(i.id) || (i.checked !== undefined && first.includes(String(i.id).split(':')[0]))) && !i.swatches && !i.sub) g.rows.push(i.choices ? '(' + i.choices.map(c => c.label).join(' ') + ')' : (i.disabled ? '(off) ' : '') + i.label);
       }
     }
     const widget = [];
@@ -239,7 +239,7 @@ module.exports = T => {
   // ======================================================================================================================
   ['Apps: each app’s folder, manifest, and icons come from the registry, and the offline copy holds them', async (browser) => {
     errors.length = 0;
-    ok(['timer', 'weather', 'calculator', 'name-picker'].every(id => APPS.some(w => w.id === id)), `21Timer, Weather, Calculator, and Name Picker are apps (${APPS.map(w => w.id).join(', ') || 'none'})`);
+    ok(['timer', 'weather', 'calculator', 'name-picker', 'carrots'].every(id => APPS.some(w => w.id === id)), `21Timer, Weather, Calculator, Name Picker, and Carrots are apps (${APPS.map(w => w.id).join(', ') || 'none'})`);
     // 1. The folders are the registry's.
     let r;
     const run = child.spawnSync(process.execPath, [path.join(ROOT, 'tools', 'apps.js'), '--check'], { encoding: 'utf8' });
@@ -525,7 +525,7 @@ module.exports = T => {
         if (w.id === 'weather') await p.waitForTimeout(800);
         await openList(p);
         const got = await listRows(p), want = await firstMenu(p, w.id), sent = await p.evaluate(() => (window.__wmenu || []).map(i => i && i.id));
-        const missing = (w.app.first || []).filter(id => !sent.includes(id));
+        const missing = (w.app.first || []).filter(id => !sent.includes(id) && !(w.id === 'carrots' && id === 'recent'));   // (Carrots’ Recent comes with its first mode)
         ok(JSON.stringify(got) === JSON.stringify(want) && !missing.length, `${w.id}’s first menu: ${want.join(' | ')} (${got.join(' | ')}${missing.length ? '; first names rows its widget doesn’t send: ' + missing.join(', ') : ''})`);
         await p.close();
       }
@@ -897,6 +897,52 @@ module.exports = T => {
       ok(k[0] === 'One' && k[1] === 'Two' && k[2] && k[2] !== 'Two' && k[3] && k[3] !== k[2], `the keyboard stays in the open list when its row leaves it or turns grey, and ↓ still moves (${JSON.stringify(k)})`);
       await mctx.close();
     }
+    await ctx.close();
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+
+  // ======================================================================================================================
+  ['Apps: Carrots chooses, plays, remembers, and starts over in a window of its own', async (browser) => {
+    errors.length = 0;
+    const W = wordsOf('carrots', 'en'), ctx = await appContext(browser, { dev: 'ipad', home: true }), p = await openApp(ctx, 'carrots', '', { ins: DEV.ipad.ins });
+    const f = () => p.frameLocator('#frame'), st = () => wframe(p).evaluate(() => ({ ...window.__carrots.state(), screen: window.__carrots.screen() })).catch(() => ({}));
+    const plays = (mode, count) => eventually(async () => { const s = await st(); return s.up && s.mode === mode && (count === undefined || s.count === count); }, 10000);
+    // A new app opens on every mode. The strip is above it, and each size of window has its own screen.
+    ok(await eventually(async () => (await st()).screen) && await f().locator('h1').textContent() === W.t('choose') && await shown(p) === 'strip', 'a new app opens on every mode, under the strip');
+    const sizes = [];
+    for (const [w, h] of [[393, 852], [500, 460], [360, 400], [1366, 720]]) {
+      await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(250);
+      sizes.push(await wframe(p).evaluate(() => { const r = document.getElementById('crScreen').shadowRoot, e = r.querySelector('.screen'); return [...e.classList].filter(c => /^[SML]$/.test(c)).join() + innerWidth; }), String((await rect(p, '#frame')).w));
+    }
+    ok(sizes.join() === 'M393,393,M500,500,S360,360,L1366,1366', `the screens fit the app's window, at their full size (${sizes})`);
+    // Two modes, each from its own Start. Recent shows them, in the first menu, with everything else that's up front.
+    const begin = async mode => { await f().locator(`.li[data-mode="${mode}"]`).last().click(); await f().locator('.pvb .go').click(); await f().locator('.start').click(); await plays(mode); };
+    await begin('moon');
+    await openList(p); const one = await listRows(p);
+    await pick(p, W.ui('menu.choose')); await begin('volcano');
+    await f().locator('#win').click({ position: { x: 400, y: 200 } }); await plays('volcano', 1);
+    await openList(p); const two = await listRows(p), want = await firstMenu(p, 'carrots');
+    ok(one.join().includes(`# ${W.ui('menu.recent')},${W.ui('mode.moon')}`) && two.join() === want.join() && two.join() === [W.ui('menu.choose'), '—', W.ui('menu.settings'), W.ui('menu.startOver'), '—', '# ' + W.ui('menu.recent'), W.ui('mode.volcano'), W.ui('mode.moon'), '—', aw('settings')].join(),
+      `its first menu has Choose a Carrot…, the settings, Start over, and Recent (${one.join(' | ')}; ${two.join(' | ')}; ${want.join(' | ')})`);
+    // Start over clears the steps, and Undo brings them back.
+    await pick(p, W.ui('menu.startOver')); await plays('volcano', 0);
+    const undo = p.locator('#toast button'); await eventually(() => p.evaluate(() => document.getElementById('toast').classList.contains('on')).then(Boolean), 3000);
+    const said = await p.locator('#toast span').innerText(); await undo.click();
+    ok(said.trim() === aw('cleared') && await plays('volcano', 1), `Start over goes back to 0, and Undo brings the steps back (${said})`);
+    // Recent goes back to a mode. Sound is with the other settings.
+    await connected(p); await openList(p); await p.locator('#pop [data-id="recent:moon"]').click();
+    ok(await plays('moon', 0), 'a tap in Recent plays that mode');
+    await settings(p); const back = (await p.locator('#rows').innerText()).replace(/\s+/g, ' '); await doneFlip(p);
+    ok(back.includes(W.ui('menu.sound')) && !back.includes(W.ui('mode.moon')) && !back.includes(W.ui('menu.choose')), `Settings has Sound, and none of the first menu (${back.slice(0, 80)})`);
+    // Its own work, kept on this device, and there after a reload.
+    await p.reload(); await connected(p);
+    const r = await records(p);
+    ok(await plays('moon', 0) && r['conf:carrots:1'].recent.join() === 'moon,volcano' && r['data:carrots:1'].runs.volcano.count === 1, 'the app keeps its modes and their steps');
+    // Under the small tab, a mode and a screen start below it, so it covers nothing.
+    const q = await openApp(ctx, 'carrots', '?menu=tab', { ins: DEV.ipad.ins }), tops = async () => wframe(q).evaluate(() => [document.getElementById('win').getBoundingClientRect().top, document.getElementById('crScreen').getBoundingClientRect().top, Board21.context.window.tab]);
+    await eventually(async () => wframe(q).evaluate(() => window.__carrots.screen()));
+    const t = await tops();
+    ok(t[2] > 40 && t[0] === t[1] && Math.abs(t[0] - t[2]) < 1, `with the small tab, everything starts below it (${t})`);
     await ctx.close();
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
