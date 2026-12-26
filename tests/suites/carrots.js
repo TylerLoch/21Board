@@ -226,6 +226,11 @@ module.exports = T => {
     // The last row can be reached, and shows.
     const last = q('.li').last(); await last.scrollIntoViewIfNeeded(); await last.click();
     ok(await last.getAttribute('aria-current') === 'true' && await q('.pvb h2').textContent() === await last.locator('span').textContent(), 'the last mode of 67 can be reached and shown');
+    // A mode whose line isn't written yet shows none.
+    await page.evaluate(() => { delete window.CARROTS_WORDS['mode.elevator.say']; });
+    await q('.li[data-mode="elevator"]').last().click();
+    ok(await q('.pvb h2').textContent() === EN.t('mode.elevator') && !await q('.pvb p').isVisible(), 'a mode with no line yet shows its name alone');
+    await last.click();
     // The keyboard: Tab goes to the list once, the arrows go along it, and Enter shows a mode.
     await page.keyboard.press('Home'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter');
     const kb = await q('.li[aria-current="true"]').getAttribute('data-mode');

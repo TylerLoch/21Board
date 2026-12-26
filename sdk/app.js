@@ -953,7 +953,8 @@
   // than one checked stays switches (peek: only look, so the name ⌄ can ask without deciding that). A row that app.first
   // names goes in the first menu, under its section's heading: an action, link, note, switch, or number row, or a run of
   // choices (by any of its ids, or the start they share), or a checked row alone by its start (Carrots' recent:volcano,
-  // while there's only one). Every other row goes on the back, and colors and submenus always do. line: a line comes before the section.
+  // while there's only one). Every other row goes on the back, and colors and submenus always do. line: a line comes
+  // before the section.
   var prefixOf = function (id) { var m = /^(.+)[:-][^:-]+$/.exec(id || ''); return m ? m[1] : ''; };
   var isSwitch = function (id) { return SWITCHES.some(function (s) { return String(id || '').indexOf(s) === 0; }); };
   var notRadio = {};
