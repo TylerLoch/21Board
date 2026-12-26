@@ -221,8 +221,8 @@ Carrots.mode({
     function layout(w, hh) {
       const btn = parseFloat(getComputedStyle(win).getPropertyValue('--btn')) || 40, gap = parseFloat(getComputedStyle(win).getPropertyValue('--btn-gap')) || 8;
       G = geometry(w, hh); G.btn = btn; G.gap = gap;
-      // The window's buttons sit inside the cat, so they never cover it.
-      const inset = G.m + G.T * .7 + 2;
+      // The window's buttons sit inside the cat, and clear of its head as it comes around the corner.
+      const inset = Math.min(G.m + G.T * 1.4 + 2, Math.max(G.m + G.T * .7 + 2, w * .5 - btn * 2.6, hh * .5 - btn * 1.6));
       win.style.setProperty('--btn-gap', inset + 'px');
       build();
       drawStatic();
