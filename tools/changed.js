@@ -14,7 +14,8 @@
  *
  * As a module: changed(old, new, git) gives { all: '<file>' } when a file means everything, or { uses: ['widgets/dice',
  * 'README.md', …] }. suites(uses, records) gives the titles that need to run, of the ones with a record, and
- * minutes(titles, times) how long they take. No dependencies.
+ * minutes(titles, times) how long they take. unknown(uses, records) gives what changed that no record names yet. A suite
+ * with no record always runs, so those can't be skipped. No dependencies.
  */
 'use strict';
 const { spawnSync } = require('child_process');
@@ -27,7 +28,7 @@ const { SLOTS } = require('./release.js');
 const REGISTRY = 'widgets/registry.js';
 const LOADERS = ['index.html', 'board.js', 'sw.js', 'board-words.js', 'sdk/board21.js', 'sdk/app.js', 'sdk/board21-dev.js'];   // a widget's file named in one of these is the board's too
 // No suite reads these. The quick checks still do.
-const UNREAD = /^(docs\/(whats-new|releases)\/|tests\/(calc-engine|calendar-engine|mini-browser-engine|words|waits|docs|release-tool|changed)\.js$|\.github\/workflows\/(prune-branches|vendor)\.yml$|\.gitignore$|tests\/(timings|uses|waits)\.json$|tools\/(ci-wait|flakes|morning)\.js$)/;
+const UNREAD = /^(docs\/(whats-new|releases)\/|tests\/(calc-engine|calendar-engine|mini-browser-engine|words|waits|docs|release-tool|changed)\.js$|\.github\/workflows\/(prune-branches|vendor)\.yml$|\.gitignore$|tests\/(timings|uses|waits)\.json$|tools\/(changed|ci-tested|ci-wait|flakes|morning)\.js$)/;
 const DOCS = /^(docs\/|[A-Z]+(\.md)?$)/;
 
 // Reads a repository: a commit's file, and the files that differ between two.
@@ -84,9 +85,11 @@ function changed(a, b, git = GIT) {
 
 // records: { title: { file, uses: [...] } }, as tests/uses.json has them.
 const suites = (uses, records) => Object.keys(records).filter(t => uses.includes(records[t].file) || records[t].uses.some(u => uses.includes(u)));
+// What changed that no record names, though a suite may use it: a widget, or a file of suites, newer than the records.
+const unknown = (uses, records) => uses.filter(u => /^(widgets\/|tests\/suites\/|helper$)/.test(u) && !Object.values(records).some(r => r.file === u || r.uses.includes(u)));
 const minutes = (titles, times) => titles.reduce((n, t) => n + (Number(times[t]) || 60), 0) / 60;
 
-module.exports = { changed, suites, minutes, registry, entries };
+module.exports = { changed, suites, unknown, minutes, registry, entries };
 
 if (require.main === module) {
   const [a, b = 'HEAD'] = process.argv.slice(2);
@@ -94,7 +97,8 @@ if (require.main === module) {
   const c = changed(a, b), json = f => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', f), 'utf8')); } catch (e) { return {}; } };
   if (c.all) { console.log(`Everything runs: ${c.all} changed.`); process.exit(0); }
   console.log(c.uses.length ? 'Changed: ' + c.uses.join(', ') : 'Nothing a suite uses changed.');
-  const run = suites(c.uses, json('uses.json'));
+  const run = suites(c.uses, json('uses.json')), more = unknown(c.uses, json('uses.json'));
   for (const t of run) console.log('  ' + t);
   console.log(`${run.length} ${run.length === 1 ? 'suite' : 'suites'}, ${Math.round(minutes(run, json('timings.json')))} minutes in all`);
+  if (more.length) console.log(`And every suite with no record in tests/uses.json yet, since ${more.join(' and ')} is new to it.`);
 }
