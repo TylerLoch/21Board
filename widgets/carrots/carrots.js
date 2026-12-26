@@ -8,15 +8,18 @@
  *            drawn from. Each mode has its own, so a run always goes with its mode, whichever of the two arrives first
  *            from another device. The runs are those of the modes in Recent. keep is what a mode keeps between rounds,
  *            such as Egg hatch's shelf.
- *   config   { mode, goal, reward, opts, words, sound, recent }. reward is a ready-made one's key, or 'own' for the
- *            teacher's words in words.reward. words holds everything the teacher typed, so a template can leave it out.
- *            recent is the last 5 modes, newest first, each { mode, goal, reward, opts, words }.
+ *   config   { mode, modes, words, sound, recent }. mode is the one that plays. modes has the settings of every mode used
+ *            in this window, by its key: { goal, reward, opts }. reward is what the finish line says: a ready-made one's
+ *            key, or 'own' for the teacher's words. words has everything the teacher typed, by mode, so a template can
+ *            leave it out: { "<mode>": { reward, … } }. recent is the last 5 modes' keys, newest first.
  * Everything is saved as it's tapped, before it moves. So a reload, a language change, or a close in the middle of an ending
  * comes back to the end of it. Nothing is ever saved because something arrived.
  *
  * What a mode draws comes only from what's saved, so every device draws the same thing. A change from another device, an
  * Undo, or Board history shows at once: one step more or fewer plays as a step, in silence, a new round starts as one, and
  * anything else is drawn as it stands. Another mode, goal, reward, or option starts the page again, clean, as Start does.
+ *
+ * preview.html runs this same file beside the teacher's list, with a stand-in for Board21 that saves nothing.
  *
  * A mode is a file, modes/<key>.js, with one call:
  *
@@ -132,11 +135,22 @@
     const reward = c.reward === 'own' && words.reward ? 'own' : typeof c.reward === 'string' && has(L.rewardBy, c.reward) ? c.reward : L.REWARDS[0].key;
     return { mode: m.key, goal: goalOf(m, opts, c.goal), reward, opts, words };
   }
+  // modes: each one's settings, whole, as readPlay gives them. play is the one that plays.
   function readConfig(c) {
     c = obj(c);
-    const recent = [], seen = new Set();
-    for (const r of Array.isArray(c.recent) ? c.recent : []) { const p = readPlay(r); if (p && !seen.has(p.mode) && recent.length < RECENT) { seen.add(p.mode); recent.push(p); } }
-    return { play: readPlay(c), sound: ['on', 'quiet', 'off'].includes(c.sound) ? c.sound : 'on', recent };
+    const modes = {}, sets = obj(c.modes), words = obj(c.words), listed = Array.isArray(c.recent) ? c.recent : [];
+    for (const k of Object.keys(sets)) if (has(L.byKey, k)) modes[k] = readPlay({ ...obj(sets[k]), mode: k, words: words[k] });
+    // (Before the first release, only the last 5 had settings, whole, in recent, and the one that plays had its own beside mode.)
+    if (!c.modes) for (const p of listed.concat(c).map(readPlay)) if (p) modes[p.mode] = p;
+    const recent = [...new Set(listed.map(r => (typeof r === 'string' ? r : obj(r).mode)))].filter(k => typeof k === 'string' && has(L.byKey, k)).slice(0, RECENT);
+    for (const k of recent.concat(typeof c.mode === 'string' ? c.mode : [])) if (has(L.byKey, k) && !modes[k]) modes[k] = readPlay({ mode: k });
+    return { play: (typeof c.mode === 'string' && has(modes, c.mode) && modes[c.mode]) || null, sound: ['on', 'quiet', 'off'].includes(c.sound) ? c.sound : 'on', modes, recent };
+  }
+  // The other way: what's saved.
+  function config(c) {
+    const modes = {}, words = {};
+    for (const k in c.modes) { const p = c.modes[k]; modes[k] = { goal: p.goal, reward: p.reward, opts: p.opts }; if (Object.keys(p.words).length) words[k] = p.words; }
+    return clone({ mode: c.play ? c.play.mode : undefined, modes, words, sound: c.sound, recent: c.recent });
   }
   const int = (v, lo, hi, or) => (Number.isInteger(v) && v >= lo && v <= hi ? v : or);
   const readRun = (r, mode) => ({ count: int(obj(r).count, 0, L.GOAL_MAX, 0), round: int(obj(r).round, 0, 1e6, 0), seed: int(obj(r).seed, 1, SEEDS, nameSeed(mode)) });
@@ -287,6 +301,7 @@
   const atGoal = () => S.count === S.goal;
   const settle = () => { if (atGoal()) showAgain(0); };
   function measure() {
+    underTab();
     W = win.clientWidth; H = win.clientHeight;
     const m = Math.min(W, H), info = (Board21.context && Board21.context.window) || {}, c = info.corners || {}, px = v => clamp(Number(v) || 0, 0, 2000);
     win.style.setProperty('--btn', clamp(Math.round(m * 0.115), 30, 64) + 'px');
@@ -297,6 +312,8 @@
     win.style.setProperty('--cr-t', topCorner() + 'px');
     zoom = Number(info.zoom) || 1;
   }
+  // In an app of its own, the small tab with its name can sit over the top edge. Everything starts below it.
+  const underTab = () => root.style.setProperty('--cr-tab', clamp(Number(((Board21.context && Board21.context.window) || {}).tab) || 0, 0, 200) + 'px');
   function topCorner() { const c = ((Board21.context && Board21.context.window) || {}).corners, top = c && c.top; return top && (Number(top.left) || Number(top.right)) ? clamp(Number(top.height) || 0, 0, 2000) + 4 : 0; }
   // Draw the mode at the window's size. A window with no size yet waits for one.
   function layout() {
@@ -458,6 +475,7 @@
   let raf = 0, zoomT = 0;
   const look = () => [win.clientWidth, win.clientHeight, JSON.stringify(((Board21.context && Board21.context.window) || {}).corners || null), document.fonts ? document.fonts.status + document.fonts.size : ''].join();
   function resized() {
+    underTab();
     const info = (Board21.context && Board21.context.window) || {};
     if (def && def.canvas && Number(info.zoom) && Math.abs(info.zoom - zoom) > .05) { clearTimeout(zoomT); zoomT = setTimeout(layout, 250); }
     if (look() === sig) return;
@@ -478,13 +496,16 @@
       open = true; silent = true; Snd.out && Snd.out.gain.setTargetAtTime(0, Snd.ctx.currentTime, .02);
       document.body.classList.add('cr-screen');
       idle.hidden = true;
-      Board21.window.setMinSize(460, 400);
     }
     auto = !!byItself;
     editing(!auto);
     $('crScreen').hidden = false;
     Screens().open(which);
   }
+  // A window smaller than a screen needs grows to this while it's open. An app's window is the teacher's own, and a bigger
+  // least size would only shrink what it shows, so there the screens fit the window (S, M, or L).
+  const room = (w, h) => (inApp() ? Board21.window.setMinSize(300, 240) : Board21.window.setMinSize(w, h));
+  const inApp = () => !!Board21.context && Board21.context.host === 'app';
   // An edit: with Live sync, the other device keeps showing the window as it was until this is done.
   const editing = on => { if (Board21.editing) Board21.editing(on); };
   for (const type of ['pointerdown', 'keydown']) $('crScreen').addEventListener(type, () => { if (auto) { auto = false; editing(true); } }, true);
@@ -519,20 +540,19 @@
       // A newly picked creature or picture comes now, not after a surprise.
       if (old && L.byKey[p.mode].opts.some(o => o.pick && p.opts[o.key] !== old.opts[o.key] && p.opts[o.key] !== o.def)) Object.assign(r, { round: 0, seed: newSeed() });
     }
-    const recent = [p].concat(cfg.recent.filter(x => x.mode !== p.mode)).slice(0, RECENT);
-    cfg = { play: p, sound: cfg.sound, recent };
+    const recent = [p.mode].concat(cfg.recent.filter(k => k !== p.mode)).slice(0, RECENT);
+    cfg = { play: p, sound: cfg.sound, modes: { ...cfg.modes, [p.mode]: p }, recent };
     clearTimeout(keepT); keepT = 0;
     if (empty) delete data.keep[p.mode];
-    data.runs = Object.fromEntries(recent.filter(x => x.mode !== p.mode && has(data.runs, x.mode)).map(x => [x.mode, data.runs[x.mode]]).concat([[p.mode, r]]));
+    data.runs = Object.fromEntries(recent.filter(k => k !== p.mode && has(data.runs, k)).map(k => [k, data.runs[k]]).concat([[p.mode, r]]));
     // (The run goes first, so another device that hears of the mode has it.)
     calm(Board21.save(clone(data)));
-    calm(Board21.saveConfig(content()));
+    calm(Board21.saveConfig(config(cfg)));
     if (open) { Board21.window.setMinSize(null, null); editing(false); }
     if (asked) { restart(); return; }
     open = false; Screens().close(); $('crScreen').hidden = true; document.body.classList.remove('cr-screen');
     start().catch(fail);
   }
-  const content = () => clone(Object.assign({}, cfg.play || {}, { sound: cfg.sound, recent: cfg.recent }));
   // (Its file didn't load, such as in a tab open since before this release: the teacher can pick again.)
   function fail(e) { console.error(e); asked = true; M = null; win.classList.remove('play'); Board21.window.setTitle(''); if (locked) return; openScreen('pick'); }
 
@@ -547,13 +567,14 @@
   let menuWas = '';
   function setMenu() {
     const p = cfg.play, rows = [
-      { id: 'choose', label: ui('menu.choose'), icon: ICONS.choose, disabled: locked },
+      { id: 'choose', label: ui('menu.choose'), icon: ICONS.choose, disabled: locked }, { separator: true },
       { id: 'settings', label: ui('menu.settings'), icon: ICONS.settings, disabled: locked || !p },
       { id: 'startOver', label: ui('menu.startOver'), icon: ICONS.startOver, disabled: locked || !p || !S.count },
       { id: 'sound', label: ui('menu.sound'), icon: ICONS.sound, value: ui('sound.' + cfg.sound), sub: ['on', 'quiet', 'off'].map(v => ({ id: 'sound:' + v, label: ui('sound.' + v), checked: cfg.sound === v })) }
     ];
-    if (cfg.recent.length) rows.push({ separator: true }, { heading: true, label: ui('menu.recent') },
-      ...cfg.recent.map(r => ({ id: 'recent:' + r.mode, label: ui(L.byKey[r.mode].name), checked: !!p && r.mode === p.mode, disabled: locked, keepOpen: false })));
+    // (The heading's id: the registry's app.first names it, so an app has the whole group in its first menu.)
+    if (cfg.recent.length) rows.push({ separator: true }, { id: 'recent', heading: true, label: ui('menu.recent') },
+      ...cfg.recent.map(k => ({ id: 'recent:' + k, label: ui(L.byKey[k].name), checked: !!p && k === p.mode, disabled: locked, keepOpen: false })));
     const k = JSON.stringify(rows);
     if (k !== menuWas) { menuWas = k; Board21.menu.set(rows); }
   }
@@ -566,12 +587,12 @@
       cfg.sound = id.slice(6);
       if (navigator.userActivation && navigator.userActivation.hasBeenActive) silent = false;
       applySound(); setMenu();
-      calm(Board21.saveConfig(content()));
+      calm(Board21.saveConfig(config(cfg)));
     } else if (id.startsWith('recent:')) {
-      const r = cfg.recent.find(x => 'recent:' + x.mode === id);
-      if (!r || locked) return;
-      if (cfg.play && r.mode === cfg.play.mode) { closeScreen(); return; }
-      begin(r, 'back');
+      const k = cfg.recent.find(k => 'recent:' + k === id);
+      if (!k || locked) return;
+      if (cfg.play && k === cfg.play.mode) { closeScreen(); return; }
+      begin(cfg.modes[k], 'back');
     }
   });
 
@@ -649,7 +670,9 @@
     mode(d) { def = d; }
   };
   // For screens.js.
-  C.host = { play, recent: () => cfg.recent, begin, close: closeScreen, read: readPlay, keeps: mode => has(data.keep, mode), needed: () => !cfg.play, focusWin: () => win.focus({ preventScroll: true }) };
+  C.host = { play, recent: () => cfg.recent, last: mode => cfg.modes[mode] || null, begin, close: closeScreen, read: readPlay, keeps: mode => has(data.keep, mode), needed: () => !cfg.play, room,
+    // What preview.html plays: this one's settings, with no sound, and the steps so far.
+    sample: (p, count) => ({ config: config({ play: p, modes: { [p.mode]: p }, sound: 'off', recent: [] }), data: { runs: { [p.mode]: { count, round: 0, seed: nameSeed(p.mode) } }, keep: {} } }) };
   // For tests only, as Chance's window.__chance.
   window.__carrots = {
     step: () => step(1), back: () => step(-1), again: startAgain, busy: C.isBusy, mode: () => M, screen: () => open,
@@ -666,6 +689,7 @@
     // came from another device, or that the board opened with, waits, so the class never watches the choosing.
     let touched = true;
     try { const a = window.parent !== window && window.parent.navigator.userActivation; if (a) touched = a.hasBeenActive; } catch (e) { /* another site's page */ }
-    if (touched && ctx.window && ctx.window.focused !== false) openScreen('pick', true);
+    // (An app is this one window, open because the teacher opened it.)
+    if (inApp() || (touched && ctx.window && ctx.window.focused !== false)) openScreen('pick', true);
   });
 })();

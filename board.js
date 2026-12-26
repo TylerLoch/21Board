@@ -11837,10 +11837,10 @@
       // The steps so far in the mode its config shows, after the teacher's own reward ("Pajama day, 7 of 10"). A ready-made
       // reward says nothing about the class, so then only the steps. None yet: no line.
       carrots: (d, c) => {
-        const at = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {}), runs = at(d.runs), mode = strOf(at(c).mode);
-        const run = Object.prototype.hasOwnProperty.call(runs, mode) ? at(runs[mode]) : {}, goal = at(c).goal, n = run.count;
+        const at = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {}), mode = strOf(at(c).mode), of = o => (Object.prototype.hasOwnProperty.call(at(o), mode) ? at(o[mode]) : {});
+        const n = of(d.runs).count, set = of(at(c).modes), goal = set.goal;
         if (!Number.isInteger(n) || !Number.isInteger(goal) || n < 1 || goal > 1000) return '';
-        const steps = ui('history.line.steps', { n: Math.min(n, goal).toLocaleString('en-US'), goal: goal.toLocaleString('en-US') }), words = c.reward === 'own' ? strOf(at(c.words).reward) : '';
+        const steps = ui('history.line.steps', { n: Math.min(n, goal).toLocaleString('en-US'), goal: goal.toLocaleString('en-US') }), words = set.reward === 'own' ? strOf(of(at(c).words).reward) : '';
         return words ? ui('history.line.reward', { words, steps }) : steps;
       },
       image: d => typeof d.src === 'string' && d.src ? strOf(d.name) || ui('history.line.pastedPicture') : '',   // (a Picture window's content, and the Player's picture)
