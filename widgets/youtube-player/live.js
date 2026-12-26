@@ -8,7 +8,7 @@
 // What crosses, each { k, … }:
 //   m: { id, p, t, r, beat }   a video: what it does now. id: which video, so a slow change of video mixes nothing up
 //   hi: { id, led }            this window just got its video ready, or the other device just came: where are you?
-//   quiet: { id }              this browser won't play sound until someone taps here, so the other device has the sound
+//   s: { id }                  the sound is on here, said every 2 seconds. The other device is quiet only while it hears this
 //   z: { id, n, z, x, y, end } a PDF: its page, its zoom, and the point of the page in the middle of the window
 //   has: { key }               a file this device has now, for a window there that waits for it
 (function () {
@@ -95,20 +95,24 @@
   self.B21PlayerLive = function (W) {
     const L = window.Board21 && Board21.live;
     if (!L) return { video() {}, off() {}, pdf() {}, on: false, file() {}, has() {} };
-    let A = null, id = '', here = null, hereAt = 0, want = null, hold = null, led = false, beatT = 0, lead = 0, muted = false, stuck = false, noSound = false, theirSound = false, stuckT = 0, extra = '', nudging = false, base = null, baseAt = 0;
+    let A = null, id = '', here = null, hereAt = 0, want = null, hold = null, led = false, beatT = 0, lead = 0, muted = false, stuck = false, noSound = false, blockedOnce = false, heardAt = -1e9, slack = OFF, stuckT = 0, extra = '', nudging = false, base = null, baseAt = 0;
     const at = w => (w.p ? w.t + (now() - w.at) * w.r : w.t);
     const send = (m, fast) => { if (L.on) L.send(m, fast ? { fast: true } : undefined); };
     const say = beat => { want = { p: here.p, t: here.t, r: here.r, at: now() }; send(Object.assign({ k: 'm', id, p: here.p, t: Math.round(here.t * 1000) / 1000, r: here.r }, extra ? { key: extra } : {}, beat ? { beat: 1 } : {})); };
 
-    // Which of the two has the sound (Board21.live.quiet). A browser that won't play sound without a tap gives it up.
+    // Which of the two has the sound (Board21.live.quiet). The other one goes quiet only while it hears that the sound is on
+    // there, so a class is never left with none: a browser may play no sound until someone taps the screen, and the other
+    // device may be on another page.
     function sound() {
       if (!A) return;
-      const quiet = L.on && (noSound || (!theirSound && L.quiet(led)));
+      const quiet = L.on && (noSound || (L.quiet(led) && now() - heardAt < 5));
       if (quiet !== muted) { muted = quiet; A.mute(quiet); }
     }
+    const sounds = () => { if (A && here && here.p && L.on && !noSound && !L.quiet(led)) send({ k: 's', id }); };
+    const touched = () => { try { return window.top.navigator.userActivation.hasBeenActive; } catch (e) { return true; } };
     function beats() {
       clearInterval(beatT);
-      beatT = setInterval(() => { if (A && here && L.on && led && here.p && !here.loading) say(true); }, BEAT);
+      beatT = setInterval(() => { if (!A || !here || !L.on) return; sound(); sounds(); if (led && here.p && !here.loading) say(true); }, BEAT);
     }
 
     // The player here says where it is. Is that a person, or this page's own doing?
@@ -120,7 +124,7 @@
       if (!before) { sound(); if (L.on) send({ k: 'hi', id, led: false, t: s.t, p: s.p }); want = want || { p: s.p, t: s.t, r: s.r, at: now() }; return; }
       if (hold) {
         const there = s.p === hold.p && (hold.t === null || Math.abs(s.t - at(want)) < 1.5) && !s.loading;
-        if (there && performance.now() >= hold.least) { const sent = hold.t !== null, far = !sent && !s.p && Math.abs(s.t - at(want)) > 1; hold = null; clearTimeout(stuckT); if (sent) settle(); if (!far) return; }   // (far: someone jumped meanwhile)
+        if (there && performance.now() >= hold.least) { const sent = hold.t !== null, far = !sent && !s.p && Math.abs(s.t - at(want)) > 1; hold = null; clearTimeout(stuckT); if (sent) settle(); sounds(); if (!far) return; }   // (far: someone jumped meanwhile)
         if (hold && performance.now() < hold.until) { if (!hold.p && s.p && !s.loading && performance.now() - hold.again > 400) { hold.again = performance.now(); A.pause(); } return; }   // (YouTube plays a video that never started, once it's sent to a time)
         hold = null;
       }
@@ -133,7 +137,7 @@
       if (s.p !== before.p || seeked || Math.abs(s.r - before.r) > 0.01) {
         // (Its sound was blocked, and someone here tapped play: it joins the other device, and doesn't start it over.)
         if (stuck && s.p && want && want.p) { stuck = false; noSound = false; sound(); go({ p: true, t: at(want), r: want.r }); return; }
-        led = true; theirSound = false; noSound = false; sound(); say();
+        led = true; noSound = false; slack = OFF; sound(); say(); sounds();
       }
     }
     // Followed to where the other one is: how far off it landed is what the next jump makes up for.
@@ -145,7 +149,7 @@
       want = { p, t, r, at: now() };
       if (!A || !here) return;
       const off = here.t - t;
-      const seek = Math.abs(off) > (p ? OFF : 0.04) || !here.ready;
+      const seek = Math.abs(off) > (p ? (m.beat ? slack : OFF) : 0.04) || !here.ready;
       const t0 = performance.now(), turned = Math.abs(r - here.r) > 0.01;
       sound();
       if (!seek && p === here.p && !turned) { hold = null; clearTimeout(stuckT); return; }   // (there already)
@@ -165,7 +169,7 @@
       if (!A || !want || !want.p || (here && here.p && !here.loading)) return;
       if (here && here.loading) { stuckT = setTimeout(() => blocked(n), 1000); return; }   // (slow, not blocked)
       if (n > 1) { stuck = true; return; }
-      noSound = true; sound(); send({ k: 'quiet', id });
+      noSound = blockedOnce = true; sound();
       hold = { p: true, t: null, until: performance.now() + WAIT_PLAY, least: 0 };
       A.play();
       stuckT = setTimeout(() => blocked(2), STUCK);
@@ -178,7 +182,7 @@
       want = { p: !!m.p, t: num(m.t), r: num(m.r, 1), at: now() };
       if (hold || !here.p || here.loading) return;
       const t = here.t + (now() - hereAt) * here.r, off = t - want.t;
-      if (Math.abs(off) > OFF) { if (nudging && A.nudge) { nudging = false; A.nudge(0); } go(m); }
+      if (Math.abs(off) > slack) { slack = Math.min(6, slack * 1.7); if (nudging && A.nudge) { nudging = false; A.nudge(0); } go(m); }
       else if (A.nudge) { const on = Math.abs(off) > NUDGE; if (on || nudging) { nudging = on; A.nudge(on ? off : 0); } }
     }
 
@@ -190,21 +194,21 @@
       if (m.k === 'm') {
         if (m.key && A.load && m.key !== extra) { extra = m.key; led = false; hold = { p: !!m.p, t: null, until: performance.now() + WAIT_PLAY, least: performance.now() + 800 }; A.load(m.key, num(m.t)); want = { p: !!m.p, t: num(m.t), r: 1, at: now() }; sound(); return; }
         if (m.beat) { beat(m); return; }
-        led = false; stuck = false; theirSound = false;
+        led = false; stuck = false; slack = OFF; noSound = blockedOnce && !touched();
         go(m);
       } else if (m.k === 'hi') {
         // It has nothing yet, or less to say than this one: it gets what plays here.
         if (here && (here.p || here.t > 0.5) && (led || (!m.led && !m.p && num(m.t) < 0.5) || (!m.led && L.lead))) { led = true; sound(); say(); }
-      } else if (m.k === 'quiet') { theirSound = true; sound(); }
+      } else if (m.k === 's') { heardAt = now(); sound(); }
     });
     // Another device is here now, or none is any more: then this one has its own sound again.
     Board21.on('live', on => {
-      if (!on) { led = false; noSound = theirSound = stuck = false; hold = null; clearTimeout(stuckT); if (nudging && A && A.nudge) { nudging = false; A.nudge(0); } sound(); return; }
+      if (!on) { led = false; noSound = stuck = false; heardAt = -1e9; hold = null; clearTimeout(stuckT); if (nudging && A && A.nudge) { nudging = false; A.nudge(0); } sound(); return; }
       if (A && here) { sound(); send({ k: 'hi', id, led, t: here.t, p: here.p }); }
       if (W.began) W.began();
     });
 
-    function off() { clearInterval(beatT); clearTimeout(stuckT); if (A) { if (muted) A.mute(false); A.stop(); } A = null; here = base = want = hold = null; led = false; muted = stuck = noSound = theirSound = nudging = false; lead = 0; extra = ''; id = ''; }
+    function off() { clearInterval(beatT); clearTimeout(stuckT); if (A) { if (muted) A.mute(false); A.stop(); } A = null; here = base = want = hold = null; led = false; muted = stuck = noSound = nudging = false; heardAt = -1e9; slack = OFF; lead = 0; extra = ''; id = ''; }
     return {
       get on() { return L.on; },
       // A video shows: make(say) starts its player's side.

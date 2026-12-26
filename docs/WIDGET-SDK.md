@@ -166,10 +166,14 @@ what you never save, such as where a video is. It talks to the same window on th
 | `Board21.live.send(value, { fast })` | Sends a value to the same window there, which gets the `twin` event. Anything JSON takes, up to 20,000 characters. `fast: true` is for a value the next one replaces, such as a place while something moves. It may get lost, so send the last one without it. With no other device, it does nothing. |
 | `Board21.live.quiet(startedHere)` | Whether to keep the sound off here, so a class hears one of the two: the smartboard, else the device where it was started. |
 | `Board21.live.lead` | One of the two devices, the same one each time, for when nobody has touched either. |
+| `Board21.live.typing()` | Someone is typing here in something the board can't see, such as a website in the window. A page turned on the other device waits for them. |
 
 Send only what a person did here. A change you make because the other device said so is never sent back, or the two never
 stop. When `live` fires with `true`, ask the other window where it is. It fires as the two go live, and when this tab
 comes back to the front.
+
+A browser may play no sound until someone taps the screen. So have the window with the sound say so every few seconds, and
+go quiet only while you hear it. Then a class is never left with none.
 
 ### Window
 

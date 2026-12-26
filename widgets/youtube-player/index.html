@@ -451,7 +451,7 @@
   // Live sync: what's done to a video or a PDF here shows on the other device too (live.js).
   const live = self.B21PlayerLive({ zoomed: m => hearZoom(m), has: key => { if (lacks() && fkeyOf(fileOf()) === key) without(fview); }, began: () => { if (lacks()) without(fview); else if (fileOf()) haveIt(); } });
   // A Google file or a deck: with the 21Board Helper on both devices, what's done in it on one is done on the other.
-  const site = self.B21SiteLive({ shows: () => !!frame && (isGfile(video) || isDeck(video)), out: () => false, into: () => false });
+  const site = self.B21SiteLive({ shows: () => !!frame && (isGfile(video) || isDeck(video)), out: m => { if (m.k === 'typed') Board21.live.typing(); return /^(typed|held|lost|post)$/.test(m.k); }, into: () => false });
   const titles = new Map();   // titleKey → the title YouTube or Vimeo gave this page (see Titles, above)
   let changing = false;   // the link box shows in place of a saved video, picture, or video file (see 'data'): Cancel puts it back
   let frame = null;       // the player's frame, while it shows

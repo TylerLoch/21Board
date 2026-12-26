@@ -743,7 +743,8 @@ and taps, and a deck's slides. Without the Helper, the address, Refresh, and Zoo
   Helper's never list.
 - **Each device has its own copy of the website.** One that knows who's signed in, or starts a new game each time, can
   look different on each. A Google Doc open to edit syncs itself through Google.
-- **These don't follow:** menus that open when the mouse rests on them, full screen, and downloads.
+- **These don't follow:** menus that open when the mouse rests on them, writing in an editor with bold and lists, full
+  screen, and downloads.
 
 21Sketch and 21DocCam share only their window. A Timer or Task Timer rings on one device, the smartboard if there is
 one.

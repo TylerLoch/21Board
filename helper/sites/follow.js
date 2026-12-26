@@ -4,8 +4,8 @@
 // own copy of the website, so what's sent is where and what, never the page.
 //
 // Never sent, and never done: anything in a password box, or in a form that has one, a card number, a one-time code, or a
-// file. The background page never puts this in a sign-in page, or in one on the never list. What a tap sends, such as a
-// form, a post, or a point, is sent once, by the device where a person tapped (again.js).
+// file. The background page never puts this in a sign-in page, or in one on the never list. A copy never sends anything: a
+// form, a post, or a point goes out once, from the device where a person tapped (again.js).
 //
 // One of the two leads: the one a person touched last. Only it says what happens, so nothing comes back as an echo.
 (() => {
@@ -14,18 +14,11 @@
   const alive = () => !!(chrome.runtime && chrome.runtime.id);
   self.b21follow = alive;
   const SITE = window.parent !== window.top && window.parent.parent === window.top;   // the website itself, not a frame inside it
-  const SEND_MS = 32;
   let on = true, sound = 'starter';   // sound: 'here', 'there', or 'starter' (where it was started)
-  const pass = (m, fast) => { if (on && alive()) chrome.runtime.sendMessage({ b21: 'sites', op: 'act', m: Object.assign({ u: SITE ? location.pathname : undefined }, m, { o: location.host }), fast: !!fast }).catch(() => {}); };
-  // In order. A tap waits a moment first, to see whether it sends something (once): then it stays here.
-  const line = [];
-  let wrote = -1e9;
-  const next = () => { while (line.length && line[0].ready) { const x = line.shift(); if (x.m) pass(x.m); } };
-  const tell = (m, fast) => { if (fast || !line.length) return pass(m, fast); line.push({ m, ready: true }); };
-  const once = (m, since) => { const x = { m, ready: false }; line.push(x); setTimeout(() => { if (wrote >= since) x.m = null; x.ready = true; next(); }, SEND_MS); };
+  const tell = (m, fast) => { if (on && alive()) chrome.runtime.sendMessage({ b21: 'sites', op: 'act', m: Object.assign({ u: SITE ? location.pathname : undefined }, m, { o: location.host }), fast: !!fast }).catch(() => {}); };
   const now = () => performance.now(), doc = document, root = () => doc.scrollingElement || doc.documentElement;
   let mine = 0, theirs = 0;   // when a person touched this page last, here and there
-  const leads = () => mine > theirs, hand = () => { if (theirs > mine) document.dispatchEvent(new Event('b21-mine')); mine = now(); };
+  const leads = () => mine > theirs, hand = () => { mine = now(); doc.dispatchEvent(new Event('b21-mine')); };
   self.b21hand = hand;        // (frame.js: a drag in Zoom scrolls this page, and that's a person too)
 
   // ---- Finding the same thing on the other device: by its place in the page, checked against what it is and says.
@@ -53,28 +46,39 @@
     const w = paths(el, false);
     if (w.join() !== d.q.join()) d.w = w;
     for (const [k, at] of IS) { const v = el.getAttribute(at); if (v !== null && v.length < 300) d[k] = v; }
-    const x = words(el);
+    const x = words(el), w0 = row(el);
     if (x !== undefined) d.x = x;
+    if (w0) d.w0 = w0;
     return d;
   }
+  // The row of a list or a table it's in, by what the row says: Remove is the same word on every line.
+  const ROW = 'li, tr, [role=row], [role=listitem], [role=option], [role=treeitem], article';
+  const row = el => { const r = el.closest(ROW); if (!r || r === el) return undefined; const t = (r.textContent || '').replace(/\s+/g, ' ').trim(); return t && t.length < 1000 ? loose(t).slice(0, 160) : undefined; };
   const walk = p => { let el = null, r = doc; for (const q of Array.isArray(p) ? p : []) { if (!r) return null; try { el = r.querySelector(q); } catch (e) { return null; } if (!el) return null; r = inside(el); } return el; };
   const loose = s => String(s).replace(/[\d.,:]+/g, '#');
   const same = (el, d, near) => el.localName === d.t && IS.every(([k, at]) => d[k] === undefined || el.getAttribute(at) === d[k] || (near && (k === 'h' || (k === 'a' && loose(el.getAttribute(at)) === loose(d[k]))))) &&
-    (d.x === undefined || words(el) === d.x || (near && loose(words(el)) === loose(d.x)));
+    (d.x === undefined || words(el) === d.x || (near && loose(words(el)) === loose(d.x))) && (d.w0 === undefined || row(el) === d.w0);
+  const missed = new Map();
   function find(d) {
     if (!d || typeof d !== 'object') return null;
     const at = [walk(d.q), d.w ? walk(d.w) : null].filter(Boolean);
     let el = at.find(e => same(e, d));
     if (el) return el;
     // It moved, or this copy of the page has something more or less in it: by what it says, if one thing says so.
-    if (d.x || d.a || d.h || d.n) {
-      const all = Array.from(doc.querySelectorAll(CSS.escape(String(d.t || 'x')))).slice(0, 5000).filter(e => same(e, d));
+    // (Not found is remembered for a moment, since a long page takes time to look through.)
+    const id = JSON.stringify([d.q, d.x, d.w0]);
+    if ((d.x || d.a || d.h || d.n) && !(now() - (missed.get(id) || -1e9) < 3000)) {
+      const with1 = IS.filter(([k]) => d[k] !== undefined && k !== 'h').map(([k, at]) => '[' + at + '=' + JSON.stringify(d[k]) + ']').join('');
+      let all = [];
+      try { all = Array.from(doc.querySelectorAll(CSS.escape(String(d.t || 'x')) + with1)).slice(0, 2000).filter(e => same(e, d)); } catch (e) { /* no such name */ }
       if (all.length === 1) return all[0];
+      if (missed.size > 50) missed.clear();
+      missed.set(id, now());
     }
     el = at.find(e => same(e, d, true));   // (a count or a time in it that differs)
     if (el) return el;
     el = Array.isArray(d.q) && d.q.length === 1 && /^#[^>]+$/.test(d.q[0]) ? walk(d.q) : null;   // (its own name in the page, whatever it says now)
-    return el && el.localName === d.t && (el.getAttribute('type') || '') === (d.y || '') ? el : null;
+    return el && el.localName === d.t && (el.getAttribute('type') || '') === (d.y || '') && (d.w0 === undefined || row(el) === d.w0) ? el : null;
   }
   // A point in a box, as parts of it.
   const point = (el, x, y) => { const r = el.getBoundingClientRect(); return { x: r.width ? +((x - r.left) / r.width).toFixed(4) : 0.5, y: r.height ? +((y - r.top) / r.height).toFixed(4) : 0.5 }; };
@@ -90,13 +94,22 @@
   const tapped = el => up(el, n => n.matches(TAPS)) || el;
 
   // ---- What stays here
-  const SECRET = /pass|cc-|one-time|otp|cvc|cvv|card.?num|ssn|user-?name|e-?mail/i;
+  const SECRET = /passw|passcode|passphrase|passkey|contrase|парол|(^|[^a-z])(pass|pwd|pin|ssn|otp|mfa|2fa|cvc|cvv)([^a-z]|$)|cc-|one-time|verif[a-z]*.{0,6}code|c[oó]digo de verif|код (підтв|подтв)|card.?num|security.?code|user-?name|e-?mail/i;
+  const CODE = /(^|[^a-z])(code|token|verif\w*|c[oó]digo|код)([^a-zа-я]|$)/i;
+  const hidden = new WeakSet();   // boxes that were a password box, even once a page shows what's in them
+  const hide = () => { for (const b of doc.querySelectorAll('input[type=password]')) hidden.add(b); };
   function secret(el) {
     const box = up(el, n => n.matches('input, textarea, select'));
     if (!box) return false;
-    if (/^(password|file|hidden)$/.test(box.type) || SECRET.test([box.autocomplete, box.name, box.id, box.type].join(' '))) return true;
-    return !!(box.form && box.form.querySelector('input[type=password]'));
+    if (box.type === 'password') hidden.add(box);
+    if (hidden.has(box) || /^(file|hidden)$/.test(box.type)) return true;
+    const says = [box.autocomplete, box.name, box.id, box.type, box.placeholder, box.getAttribute('aria-label')].concat(Array.from(box.labels || []).map(l => l.textContent.slice(0, 80))).join(' ');
+    if (SECRET.test(says) || (box.localName === 'input' && CODE.test(says) && ((box.maxLength > 0 && box.maxLength < 11) || /^(numeric|tel|decimal)$/.test(box.inputMode)))) return true;
+    return !!(box.form && (box.form.querySelector('input[type=password]') || Array.from(box.form.elements).some(b => hidden.has(b))));
   }
+  hide(); addEventListener('focusin', hide, true); addEventListener('load', hide);
+  // An address that holds a key to someone's account, as a sign-in hands one back.
+  const KEYED = /[?#&;](\w*token|code|state|ticket|session\w*|sid|auth\w*|api_?key|key|sig|signature|jwt|saml\w*|pass\w*)=/i;
   const typed = el => !!el && (el.isContentEditable || el.localName === 'textarea' || (el.localName === 'input' && !/^(button|submit|reset|checkbox|radio|range|color|image|file)$/.test(el.type)));
 
   // ---- Out: scrolls. Each part that scrolled, as it scrolls, and once more when it rests.
@@ -161,15 +174,15 @@
   addEventListener('submit', e => {
     const f = e.target, by = e.submitter;
     if (!(f instanceof HTMLFormElement)) return;
-    const g = gone = { e, tap: !!tapNow, at: now() };
+    const g = gone = { e, tap: !!tapNow };
     setTimeout(() => {
       if (gone === g) gone = null;
       if (!on || !leads()) return;
       if (!e.defaultPrevented) { if (/^post$/i.test((by && by.getAttribute('formmethod')) || f.getAttribute('method') || '')) tell({ k: 'post' }); }
-      else if (!g.tap && !f.querySelector('input[type=password]')) once({ k: 'submit', d: named(f), by: by ? named(by) : undefined }, g.at);   // (Enter, in a search box)
+      else if (!g.tap && !f.querySelector('input[type=password]')) tell({ k: 'submit', d: named(f), by: by ? named(by) : undefined });   // (Enter, in a search box)
     }, 0);
   }, true);
-  doc.addEventListener('b21-sent', () => { wrote = now(); });
+  doc.addEventListener('b21-held', () => { if (on && !leads()) tell({ k: 'held' }); });   // (to this device's own window)
   doc.addEventListener('b21-post', () => { if (on && leads()) tell({ k: 'post' }); });   // (again.js: the page posted a form by itself)
 
   function tap(e) {
@@ -194,11 +207,12 @@
       if (link) {
         if (link.hasAttribute('download') || !/^https?:/i.test(link.href)) return;
         const here = link.href.split('#')[0] === location.href.split('#')[0] && link.href.includes('#');
-        if (!plain || (!e.defaultPrevented && !here)) { tell({ k: 'go', to: link.href }); return; }
+        // (An address with a key in it stays here. The other device taps its own copy of the link.)
+        if ((!plain || (!e.defaultPrevented && !here)) && !KEYED.test(link.href)) { tell({ k: 'go', to: link.href }); return; }
       }
       if (!plain || (gone && !gone.e.defaultPrevented)) return;
       if (box && /^(checkbox|radio)$/.test(box.type)) m.on = box.checked;
-      once(m, my);
+      tell(m);
     };
   }
   addEventListener('click', tap, true);
@@ -222,17 +236,20 @@
   function key(e) {
     const t = first(e);
     if (!on || !e.isTrusted || !t || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || secret(t)) return;
+    if (t.isContentEditable) return;             // (an editor: its words don't go over, so nothing does. A line break in an empty copy could be saved over what's written here.)
     if (typed(t) && !KEYS.test(e.key)) return;   // (its words go over as words)
-    const go = e.key === 'Enter' && e.type === 'keydown' ? m => once(m, now()) : tell;
-    go({ k: 'key', e: e.type === 'keyup' ? 'keyup' : 'keydown', d: t === doc.body || t === doc.documentElement ? 0 : named(t), key: e.key, code: e.code, n: e.keyCode, s: e.shiftKey || undefined, re: e.repeat || undefined });
+    tell({ k: 'key', e: e.type === 'keyup' ? 'keyup' : 'keydown', d: t === doc.body || t === doc.documentElement ? 0 : named(t), key: e.key, code: e.code, n: e.keyCode, s: e.shiftKey || undefined, re: e.repeat || undefined });
   }
   addEventListener('keydown', key, true); addEventListener('keyup', key, true);
 
+  let typedAt = -1e9;
+  addEventListener('input', e => { const t = first(e); if (on && e.isTrusted && t && now() - typedAt > 2000) { typedAt = now(); tell({ k: 'typed' }); } }, true);
   const said = new Map();   // a box -> its timer, so fast typing goes over a few times a second
   function value(e) {
     const t = first(e);
     if (!on || !e.isTrusted || !t || !t.matches('input, textarea, select') || /^(checkbox|radio|button|submit|image|reset)$/.test(t.type) || secret(t)) return;
     hand();
+    if (now() - typedAt > 2000) { typedAt = now(); tell({ k: 'typed' }); }   // (to this device's own window: a page turn waits)
     const go = done => { said.delete(t); if (t.isConnected && t.value.length < 8000) tell({ k: 'words', d: named(t), v: t.value, i: t.localName === 'select' ? t.selectedIndex : undefined, end: done || undefined }); };
     clearTimeout(said.get(t));
     if (e.type === 'change') go(1); else said.set(t, setTimeout(go, 70));
@@ -240,47 +257,58 @@
   addEventListener('input', value, true); addEventListener('change', value, true);
 
   // ---- Out and in: videos and sounds. Only one a person started is shared, never one that plays by itself, as an ad does.
-  const shared = new Map();   // the element -> { want: { p, t, r, at }, held, fix, hushed, by }
-  const at = w => (w.p ? w.t + (now() - w.at) / 1000 * w.r : w.t);
-  function hush(el, s, by) {
-    const quiet = s.gives || (!s.takes && (sound === 'there' || (sound === 'starter' && by === 'there')));
+  // One device has the sound. The other goes quiet only while it hears that the sound is on there (sounds), so there's
+  // never none. A gap is closed with a jump, and each jump that didn't help makes it more patient, as on slow Wi-Fi.
+  const shared = new Map();   // the element -> { want: { p, t, r, at }, held, fix, slack, by, hushed, heard }
+  const fresh = () => ({ held: 0, fix: 0, slack: 0.6, by: 'here', hushed: false, heard: -1e9, blocked: false });
+  const mayQuiet = s => sound === 'there' || (sound === 'starter' && s.by === 'there');
+  function hush(el, s) {
+    const quiet = s.blocked || (mayQuiet(s) && now() - s.heard < 5000);
     if (quiet && !s.hushed) { s.hushed = !el.muted; el.muted = true; } else if (!quiet && s.hushed) { s.hushed = false; el.muted = false; }
   }
   const playing = (el, more) => Object.assign({ k: 'media', d: named(el), p: !el.paused && !el.ended, t: +el.currentTime.toFixed(3), r: el.playbackRate, live: Number.isFinite(el.duration) ? undefined : 1 }, more);
-  for (const type of ['play', 'pause', 'seeked', 'ratechange', 'ended']) doc.addEventListener(type, e => {
+  const sounds = (el, s) => { if (!el.paused && !s.blocked && !mayQuiet(s)) tell({ k: 'media', d: named(el), sounds: 1 }); };
+  for (const type of ['play', 'playing', 'pause', 'seeked', 'ratechange', 'ended']) doc.addEventListener(type, e => {
     const el = first(e);
     if (!on || !(el instanceof HTMLMediaElement) || !el.isConnected) return;
     let s = shared.get(el);
+    if (type === 'playing') { if (s) sounds(el, s); return; }
     if (s && now() < s.held) return;   // (its own doing, to follow)
     if (type === 'ended' || (type === 'pause' && el.ended)) { if (s) s.want = { p: false, t: el.currentTime, r: 1, at: now() }; return; }
     if (now() - mine > 2500 || !leads()) return;
-    if (!s) { if (type !== 'play' && type !== 'seeked') return; shared.set(el, s = { held: 0, fix: 0 }); }
-    s.gives = s.takes = false;
-    s.want = { p: !el.paused, t: el.currentTime, r: el.playbackRate, at: now() };
-    hush(el, s, 'here');
-    tell(playing(el));
+    if (!s) { if (type !== 'play' && type !== 'seeked') return; shared.set(el, s = fresh()); }
+    Object.assign(s, { by: 'here', slack: 0.6, blocked: false, want: { p: !el.paused, t: el.currentTime, r: el.playbackRate, at: now() } });
+    hush(el, s);
+    tell(playing(el)); sounds(el, s);
   }, true);
-  setInterval(() => { if (on && leads()) for (const [el, s] of shared) { if (!el.isConnected) shared.delete(el); else if (!el.paused && !el.seeking && el.readyState > 2) tell(playing(el, { beat: 1 })); else if (s) s.want = null; } }, 2000);
+  setInterval(() => {
+    if (!on) return;
+    for (const [el, s] of shared) {
+      if (!el.isConnected) { shared.delete(el); continue; }
+      hush(el, s); sounds(el, s);
+      if (leads() && !el.paused && !el.seeking && el.readyState > 2) tell(playing(el, { beat: 1 }));
+    }
+  }, 2000);
   function media(m) {
     const all = Array.from(doc.querySelectorAll('video, audio')), el = find(m.d) || (all.length === 1 ? all[0] : null);
     if (!(el instanceof HTMLMediaElement)) return;
     let s = shared.get(el);
-    if (m.quiet) { if (s) { s.takes = true; hush(el, s, 'here'); } return; }
-    if (!s) shared.set(el, s = { held: 0, fix: 0 });
+    if (m.sounds) { if (s) { s.heard = now(); hush(el, s); } return; }
+    if (!s) shared.set(el, s = fresh());
     s.want = { p: !!m.p, t: +m.t || 0, r: +m.r || 1, at: now() };
-    const off = m.live ? 0 : el.currentTime - s.want.t, far = Math.abs(off) > (m.p ? 0.6 : 0.05);
+    if (!m.beat) { s.slack = 0.6; s.blocked = false; }
+    s.by = 'there';
+    const off = m.live ? 0 : el.currentTime - s.want.t, far = Math.abs(off) > (m.p ? s.slack : 0.05);
     if (m.beat && now() < s.fix) return;
-    if (!m.beat) s.gives = s.takes = false;
-    hush(el, s, 'there');
+    hush(el, s);
     if (el.paused === !m.p && !far && Math.abs(el.playbackRate - s.want.r) < 0.01) return;
     s.held = now() + 1200; s.fix = now() + 4000;
+    if (m.beat && far) s.slack = Math.min(6, s.slack * 1.8);
     if (Math.abs(el.playbackRate - s.want.r) > 0.01) el.playbackRate = s.want.r;
     if (far && el.readyState > 0) { try { el.currentTime = s.want.t + (m.p && !el.paused ? 0.15 : 0); } catch (e) { /* not yet */ } }
-    if (m.p && el.paused) el.play().catch(e => {
-      // No sound here until someone taps the page: it plays without, and the other device has the sound.
-      if (!e || e.name !== 'NotAllowedError' || el.muted) return;
-      s.gives = true; hush(el, s, 'there'); s.held = now() + 1200; el.play().catch(() => {}); tell({ k: 'media', d: named(el), quiet: 1 });
-    }); else if (!m.p && !el.paused) el.pause();
+    // (No sound here until someone taps the screen: it plays without, and the other device keeps the sound.)
+    if (m.p && el.paused) el.play().catch(e => { if (e && e.name === 'NotAllowedError' && !el.muted) { s.blocked = true; hush(el, s); s.held = now() + 1200; el.play().catch(() => {}); } });
+    else if (!m.p && !el.paused) el.pause();
   }
 
   // ---- Google Slides, in its own page for windows. Its address says which slide shows, and Back and Forward lead there
@@ -341,6 +369,7 @@
     },
     words(m) {
       const el = find(Object.assign({}, m.d, { x: undefined }));
+      again();
       if (!el || !el.matches('input, textarea, select') || secret(el) || typeof m.v !== 'string') return;
       if (el.value !== m.v) { if (el.localName === 'select' && Array.from(el.options).every(o => o.value !== m.v)) el.selectedIndex = m.i; else set(el, m.v); el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertReplacementText' })); }
       if (m.end) el.dispatchEvent(new Event('change', { bubbles: true }));
@@ -382,17 +411,18 @@
     if (y > mh + 1) wantT = setTimeout(put, 250); else want = null;
   }
 
+  const spotless = p => String(p).replace(/-?\d+\.\d+/g, '#');   // (a map keeps where it is in its address, and the two end up a hair apart)
   const astray = new Set();   // pages it has asked to go to, once each: a website can keep a page of its own for each person
   chrome.runtime.onMessage.addListener((m, from) => {
     if (from.id !== chrome.runtime.id || !m || m.b21 !== 'sites') return;
-    if (m.op === 'follow') { on = !!m.on; if (typeof m.sound === 'string') { sound = m.sound; for (const [el, s] of shared) if (el.isConnected) hush(el, s, leads() ? 'here' : 'there'); } if (!on) for (const [el, s] of shared) { if (s.hushed) { s.hushed = false; el.muted = false; } } return; }
+    if (m.op === 'follow') { on = !!m.on; if (typeof m.sound === 'string') { sound = m.sound; for (const [el, s] of shared) if (el.isConnected) hush(el, s); } if (!on) for (const [el, s] of shared) { if (s.hushed) { s.hushed = false; el.muted = false; } } return; }
     if (m.op !== 'act' || !on || !m.m || !Object.prototype.hasOwnProperty.call(does, m.m.k)) return;
     // Another website is here, or another page of this one: nothing is done to it, and the window goes to that page (lost).
-    if (m.m.o !== location.host || (SITE && m.m.u !== undefined && m.m.u !== location.pathname && !astray.has(m.m.u))) {
-      if (SITE && !/^(hi|media|scroll|move|up)$/.test(m.m.k)) { astray.add(m.m.u); tell({ k: 'lost' }); }
+    if (m.m.o !== location.host || (SITE && m.m.u !== undefined && spotless(m.m.u) !== spotless(location.pathname) && !astray.has(m.m.u))) {
+      if (SITE && typedAt < 0 && !/^(hi|media|scroll|move|up)$/.test(m.m.k)) { astray.add(m.m.u); tell({ k: 'lost' }); }   // (never from a page someone typed in here)
       return;
     }
-    if (m.m.k !== 'hi' && !(m.m.k === 'media' && m.m.quiet)) theirs = now();
+    if (m.m.k !== 'hi' && !(m.m.k === 'media' && (m.m.sounds || m.m.beat))) theirs = now();
     try { does[m.m.k](m.m); } catch (e) { /* the page had its own idea */ }
   });
   const hello = () => tell({ k: 'hi' });

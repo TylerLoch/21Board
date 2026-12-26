@@ -139,13 +139,16 @@ keys, choices, typing, and a video's play, pause, and jumps. It goes straight fr
 nothing is kept.
 
 - **Never read:** a password box, any box in a form with one, and boxes for a sign-in name, an email address, a card
-  number, or a one-time code. Nor a file.
+  number, or a one-time code. Nor a file, what's written in an editor with its own formatting, or an address with a
+  token in it.
 - **Never there:** sign-in pages and the never list.
 - **Only where both show the same website.** Text typed in one website never goes into another.
-- **What a tap sends goes once.** Both devices may be signed in to one account. When a tap sends something to the
-  website, such as a post or a point, only the device where the person tapped sends it. On the other, the scripts stop
-  the page from sending for a second and a half after a copied tap. Reading, GraphQL queries, and the page's own logs
-  still go. A website that sends in a way of its own, such as over a WebSocket, sends from both.
+- **What a tap sends goes once.** Both devices may be signed in to one account, so only the device where the person
+  tapped sends anything, such as a post or a point. On the other, the scripts hold what the page would send for 15
+  seconds after a copied tap, or until someone touches that device. On a WebSocket, for two and a half seconds. Reading,
+  searches, and GraphQL queries still go, and so does what the page was sending anyway.
+- **Never twice through a form.** Where a form leads to a page with no address of its own, the other device stays where
+  it is until the next link.
 - **It stops** as soon as the two aren't live.
 
 Both devices need Helper 1.1.0 or newer.

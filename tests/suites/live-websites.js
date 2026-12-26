@@ -61,6 +61,30 @@ module.exports = T => {
     if (/^\/(three|tab)/.test(u.pathname)) return send(`<!doctype html><title>${u.pathname}</title><h1>${u.pathname}</h1><div style="height:3000px"></div>`);
     send(PAGE);
   };
+  // Another, where one of the two devices is signed in, and what's sent is kept apart by device.
+  const EDITS = `<!doctype html><title>Class site</title><style>body{margin:0;font:18px system-ui}button,input,select,a{margin:4px;padding:8px}#editor{min-height:40px;border:1px solid}</style>
+    <div id="editor" contenteditable>Old letter</div><ul id="list"><li>Ana <button>Remove</button></li><li>Ben <button>Remove</button></li><li>Cal <button>Remove</button></li></ul>
+    <button id="later">Archive</button> <button id="retry">Save</button> <button id="beacon">Read</button> <button id="chat">Say hello</button> <select id="sel"><option>Absent</option><option>Here</option></select> <span id="said"></span>
+    <p><input id="pw" type="password"> <button id="eye">Show</button> <input id="code" name="code" placeholder="Verification code"> <input id="passage" name="passage-answer"></p><a id="enter" href="/enter">Sign in</a> <a id="dash" href="/dash">My classes</a>
+    <script>const $ = id => document.getElementById(id), post = u => fetch(u, { method: 'POST', body: '{}' });
+      $('editor').onkeydown = () => { window.keys = 1; };
+      const wire = () => document.querySelectorAll('#list button').forEach(b => { b.onclick = () => { window.removed = b.parentElement.firstChild.data.trim(); }; }); wire();
+      $('later').onclick = () => setTimeout(() => post('/api/later'), 1500);
+      const save = k => post('/api/retry').catch(() => { $('said').textContent = 'Could not save'; if (k) setTimeout(() => save(k - 1), 700); }); $('retry').onclick = () => setTimeout(() => save(2), 60);
+      $('beacon').onclick = () => navigator.sendBeacon('/api/beacon', 'x'); $('sel').onchange = () => post('/api/pick');
+      const s = new WebSocket('wss://class.example/live'); $('chat').onclick = () => s.send('hello');
+      $('eye').onclick = () => { $('pw').type = $('pw').type === 'password' ? 'text' : 'password'; };</script>`;
+  const PRIVATE = (who, asks) => (q, r, u) => {
+    const send = (body, h = {}, st = 200) => { r.writeHead(st, Object.assign({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }, h)); r.end(body); };
+    if (/\.(png|ico)$/.test(u.pathname)) return send('', {}, 404);
+    asks.push(who + ' ' + u.pathname);
+    if (q.method === 'POST') { q.resume(); return send('ok'); }
+    if (u.pathname === '/enter') return send(who === 'B' ? '<!doctype html><title>In</title><h1>Signing in</h1>' : '<!doctype html><title>In</title><script>setTimeout(() => location.replace("/callback#access_token=SECRET123&token_type=bearer"), 200)</script>');
+    if (u.pathname === '/callback') return send('<!doctype html><title>Back</title><h1>Signed in</h1>');
+    if (u.pathname === '/dash') return who === 'B' ? send('', { Location: '/login' }, 302) : send('<!doctype html><title>Dash</title><h1>My classes</h1><textarea id="answer"></textarea><div style="height:3000px">long</div>');
+    if (u.pathname === '/login') return send('<!doctype html><title>Log in</title><h1>Log in</h1><form method="post" action="/login"><input id="user" name="user"><input type="password"><button>Log in</button></form>');
+    send(EDITS);
+  };
   const web = async (d, host = /^https:\/\/(class|other)\.example\//) => { const f = d.p.frames().find(x => host.test(x.url())); if (!f) throw new Error('no website'); return f; };
   const type = async (d, a) => { const f = d.p.frames().find(x => /mini-browser\/index\.html/.test(x.url())); await f.click('#shown').catch(() => {}); await f.fill('#typed', a); await f.press('#typed', 'Enter'); };
   // Where a thing in a frame is on the screen: the board draws its windows smaller, and a website in one smaller again.
@@ -82,8 +106,8 @@ module.exports = T => {
     const why = await helperMissing(); if (why) return skip(why);
     const errors = [], asks = [], server = matchServer({ codes: ['K7QX'] }), ds = [];
     try {
-      const A = await liveHelperDev(site(asks), 'Room 12 laptop', errors, server); ds.push(A);
-      const B = await liveHelperDev(site(asks), 'Room 12 smartboard', errors, server, opts.b); ds.push(B);
+      const of = opts.site || (() => site(asks)), A = await liveHelperDev(of('A', asks), 'Room 12 laptop', errors, server); ds.push(A);
+      const B = await liveHelperDev(of('B', asks), 'Room 12 smartboard', errors, server, opts.b); ds.push(B);
       await pairLive(A, B); await closeSettings(A, B);
       for (const d of ds) await d.p.waitForFunction(() => window.__board21.twins.on, null, { timeout: 8000 });
       await fn(A, B, asks);
@@ -164,12 +188,12 @@ module.exports = T => {
     // a tap that sends something is sent once, by the device where it was tapped
     await tapOn(a, '#point'); await tapOn(a, '#late'); await A.p.waitForTimeout(1200);   // (a second copy would have been sent by then)
     const n = x => asks.filter(q => q === 'post ' + x).length;
-    ok(n('/api/points') === 1 && !/point/.test(await log(B)), `a tap that gives a point gives one (${n('/api/points')})`);
-    ok(n('/api/late') === 1 && /later \| stopped late$/.test(await log(B)), `so does one that sends a moment later (${n('/api/late')}, ${(await log(B)).slice(-60)})`);
+    ok(n('/api/points') === 1 && /point \| later$/.test(await log(B)), `a tap that gives a point is done on both, and gives one (${n('/api/points')}, ${(await log(B)).slice(-60)})`);
+    ok(n('/api/late') === 1, `so does one that sends a moment later (${n('/api/late')})`);
     await tapOn(b, '#point');
     ok(await eventually(async () => n('/api/points') === 2, 1500), 'and a person at the smartboard can give one right after');
     await tapOn(a, '#ask');
-    ok(await eventually(async () => n('/graphql') === 2 && n('/log_event') === 2, 2000), 'a tap that only asks for something asks on both');
+    ok(await eventually(async () => n('/graphql') === 2, 2000) && n('/log_event') === 1, `a tap that only asks for something asks on both, and what it notes goes once (${n('/graphql')}, ${n('/log_event')})`);
     await tapOn(a, '#sneaky'); await A.p.waitForTimeout(1200);   // (a second copy would have been sent by then)
     ok(n('/sent') === 1, `a form the page sends by itself, once (${n('/sent')})`);
     ok(await a.evaluate(() => document.title) === 'Sent' && await b.evaluate(() => document.title) === 'Class site', 'and the smartboard stays on it');
@@ -250,6 +274,44 @@ module.exports = T => {
     await A.p.waitForTimeout(900);
     await to(A, doc(A), '#pages'); await A.p.mouse.wheel(0, 800);
     ok(await eventually(async () => { const y = await Promise.all([A, B].map(d => doc(d).evaluate(() => document.getElementById('pages').scrollTop))); return y[0] > 500 && y[0] === y[1]; }, 2500), 'and scrolls on both');
-  })
+  }),
+
+  suite('Live sync, websites: what stays on one device: writing in an editor, passwords shown, codes, keys in an address, a sign-in, a save, and a page turn while someone types', async (A, B, asks) => {
+    for (const [d, w] of [[A, 'A'], [B, 'B']]) await d.c.routeWebSocket(/class\.example/, ws => { ws.onMessage(m => asks.push(w + ' ws ' + m)); });
+    await open(A, B);
+    await A.p.evaluate(() => window.__board21.pages.step(1)); await must(eventually(async () => B.p.evaluate(() => window.__board21.pages.pos() === 1), 6000), 'the second page'); await A.p.evaluate(() => window.__board21.pages.step(-1)); await must(eventually(async () => B.p.evaluate(() => window.__board21.pages.pos() === 0), 6000), 'the first page again');
+    await must(eventually(async () => (await Promise.all([A, B].map(d => web(d).then(f => f.locator('#editor').count()).catch(() => 0)))).every(Boolean), 8000), 'the website there again'); await A.p.waitForTimeout(700);
+    const a = await web(A), b = await web(B), n = x => ['A', 'B'].map(w => asks.filter(q => q === w + ' ' + x).length).join(' '), at = d => web(d).then(f => f.evaluate(() => location.pathname + location.search + location.hash)).catch(() => null);
+    // an editor: its words don't go over, and neither does a key that would change the copy and save it
+    await tap(A, a, '#editor'); await A.p.keyboard.type('Dear families'); await A.p.keyboard.press('Enter'); await A.p.keyboard.type('Thank you'); await A.p.waitForTimeout(700);
+    ok(/Dear families\s+Thank you/.test(await a.locator('#editor').innerText()) && await b.locator('#editor').innerText() === 'Old letter' && !await b.evaluate(() => window.keys), 'writing in an editor, and Enter there, stay on the laptop');
+    // the right row, where the lists differ
+    await b.evaluate(() => { const li = document.createElement('li'); li.innerHTML = 'Zoe <button>Remove</button>'; document.getElementById('list').prepend(li); wire(); });
+    await tap(A, a, '#list li:nth-of-type(2) button');
+    ok(await eventually(async () => await b.evaluate(() => window.removed) === 'Ben', 2000) && await a.evaluate(() => window.removed) === 'Ben', `Remove, on the row that says the same (${await a.evaluate(() => window.removed)}, ${await b.evaluate(() => window.removed)})`);
+    // sent once: a save that waits, one that tries again, a list that saves as it's picked, a beacon, and a chat on a socket
+    for (const id of ['#later', '#retry', '#beacon', '#chat']) await tap(A, a, id);
+    await a.locator('#sel').focus(); await A.p.keyboard.press('ArrowDown'); await A.p.waitForTimeout(3200);   // (a second copy would have been sent by then)
+    ok(['/api/later', '/api/retry', '/api/beacon', '/api/pick', 'ws hello'].every(x => n(x) === '1 0'), `each is sent once, by the laptop (${['/api/later', '/api/retry', '/api/beacon', '/api/pick', 'ws hello'].map(n).join(', ')})`);
+    ok(await b.locator('#sel').inputValue() === 'Here' && await b.locator('#said').innerText() === '', 'and the smartboard shows the pick, and no error');
+    // a password shown, a code, and a key in an address
+    await tap(A, a, '#pw'); await A.p.keyboard.type('Sunny'); await tap(A, a, '#eye'); await tap(A, a, '#pw'); await A.p.keyboard.type('day7'); await tap(A, a, '#code'); await A.p.keyboard.type('481920'); await tap(A, a, '#passage'); await A.p.keyboard.type('Because');
+    ok(await eventually(async () => await b.locator('#passage').inputValue() === 'Because', 2000) && await b.locator('#pw').inputValue() === '' && await b.locator('#code').inputValue() === '', 'a password, shown or not, and a one-time code stay, and an answer goes over');
+    await tap(A, await web(A), '#enter');
+    ok(await eventually(async () => /^\/callback#access_token=/.test(await at(A)), 4000), 'a sign-in that ends in an address with a key in it'); await A.p.waitForTimeout(1200);
+    ok(!/token/.test(await at(B) || ''), `stays there too (${await at(B)})`);
+    // signed in on the laptop alone: the smartboard shows the sign-in page, and is left alone there
+    await type(A, 'class.example/'); await A.p.waitForTimeout(2000);
+    await tap(A, await web(A), '#dash');
+    ok(await eventually(async () => await at(A) === '/dash' && await at(B) === '/login', 4000), `a page for someone signed in (${await at(A)}, ${await at(B)})`);
+    asks.length = 0; await A.p.waitForTimeout(3000);
+    ok(asks.length === 0, `neither loads again and again (${asks.slice(0, 3).join(', ')})`);
+    await tap(B, await web(B), '#user'); await B.p.keyboard.type('teacher'); await B.p.waitForTimeout(500);
+    ok(await (await web(B)).locator('#user').inputValue() === 'teacher' && await at(A) === '/dash', 'someone can sign in there, and the laptop stays on its page');
+    // a page turned on the smartboard waits for the laptop's typing
+    await tap(A, await web(A), '#answer'); await A.p.keyboard.type('My long answer');
+    await B.p.evaluate(() => window.__board21.pages.step(1)); await A.p.waitForTimeout(1500);
+    ok(await A.p.evaluate(() => window.__board21.pages.pos()) === 0 && /^My long answer$/.test(await (await web(A)).locator('#answer').inputValue()), 'a page turned on the smartboard doesn’t take away what the laptop is typing');
+  }, { site: PRIVATE })
   ];
 };

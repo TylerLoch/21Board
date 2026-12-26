@@ -2705,6 +2705,7 @@
         case 'key': touched(); if (m.key === 'Escape') closePopups(); break;   // (a key or the wheel: someone is there)
         case 'save': this.saveContent('data', m.data, m.reqId, m.seen); break;
         case 'saveConfig': this.saveContent('conf', m.config, m.reqId, m.seen); break;
+        case 'typing': this.typedTill = performance.now() + TWIN_IDLE_MS; break;   // (Twins.busy)
         case 'twin': Twins.out(this, m.m, m.fast === true); break;   // (to the same window on the other live device)
         case 'livefile': if (this.widget.id === 'youtube-player') LiveBulk.ask(m.k); break;
         case 'editing': Edits.set(this, m.on === true); break;   // (its edit interface opened or closed: section 8b)
@@ -4278,8 +4279,8 @@
       const began = !!i && !this.on;
       this.sig = sig; this.on = !!i;
       for (const w of S.wins.values()) if (w.connected) w.post('live', { live: i });
-      if (began) { this.said = Object.assign({ op: 'page', p: S.board.uid }, this.place()); this.send(this.said); }
-      else if (!i) { this.want = null; clearTimeout(this.wantT); if (this.front) { this.endedAt = Date.now(); LiveBulk.end(); } }
+      if (began) { this.n = 0; this.last = ''; this.said = Object.assign({ op: 'page', p: S.board.uid }, this.place()); this.send(this.said); }
+      else if (!i) { this.want = null; clearTimeout(this.wantT); if (this.front) this.endedAt = Date.now(); }
     },
     // fast: on the lossy channel. The rest arrives, in order.
     send(m, fast) { if (this.on) Live.act(m, fast); },
@@ -4307,16 +4308,23 @@
 
     // ---- pages
     // Someone here went to a page: the other device goes there too, and this one stays, wherever that one was headed.
-    turned(uid) { this.want = null; clearTimeout(this.wantT); this.turnedAt = Date.now(); this.send({ op: 'page', p: uid }); },
+    // n counts the turns of both, from when live began. When both turn at the same moment, one gives way: the same one on each.
+    n: 0, last: '',
+    turned(uid) { this.want = null; clearTimeout(this.wantT); this.turnedAt = Date.now(); this.n++; this.last = Link.dev(); this.send({ op: 'page', p: uid, n: this.n }); },
     // As live begins, one of the two goes to the other's page. After a drop, to the page turned to last meanwhile. Else to
     // the one that has been on show longer, so a laptop just opened never moves the class.
     place() { return this.endedAt && this.turnedAt > this.endedAt ? { k: 1, v: this.turnedAt - Date.now() } : { k: 0, v: this.openAt ? Date.now() - this.openAt : 0 }; },
     turn(m) {
       if (!Pages.enabled() || typeof m.p !== 'string') return;
       if (m.k !== undefined) {
+        this.n = 0; this.last = '';
         const a = this.said || this.place();
         if (this.turnedAt && Date.now() - this.turnedAt < 1000) return;   // (someone here just turned)
         if (m.k < a.k || (m.k === a.k && (m.v < a.v || (m.v === a.v && Live.twinDev() > Link.dev())))) return;
+      }
+      if (m.n !== undefined) {
+        if (!Number.isFinite(m.n) || m.n < this.n || (m.n === this.n && this.last === Link.dev() && Live.twinDev() < Link.dev())) return;
+        this.n = m.n; this.last = Live.twinDev();
       }
       this.want = { p: m.p, at: performance.now() };
       this.go();
@@ -4325,6 +4333,7 @@
     busy() {
       if (Inter.active || Pages.busy || dialogResolve || $('#sync-setup.open')) return true;
       for (const e of Edits.map.values()) if (S.wins.get(e.win.ikey) === e.win) return true;
+      for (const w of S.wins.values()) if (w.typedTill > performance.now()) return true;   // (a form in a website: a page turn would empty it)
       if (Date.now() - touchedAt > TWIN_IDLE_MS) return false;
       if (Settings.isOpen || HistorySheet.isOpen || EmojiSheet.win) return true;
       const f = document.activeElement;
@@ -16313,6 +16322,7 @@
         setTimeout(() => this.apart(), this.waits.near + 500);
       }
       if (live !== (was === 'live')) Timers.soon();   // (one ring between the two: Timers.ringInfo)
+      if (!live) LiveBulk.end();
       Twins.tell();
     },
     // Gone for good: the time is up, or someone ended it (over: Stop, on either device, the switch, another folder,

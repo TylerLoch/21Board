@@ -285,7 +285,8 @@
       { call: 'Board21.loadConfig' },
       { call: 'Board21.editing', args: [['on', 'bool', 'true']] },
       { call: 'Board21.live.send', args: [['value', 'json', json({ hello: 'there' })]] },
-      { call: 'Board21.live.quiet', args: [['startedHere', 'bool', 'true']] }
+      { call: 'Board21.live.quiet', args: [['startedHere', 'bool', 'true']] },
+      { call: 'Board21.live.typing' }
     ]],
     ['Window', null, [
       { call: 'Board21.window.setSize', args: [['width', 'num', '480'], ['height', 'num', '320']] },

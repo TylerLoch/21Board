@@ -410,14 +410,16 @@ module.exports = T => {
 
     // ---- P1. Everything the SDK has and the guide documents: calls, events, the context and window info, menu items.
     const api = between('## API reference', '## Content vs. config');
-    const calls = new Set(api.match(/Board21\.(?:window\.|menu\.|format\.)?[A-Za-z]+/g));
+    const calls = new Set(api.match(/Board21\.(?:window\.|menu\.|format\.|live\.)?[A-Za-z]+/g));
     for (const row of api.split('\n').filter(l => /^\| `Board21\./.test(l))) {   // (`Board21.window.maximize()` / `restore()`)
-      const cell = row.split('|')[1], pre = /`(Board21\.(?:window\.|menu\.|format\.)?)/.exec(cell)[1];
+      const cell = row.split('|')[1], pre = /`(Board21\.(?:window\.|menu\.|format\.|live\.)?)/.exec(cell)[1];
       for (const m of cell.matchAll(/`([A-Za-z]+)\(/g)) calls.add(pre + m[1]);
     }
-    const live = await F(() => [].concat(Object.keys(Board21).filter(k => k !== 'window' && k !== 'menu' && k !== 'format').map(k => 'Board21.' + k),
+    const live = await F(() => [].concat(Object.keys(Board21).filter(k => k !== 'window' && k !== 'menu' && k !== 'format' && k !== 'live').map(k => 'Board21.' + k), Object.keys(Board21.live).filter(k => typeof Board21.live[k] === 'function' && k !== 'file').map(k => 'Board21.live.' + k),   // (file: the Player's own)
+     
       Object.keys(Board21.window).map(k => 'Board21.window.' + k), Object.keys(Board21.menu).map(k => 'Board21.menu.' + k), Object.keys(Board21.format || {}).map(k => 'Board21.format.' + k)));
     live.forEach(c => calls.add(c));
+    for (const c of ['Board21.live', 'Board21.live.on', 'Board21.live.lead']) calls.delete(c);   // (values, not calls)
     const shown = await F(() => [...document.querySelectorAll('[data-call]')].filter(c => c.querySelector('.run') && c.querySelector('.code') && c.querySelector('.copy')).map(c => c.dataset.call));
     let missing = [...calls].filter(c => !shown.includes(c));
     ok(calls.size >= 27 && !missing.length, `every call the SDK has and the guide documents is there, with its code, Copy and Run (${calls.size} calls${missing.length ? '; missing: ' + missing.join(', ') : ''})`);

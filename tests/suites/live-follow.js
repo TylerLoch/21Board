@@ -147,7 +147,7 @@ module.exports = T => {
       const t0 = Date.now();
       ok(await eventually(async () => (await V(B)).p, 2500), `${site}: play on the laptop plays the smartboard`);
       ok(Date.now() - t0 < 900, `${site}: within a second (${Date.now() - t0} ms)`);
-      ok((await V(A)).muted && !(await V(B)).muted, `${site}: only the smartboard has the sound`);
+      ok(await eventually(async () => (await V(A)).muted, 1500) && !(await V(B)).muted, `${site}: only the smartboard has the sound`);
       await A.p.waitForTimeout(2600);   // (a beat, and the smartboard caught up)
       ok(await gap(A, B) < 0.5, `${site}: both at the same place (${(await gap(A, B)).toFixed(2)} s apart)`);
       await person(B, 'pause');
@@ -193,7 +193,7 @@ module.exports = T => {
     await A.p.waitForTimeout(600);
     await person(A, 'play');
     ok(await eventually(async () => (await V(B)).p && (await V(B)).muted, 6000), 'the smartboard plays it with no sound');
-    ok(await eventually(async () => !(await V(A)).muted, 2000), 'and the laptop has the sound');
+    ok(!(await V(A)).muted, 'and the laptop has the sound');
     ok(await eventually(async () => await gap(A, B) < 0.6, 6000) && (await V(A)).p, `together (${(await gap(A, B)).toFixed(2)} s apart), and nothing paused the laptop`);
     await done(errors, A, B);
   }],
@@ -212,7 +212,7 @@ module.exports = T => {
     const long = await el(A, 'v.duration');
     await A.p.frameLocator('.win iframe').locator('#bigplay').click();
     ok(await eventually(async () => !await el(B, 'v.paused') || await el(B, 'v.ended'), 2000), `Play on the laptop plays the smartboard (${long.toFixed(1)} s long)`);
-    ok(await el(A, 'v.muted') && !await el(B, 'v.muted'), 'with the sound on the smartboard alone');
+    ok(await eventually(() => el(A, 'v.muted'), 1500) && !await el(B, 'v.muted'), 'with the sound on the smartboard alone');
     await must(eventually(async () => await el(A, 'v.ended') && await el(B, 'v.ended'), 1000 * long + 6000), 'both videos ending');
     await el(B, '(v.currentTime = x)', long / 2);
     ok(await eventually(async () => Math.abs(await el(A, 'v.currentTime') - long / 2) < 0.2 && await el(A, 'v.paused'), 3000), `a jump on the smartboard shows on the laptop (${(await el(A, 'v.currentTime')).toFixed(2)} of ${(long / 2).toFixed(2)})`);

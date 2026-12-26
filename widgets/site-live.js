@@ -8,8 +8,8 @@
   'use strict';
   self.B21SiteLive = function (W) {
     const L = self.Board21 && Board21.live;
-    let here = false, told = '';
-    const say = m => window.postMessage(Object.assign({ b21helper: 1, to: 'helper' }, m), location.origin);
+    let here = false, told = null;
+    const say = m => { if (location.origin !== 'null') window.postMessage(Object.assign({ b21helper: 1, to: 'helper' }, m), location.origin); };   // (null: the widget dev window)
     // Where the sound is, in a word: this device, the other one, or whichever started it (Board21.live.quiet).
     const sound = () => (!L.quiet(false) ? 'here' : L.quiet(true) ? 'there' : 'starter');
     function state() {
@@ -21,12 +21,12 @@
     window.addEventListener('message', e => {
       const m = e.data;
       if (e.source !== window || e.origin !== location.origin || !m || typeof m !== 'object' || m.b21helper !== 1 || m.to !== 'page') return;
-      if (m.op === 'here') { here = true; told = ''; state(); }
-      else if (m.op === 'off') { here = false; told = ''; }
+      if (m.op === 'here') { here = true; told = null; state(); }
+      else if (m.op === 'off') { here = false; told = null; }
       else if (m.op === 'act' && here && L && L.on && Array.isArray(m.f) && m.m && typeof m.m === 'object' && !W.out(m.m, m.f)) L.send({ k: 'site', f: m.f, m: m.m }, m.fast ? { fast: true } : undefined);
     });
     if (L) {
-      Board21.on('live', () => { told = ''; state(); });
+      Board21.on('live', () => { told = null; state(); });
       Board21.on('twin', m => {
         if (!m || m.k !== 'site' || !Array.isArray(m.f) || !m.m || typeof m.m !== 'object') return;
         if (!W.into(m.m, m.f) && here && told) say({ op: 'act', f: m.f, m: m.m });
