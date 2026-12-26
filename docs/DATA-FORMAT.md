@@ -892,7 +892,8 @@ the mode's key: `{ "volcano": { count, round, seed } }`. `count` is the steps so
 the class has started again at the goal. `seed`, a whole number from 1 to 2147483646, is what the round's pictures are
 drawn from, so every device draws the same ones. A mode with no run starts at 0. `keep` is what a mode keeps between rounds,
 by its key. Egg hatch keeps `{ shelf, name }`: the last 40 pets, each `{ kind, name }`, and the name of the one that's out.
-Names are as typed, 14 characters at most.
+Names are as typed, 14 characters at most. Fancy potato keeps `{ hall }`: the last 40 portraits, each `{ n, r }`, how many
+fancy things that potato wore, 3 to 20, and its number, from 0.
 
 Its config is `{ mode, goal, reward, opts, words, sound, recent }`. `mode` is a mode's key in `widgets/carrots/list.js`,
 such as `"egg-hatch"`. With none, or one this release doesn't have, the window has no mode. `goal` is in the mode's range

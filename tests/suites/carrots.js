@@ -1,6 +1,7 @@
 // Carrots: a class goal in many modes. The two screens, the steps, Recent and the rest of the menu, two tabs, a locked
-// board, what it saves, and then every mode in list.js, one after another: its ending, its smallest window, and a full
-// board. A new mode is tested here by being in the list.
+// board, and what it saves. These use a mode or two to stand for all of them, and never look at what it draws.
+// Then a suite for each mode in list.js, `Carrots mode: <key>`: its ending, its smallest window, and a full board. A new
+// mode is tested here by being in the list. To test one: node tests/run.js "Carrots mode: volcano"
 'use strict';
 module.exports = T => {
   const { ok, fs, path, ROOT, BASE, freeBoard, lockBoard, unlockBoard, eventually, boardUp, ZC, setLanguage, wordsOf, leftovers, frameNamed, keepMenu } = T;
@@ -30,8 +31,8 @@ module.exports = T => {
     await p.waitForTimeout(150);
   };
   // Start, with these settings, by the same way the settings screen's Start takes. A mode that plays makes way for a new page.
-  const start = async (p, mode, o = {}, how = 'new') => {
-    await F(p).evaluate(([s, how]) => { window.__was = !!window.__carrots.state().mode; window.Carrots.host.begin(s, how); }, [Object.assign({ mode }, o), how]);
+  const start = async (p, mode, o = {}, how = 'new', empty = false) => {
+    await F(p).evaluate(([s, how, empty]) => { window.__was = !!window.__carrots.state().mode; window.Carrots.host.begin(s, how, empty); }, [Object.assign({ mode }, o), how, empty]);
     await must(eventually(async () => await F(p).evaluate(() => !window.__was) && await plays(p, mode, 200), 15000), `${mode} starting`);
   };
   // Tap the window as a class does: away from its buttons and boxes.
@@ -68,15 +69,45 @@ module.exports = T => {
     return { bad: [...new Set(bad)], text: texts.join(' ') + ' ' + (x.painted || '') };
   });
 
-  // ---- Every mode, in groups, so GitHub can share them out
-  const GROUP = 12, groups = [];
-  for (let i = 0; i < LIST.MODES.length; i += GROUP) groups.push(LIST.MODES.slice(i, i + GROUP));
   const LONG = 'A picnic outside with music, games, and popcorn for everyone!';
+
+  // ---- What only one mode does, tested in its own suite, on its own board
+  const extra = async p => (await state(p)).extra;
+  const OWN = {
+    // The pet and its name are the same in two tabs. A new egg puts it on the shelf, and the next one is another pet.
+    'egg-hatch': async ({ ctx, page, check, m }) => check('the class names the pet, and it joins the shelf, in two tabs', async wrong => {
+      await start(page, m.key, { goal: 3, opts: { pet: 'owl' } });
+      const two = await ctx.newPage(); two.on('pageerror', e => wrong.push('second tab: ' + e.message));
+      await two.goto(BASE); await boardUp(two); await must(plays(two, m.key), 'the egg in the second tab');
+      await tap(page, 3); await must(idle(page), 'the ending');
+      await tf(page).locator('#name').fill('Hoot');
+      if (!await until(two, () => window.__carrots.state().extra.name === 'Hoot' && window.__carrots.state().extra.kind === 'owl')) wrong.push('another pet or name in the second tab');
+      await again(page);
+      if (!await until(two, () => window.__carrots.state().extra.shelf.slice(-1).map(p => p.kind + p.name).join() === 'owlHoot')) wrong.push('no owl on the shelf in the second tab');
+      const next = [(await extra(page)).kind, (await extra(two)).kind];
+      if (next[0] !== next[1] || next[0] === 'owl') wrong.push(`the next pets are ${next}`);
+      await two.close();
+    }),
+    // A new potato leaves the last one's portrait on the wall, and has the next number.
+    'fancy-potato': async ({ page, check, m }) => check('each potato’s portrait stays on the wall', async wrong => {
+      await start(page, m.key, { goal: 3 });
+      const was = (await extra(page)).hall.length;
+      await tap(page, 3); await must(idle(page), 'the ending'); await again(page);
+      const x = await extra(page);
+      if (x.hall.length !== was + 1 || x.hall[was] !== 3 || x.round !== was + 1) wrong.push(`the wall is ${x.hall}, and this is potato ${x.round}`);
+    }),
+    // The usual stops, the teacher's own in any of the ways they're typed, and none.
+    elevator: async ({ page, check, m }) => check('stops where the teacher says', async wrong => {
+      const at = async o => { await start(page, m.key, Object.assign({ goal: 20 }, o)); return (await extra(page)).stops.map(s => s.join(' ')).join(); };
+      const all = [await at({}), await at({ words: { stop1: '12: Reading', stop3: '3 Snack' } }), await at({ words: { stop2: 'Snack' } }), await at({ opts: { stops: false } })];
+      if (all.join(' / ') !== [['elevator.stop1', 'elevator.stop2', 'elevator.stop3'].map(k => EN.t(k)).join(), '3 Snack,12 Reading', '10 Snack', ''].join(' / ')) wrong.push(all.join(' / '));
+    })
+  };
 
   return [
   ['Carrots: a new window, the two screens, and Start', async browser => {
     const { ctx, page, errors } = await board(browser);
-    const f = tf(page);
+    const f = tf(page), V = LIST.byKey.volcano, [low, usual, most] = V.goal, big = V.goalBy.count.number[1];
     // Every mode shows once, under its category, with its name and picture.
     const tiles = await F(page).evaluate(async () => {
       const root = document.getElementById('crScreen').shadowRoot, all = [...root.querySelectorAll('.tile')];
@@ -93,18 +124,18 @@ module.exports = T => {
     ok(await until(page, () => innerWidth >= 440 && innerHeight >= 380), 'the smallest window grows while a screen shows');
     await f.locator('[data-mode="volcano"]').click();
     const box = f.locator('.stepper input');
-    ok(await f.locator('h1').textContent() === EN.t('mode.volcano') && await box.inputValue() === '10', 'a tile opens its settings, with its usual goal');
+    ok(await f.locator('h1').textContent() === EN.t('mode.volcano') && await box.inputValue() === String(V.goal[1]), 'a tile opens its settings, with its usual goal');
     await f.locator('header button').click();
     await f.locator('[data-mode="volcano"]').click();
     ok(!(await saved(page)) && !(await conf(page)), 'nothing is saved before Start');
     // The goal: − and +, typed, and kept in the mode's range, which an option can change.
     await f.locator('.stepper button').nth(1).click(); await f.locator('.stepper button').nth(1).click(); await f.locator('.stepper button').nth(0).click();
     const g1 = await box.inputValue();
-    await box.fill('700'); await box.blur(); const g2 = await box.inputValue();
+    await box.fill('9999'); await box.blur(); const g2 = await box.inputValue();
     await f.locator('[data-value="number"]').click(); const g3 = await box.inputValue();
     await f.locator('.stepper button').nth(1).click(); const g4 = await box.inputValue();
-    await f.locator('[data-value="steps"]').click(); await box.fill('3'); await box.blur();
-    ok([g1, g2, g3, g4, await box.inputValue()].join() === '11,50,100,110,3', `the goal goes up and down, takes a typed number, and stays in range (${[g1, g2, g3, g4]})`);
+    await f.locator('[data-value="steps"]').click(); await box.fill(String(low)); await box.blur();
+    ok([g1, g2, g3, await box.inputValue()].join() === [usual + 1, most, big, low].join() && +g4 > big, `the goal goes up and down, takes a typed number, and stays in range (${[g1, g2, g3, g4]})`);
     // The reward: a ready-made one, then the teacher's own words.
     await f.locator('[data-reward="movie"]').click();
     const chip = await f.locator('[data-reward][aria-pressed="true"]').textContent();
@@ -115,9 +146,9 @@ module.exports = T => {
     await f.locator('.start').click();
     await must(plays(page, 'volcano'), 'the volcano playing');
     const c = await conf(page), d = await saved(page), s = await state(page);
-    ok(c.mode === 'volcano' && c.goal === 3 && c.reward === 'own' && c.words.reward === 'Slime Friday' && c.opts.erupt === 'stars' && c.recent.length === 1 && c.recent[0].mode === 'volcano',
+    ok(c.mode === 'volcano' && c.goal === low && c.reward === 'own' && c.words.reward === 'Slime Friday' && c.opts.erupt === 'stars' && c.recent.length === 1 && c.recent[0].mode === 'volcano',
       `Start saves the mode, its goal, reward, and options, and puts it in Recent (${JSON.stringify(c)})`);
-    ok(d.runs.volcano.count === 0 && d.runs.volcano.seed > 0 && s.count === 0 && s.goal === 3 && s.reward === 'Slime Friday', `it starts at 0 (${JSON.stringify(d)})`);
+    ok(d.runs.volcano.count === 0 && d.runs.volcano.seed > 0 && s.count === 0 && s.goal === low && s.reward === 'Slime Friday', `it starts at 0 (${JSON.stringify(d)})`);
     ok(await until(page, () => innerWidth === 200 && innerHeight === 160), 'the window goes back to its own size');
     ok(await page.evaluate(k => window.__board21.state.wins.get(k).subtitle, K) === EN.t('mode.volcano'), 'the title bar names the mode');
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
@@ -148,12 +179,14 @@ module.exports = T => {
   ['Carrots: steps, the reward, Again, keys, and a stop in the middle of an ending', async browser => {
     const { ctx, page, errors } = await board(browser);
     await start(page, 'long-cat', { goal: 6, reward: 'own', words: { reward: 'Pajama day' } });
-    // Taps faster than the cat stretches: each counts, and each is saved as it's tapped.
+    // Taps faster than a mode moves: each counts, and each is saved as it's tapped.
     await tap(page, 5);
-    const fast = await F(page).evaluate(() => [window.__carrots.state().count, window.__carrots.busy()]);
-    ok(fast.join() === '5,true' && await eventually(async () => (await saved(page)).runs['long-cat'].count === 5), `5 quick taps are 5 steps, saved before the cat has stretched (${fast})`);
+    const fast = (await state(page)).count;
+    ok(fast === 5 && await eventually(async () => (await saved(page)).runs['long-cat'].count === 5), `5 quick taps are 5 steps, and saved (${fast})`);
     await idle(page);
-    ok(plain((await look(page)).text).includes(plain('Pajama day')) && (await look(page)).text.includes('5 of 6'), 'a reward to look forward to shows with the count');
+    const ahead = async o => { await start(page, 'long-cat', Object.assign({ goal: 6 }, o), 'going'); return F(page).evaluate(() => Carrots.prize()); };
+    const prizes = [await ahead({ reward: 'youDidIt' }), await ahead({ reward: 'movie' }), await ahead({ reward: 'own', words: { reward: 'Pajama day' } })];
+    ok(prizes.join() === ',' + EN.t('reward.movie') + ',Pajama day' && (await state(page)).count === 5, `a mode hears of a reward to look forward to from the start, and of a cheer only at the goal (${prizes})`);
     await back(page); await back(page); await page.keyboard.press('ArrowRight'); await page.keyboard.press('PageDown');
     ok((await state(page)).count === 5, '‹ goes back a step, and a clicker’s keys go on');
     // The goal: saved before the ending plays, so a new language in the middle of it comes back to its end.
@@ -161,8 +194,8 @@ module.exports = T => {
     ok(await eventually(async () => (await saved(page)).runs['long-cat'].count === 6) && !(await state(page)).again, 'the goal is saved while its ending still plays');
     await must(setLanguage(page, K, 'es'), 'the window starting again in Español');
     await must(plays(page, 'long-cat'), 'the cat again');
-    ok(await idle(page, 3000) && (await state(page)).count === 6 && await tf(page).locator('#again').textContent() === wordsOf('carrots', 'es').t('again') && plain((await look(page)).text).includes(plain('Pajama day')),
-      'a new language in the middle of an ending shows its end, its reward, and its button');
+    ok(await idle(page, 3000) && (await state(page)).count === 6 && await tf(page).locator('#again').textContent() === wordsOf('carrots', 'es').t('again') && (await state(page)).reward === 'Pajama day',
+      'a new language in the middle of an ending comes back to its end, with its button');
     await tap(page, 2);
     ok((await state(page)).count === 6, 'taps at the goal change nothing');
     // ‹ at the goal takes back the last step. Then the ending plays, and Again starts the next round.
@@ -194,7 +227,7 @@ module.exports = T => {
     ok(v.goal === 7 && vc.opts.erupt === 'popcorn' && v.count === 3, `a mode from Recent has its settings and its steps (${v.count} of ${v.goal}, ${vc.opts.erupt})`);
     // Change settings… keeps the steps. ✕ and Escape change nothing.
     await choose('Change settings…');
-    ok(await f.locator('h1').textContent() === 'Volcano' && await f.locator('.stepper input').inputValue() === '7' && await f.locator('[data-value="popcorn"]').getAttribute('aria-pressed') === 'true', 'Change settings… shows the ones that play');
+    ok(await f.locator('h1').textContent() === EN.t('mode.volcano') && await f.locator('.stepper input').inputValue() === '7' && await f.locator('[data-value="popcorn"]').getAttribute('aria-pressed') === 'true', 'Change settings… shows the ones that play');
     await f.locator('[data-value="stars"]').click(); await page.keyboard.press('Escape');
     ok(await until(page, () => !window.__carrots.screen()) && (await conf(page)).opts.erupt === 'popcorn' && (await state(page)).count === 3, 'Escape closes it, and nothing changes');
     await choose('Change settings…');
@@ -221,9 +254,9 @@ module.exports = T => {
 
   ['Carrots: two tabs, and only a tap here makes a sound here', async browser => {
     const { ctx, page, errors } = await board(browser);
-    await start(page, 'egg-hatch', { goal: 4, opts: { pet: 'owl' } });
+    await start(page, 'long-cat', { goal: 4 });
     const two = await ctx.newPage(); two.on('pageerror', e => errors.push('second tab: ' + e.message));
-    await two.goto(BASE); await boardUp(two); await must(plays(two, 'egg-hatch'), 'the egg in the second tab');
+    await two.goto(BASE); await boardUp(two); await must(plays(two, 'long-cat'), 'the mode in the second tab');
     const both = async (n, ms) => await eventually(async () => (await state(page)).count === n && (await state(two)).count === n, ms);
     const spy = p => F(p).evaluate(() => { const m = window.__carrots.mode(), was = m.render; window.__seen = []; m.render = o => { window.__seen.push([o.reason, o.from, o.to, o.instant, o.remote]); return was.call(m, o); }; });
     const seen = p => F(p).evaluate(() => { const s = window.__seen; window.__seen = []; return JSON.stringify(s); });
@@ -237,25 +270,25 @@ module.exports = T => {
     // Steps on both sides, and an ending that starts there and is taken back here.
     await tap(two); await both(4); await F(page).evaluate(() => new Promise(r => setTimeout(r, 250))); await back(page);
     ok(await both(3) && await idle(page) && await idle(two) && !(await state(two)).again, 'an ending taken back in the other tab stops in both');
-    // The pet is the same in both, and so is its name. A new egg keeps it on the shelf.
+    // What a mode keeps between rounds goes with the next round, which starts in both from the same number.
     await tap(page); await idle(page); await idle(two);
-    await tf(page).locator('#name').fill('Hoot');
-    ok(await until(two, () => window.__carrots.state().extra.name === 'Hoot' && window.__carrots.state().extra.kind === 'owl'), 'the pet and the name the class types are in both tabs');
+    await F(page).evaluate(() => { const m = window.__carrots.mode(); m.again = () => Carrots.keep({ shelf: ['a', 'b'] }); });
     await seen(two); await again(page);
-    ok(await both(0) && await until(two, () => window.__carrots.state().extra.shelf.map(p => p.kind + p.name).join() === 'owlHoot') && await seen(two) === '[["again",4,0,false,true]]', 'a new round starts in both, with the pet on the shelf');
-    const pets = [(await state(page)).extra.kind, (await state(two)).extra.kind];
-    ok(pets[0] === pets[1] && pets[0] !== 'owl', `the next egg is the same surprise in both (${pets})`);
+    ok(await both(0) && await until(two, () => (Carrots.kept().shelf || []).join() === 'a,b') && await seen(two) === '[["again",4,0,false,true]]', 'a new round starts in both, with what the mode keeps');
+    const nums = [await F(page).evaluate(() => Carrots.seed()), await F(two).evaluate(() => Carrots.seed())];
+    ok(nums[0] === nums[1] && nums[0] > 0, `the round's pictures come from the same number in both (${nums})`);
     // A screen open here isn't disturbed by a step there. Closed, it shows the step.
     await ZC.choose(two, 'Change settings…', K);
-    await tap(page); await must(eventually(async () => (await saved(two)).runs['egg-hatch'].count === 1), 'the step reaching the second tab');
+    await tap(page); await must(eventually(async () => (await saved(two)).runs['long-cat'].count === 1), 'the step reaching the second tab');
     const open = await F(two).evaluate(() => window.__carrots.screen());
     await two.keyboard.press('Escape');
     ok(open && await both(1), 'a step leaves the settings open in the other tab, and shows once they close');
-    // Another mode starts the page clean there: nothing of the egg is left.
+    // Another mode starts the page clean there: nothing of the last is left.
+    const css = await F(two).evaluate(() => document.getElementById('crCss').textContent);
     await start(page, 'marble-jar', { goal: 5 });
-    ok(await plays(two, 'marble-jar') && await F(two).evaluate(() => !document.getElementById('egg') && !/eggAll/.test(document.getElementById('crCss').textContent) && !window.__seen), 'another mode starts clean in both tabs');
-    await start(page, 'egg-hatch', { goal: 4 });
-    ok((await state(page)).extra.shelf.length === 1, 'the shelf is still there when the class comes back');
+    ok(await plays(two, 'marble-jar') && css.length > 99 && await F(two).evaluate(c => { const now = document.getElementById('crCss').textContent; return now.length > 99 && !now.includes(c) && !window.__seen; }, css), 'another mode starts clean in both tabs');
+    await start(page, 'long-cat', { goal: 4 });
+    ok(await F(page).evaluate(() => (Carrots.kept().shelf || []).length) === 2, 'what a mode keeps is still there when the class comes back');
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
@@ -282,7 +315,7 @@ module.exports = T => {
     await F(page).evaluate(() => { Board21.save({ runs: { volcano: { count: 1e9, round: -2, seed: 'x' }, nope: 1 }, keep: 'x' }); return Board21.saveConfig({ mode: 'volcano', goal: 999, reward: 'own', words: { reward: 7 }, opts: { erupt: 'toString', count: null }, sound: 3, recent: [null, { mode: 'constructor' }, { mode: 'long-cat', goal: 'x' }] }); });
     await page.reload(); await boardUp(page); await must(plays(page, 'volcano'), 'the volcano after a reload'); await idle(page);
     const odd = await state(page);
-    ok(odd.goal === 50 && odd.count === 0 && odd.reward === EN.t('reward.youDidIt') && odd.sound === 'on' && (await menuOf(page)).includes('Long cat'), `odd saved data reads as the nearest sound settings (${odd.count} of ${odd.goal}, ${odd.reward}, ${odd.sound})`);
+    ok(odd.goal === LIST.byKey.volcano.goal[2] && odd.count === 0 && odd.reward === EN.t('reward.youDidIt') && odd.sound === 'on' && (await menuOf(page)).includes('Long cat'), `odd saved data reads as the nearest sound settings (${odd.count} of ${odd.goal}, ${odd.reward}, ${odd.sound})`);
     await page.evaluate(k => window.__board21.resetWin(k), K);
     if (await page.locator('#modal.open .btn').count()) await page.locator('#modal.open .btn', { hasText: /Reset/ }).first().click();
     ok(await until(page, () => !!window.__carrots && !window.__carrots.state().mode && !document.getElementById('crCss').textContent, null, 10000), 'Reset… goes back to no mode');
@@ -290,63 +323,62 @@ module.exports = T => {
     await ctx.close();
   }],
 
-  // Every mode, as a class sees it: taps to the goal, the ending, the reward, the next round, and a step back.
-  ...groups.map((modes, i) => [`Carrots: every mode plays to its reward, group ${i + 1}`, async browser => {
-    const { ctx, page, errors } = await board(browser);
-    for (const m of modes) {
-      const wrong = [], goal = Math.max(3, LIST.range(m, {})[0]);
-      try {
-        await start(page, m.key, { goal, reward: 'recess' });
-        await sizeTo(page, 560, 420);
-        await tap(page); await idle(page); wrong.push(...(await look(page)).bad);
-        await tap(page); await tap(page); await back(page);   // (faster than it moves)
-        if ((await state(page)).count !== 1 + Math.min(1, goal - 2)) wrong.push(`${(await state(page)).count} steps after 3 and one back`);
-        await idle(page); await tap(page, goal - 2);
-        if (!await idle(page)) wrong.push('no button at the goal');
-        await page.waitForTimeout(600);
-        const end = await look(page), s = await state(page);
-        wrong.push(...end.bad);
-        if (s.count !== goal || !s.again) wrong.push(`${s.count} of ${goal} at the end`);
-        if (!plain(end.text).includes(plain(EN.t('reward.recess')))) wrong.push(`no reward in “${end.text}”`);
-        await again(page); await tap(page); await idle(page);
-        const r = await state(page);
-        if (r.count !== 1 || r.run.round !== 1 || r.again) wrong.push(`${r.count} steps in round ${r.run.round} after Again and a tap`);
-        await back(page);
-        if ((await state(page)).count !== 0) wrong.push('no step back to 0');
-      } catch (e) { wrong.push(String(e.message).split('\n')[0]); }
+  // ---- One mode by itself, on a board of its own: only its own file, its line in list.js, and its words can fail it.
+  ...LIST.MODES.map(m => [`Carrots mode: ${m.key}`, async browser => {
+    const { ctx, page, errors } = await board(browser), goal = Math.max(3, LIST.range(m, {})[0]);
+    const check = async (what, run) => {
+      const wrong = [];
+      try { await run(wrong); } catch (e) { wrong.push(String(e.message).split('\n')[0]); }
       wrong.push(...errors.splice(0));
-      ok(!wrong.length, `${m.key} plays to its reward, starts again, and steps back${wrong.length ? ': ' + [...new Set(wrong)].join(' | ') : ''}`);
-    }
-    await ctx.close();
-  }]),
+      ok(!wrong.length, what + (wrong.length ? ': ' + [...new Set(wrong)].slice(0, 8).join(' | ') : ''));
+    };
 
-  // Every mode with Reduce motion, in Ukrainian, dark, in the smallest window, and then on a full board: a count, one step
-  // left, the goal, and a reward as long as one can be.
-  ...groups.map((modes, i) => [`Carrots: every mode fits, smallest and full, in Ukrainian, group ${i + 1}`, async browser => {
-    const { ctx, page, errors } = await board(browser, { colorScheme: 'dark', reducedMotion: 'reduce' });
-    await start(page, 'long-cat', {});
-    await must(setLanguage(page, K, 'uk'), 'the window starting again in Українська');
-    for (const m of modes) {
-      const wrong = [], goal = Math.max(3, LIST.range(m, {})[0]);
-      try {
-        for (const [size, reward] of [[[200, 160], 'weDidIt'], [['fill'], 'weDidIt'], [[200, 160], 'own'], [[560, 420], 'own']]) {
-          const at = `${size.join(' × ')}, ${reward === 'own' ? 'long reward' : 'usual reward'}: `, words = LONG.slice(0, m.rewardMax || 60).trim();
-          await start(page, m.key, { goal, reward, words: reward === 'own' ? { reward: words } : {} });
-          await sizeTo(page, ...size);
-          for (const n of [1, goal - 1, goal]) {
-            while ((await state(page)).count < n) await tap(page);
-            if (!await idle(page, 6000)) wrong.push(at + `still busy at ${n}`);
-            await page.waitForTimeout(120);
-            const x = await look(page);
-            wrong.push(...x.bad.map(b => at + b));
-            if (n === goal && !plain(x.text).includes(plain(reward === 'own' ? words : UK.t('reward.weDidIt')))) wrong.push(at + `no reward in “${x.text}”`);
-          }
-          if (reward !== 'own') wrong.push(...(await leftovers(page, K)).map(b => at + b));
+    // As a class sees it: taps to the goal, the ending, the reward, the next round, and a step back.
+    await check('plays to its reward, starts again, and steps back', async wrong => {
+      await start(page, m.key, { goal, reward: 'recess' });
+      await sizeTo(page, 560, 420);
+      await tap(page); await idle(page); wrong.push(...(await look(page)).bad);
+      await tap(page); await tap(page); await back(page);   // (faster than it moves)
+      if ((await state(page)).count !== 1 + Math.min(1, goal - 2)) wrong.push(`${(await state(page)).count} steps after 3 and one back`);
+      await idle(page); await tap(page, goal - 2);
+      if (!await idle(page)) wrong.push('no button at the goal');
+      await page.waitForTimeout(600);
+      const end = await look(page), s = await state(page);
+      wrong.push(...end.bad);
+      if (s.count !== goal || !s.again) wrong.push(`${s.count} of ${goal} at the end`);
+      if (!plain(end.text).includes(plain(EN.t('reward.recess')))) wrong.push(`no reward in “${end.text}”`);
+      await again(page); await tap(page); await idle(page);
+      const r = await state(page);
+      if (r.count !== 1 || r.run.round !== 1 || r.again) wrong.push(`${r.count} steps in round ${r.run.round} after Again and a tap`);
+      await back(page);
+      if ((await state(page)).count !== 0) wrong.push('no step back to 0');
+    });
+
+    // What only this mode does.
+    if (OWN[m.key]) await OWN[m.key]({ ctx, page, check, m });
+
+    // With Reduce motion, in Ukrainian, dark, in the smallest window, and then on a full board: a count, one step left, the
+    // goal, and a reward as long as one can be.
+    await check('fits, with nothing cut off and nothing left in English', async wrong => {
+      await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+      if (!await setLanguage(page, K, 'uk')) wrong.push('no Українська');
+      await must(plays(page, m.key), 'the mode in Ukrainian');
+      if (!await until(page, () => document.documentElement.dataset.dark === '1' && window.__carrots.state().rm)) wrong.push('no dark, or no Reduce motion');
+      for (const [size, reward] of [[[200, 160], 'weDidIt'], [['fill'], 'weDidIt'], [[200, 160], 'own'], [[560, 420], 'own']]) {
+        const at = `${size.join(' × ')}, ${reward === 'own' ? 'long reward' : 'usual reward'}: `, words = LONG.slice(0, m.rewardMax || 60).trim();
+        await start(page, m.key, { goal, reward, words: reward === 'own' ? { reward: words } : {} }, 'new', true);   // (nothing on its shelf)
+        await sizeTo(page, ...size);
+        for (const n of [1, goal - 1, goal]) {
+          while ((await state(page)).count < n) await tap(page);
+          if (!await idle(page, 6000)) wrong.push(at + `still busy at ${n}`);
+          await page.waitForTimeout(120);
+          const x = await look(page);
+          wrong.push(...x.bad.map(b => at + b));
+          if (n === goal && !plain(x.text).includes(plain(reward === 'own' ? words : UK.t('reward.weDidIt')))) wrong.push(at + `no reward in “${x.text}”`);
         }
-      } catch (e) { wrong.push(String(e.message).split('\n')[0]); }
-      wrong.push(...errors.splice(0));
-      ok(!wrong.length, `${m.key} fits, with nothing cut off and nothing left in English${wrong.length ? ': ' + [...new Set(wrong)].slice(0, 8).join(' | ') : ''}`);
-    }
+        if (reward !== 'own') wrong.push(...(await leftovers(page, K)).map(b => at + b));
+      }
+    });
     await ctx.close();
   }])
   ];
