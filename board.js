@@ -39,7 +39,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.25-6';
-  const BOARD_BUILD = '15fc5972';
+  const BOARD_BUILD = 'a7bee91e';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -14942,8 +14942,12 @@
       obj.sync = { v: moved([canon, goneP, goneW]) ? 5 : v4 ? 4 : v3 ? 3 : 2, dev: m.dev, folder: m.folder || null, name: m.name || '', seq: m.seq || 0, write: m.write || '', at: fin(m.at, 0), merged: m.merged || {},
         gone: { pages: goneP, windows: goneW }, style, left: m.left || null, sum: '' };
       // Bookkeeping (seq, write, at, merged) and z never make a write: only the parts do.
-      const partsH = hash53(JSON.stringify([m.name || '', m.folder || null, m.left || null, goneP, goneW, canon, STYLE_PARTS.filter(k => k in obj).map(k => obj[k]).concat([style])]));
-      return { obj, partsH, pics: Array.from(new Set(named)) };
+      const all = [goneP, goneW, canon, STYLE_PARTS.filter(k => k in obj).map(k => obj[k]).concat([style])];
+      const partsH = hash53(JSON.stringify([m.name || '', m.folder || null, m.left || null].concat(all)));
+      // (boardH: the board alone, whoever's file it is, and whatever number each device gives a window. Two live devices with
+      // the same one have nothing to tell each other)
+      const numberless = c => c.map((x, i) => (i === (c[0] === PIN_UID ? 2 : 4) ? x.map(w => w.filter((_, j) => j !== 2)) : x));
+      return { obj, partsH, boardH: m.boardH ? hash53(JSON.stringify([goneP, goneW, canon.map(numberless), all[3]])) : '', pics: Array.from(new Set(named)) };
     }
     // The text a file's checksum is taken over: the file with its sum left empty (as its writer had it).
     function sumText(obj) {
@@ -15963,7 +15967,7 @@
     lostAt: 0, saidLost: false, graceT: 0, retryT: 0, askT: 0, beatT: 0,
     big: false,         // this device's file is too big to send (Board Sync's limit): the row says so
     card: null, cardKind: null,
-    waits: { quiet: LIVE_QUIET_MS, typing: LIVE_TYPING_MS, near: LIVE_NEAR_MS, grace: 20000, retry: 5000, gone: 15000, ping: 5000, ask: 60000, hold: 15 * 60e3, apart: 15 * 60e3, trial: 15000,
+    waits: { quiet: LIVE_QUIET_MS, typing: LIVE_TYPING_MS, near: LIVE_NEAR_MS, answerIn: 1500, grace: 20000, retry: 5000, gone: 15000, ping: 5000, ask: 60000, hold: 15 * 60e3, apart: 15 * 60e3, trial: 15000,
       // through the folder (design 4.6): looks (waiting and visible, visible, hidden), a live file read again anyway, fresh,
       // refresh, the holds, the linger, the answer and server reply waits, crossed starts, a drop's guest after a wake, a
       // failed dial's knock, the write gap and cap, the rateLimited pause, unreachable marks, a knocker's socket reopen,
@@ -16061,18 +16065,25 @@
       if (this.state === s) return;
       const was = this.state;
       this.state = s;
-      this.turned(s === 'live', was === 'live');
+      this.turned(s, was);
       this.tell();
       if (s === 'off') this.letGo();
       this.refresh();
     },
     refresh() { if (typeof Settings !== 'undefined' && Settings.isOpen) Settings.refresh(); },
-    // Live now, or no longer, in this tab or the one that holds the link.
-    turned(on, was) {
-      if (on && !was) { if (!this.near()) Edits.rebase(); this.goneAt = 0; }
-      if (!on && was) { this.goneAt = performance.now(); Echo.clear(); setTimeout(() => { if (!this.near() && Edits.map.size) Link.changed(Array.from(Edits.map.values()).flatMap(e => Array.from(e.was.keys()))); }, this.waits.near + 500); }
-      if (on !== was) Timers.soon();   // (one ring between the two: Timers.ringInfo)
+    // The state changed, in this tab or the one that holds the link. A drop may heal (near). Stop, or another end, lets
+    // the edits go.
+    turned(s, was) {
+      const live = s === 'live', gone = this.goneAt;
+      if (live && was !== 'live') { if (!gone || performance.now() - gone >= this.waits.near) Edits.rebase(); this.goneAt = 0; }
+      else if (!live) {
+        this.goneAt = s === 'lost' ? gone || performance.now() : 0;
+        if (was === 'live') Echo.clear();
+        if (s === 'lost') setTimeout(() => this.apart(), this.waits.near + 500); else this.apart();
+      }
+      if (live !== (was === 'live') || !this.goneAt !== !gone) Timers.soon();   // (one ring between the two: Timers.ringInfo)
     },
+    apart() { if (!this.near() && Edits.map.size) Link.changed(Array.from(Edits.map.values()).flatMap(e => Array.from(e.was.keys()))); },
     tell() { if (this.held && this.chan) try { this.chan.postMessage({ op: 'state', state: this.state, name: this.peerName(), met: this.met, pair: !!this.pair, auto: !!(this.pair && this.pair.auto) }); } catch (e) { /* closed */ } },
 
     // ---- the socket to matchWSS (only while a code is shown, typed, live, or being reconnected)
@@ -16522,7 +16533,7 @@
     async adopt(c, res) {
       const old = this.conn;
       if (res.how !== 'carry') this.files.clear();   // (a file from an earlier connection never decides a first meeting)
-      this.conn = c; this.trial = null;
+      this.conn = c; this.trial = null; this.theirs = []; this.answer = false;
       if (old && old !== c) this.closeConn(old);
       if (c.guest && c.theirHello && c.theirHello.now) try { this.wireNow(c, c.pc.createDataChannel(LIVE_NOW, { ordered: false, maxRetransmits: 0 })); } catch (e) { /* the drops still come */ }
       const p = c.peer, back = !!this.saidLost, again = !!(this.pair && this.pair.dev === p.dev);
@@ -16604,15 +16615,18 @@
       if (!sync || sync.mode || !sync.folder) return;
       const me = Link.dev(), now = Date.now(), local = Link.local(after, now);
       const meta = { dev: me, folder: sync.folder, name: Link.device().label, seq: 0, write: '', at: now, merged: Link.mergedOf(sync, me), left: null,
-        refs: Link.byPhoto(await this.nameRefs(after)), skipped: after.skipped, generator: `21Board ${RELEASE}` };
+        refs: Link.byPhoto(await this.nameRefs(after)), skipped: after.skipped, generator: `21Board ${RELEASE}`, boardH: true };
       // (windows' pictures are named as a Drive file names them, never sent inside it: the peer asks for one it lacks)
       const want = new Set();
       Merge.encode(after.ledger, local, Object.assign({}, meta, { pic: s => (Link.picKind(s) ? (want.add(s), '-') : '') }));
       const names = new Map();
       for (const s of want) { const e = await Link.picName(s); if (e) names.set(s, e.file); }
       meta.pic = s => names.get(s) || '';
-      const { obj, partsH } = Merge.encode(after.ledger, local, meta);
+      const { obj, partsH, boardH } = Merge.encode(after.ledger, local, meta);
       if (this.sent && this.sent.partsH === partsH && this.sent.conn === c.id) return;
+      // (what the other device just sent, merged here with nothing new: it hears so once changes rest, not after each one)
+      if (this.sent && this.sent.conn === c.id && this.theirs.includes(boardH) && !this.answer) { clearTimeout(this.answerT); this.answerT = setTimeout(() => { this.answer = true; Link.want('full', 0); }, this.waits.answerIn); return; }
+      this.answer = false; clearTimeout(this.answerT);
       const seq = Math.max(((Link.sync || {}).seq || 0) + 1, (sync.seq || 0) + 1, now), write = 'L' + randomId(7);
       await Link.noteSync(s => Object.assign(s, { seq: Math.max(s.seq || 0, seq) }));
       Object.assign(obj.sync, { seq, write, at: Date.now() });
@@ -16625,7 +16639,7 @@
       this.lastText = text;
       this.sent = { seq, partsH, at: Date.now(), conn: c.id };
       this.stats.sent++;
-      this.sendFile(text);
+      this.sendFile(text, boardH);
     },
     // Each page's photo named as Board Sync names it in Photos (Link.putPhotos), but never written: the peer asks for
     // one it lacks (want). Named now, so the file names a new photo at once.
@@ -16657,14 +16671,14 @@
       return true;
     },
     // At most one in flight, and the newest waiting.
-    async sendFile(text) {
-      if (this.out) { this.next = text; return; }
-      this.out = text;
+    async sendFile(text, h) {
+      if (this.out) { this.next = { text, h }; return; }
+      this.out = { text, h };
       try {
         while (this.out) {
           const c = this.conn, t = this.out;
           if (!c || !c.dc || c.dc.readyState !== 'open') break;
-          if (!await this.sendBytes(c, { op: 'file' }, await LiveMath.gzip(t))) break;
+          if (!await this.sendBytes(c, { op: 'file', h: t.h }, await LiveMath.gzip(t.text))) break;
           this.out = this.next; this.next = null;
         }
       } catch (e) { console.warn('21Board: Live sync couldn’t send the board', e); this.sent = null; }
@@ -16676,7 +16690,7 @@
       const size = +m.size, count = +m.count, id = +m.id, pic = m.op === 'pic' ? String(m.file || '') : null;
       if (pic !== null && !this.wants.has(pic)) { this.stats.refused++; return; }
       if (!(size >= 0 && size <= (pic ? LIVE_MAX_PIC : LIVE_MAX_IN) && count >= 1 && count <= size / 1024 + 2 && id >= 0)) { this.stats.refused++; if (pic) this.wantDone(pic, null); return; }
-      c.inbs.set(id, Object.assign(LiveMath.inbound(id, size, count), { pic }));
+      c.inbs.set(id, Object.assign(LiveMath.inbound(id, size, count), { pic, h: typeof m.h === 'string' || typeof m.h === 'number' ? m.h : null }));
       const same = Array.from(c.inbs.values()).filter(x => (x.pic === null) === (pic === null));
       while (same.length > LIVE_OPEN) { const old = same.shift(); c.inbs.delete(old.id); if (old.pic) this.wantDone(old.pic, null); }
     },
@@ -16691,8 +16705,10 @@
       if (ib.pic) { this.wantDone(ib.pic, new File([bytes], ib.pic, { lastModified: 0 })); return; }   // (Link.readPhoto checks it)
       let text;
       try { text = await this.unpack(bytes); } catch (e) { this.stats.refused++; console.warn('21Board: Live sync refused a file', e.code || e.message); return; }
-      await this.take(text);
+      const ok = await this.take(text) === 'ok';
+      if (ok && ib.h) this.theirs = this.theirs.concat(ib.h).slice(-8);
     },
+    theirs: [], answer: false, answerT: 0,   // the boards in the last files that came (their boardH), and an answer to them, once changes rest
     unpack(bytes) { return LiveMath.gunzip(bytes, Link.waits.maxFile); },
     // A file is checked as a folder's is (Link.readDevice), and then: it's the paired device's, not this one's, of this
     // board (after the first meeting), and newer than the last one taken. dry: checked only.
@@ -17718,7 +17734,7 @@
     },
     onChan(m) {
       if (m.op === 'round' && this.held) { if (Link.ready()) Link.want(m.kind === 'send' ? 'send' : 'full', 0); }
-      else if (m.op === 'state' && !this.held) { const was = this.fast(); this.remote = m; this.turned(this.fast(), was); this.refresh(); }
+      else if (m.op === 'state' && !this.held) { const was = (this.remote || {}).state || 'off'; this.remote = m; if (m.state !== was) this.turned(m.state, was); this.refresh(); }
       else if (m.op === 'now' && this.held) this.now(m.m, m.sure);
       else if (m.op === 'echo') Echo.hear(m.m);
       else if (m.op === 'edit' && this.held) Edits.heard(m);
@@ -19497,7 +19513,7 @@
     },
     wordsReport: () => ui.report(),
     winLang: ikey => { const w = S.wins.get(ikey); return w ? w.frameLang : null; },
-    pins: Pins, timers: Timers, images: MyImages, PIN_UID: Merge.PIN_UID, PIN_N: Merge.PIN_N, SYNC_V: Merge.SYNC_V, picsOfFile: o => picsOfFile(o), tabId: TAB_ID
+    pins: Pins, timers: Timers, edits: Edits, images: MyImages, PIN_UID: Merge.PIN_UID, PIN_N: Merge.PIN_N, SYNC_V: Merge.SYNC_V, picsOfFile: o => picsOfFile(o), tabId: TAB_ID
   };
 
   // (A problem after the board is up is logged, as before; before that, the teacher is told.)
