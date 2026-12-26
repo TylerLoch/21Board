@@ -28,6 +28,9 @@ t = t.split('[W]').join(`<svg class="waf" viewBox="0 0 24 24" role="img" aria-la
 // [S] is the screen shade's pull tab, its picture, as in the Teacher Guide.
 t = t.split('[S]').join('<svg class="shadetab" viewBox="0 0 24 24" role="img" aria-label="the screen shade’s pull tab"><path d="M3 3.5h18"/><path d="M5 3.5V14h14V3.5"/><path d="M12 14v2.6"/><circle cx="12" cy="18.9" r="2.2"/></svg>');
 
+// {{carrots}} is how many Carrots there are, as in the Teacher Guide.
+t = t.split('{{carrots}}').join(String(require('../teacher-guide/carrots.js')()));
+
 // {{icon:id}} is a widget's small icon, from the Teacher Guide's tiles.json.
 const tiles = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(GUIDE, 'tiles.json'), 'utf8')).map(w => [w.id, w]));
 t = t.replace(/\{\{icon:([\w-]+)\}\}/g, (m, id) => {
