@@ -26,7 +26,7 @@ const MAX_FAILS = 40;   // past this, something broke everywhere: the log says t
 const args = process.argv.slice(2);
 const save = args.includes('--save-timings');
 const ref = args.find(a => !a.startsWith('--')) || 'HEAD';
-const QUICK = 'Quick checks', PART = /^Part \d+$/;   // tests.yml's first job, and its parts
+const QUICK = 'Quick checks', PART = /^Part /;   // tests.yml's first job, and its parts (a skipped one has no number)
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const stop = msg => { console.error('ci-wait: ' + msg); process.exit(2); };
 const { readLog, history } = require('./flakes.js');
