@@ -3,7 +3,7 @@
 // matching service is a stand-in in Node (lib.js, matchServer).
 'use strict';
 module.exports = T => {
-  const { ok, addWin, ikOf, eventually, matchServer, liveDev, liveState, pairLive, liveWaits, openSettings, linkFolder, liveSwitch, shownBoard, deliver, syncNow } = T;
+  const { ok, addWin, ikOf, eventually, matchServer, liveDev, liveState, pairLive, openSettings, linkFolder, liveSwitch, shownBoard, deliver, syncNow, stubWeather, ttPlan, ttRun } = T;
 
   const F = (d, ik) => d.p.frameLocator(`.win[data-ikey="${ik}"] iframe`);
   const data = (d, ik) => d.p.evaluate(ik => JSON.stringify([window.__board21.state.data.get(ik) || null, window.__board21.state.conf.get(ik) || null]), ik);
@@ -244,6 +244,40 @@ module.exports = T => {
     ok(!(await data(B, ikb)).includes('rice'), 'the edit still waits');
     await f.locator('#done').click();
     ok(await eventually(async () => (await data(B, ikb)).includes('Tacos and rice'), 3000), 'and goes over at Done');
+    ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
+    for (const d of [A, B]) await d.c.close();
+  }],
+  // Some widgets save by themselves: a Timer at time's up, a Task Timer's activity that ends, a To Do that follows it, the
+  // weather, a new widget's first settings. Two live devices each do it, and hear the other's at once: it must settle.
+  ['Live sync in real time: every widget on both devices, a Timer and a Task Timer that end on both, a To Do that follows, and a pick: each settles, and nothing saves in a loop', async browser => {
+    const errors = [], server = matchServer({ codes: ['K7QX'] });
+    const A = await liveDev(browser, 'Room 12 laptop', errors, server), B = await liveDev(browser, 'Room 12 smartboard', errors, server);
+    for (const d of [A, B]) await stubWeather(d.c);
+    const ik = {}, all = await A.p.evaluate(() => window.__board21.catalog().filter(w => !w.external && !w.devOnly && !w.dev).map(w => w.id));
+    for (const w of all) ik[w] = await addWin(A.p, w);
+    await pairLive(A, B); await closeSettings(A, B); await A.p.waitForTimeout(3000);
+    const look = d => d.p.evaluate(async () => [window.__board21.live.stats.sent, Object.fromEntries((await window.__board21.store.getAll()).filter(r => /^(data|conf|inst|pin|pdata|pconf|board):/.test(r.key)).map(r => [r.key, r.rev]))]);
+    const quiet = async (what, ms = 3000) => {
+      const a0 = await look(A), b0 = await look(B); await A.p.waitForTimeout(ms); const a1 = await look(A), b1 = await look(B);
+      const by = (x, y) => Object.keys(y[1]).filter(k => x[1][k] !== y[1][k]).join(' ') || 'nothing';
+      ok(by(a0, a1) === 'nothing' && by(b0, b1) === 'nothing' && a1[0] - a0[0] <= 1 && b1[0] - b0[0] <= 1, `${what}: then quiet (saved: ${by(a0, a1)} on the laptop, ${by(b0, b1)} on the smartboard)`);
+    };
+    const save = (d, i, src) => F(d, i).locator('html').evaluate((_, src) => Board21.save(new Function('return ' + src)()), src).then(() => d.p.evaluate(i => { const W = window.__board21; W.state.wins.get(i).post('data', { data: W.state.data.get(i), reason: 'remote' }); }, i));
+    const twin = async i => ikOf(B.p, await A.p.evaluate(i => window.__board21.state.insts.get(i).wid, i)), same = async i => await data(A, i) === await data(B, await twin(i));
+    ok(all.length > 12, `${all.length} widgets open on both`); await quiet('all opened');
+    await save(A, ik.timer, '({ duration: 60000, remaining: 60000, endsAt: Date.now() + 1500 })'); await A.p.waitForTimeout(3000);
+    ok(await eventually(() => same(ik.timer), 3000), 'a Timer ends on both, and both agree'); await quiet('a Timer ended');
+    const four = [['📚', 'Reading', 20, '#4f8ef7'], ['🔢', 'Math', 10, '#a78bfa']], tt = ik['task-timer'], todo = ik.todo;
+    await save(A, tt, `(${JSON.stringify(ttPlan(four))})`);
+    if (!await eventually(() => A.p.evaluate(i => window.__board21.state.wins.get(i).menuItems.some(m => m.id === 'follow'), todo), 4000)) throw new Error('To Do has no Follow Task Timer row');
+    await A.p.evaluate(i => window.__board21.focusWin(i), todo); await menu(A, todo, 'follow');
+    ok(await eventually(async () => (await data(A, todo)).includes('Reading') && await same(todo), 3000), 'a To Do follows a Task Timer, on both');
+    await save(A, tt, `(${JSON.stringify(ttRun(2500, 0, four))})`);
+    ok(await eventually(async () => { const v = JSON.parse(await data(A, tt))[0]; return (v.alarm || v.activeIndex === 1) && await same(tt) && await same(todo); }, 8000), `its first activity ends on both, and both agree (${(await data(A, tt)).replace(/.*"activeIndex"/, '"activeIndex"').slice(0, 120)})`);
+    await A.p.waitForTimeout(1500); await quiet('the activity ended');
+    await save(A, ik['name-picker'], `({ names: ['Ava', 'Ben', 'Cam', 'Dee'] })`); await A.p.evaluate(i => window.__board21.focusWin(i), ik['name-picker']); await A.p.waitForTimeout(600);
+    await F(A, ik['name-picker']).locator('#go').click(); await A.p.waitForTimeout(300);
+    ok(await eventually(() => same(ik['name-picker']), 1500), 'a pick is on both at once, so both screens play it'); await A.p.waitForTimeout(7000); await quiet('a pick');
     ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
     for (const d of [A, B]) await d.c.close();
   }],

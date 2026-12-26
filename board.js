@@ -39,7 +39,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.25-6';
-  const BOARD_BUILD = 'a7bee91e';
+  const BOARD_BUILD = 'f190f9c6';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -10064,13 +10064,14 @@
     safeName(name) {
       return String(name || '').replace(/[\u0000-\u001f\\/:*?"<>|]+/g, '').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 60) || LINK_UNNAMED;
     },
+    scannedAt: -Infinity,   // when the last look at the folder that got through began (performance.now)
     // The folder's .21board files: each device file whose size or date changed since it was last read, or that
     // failed LINK_REREAD_MS ago, is read (all at once, each with its own LINK_READ_MS) and checked: it parses, it
     // is a device file this 21Board knows (Merge.decode), and its checksum matches (a file Google Drive has only
     // half brought, or that mixes old and new bytes, can still parse). Returns true if anything changed.
     // A file that fails is "arriving" (bad: since when): it is never merged and never holds up anything else.
     async scan() {
-      const dir = this.door(), gen = this.gen, now = Date.now(), seen = new Map(), photos = [], hist = [];
+      const dir = this.door(), gen = this.gen, now = Date.now(), seen = new Map(), photos = [], hist = [], began = performance.now();
       this.lookingSince = now;
       for await (const [name, h] of dir.entries()) {
         if (h.kind === 'directory') { if (isFolderCopy(name, LINK_PHOTOS)) photos.push(h); else if (isFolderCopy(name, LINK_HISTORY)) hist.push(h); continue; }
@@ -10103,6 +10104,7 @@
       if (gen !== this.gen) return false;
       this.listed = new Set(Array.from(seen.keys(), n => n.toLowerCase()));
       this.checkedAt = Date.now();
+      this.scannedAt = began;
       return changed;
     },
     // A device file's checks, for scan and for Live sync's files (Live.check), so they can never drift apart: it is a
@@ -10185,7 +10187,7 @@
         return;
       }
       this.redraw(true);
-      if (due) { if (wait) await this.round('full'); else this.want('full', 0); }
+      if (due) { this.scannedAt = -Infinity; if (wait) await this.round('full'); else this.want('full', 0); }
     },
     // 21Board has just opened, or stood still for a while (the device slept): Google Drive may not have brought
     // what the other devices wrote meanwhile (tidyPhotos waits). The heartbeat in start() keeps beatAt going
@@ -10317,7 +10319,10 @@
       // (While live, a door that can't be read never holds the live peer's changes back: they merge with the door's
       // last files. A door already known to be missing isn't read again here: check looks for it.)
       const live = Live.filesFor(sync).length > 0;
-      if (!send && !(live && !sync.mode && this.trouble && this.trouble.kind === 'missing')) {
+      // (Nor does listing a Drive folder, which can take a good part of a second: while live, a round reads it every
+      // LIVE_SCAN_MS, and the looks go on as ever, see check.)
+      const fresh = live && !sync.mode && !!this.dir && performance.now() - this.scannedAt < Live.waits.scan;
+      if (!send && !fresh && !(live && !sync.mode && this.trouble && this.trouble.kind === 'missing')) {
         try { await within(this.scan(), this.waits.round); scanned = true; if (this.trouble && this.trouble.kind === 'missing') this.trouble = null; }
         catch (err) {
           if (gen !== this.gen) return;
@@ -15913,6 +15918,7 @@
   const LIVE_ID = '21board-live/1';          // the proofs' context
   const LIVE_TRIES = 3;                      // wrong codes a shown code takes before a new one
   const LIVE_QUIET_MS = 250;                 // while live and changes keep coming: the longest rest between two rounds (Link.changed)
+  const LIVE_SCAN_MS = 10000;                // while live: a round reads the Drive folder this often at most (Link.attempt)
   const LIVE_TYPING_MS = 1500;               // while live: a window typed in this recently keeps its own version for now
   const LIVE_NOW = '21board-now';            // the second data channel's label: a window's moves, as they're made (Echo)
   const LIVE_NEAR_MS = 60000;                // a dropped connection this new may come right back: edits stay held (Edits)
@@ -15967,7 +15973,7 @@
     lostAt: 0, saidLost: false, graceT: 0, retryT: 0, askT: 0, beatT: 0,
     big: false,         // this device's file is too big to send (Board Sync's limit): the row says so
     card: null, cardKind: null,
-    waits: { quiet: LIVE_QUIET_MS, typing: LIVE_TYPING_MS, near: LIVE_NEAR_MS, answerIn: 1500, grace: 20000, retry: 5000, gone: 15000, ping: 5000, ask: 60000, hold: 15 * 60e3, apart: 15 * 60e3, trial: 15000,
+    waits: { quiet: LIVE_QUIET_MS, typing: LIVE_TYPING_MS, near: LIVE_NEAR_MS, scan: LIVE_SCAN_MS, answerIn: 1500, grace: 20000, retry: 5000, gone: 15000, ping: 5000, ask: 60000, hold: 15 * 60e3, apart: 15 * 60e3, trial: 15000,
       // through the folder (design 4.6): looks (waiting and visible, visible, hidden), a live file read again anyway, fresh,
       // refresh, the holds, the linger, the answer and server reply waits, crossed starts, a drop's guest after a wake, a
       // failed dial's knock, the write gap and cap, the rateLimited pause, unreachable marks, a knocker's socket reopen,
