@@ -152,10 +152,11 @@ process.on('unhandledRejection', e => {
   // What a suite uses, for tests/uses.json: each widget it opens, and each file of the repository it reads itself. What
   // its file reads as it loads counts for every suite in it.
   const uses = {}, loads = {}; let loading = '';
-  const use = f => { const s = RUNNING.getStore(); if (s) (uses[s.title] = uses[s.title] || new Set()).add(f); else if (loading) (loads[loading] = loads[loading] || new Set()).add(f); };
-  const opens = c => c.on('request', r => {
+  const use = (f, s = RUNNING.getStore()) => { if (s) (uses[s.title] = uses[s.title] || new Set()).add(f); else if (loading) (loads[loading] = loads[loading] || new Set()).add(f); };
+  // (The suite is noted as its window opens: Playwright's events come from outside every suite.)
+  const opens = (c, s = RUNNING.getStore()) => c.on('request', r => {
     const m = /^https?:\/\/[^/]+\/(?:__site\/[^/]+\/)?(widgets\/[\w-]+)\/(?:(modes\/[\w-]+)\.js)?/.exec(r.url());
-    if (m && (m[2] || r.isNavigationRequest())) use(m[2] ? m[1] + '/' + m[2] : m[1]);
+    if (m && (m[2] || r.isNavigationRequest())) use(m[2] ? m[1] + '/' + m[2] : m[1], s);
   });
   const reads = f => {
     if (typeof f !== 'string') return;
