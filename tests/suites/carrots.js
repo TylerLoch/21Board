@@ -1,0 +1,353 @@
+// Carrots: a class goal in many modes. The two screens, the steps, Recent and the rest of the menu, two tabs, a locked
+// board, what it saves, and then every mode in list.js, one after another: its ending, its smallest window, and a full
+// board. A new mode is tested here by being in the list.
+'use strict';
+module.exports = T => {
+  const { ok, fs, path, ROOT, BASE, freeBoard, lockBoard, unlockBoard, eventually, boardUp, ZC, setLanguage, wordsOf, leftovers, frameNamed, keepMenu } = T;
+  const K = 'carrots:1', F = p => frameNamed(p, K);
+  const LIST = (() => { const box = { self: {} }; require('vm').runInNewContext(fs.readFileSync(path.join(ROOT, 'widgets/carrots/list.js'), 'utf8'), box); return box.self.CARROTS_LIST; })();
+  const EN = wordsOf('carrots', 'en'), UK = wordsOf('carrots', 'uk');
+  const saved = p => ZC.saved(p, K), conf = p => ZC.conf(p, K), menuOf = p => ZC.menuOf(p, K);
+  const tf = p => p.frameLocator(`.win[data-ikey="${K}"] iframe`);
+  const must = async (step, what) => { if (!(await step)) throw new Error(what + ' did not happen'); };
+  const state = p => F(p).evaluate(() => window.__carrots.state());
+  const until = (p, fn, arg, ms) => eventually(async () => F(p).evaluate(fn, arg), ms);
+  // The mode is drawn, and nothing in it still moves toward a count or an ending.
+  const plays = (p, mode, ms) => until(p, m => { const s = window.__carrots && window.__carrots.state(); return !!s && s.up && (!m || s.mode === m); }, mode, ms);
+  const idle = (p, ms = 20000) => until(p, () => { const s = window.__carrots.state(); return !window.__carrots.busy() && (s.count < s.goal || s.again); }, null, ms);
+
+  const board = async (browser, opts = {}) => {
+    const ctx = await browser.newContext(Object.assign({ viewport: { width: 1366, height: 768 } }, opts)), page = await ctx.newPage();
+    const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.goto(BASE); await boardUp(page); await freeBoard(page);
+    await page.evaluate(() => window.__board21.openWidget('carrots'));
+    await must(until(page, () => !!window.__carrots && window.__carrots.screen(), null, 15000), 'Carrots opening on its first screen');
+    return { ctx, page, errors };
+  };
+  const sizeTo = async (p, w, h) => {
+    await p.evaluate(([k, w, h]) => { const b = window.__board21; b.setMaximized(k, w === 'fill'); if (w !== 'fill') b.setRect(k, { x: 40, y: 40, w, h: h + 40 }); b.focusWin(k); }, [K, w, h]);
+    await must(until(p, ([w, h]) => (w === 'fill' ? innerWidth > 1000 : innerWidth === w && innerHeight === h), [w, h]), `the window at ${w} × ${h}`);
+    await p.waitForTimeout(150);
+  };
+  // Start, with these settings, by the same way the settings screen's Start takes. A mode that plays makes way for a new page.
+  const start = async (p, mode, o = {}, how = 'new') => {
+    await F(p).evaluate(([s, how]) => { window.__was = !!window.__carrots.state().mode; window.Carrots.host.begin(s, how); }, [Object.assign({ mode }, o), how]);
+    await must(eventually(async () => await F(p).evaluate(() => !window.__was) && await plays(p, mode, 200), 15000), `${mode} starting`);
+  };
+  // Tap the window as a class does: away from its buttons and boxes.
+  const tap = async (p, n = 1) => {
+    const b = await tf(p).locator('#win').boundingBox();
+    for (let i = 0; i < n; i++) await p.mouse.click(b.x + b.width / 2, b.y + b.height * .36);
+  };
+  const back = p => tf(p).locator('#back').click(), again = p => tf(p).locator('#again').click();
+  const plain = s => String(s).toUpperCase().replace(/[\s/]/g, '');
+
+  // What's wrong with what the class sees: text cut off, out of the window, under a button, or too small. And all of it.
+  const look = p => F(p).evaluate(() => {
+    const W = innerWidth, H = innerHeight, bad = [], win = document.getElementById('win');
+    const seen = e => { for (let n = e; n && n !== document.body; n = n.parentElement) { const s = getComputedStyle(n); if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity < .05) return false; } return true; };
+    const buttons = ['back', 'again'].map(id => document.getElementById(id)).filter(b => !b.hidden && !b.disabled).map(b => [b.id, b.getBoundingClientRect()]);
+    const texts = [], done = new Set(), walk = document.createTreeWalker(win, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const n = walk.currentNode, e = n.parentElement.closest('text') || n.parentElement;
+      if (!n.data.trim() || done.has(e) || !seen(e)) continue;
+      done.add(e);
+      const said = e.textContent.replace(/\s+/g, ' ').trim(), range = document.createRange(); range.selectNodeContents(e);
+      const r = range.getBoundingClientRect(), size = parseFloat(getComputedStyle(e).fontSize) * (e instanceof SVGElement ? (e.getScreenCTM() || { d: 1 }).d : 1);
+      if (e.closest('button')) { if (e.scrollWidth > e.clientWidth + 1) bad.push(`“${said}” is cut off`); continue; }
+      texts.push(said);
+      if (r.width < 1) continue;
+      if (r.left < -1.5 || r.top < -1.5 || r.right > W + 1.5 || r.bottom > H + 1.5) bad.push(`“${said}” is out of the window`);
+      const cs = getComputedStyle(e);
+      if (cs.overflowX === 'hidden' && !(e instanceof SVGElement) && e.scrollWidth > e.clientWidth + 1 && cs.display !== 'inline') bad.push(`“${said}” is cut off`);
+      if (size < 8.5 && !e.closest('[data-small]')) bad.push(`“${said}” is ${size.toFixed(1)} px`);
+      for (const [id, b] of buttons) if (Math.min(r.right, b.right) - Math.max(r.left, b.left) > 3 && Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > 3) bad.push(`“${said}” is under #${id}`);
+    }
+    for (const [id, b] of buttons) if (b.left < 0 || b.top < 0 || b.right > W + .5 || b.bottom > H + .5) bad.push(`#${id} is out of the window`);
+    const x = window.__carrots.state().extra || {};
+    return { bad: [...new Set(bad)], text: texts.join(' ') + ' ' + (x.painted || '') };
+  });
+
+  // ---- Every mode, in groups, so GitHub can share them out
+  const GROUP = 12, groups = [];
+  for (let i = 0; i < LIST.MODES.length; i += GROUP) groups.push(LIST.MODES.slice(i, i + GROUP));
+  const LONG = 'A picnic outside with music, games, and popcorn for everyone!';
+
+  return [
+  ['Carrots: a new window, the two screens, and Start', async browser => {
+    const { ctx, page, errors } = await board(browser);
+    const f = tf(page);
+    // Every mode shows once, under its category, with its name and picture.
+    const tiles = await F(page).evaluate(async () => {
+      const root = document.getElementById('crScreen').shadowRoot, all = [...root.querySelectorAll('.tile')];
+      await Promise.all(all.map(t => t.querySelector('img').decode().catch(() => {})));
+      return { title: root.querySelector('h1').textContent, close: !!root.querySelector('header button'), cats: [...root.querySelectorAll('h2')].map(x => x.textContent),
+        tiles: all.map(t => [t.dataset.mode, t.querySelector('span').textContent, t.querySelector('img').naturalWidth]), w: innerWidth };
+    });
+    const cats = LIST.CATS.filter(c => LIST.MODES.some(m => m.cat === c.key)), order = cats.flatMap(c => LIST.MODES.filter(m => m.cat === c.key));
+    ok(tiles.title === EN.t('choose') && !tiles.close && tiles.cats.join() === cats.map(c => EN.t(c.label)).join() && tiles.tiles.map(t => t[0]).join() === order.map(m => m.key).join() && order.length === LIST.MODES.length,
+      `a new window opens on every mode, by category, with nothing to close (${tiles.cats}; ${tiles.tiles.map(t => t[0])})`);
+    ok(tiles.tiles.every(([k, name, w]) => name === EN.t(LIST.byKey[k].name) && w > 100), `each tile has its mode's name and picture (${tiles.tiles.filter(t => t[2] <= 100).map(t => t[0]) || 'all'})`);
+    // Its settings, and back to the modes. The window makes room for a screen, and nothing is saved yet.
+    await page.evaluate(k => window.__board21.setRect(k, { x: 40, y: 40, w: 200, h: 200 }), K);
+    ok(await until(page, () => innerWidth >= 440 && innerHeight >= 380), 'the smallest window grows while a screen shows');
+    await f.locator('[data-mode="volcano"]').click();
+    const box = f.locator('.stepper input');
+    ok(await f.locator('h1').textContent() === EN.t('mode.volcano') && await box.inputValue() === '10', 'a tile opens its settings, with its usual goal');
+    await f.locator('header button').click();
+    await f.locator('[data-mode="volcano"]').click();
+    ok(!(await saved(page)) && !(await conf(page)), 'nothing is saved before Start');
+    // The goal: − and +, typed, and kept in the mode's range, which an option can change.
+    await f.locator('.stepper button').nth(1).click(); await f.locator('.stepper button').nth(1).click(); await f.locator('.stepper button').nth(0).click();
+    const g1 = await box.inputValue();
+    await box.fill('700'); await box.blur(); const g2 = await box.inputValue();
+    await f.locator('[data-value="number"]').click(); const g3 = await box.inputValue();
+    await f.locator('.stepper button').nth(1).click(); const g4 = await box.inputValue();
+    await f.locator('[data-value="steps"]').click(); await box.fill('3'); await box.blur();
+    ok([g1, g2, g3, g4, await box.inputValue()].join() === '11,50,100,110,3', `the goal goes up and down, takes a typed number, and stays in range (${[g1, g2, g3, g4]})`);
+    // The reward: a ready-made one, then the teacher's own words.
+    await f.locator('[data-reward="movie"]').click();
+    const chip = await f.locator('[data-reward][aria-pressed="true"]').textContent();
+    await f.locator('.own').fill('  Slime Friday  ');
+    ok(chip === EN.t('reward.movie') && await f.locator('[data-reward][aria-pressed="true"]').count() === 0, `one reward at a time: a ready-made one, or the box (${chip})`);
+    await f.locator('[data-value="stars"]').click();
+    ok(await f.locator('.start').isVisible(), 'Start is in view');
+    await f.locator('.start').click();
+    await must(plays(page, 'volcano'), 'the volcano playing');
+    const c = await conf(page), d = await saved(page), s = await state(page);
+    ok(c.mode === 'volcano' && c.goal === 3 && c.reward === 'own' && c.words.reward === 'Slime Friday' && c.opts.erupt === 'stars' && c.recent.length === 1 && c.recent[0].mode === 'volcano',
+      `Start saves the mode, its goal, reward, and options, and puts it in Recent (${JSON.stringify(c)})`);
+    ok(d.runs.volcano.count === 0 && d.runs.volcano.seed > 0 && s.count === 0 && s.goal === 3 && s.reward === 'Slime Friday', `it starts at 0 (${JSON.stringify(d)})`);
+    ok(await until(page, () => innerWidth === 200 && innerHeight === 160), 'the window goes back to its own size');
+    ok(await page.evaluate(k => window.__board21.state.wins.get(k).subtitle, K) === EN.t('mode.volcano'), 'the title bar names the mode');
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+
+  ['Carrots: a reward spelled out sets the goal, and a new window in another tab follows', async browser => {
+    const { ctx, page, errors } = await board(browser);
+    const f = tf(page), goal = () => f.locator('.stepper input').inputValue();
+    await f.locator('[data-mode="split-flap-secret"]').click();
+    const letters = async s => String(EN.t(s).match(/\p{L}/gu).length);
+    const g0 = await goal();
+    await f.locator('[data-reward="recess"]').click(); const g1 = await goal();
+    await f.locator('.own').fill('Hot cocoa 4 all'); const g2 = await goal();
+    await f.locator('.stepper button').nth(1).click(); await f.locator('.own').fill('Cocoa'); const g3 = await goal();
+    ok(g0 === await letters('reward.youDidIt') && g1 === await letters('reward.recess') && g2 === '12' && g3 === '13', `the goal follows the reward's letters until the teacher sets it (${[g0, g1, g2, g3]})`);
+    // The same window in another tab, where nobody has touched it, makes way for what's started here.
+    const two = await ctx.newPage(); two.on('pageerror', e => errors.push(e.message));
+    await two.goto(BASE); await boardUp(two); 
+    await must(ZC.connected(two, K), 'the window in a second tab');
+    await must(until(two, () => !!window.__carrots), 'Carrots in the second tab');
+    await f.locator('.start').click();
+    ok(await plays(two, 'split-flap-secret'), 'once started here, it plays in the other tab too, over any screen nobody touched there');
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+
+  ['Carrots: steps, the reward, Again, keys, and a stop in the middle of an ending', async browser => {
+    const { ctx, page, errors } = await board(browser);
+    await start(page, 'long-cat', { goal: 6, reward: 'own', words: { reward: 'Pajama day' } });
+    // Taps faster than the cat stretches: each counts, and each is saved as it's tapped.
+    await tap(page, 5);
+    const fast = await F(page).evaluate(() => [window.__carrots.state().count, window.__carrots.busy()]);
+    ok(fast.join() === '5,true' && await eventually(async () => (await saved(page)).runs['long-cat'].count === 5), `5 quick taps are 5 steps, saved before the cat has stretched (${fast})`);
+    await idle(page);
+    ok(plain((await look(page)).text).includes(plain('Pajama day')) && (await look(page)).text.includes('5 of 6'), 'a reward to look forward to shows with the count');
+    await back(page); await back(page); await page.keyboard.press('ArrowRight'); await page.keyboard.press('PageDown');
+    ok((await state(page)).count === 5, '‹ goes back a step, and a clicker’s keys go on');
+    // The goal: saved before the ending plays, so a new language in the middle of it comes back to its end.
+    await tap(page);
+    ok(await eventually(async () => (await saved(page)).runs['long-cat'].count === 6) && !(await state(page)).again, 'the goal is saved while its ending still plays');
+    await must(setLanguage(page, K, 'es'), 'the window starting again in Español');
+    await must(plays(page, 'long-cat'), 'the cat again');
+    ok(await idle(page, 3000) && (await state(page)).count === 6 && await tf(page).locator('#again').textContent() === wordsOf('carrots', 'es').t('again') && plain((await look(page)).text).includes(plain('Pajama day')),
+      'a new language in the middle of an ending shows its end, its reward, and its button');
+    await tap(page, 2);
+    ok((await state(page)).count === 6, 'taps at the goal change nothing');
+    // ‹ at the goal takes back the last step. Then the ending plays, and Again starts the next round.
+    await back(page); await idle(page);
+    ok((await state(page)).count === 5 && !(await state(page)).again, '‹ at the goal takes back the last step');
+    await tap(page); await must(idle(page), 'the ending'); await again(page); await idle(page);
+    const s = await state(page);
+    ok(s.count === 0 && s.run.round === 1 && !s.again, `Again starts the next round at 0 (${JSON.stringify(s.run)})`);
+    // The screen reader hears each step, then the reward.
+    await tap(page); const said = await F(page).evaluate(() => document.getElementById('crSay').textContent);
+    ok(said === '1 de 6', `a screen reader hears the step (${said})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+
+  ['Carrots: Recent, Change settings…, Start over, and Sound', async browser => {
+    const { ctx, page, errors } = await board(browser);
+    const f = tf(page), choose = label => ZC.choose(page, label, K);
+    for (const [k, o] of [['marble-jar', { goal: 8 }], ['volcano', { goal: 5, opts: { erupt: 'lava' } }], ['egg-hatch', {}], ['the-drop', {}], ['long-cat', {}], ['tug-of-war', {}], ['volcano', { goal: 7, opts: { erupt: 'popcorn' } }]]) await start(page, k, o);
+    const recent = async () => (await menuOf(page)).split(' | ').map(x => x.trim());
+    await must(eventually(async () => (await recent()).length > 9), 'the menu with Recent');
+    const m = await recent();
+    ok(m.slice(-6).join() === ['[Recent]', '✓ Volcano', '☐ Tug of war', '☐ Long cat', '☐ The drop', '☐ Egg hatch'].join(), `Recent has the last 5 modes, each once, newest first, with the one that shows checked (${m})`);
+    // A tap on one plays it with the settings it had, where the class left it.
+    await tap(page, 3); await idle(page);
+    await choose('Long cat'); await must(plays(page, 'long-cat'), 'the cat from Recent');
+    await choose('Volcano'); await must(plays(page, 'volcano'), 'the volcano from Recent');
+    const v = await state(page), vc = await conf(page);
+    ok(v.goal === 7 && vc.opts.erupt === 'popcorn' && v.count === 3, `a mode from Recent has its settings and its steps (${v.count} of ${v.goal}, ${vc.opts.erupt})`);
+    // Change settings… keeps the steps. ✕ and Escape change nothing.
+    await choose('Change settings…');
+    ok(await f.locator('h1').textContent() === 'Volcano' && await f.locator('.stepper input').inputValue() === '7' && await f.locator('[data-value="popcorn"]').getAttribute('aria-pressed') === 'true', 'Change settings… shows the ones that play');
+    await f.locator('[data-value="stars"]').click(); await page.keyboard.press('Escape');
+    ok(await until(page, () => !window.__carrots.screen()) && (await conf(page)).opts.erupt === 'popcorn' && (await state(page)).count === 3, 'Escape closes it, and nothing changes');
+    await choose('Change settings…');
+    await f.locator('.stepper input').fill('4'); await f.locator('[data-reward="recess"]').click(); await f.locator('.start').click();
+    await must(until(page, () => window.__carrots && window.__carrots.state().up && window.__carrots.state().goal === 4), 'the new goal');
+    ok((await state(page)).count === 3 && (await state(page)).reward === EN.t('reward.recess'), 'Start carries on with the new settings, from the same step');
+    // Choose a Carrot…, then the same mode, is a new start.
+    await choose('Choose a Carrot…'); await f.locator('[data-mode="volcano"]').click(); await f.locator('.start').click();
+    await must(until(page, () => window.__carrots && window.__carrots.state().up && window.__carrots.state().count === 0), 'a new start');
+    ok((await conf(page)).goal === 4, 'a mode chosen again starts at 0, with the settings it had');
+    // Start over is there once there's a step.
+    const has = async s => (await recent()).includes(s);
+    const at0 = await has('Start over (off)');
+    await tap(page, 2); await idle(page); await choose('Start over');
+    ok(at0 && await eventually(async () => (await state(page)).count === 0 && (await saved(page)).runs.volcano.count === 0), 'Start over goes back to 0');
+    // Sound: on, quiet, and off, in a list of its own.
+    await keepMenu(page);
+    await page.click(`.win[data-ikey="${K}"] .win-label`); await page.click('#menu [data-act="sub"][data-sub="sound"]'); await page.waitForSelector('#menu-sub.open');
+    const sound = async want => { await page.click(`#menu-sub [data-id="sound:${want}"]`); return eventually(async () => (await conf(page)).sound === want && (await state(page)).sound === want); };
+    ok(await sound('off') && await sound('quiet') && (await conf(page)).mode === 'volcano', 'Sound goes off and quiet, and is saved');
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+
+  ['Carrots: two tabs, and only a tap here makes a sound here', async browser => {
+    const { ctx, page, errors } = await board(browser);
+    await start(page, 'egg-hatch', { goal: 4, opts: { pet: 'owl' } });
+    const two = await ctx.newPage(); two.on('pageerror', e => errors.push('second tab: ' + e.message));
+    await two.goto(BASE); await boardUp(two); await must(plays(two, 'egg-hatch'), 'the egg in the second tab');
+    const both = async (n, ms) => await eventually(async () => (await state(page)).count === n && (await state(two)).count === n, ms);
+    const spy = p => F(p).evaluate(() => { const m = window.__carrots.mode(), was = m.render; window.__seen = []; m.render = o => { window.__seen.push([o.reason, o.from, o.to, o.instant, o.remote]); return was.call(m, o); }; });
+    const seen = p => F(p).evaluate(() => { const s = window.__seen; window.__seen = []; return JSON.stringify(s); });
+    await spy(two);
+    // One step here plays as a step there, in silence.
+    await tap(page);
+    ok(await both(1) && await seen(two) === '[["step",0,1,false,true]]' && (await state(two)).silent && !(await state(page)).silent, 'a step in one tab plays as a step in the other, with no sound');
+    // Several at once are drawn as they stand.
+    await F(page).evaluate(() => Carrots.setCount(3));
+    ok(await both(3) && await seen(two) === '[["set",1,3,true,true]]', 'a jump is drawn as it stands');
+    // Steps on both sides, and an ending that starts there and is taken back here.
+    await tap(two); await both(4); await F(page).evaluate(() => new Promise(r => setTimeout(r, 250))); await back(page);
+    ok(await both(3) && await idle(page) && await idle(two) && !(await state(two)).again, 'an ending taken back in the other tab stops in both');
+    // The pet is the same in both, and so is its name. A new egg keeps it on the shelf.
+    await tap(page); await idle(page); await idle(two);
+    await tf(page).locator('#name').fill('Hoot');
+    ok(await until(two, () => window.__carrots.state().extra.name === 'Hoot' && window.__carrots.state().extra.kind === 'owl'), 'the pet and the name the class types are in both tabs');
+    await seen(two); await again(page);
+    ok(await both(0) && await until(two, () => window.__carrots.state().extra.shelf.map(p => p.kind + p.name).join() === 'owlHoot') && await seen(two) === '[["again",4,0,false,true]]', 'a new round starts in both, with the pet on the shelf');
+    const pets = [(await state(page)).extra.kind, (await state(two)).extra.kind];
+    ok(pets[0] === pets[1] && pets[0] !== 'owl', `the next egg is the same surprise in both (${pets})`);
+    // A screen open here isn't disturbed by a step there. Closed, it shows the step.
+    await ZC.choose(two, 'Change settings…', K);
+    await tap(page); await must(eventually(async () => (await saved(two)).runs['egg-hatch'].count === 1), 'the step reaching the second tab');
+    const open = await F(two).evaluate(() => window.__carrots.screen());
+    await two.keyboard.press('Escape');
+    ok(open && await both(1), 'a step leaves the settings open in the other tab, and shows once they close');
+    // Another mode starts the page clean there: nothing of the egg is left.
+    await start(page, 'marble-jar', { goal: 5 });
+    ok(await plays(two, 'marble-jar') && await F(two).evaluate(() => !document.getElementById('egg') && !/eggAll/.test(document.getElementById('crCss').textContent) && !window.__seen), 'another mode starts clean in both tabs');
+    await start(page, 'egg-hatch', { goal: 4 });
+    ok((await state(page)).extra.shelf.length === 1, 'the shelf is still there when the class comes back');
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+
+  ['Carrots: a locked board, odd saved data, a template, Board history, and Reset', async browser => {
+    const { ctx, page, errors } = await board(browser);
+    await lockBoard(page);
+    ok(await until(page, () => !window.__carrots.screen() && !document.getElementById('crIdle').hidden && document.getElementById('crChoose').hidden), 'a locked board closes the screen, and there is nothing to choose');
+    await unlockBoard(page);
+    await tf(page).locator('#crChoose').click();
+    ok(await until(page, () => window.__carrots.screen()), 'unlocked, the button opens the modes');
+    await start(page, 'treasure-chest', { goal: 5, reward: 'own', words: { reward: 'Pizza party' } });
+    await lockBoard(page); await tap(page, 2); await idle(page); await back(page);
+    const locked = await menuOf(page);
+    ok((await state(page)).count === 1 && /Choose a Carrot… \(off\)/.test(locked) && /Treasure chest \(off\)/.test(locked), `a locked board still takes steps, and its menu can't change the mode (${locked})`);
+    await unlockBoard(page);
+    // Board history names the reward and the steps.
+    const line = await page.evaluate(k => { const b = window.__board21, H = b.history; return [H.excerptOf(b.state.data.get(k), 'carrots', b.state.conf.get(k)), H.excerptOf({ runs: { volcano: { count: 7 } } }, 'carrots', { mode: 'volcano', goal: 10, reward: 'movie' }), H.excerptOf({}, 'carrots', null)].join(' | '); }, K);
+    ok(line === 'Pizza party, 1 of 5 | 7 of 10 | ', `Board history's line (${line})`);
+    // A template has the mode, its goal, and its options. The teacher's words, Recent, and the steps stay out.
+    const tpl = await page.evaluate(() => window.__board21.buildExport('template')), one = tpl.instances.find(i => i.widgetId === 'carrots');
+    ok(one.config.mode === 'treasure-chest' && one.config.goal === 5 && !/Pizza/.test(JSON.stringify(one)) && !one.config.recent && !one.data, `a template leaves out the teacher's words (${JSON.stringify(one.config)})`);
+    // Whatever was saved, it opens: a goal out of range, steps past it, an unknown option, a reward with no words.
+    await F(page).evaluate(() => { Board21.save({ runs: { volcano: { count: 1e9, round: -2, seed: 'x' }, nope: 1 }, keep: 'x' }); return Board21.saveConfig({ mode: 'volcano', goal: 999, reward: 'own', words: { reward: 7 }, opts: { erupt: 'toString', count: null }, sound: 3, recent: [null, { mode: 'constructor' }, { mode: 'long-cat', goal: 'x' }] }); });
+    await page.reload(); await boardUp(page); await must(plays(page, 'volcano'), 'the volcano after a reload'); await idle(page);
+    const odd = await state(page);
+    ok(odd.goal === 50 && odd.count === 0 && odd.reward === EN.t('reward.youDidIt') && odd.sound === 'on' && (await menuOf(page)).includes('Long cat'), `odd saved data reads as the nearest sound settings (${odd.count} of ${odd.goal}, ${odd.reward}, ${odd.sound})`);
+    await page.evaluate(k => window.__board21.resetWin(k), K);
+    if (await page.locator('#modal.open .btn').count()) await page.locator('#modal.open .btn', { hasText: /Reset/ }).first().click();
+    ok(await until(page, () => !!window.__carrots && !window.__carrots.state().mode && !document.getElementById('crCss').textContent, null, 10000), 'Reset… goes back to no mode');
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+
+  // Every mode, as a class sees it: taps to the goal, the ending, the reward, the next round, and a step back.
+  ...groups.map((modes, i) => [`Carrots: every mode plays to its reward, group ${i + 1}`, async browser => {
+    const { ctx, page, errors } = await board(browser);
+    for (const m of modes) {
+      const wrong = [], goal = Math.max(3, LIST.range(m, {})[0]);
+      try {
+        await start(page, m.key, { goal, reward: 'recess' });
+        await sizeTo(page, 560, 420);
+        await tap(page); await idle(page); wrong.push(...(await look(page)).bad);
+        await tap(page); await tap(page); await back(page);   // (faster than it moves)
+        if ((await state(page)).count !== 1 + Math.min(1, goal - 2)) wrong.push(`${(await state(page)).count} steps after 3 and one back`);
+        await idle(page); await tap(page, goal - 2);
+        if (!await idle(page)) wrong.push('no button at the goal');
+        await page.waitForTimeout(600);
+        const end = await look(page), s = await state(page);
+        wrong.push(...end.bad);
+        if (s.count !== goal || !s.again) wrong.push(`${s.count} of ${goal} at the end`);
+        if (!plain(end.text).includes(plain(EN.t('reward.recess')))) wrong.push(`no reward in “${end.text}”`);
+        await again(page); await tap(page); await idle(page);
+        const r = await state(page);
+        if (r.count !== 1 || r.run.round !== 1 || r.again) wrong.push(`${r.count} steps in round ${r.run.round} after Again and a tap`);
+        await back(page);
+        if ((await state(page)).count !== 0) wrong.push('no step back to 0');
+      } catch (e) { wrong.push(String(e.message).split('\n')[0]); }
+      wrong.push(...errors.splice(0));
+      ok(!wrong.length, `${m.key} plays to its reward, starts again, and steps back${wrong.length ? ': ' + [...new Set(wrong)].join(' | ') : ''}`);
+    }
+    await ctx.close();
+  }]),
+
+  // Every mode with Reduce motion, in Ukrainian, dark, in the smallest window, and then on a full board: a count, one step
+  // left, the goal, and a reward as long as one can be.
+  ...groups.map((modes, i) => [`Carrots: every mode fits, smallest and full, in Ukrainian, group ${i + 1}`, async browser => {
+    const { ctx, page, errors } = await board(browser, { colorScheme: 'dark', reducedMotion: 'reduce' });
+    await start(page, 'long-cat', {});
+    await must(setLanguage(page, K, 'uk'), 'the window starting again in Українська');
+    for (const m of modes) {
+      const wrong = [], goal = Math.max(3, LIST.range(m, {})[0]);
+      try {
+        for (const [size, reward] of [[[200, 160], 'weDidIt'], [['fill'], 'weDidIt'], [[200, 160], 'own'], [[560, 420], 'own']]) {
+          const at = `${size.join(' × ')}, ${reward === 'own' ? 'long reward' : 'usual reward'}: `, words = LONG.slice(0, m.rewardMax || 60).trim();
+          await start(page, m.key, { goal, reward, words: reward === 'own' ? { reward: words } : {} });
+          await sizeTo(page, ...size);
+          for (const n of [1, goal - 1, goal]) {
+            while ((await state(page)).count < n) await tap(page);
+            if (!await idle(page, 6000)) wrong.push(at + `still busy at ${n}`);
+            await page.waitForTimeout(120);
+            const x = await look(page);
+            wrong.push(...x.bad.map(b => at + b));
+            if (n === goal && !plain(x.text).includes(plain(reward === 'own' ? words : UK.t('reward.weDidIt')))) wrong.push(at + `no reward in “${x.text}”`);
+          }
+          if (reward !== 'own') wrong.push(...(await leftovers(page, K)).map(b => at + b));
+        }
+      } catch (e) { wrong.push(String(e.message).split('\n')[0]); }
+      wrong.push(...errors.splice(0));
+      ok(!wrong.length, `${m.key} fits, with nothing cut off and nothing left in English${wrong.length ? ': ' + [...new Set(wrong)].slice(0, 8).join(' | ') : ''}`);
+    }
+    await ctx.close();
+  }])
+  ];
+};
