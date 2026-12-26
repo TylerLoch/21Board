@@ -184,8 +184,9 @@
   const Snd = {
     ctx: null, out: null, noiseBuf: null,
     level: () => ({ on: .7, quiet: .22 }[cfg.sound] || 0),
-    ac() {
-      if (!S.sound) return null;
+    // loop: music a tap here started. It plays on while another device takes steps.
+    ac(loop) {
+      if (loop ? cfg.sound === 'off' || !this.ctx : !S.sound) return null;
       try {
         if (!this.ctx) {
           const C = window.AudioContext || window.webkitAudioContext;
@@ -202,7 +203,7 @@
     // Sound turned on, quiet, or off: at once, for what's playing too.
     set() { if (this.ctx) this.out.gain.setTargetAtTime(this.level(), this.ctx.currentTime, .015); },
     tone(o) {
-      const c = this.ac(); if (!c) return null;
+      const c = this.ac(o.loop); if (!c) return null;
       const t0 = c.currentTime + (o.at || 0), d = o.dur ?? 0.3, v = o.vol ?? 0.12, a = o.attack ?? 0.006;
       const g = c.createGain(), osc = c.createOscillator();
       osc.type = o.type || 'sine';
@@ -219,7 +220,7 @@
       return { osc, g };
     },
     noise(o) {
-      const c = this.ac(); if (!c) return null;
+      const c = this.ac(o.loop); if (!c) return null;
       if (!this.noiseBuf) {
         const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -279,7 +280,7 @@
     againT = setTimeout(() => {
       if (g !== gen || S.count !== S.goal) return;
       clearTimeout(lateT);
-      again.hidden = false; again.classList.remove('show'); void again.offsetWidth; again.classList.add('show');
+      if (again.hidden) { again.hidden = false; again.classList.remove('show'); void again.offsetWidth; again.classList.add('show'); }   // (asked again, it stays put)
       placeReward();
     }, S.rm ? 0 : delay);
   }
@@ -577,9 +578,9 @@
   // ---- Taps and keys ------------------------------------------------------------------------------------------------------------------------
   back.addEventListener('click', e => { e.stopPropagation(); step(-1); if (e.detail > 0) win.focus({ preventScroll: true }); });   // (so a clicker's next key goes on, not back)
   again.addEventListener('click', e => { e.stopPropagation(); startAgain(); });
+  win.addEventListener('click', () => { if (live()) silent = false; }, true);   // (a mode's own button is a tap here too)
   win.addEventListener('click', e => {
     if (!live() || e.target.closest('.nostep, button, input, select, textarea, a, label')) return;
-    silent = false;
     if (M.tap && M.tap(e)) return;
     step(1);
   });
@@ -599,6 +600,7 @@
     gen: () => gen,
     busy(ms) { busyUntil = Math.max(busyUntil, performance.now() + (S.rm ? Math.min(ms, 120) : ms)); },
     isBusy: () => performance.now() < busyUntil,
+    soundOn: () => cfg.sound !== 'off',   // the Sound menu. S.sound is also false while another device takes steps
     showAgain, step, setCount,
     // The mode's own place for the reward is too small for it: the shell's banner shows it, once the ending is over.
     banner(on) { tight = !!on; },

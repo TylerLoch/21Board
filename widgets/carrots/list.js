@@ -31,18 +31,21 @@ self.CARROTS_LIST = (() => {
   ];
   const CATS = [
     { key: 'team', label: 'cat.team' }, { key: 'goal', label: 'cat.goal' }, { key: 'reward', label: 'cat.reward' },
-    { key: 'silly', label: 'cat.silly' }, { key: 'calm', label: 'cat.calm' }
+    { key: 'silly', label: 'cat.silly' }, { key: 'calm', label: 'cat.calm' }, { key: 'mystery', label: 'cat.mystery' },
+    { key: 'journey', label: 'cat.journey' }, { key: 'music', label: 'cat.music' }
   ];
   const MODES = [
     // ---- Teamwork
     { key: 'tug-of-war', kit: true, cat: 'team', name: 'mode.tugOfWar', goal: [3, 10, 30], opts: [
       { key: 'start', label: 'tugOfWar.start', def: 'middle', values: { middle: 'tugOfWar.start.middle', his: 'tugOfWar.start.his' } }] },
-    { key: 'marble-jar', cat: 'team', name: 'mode.marbleJar', goal: [3, 20, 60], opts: [] },
 
     // ---- Goals
     { key: 'volcano', kit: true, cat: 'goal', name: 'mode.volcano', goal: [3, 10, 50], goalBy: { count: { number: [10, 100, 1000] } }, opts: [
       { key: 'count', label: 'volcano.count', hint: 'volcano.count.hint', def: 'steps', values: { steps: 'volcano.count.steps', number: 'volcano.count.number' } },
       { key: 'erupt', label: 'volcano.erupt', def: 'confetti', values: { confetti: 'volcano.erupt.confetti', popcorn: 'volcano.erupt.popcorn', stars: 'volcano.erupt.stars', lava: 'volcano.erupt.lava' } }] },
+    { key: 'marble-jar', cat: 'goal', name: 'mode.marbleJar', goal: [3, 20, 60], opts: [] },
+    { key: 'class-stock', cat: 'goal', name: 'mode.classStock', goal: [2, 10, 30], opts: [
+      { key: 'ticker', label: 'classStock.name', text: 6, ghost: 'classStock.ticker' }, { key: 'prices', label: 'classStock.prices', hint: 'classStock.prices.hint', def: true }] },
 
     // ---- Rewards
     { key: 'treasure-chest', kit: true, cat: 'reward', name: 'mode.treasureChest', goal: [2, 6, 40], opts: [
@@ -50,16 +53,24 @@ self.CARROTS_LIST = (() => {
       { key: 'per', label: 'treasureChest.per', def: '1', values: { 1: null, 2: null, 3: null, 5: null } },
       { key: 'card', label: 'treasureChest.card', def: 'auto', values: { auto: 'treasureChest.card.auto', star: 'treasureChest.card.star', recess: 'treasureChest.card.recess',
         movie: 'treasureChest.card.movie', pajamas: 'treasureChest.card.pajamas', pizza: 'treasureChest.card.pizza', games: 'treasureChest.card.games' } }] },
-    { key: 'egg-hatch', cat: 'reward', name: 'mode.eggHatch', goal: [2, 8, 30], keeps: 'eggHatch.empty', opts: [
-      { key: 'pet', label: 'eggHatch.pet', hint: 'eggHatch.pet.hint', pick: true, def: 'surprise', values: { surprise: 'surprise', chick: 'eggHatch.pet.chick', dragon: 'eggHatch.pet.dragon',
-        owl: 'eggHatch.pet.owl', dino: 'eggHatch.pet.dino', penguin: 'eggHatch.pet.penguin', axolotl: 'eggHatch.pet.axolotl', octopus: 'eggHatch.pet.octopus', robot: 'eggHatch.pet.robot' } }] },
-    { key: 'split-flap-secret', cat: 'reward', name: 'mode.splitFlapSecret', goal: [2, 8, 30], letters: true, rewardMax: 28, opts: [
-      { key: 'order', label: 'splitFlapSecret.order', def: 'mixed', values: { mixed: 'splitFlapSecret.order.mixed', inorder: 'splitFlapSecret.order.inorder' } },
-      { key: 'pigeon', label: 'splitFlapSecret.pigeon', def: true }] },
 
     // ---- Silly
     { key: 'long-cat', cat: 'silly', name: 'mode.longCat', goal: [3, 12, 40], opts: [] },
-    { key: 'the-drop', cat: 'silly', name: 'mode.theDrop', goal: [3, 8, 40], opts: [
+    { key: 'fancy-potato', cat: 'silly', name: 'mode.fancyPotato', goal: [3, 10, 20], keeps: 'fancyPotato.clear', opts: [] },
+    { key: 'hippo-bath', cat: 'silly', name: 'mode.hippoBath', goal: [2, 10, 40], opts: [
+      { key: 'look', label: 'hippoBath.look', def: 'turns', values: { turns: 'hippoBath.look.turns', beard: 'hippoBath.look.beard', stache: 'hippoBath.look.stache',
+        wig: 'hippoBath.look.wig', horn: 'hippoBath.look.horn' } }] },
+
+    // ---- Mystery
+    { key: 'egg-hatch', cat: 'mystery', name: 'mode.eggHatch', goal: [2, 8, 30], keeps: 'eggHatch.empty', opts: [
+      { key: 'pet', label: 'eggHatch.pet', hint: 'eggHatch.pet.hint', pick: true, def: 'surprise', values: { surprise: 'surprise', chick: 'eggHatch.pet.chick', dragon: 'eggHatch.pet.dragon',
+        owl: 'eggHatch.pet.owl', dino: 'eggHatch.pet.dino', penguin: 'eggHatch.pet.penguin', axolotl: 'eggHatch.pet.axolotl', octopus: 'eggHatch.pet.octopus', robot: 'eggHatch.pet.robot' } }] },
+    { key: 'split-flap-secret', cat: 'mystery', name: 'mode.splitFlapSecret', goal: [2, 8, 30], letters: true, rewardMax: 28, opts: [
+      { key: 'order', label: 'splitFlapSecret.order', def: 'mixed', values: { mixed: 'splitFlapSecret.order.mixed', inorder: 'splitFlapSecret.order.inorder' } },
+      { key: 'pigeon', label: 'splitFlapSecret.pigeon', def: true }] },
+
+    // ---- Music
+    { key: 'the-drop', cat: 'music', name: 'mode.theDrop', goal: [3, 8, 40], opts: [
       { key: 'style', label: 'theDrop.style', def: 'party', values: { party: 'theDrop.style.party', arcade: 'theDrop.style.arcade', hiphop: 'theDrop.style.hiphop' } },
       { key: 'beat', label: 'theDrop.beat', hint: 'theDrop.beat.hint', def: false }] }
   ];
