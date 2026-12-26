@@ -1175,6 +1175,7 @@
     if (locked) return;
     if (m.sheet) closeSheet();
     if (m.editing) { m.editing = false; clearRing(true); }
+    Board21.editing(true);   // (another live device keeps the colors as they were until Done)
     if (!colorsOn()) { config.background = 'colors'; saveConfig(); }
     const info = Board21.context && Board21.context.window, full = !!(info && info.maximized);
     const d = m.drawer = { m: m.month.m, base: full ? null : { w: W(), h: H() }, w: Math.max(W(), DRAWER_W), h: H(), view0: Math.max(VIEW_MIN, $('view').clientHeight), tries: 0, focus: 'sw' };
@@ -1185,6 +1186,7 @@
     if (!m.drawer) return;
     const had = $('drawer') && $('drawer').contains(document.activeElement);
     m.drawer = null;
+    Board21.editing(false);
     corners(); applyMin(); setMenu();
     if (!quiet) { render(); if (had) document.body.focus({ preventScroll: true }); }
   }
@@ -1244,6 +1246,7 @@
   function openSheet(s, node) {
     closeDrawer(true);
     m.sheet = s;
+    Board21.editing(s.type === 'mark');   // (another live device gets the mark once it's done)
     s.back = s.back || (document.activeElement && document.activeElement !== document.body ? document.activeElement : null);
     const layer = $('layer');
     const box = s.type === 'count' ? h('div', { class: 'scrim', onclick: e => { if (e.target === e.currentTarget) closeSheet(); } }, node)
@@ -1266,6 +1269,7 @@
     if (!s) return;
     if (s.type === 'mark') { clearTimeout(s.nameT); commitMark(s, true); }
     clearTimeout(s.readT);
+    if (s.type === 'mark') Board21.editing(false);
     m.sheet = null;
     $('layer').replaceChildren();
     Board21.window.setDragFromContent(true);

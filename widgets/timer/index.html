@@ -886,6 +886,7 @@
   function openPad(first) {
     if (kp || running()) return;
     kp = { digits: '', step: null };
+    Board21.editing(true);   // (another live device gets the time once it's typed)
     document.body.classList.add('typing');
     const info = Board21.context && Board21.context.window;
     if (!(info && info.maximized)) Board21.window.setMinSize(...keypadMin());
@@ -896,6 +897,7 @@
     if (!kp) return;
     const had = $('keys').contains(document.activeElement);
     kp = null;
+    Board21.editing(false);
     document.body.classList.remove('typing');
     Board21.window.setMinSize(null, null);
     layout();

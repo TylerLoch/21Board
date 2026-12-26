@@ -1218,6 +1218,7 @@
         opener = from || $(target);
         recentNow = state.recent.filter(known);
         syncTicks();
+        Board21.editing(true);   // (another live device keeps the cards as they were until Done)
         modal.classList.add('active');
         face.inert = true;
         renderSlots(); startTab();
@@ -1231,6 +1232,7 @@
         if (!modal.classList.contains('active')) return;
         closeSheet(false);
         const was = document.activeElement;
+        Board21.editing(false);
         modal.classList.remove('active');
         face.inert = false;
         Board21.window.setMinSize(null, null);

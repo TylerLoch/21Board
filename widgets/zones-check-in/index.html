@@ -564,6 +564,7 @@
     if (v !== was) viewAt = performance.now();
     for (const id of ['main', 'ideas', 'edit']) $(id).classList.toggle('on', id === v);
     if (v !== 'ideas') stopBreath();
+    if (was === 'edit' && v !== 'edit') Board21.editing(false);
     if (v === 'ideas') Board21.window.setMinSize(440, 430);
     else if (v === 'edit') Board21.window.setMinSize(340, 430);
     else if (was !== 'main') Board21.window.setMinSize(null, null);
@@ -595,6 +596,7 @@
   function openEdit(from) {
     opener = from || null;
     editMark = null;
+    Board21.editing(true);   // (another live device keeps the counts as they were until Done)
     setView('edit');
     fillInputs(true);
     $('rows').scrollTop = 0;

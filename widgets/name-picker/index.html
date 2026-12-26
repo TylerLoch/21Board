@@ -727,6 +727,9 @@ window.NamePicker = {
     if (v !== 'pick') skipShow();
     const wasAbsent = absentOn();
     editAsked = v === 'edit' && !!focus;
+    // Another live device keeps the names, and who's absent, as they were until Done. (A new, empty Picker opens its list
+    // by itself: no one edits it until they type.)
+    Board21.editing(v === 'absent' || editAsked);
     for (const id of ['pick', 'edit', 'absent']) $(id).classList.toggle('on', v === id);
     // Picking and the tiles are tap-only, so the window can be dragged from anywhere; editing the list needs text selection.
     Board21.window.setDragFromContent(v !== 'edit');
@@ -937,7 +940,7 @@ window.NamePicker = {
     }
     return groups;
   }
-  $('list').oninput = readList;
+  $('list').oninput = () => { Board21.editing(true); readList(); };
   $('done').onclick = () => { const had = document.activeElement === $('done'); readList(); setView('pick'); if (had) $('go').focus(); };
 
   // ---- Absent…: a tile for each student. A tap marks one absent today, and a second tap brings them back. The tile

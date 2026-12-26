@@ -521,8 +521,15 @@
     });
     if (any) commit();
   }
+  // While a name or the title is typed, another live device keeps the list as it was. Each one goes over when it's done:
+  // Enter, a tap somewhere else, or Escape.
+  const typingIn = () => { const a = document.activeElement; return !!a && (a === titleEl || a.classList.contains('name')); };
+  const typedDone = () => { if (typingIn()) { Board21.editing(false); Board21.editing(true); } };
+  document.addEventListener('focusin', () => { if (typingIn()) Board21.editing(true); });
+  document.addEventListener('focusout', () => setTimeout(() => { if (!typingIn()) Board21.editing(false); }, 0));
   function addAfter(id, focus = true) {
     if (items.length >= MAX_ITEMS) return null;
+    if (focus) Board21.editing(true);
     const it = { id: newId(), name: '', emoji: '', done: false };
     const i = id ? items.findIndex(x => x.id === id) : -1;
     items.splice(i < 0 ? items.length : i + 1, 0, it);
@@ -556,6 +563,7 @@
       if (e.repeat) return;
       suggestNow(id); paused(name);
       if (!name.textContent.trim() && !byId(id).emoji) { name.blur(); return; }
+      typedDone();
       addAfter(id);
     } else if (e.key === 'Backspace' && !name.textContent) { e.preventDefault(); if (!e.repeat) { bsHeld = true; removeItem(id, true); } }
     else if (e.key === 'Escape') name.blur();
@@ -626,7 +634,7 @@
     commit(); typed(titleEl, e.inputType);
   });
   titleEl.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { e.preventDefault(); paused(titleEl); const first = !fixed() && items[0]; if (first) focusName(rows.get(first.id).querySelector('.name'), null); else titleEl.blur(); }
+    if (e.key === 'Enter') { e.preventDefault(); paused(titleEl); typedDone(); const first = !fixed() && items[0]; if (first) focusName(rows.get(first.id).querySelector('.name'), null); else titleEl.blur(); }
     else if (e.key === 'Escape') titleEl.blur();
   });
   titleEl.addEventListener('focusout', () => { if (!paused(titleEl)) fitSoon('keep'); });

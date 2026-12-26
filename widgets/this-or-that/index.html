@@ -669,6 +669,7 @@
     if (locked || view !== 'face') return;
     for (const id of [...press.keys()]) drop(id);
     stopReveal();
+    Board21.editing(true);   // (another live device keeps the cards as they were until Done)
     ed = { snap: { a: state.a, b: state.b, setup: setupOf(cur()), pair: config.pair }, base: baseOf(), zeroed: { a: false, b: false }, kept: { a: 0, b: 0 }, touched: { a: false, b: false },
       peek: { a: false, b: false }, timers: {}, wait: {}, marked: false };
     setView('edit');
@@ -699,6 +700,7 @@
     else if (is === was && kept) undo = undo.slice(0, -1);
     if (undo !== state.undo || undo.length > KEEP) { state = { a: state.a, b: state.b, setup: state.setup, undo: undo.slice(-KEEP) }; save(); }
     ed = null;
+    Board21.editing(false);
     for (const el of document.querySelectorAll('.held')) el.classList.remove('held');
     if (document.activeElement && $('edit').contains(document.activeElement) || $('ideas').contains(document.activeElement)) document.activeElement.blur();
     revealed = false;

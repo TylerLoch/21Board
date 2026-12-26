@@ -5758,4 +5758,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.', 'history.line.tot.']
 };
-self.BOARD21_WORDS_BUILD = 'f01641d1';
+self.BOARD21_WORDS_BUILD = '15fc5972';

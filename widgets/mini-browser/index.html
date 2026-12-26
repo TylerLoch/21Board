@@ -359,7 +359,7 @@
     if (!helper.later(() => { if (url === c.url) { start(c, o); layout(); render(); } })) start(c, o);
     if (!same && !o.quiet) save();
     if (mode) leave();
-    marks = false; editing = false;
+    marks = false; editing = false; hold();
     layout(); render();
     return '';
   }
@@ -377,7 +377,9 @@
     if (ready) { constrain(); if (w) sizeBack(w); }
   }
   // Zoom or Crop ends with nothing kept from it.
-  function endMode() { if (!mode) return; if (mode === 'crop') Board21.window.setCropping(null); mode = ''; before = null; drag = null; row(false); }
+  function endMode() { if (!mode) return; if (mode === 'crop') Board21.window.setCropping(null); mode = ''; before = null; drag = null; row(false); hold(); }
+  // Zoom, Crop, and Edit bookmarks: another live device keeps the window as it was until Done.
+  const hold = () => Board21.editing(!!mode || editing);
   const sizeBack = w => { if (w.w) Board21.window.setSize(w.w, w.h); if (w.full) Board21.window.maximize(); };
   const refresh = () => { if (helper.again()) busy(true); else if (url) open(url, { keep: true }); };
   const newTab = () => { if (url && !kiosk && !locked) window.open(helper.now() || url, '_blank', 'noopener,noreferrer'); };
@@ -469,6 +471,7 @@
     marks = false; editing = false; stopTyping();
     const w = Board21.context.window, r = w.restored, size = { w: innerWidth, h: innerHeight + owed }, keys = document.hasFocus() && $('main').contains(document.activeElement);
     mode = m; cut = false;
+    hold();
     row(true);
     if (m === 'crop') {
       before = { want, kind, was };
@@ -491,6 +494,7 @@
     if (m === 'zoom' && kind === 'zoom' && low && !low.moved) want = E.cropTo(view, { w: low.w, h: low.h - barTall() });   // (the row's room, which one that couldn't grow gave up)
     if (m) row(false);
     constrain(); layout(); render(); if (m) save();
+    hold();
     if (m && keys) $(m).focus({ preventScroll: true });   // (back to the button that began it)
   }
   // Undo: while cropping, the window and the website go back to how they were. After that, or from the menu, the whole
@@ -684,7 +688,7 @@
     if (el.hidden && !marks) return;
     el.hidden = !marks;
     if (!marks) { $('grid').replaceChildren(); return; }
-    if (locked) editing = false;
+    if (locked) { editing = false; hold(); }
     const e = $('medit');
     e.hidden = locked || (!list.length && !editing); e.textContent = t(editing ? 'b21.done' : 'marks.edit'); e.classList.toggle('go', editing);
     $('mhint').hidden = !editing; $('mnone').hidden = !locked || !!list.length;
@@ -708,9 +712,9 @@
     if (editing) g.setAttribute('data-b21-nodrag', ''); else g.removeAttribute('data-b21-nodrag');
     if (f) { const again = f === 'madd' ? $('madd') : g.querySelector(`[data-id="${f}"]`); if (again) again.focus({ preventScroll: true }); }
   }
-  function showMarks(on, edit) { if (mode) leave(); stopTyping(); marks = on; editing = on && !!edit; render(); if (on) $('marks').scrollTop = 0; }
+  function showMarks(on, edit) { if (mode) leave(); stopTyping(); marks = on; editing = on && !!edit; hold(); render(); if (on) $('marks').scrollTop = 0; }
   $('ribbon').onclick = () => showMarks(!marks);
-  $('medit').onclick = () => { editing = !editing; drawMarks(); };
+  $('medit').onclick = () => { editing = !editing; hold(); drawMarks(); };
   let lift = null, noClick = 0;
   $('grid').addEventListener('click', e => {
     const x = e.target.closest('.tile');
@@ -842,7 +846,7 @@
       if (e.shiftKey ? i <= 0 : i === all.length - 1) { e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus(); }
     }
     if (e.key !== 'Escape') return;
-    if (sheet) closeSheet(); else if (mode) leave(); else if (editing) { editing = false; drawMarks(); } else if (marks) showMarks(false);
+    if (sheet) closeSheet(); else if (mode) leave(); else if (editing) { editing = false; hold(); drawMarks(); } else if (marks) showMarks(false);
   });
   Board21.on('menu', id => {
     if (sheet) closeSheet();

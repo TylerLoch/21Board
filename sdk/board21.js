@@ -763,6 +763,9 @@
     return { missed: missed, cut: cut };
   }
 
+  var newsSeen = 0;        // the last news from the board this page has heard, by the board's count (sent with each save)
+  var isEditing = false;   // Board21.editing()
+
   function post(type, payload) {
     if (standalone) return;
     var msg = { b21: PROTOCOL, type: type };
@@ -933,11 +936,13 @@
         break;
       }
       case 'data':
+        if (m.n) newsSeen = m.n;
         m.data = takeImages(m.data);
         if (context) context.data = m.data;
         emit('data', clone(m.data), { reason: m.reason || 'remote' });
         break;
       case 'config':
+        if (m.n) newsSeen = m.n;
         m.config = takeImages(m.config);
         if (context) context.config = m.config;
         emit('config', clone(m.config), { reason: m.reason || 'remote' });
@@ -1422,7 +1427,7 @@
     save: function (data) {
       var safe = takeImages(jsonSafe(data, 'save() data'));
       if (context) context.data = safe;
-      return request('save', { data: withImages(safe) });
+      return request('save', { data: withImages(safe), seen: newsSeen });
     },
 
     // ---- Config: this instance's preferences. Included in template exports.
@@ -1430,7 +1435,19 @@
     saveConfig: function (config) {
       var safe = takeImages(jsonSafe(config, 'saveConfig() config'));
       if (context) context.config = safe;
-      return request('saveConfig', { config: withImages(safe) });
+      return request('saveConfig', { config: withImages(safe), seen: newsSeen });
+    },
+
+    /**
+     * Call editing(true) when an edit interface opens (a list of names, a card's words, a sheet of settings), before its
+     * first save, and editing(false) when it's done, after its last. With Live sync, the other device shows the window
+     * as it was until then. Save as you go: the board keeps everything here. Not for taps, or for typing that is the
+     * widget's point, such as a note.
+     */
+    editing: function (on) {
+      if (!!on === isEditing) return;
+      isEditing = !!on;
+      readyPromise.then(function () { post('editing', { on: !!on }); });
     },
 
     // ---- Window control. Sizes are the content area (excluding the title bar), in CSS px.
