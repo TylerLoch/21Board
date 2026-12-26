@@ -1164,7 +1164,7 @@ of it runs depends on what changed since a commit that passed (`tools/ci-tested.
 - **Only some widgets or docs:** the suites that use them, in as few parts as they need. For a widget with a `modes/`
   folder, one mode's file and picture need only that mode's suite.
 - **Anything they share,** such as `board.js`, the SDK, the rest of `widgets/registry.js`, or `tests/lib.js`: every
-  suite, in 15 parts at once, in about 15 minutes.
+  suite, in 15 parts at once, in 15 to 20 minutes.
 
 Every suite also runs each morning at 5:20 Central, and in a run started by hand or run again. `node tools/changed.js <commit>`
 says what changed since a commit, and which suites that needs. `tests/uses.json` has what each suite uses: the widgets it
