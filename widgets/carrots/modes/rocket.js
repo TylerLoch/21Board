@@ -228,7 +228,9 @@ Carrots.mode({
     }
     function flagText() {
       const { x, top, w, h } = G.flag;
-      return K.textSVG(K.reward(), x + w * 0.56, top + h * 0.56, w * 0.7, h * 0.66, { fill: '#1f2430', maxSize: h * 0.36, lines: 2 });
+      const o = { fill: '#1f2430', maxSize: h * 0.36, lines: 2 };
+      if (K.fitText(K.reward(), w * 0.7, h * 0.66, { maxSize: o.maxSize, lines: 3 }).size < clamp(G.m * 0.036, 11, 16)) { api.banner(true); return ''; }
+      return K.textSVG(K.reward(), x + w * 0.56, top + h * 0.56, w * 0.7, h * 0.66, o);
     }
 
     // The teacher can name the first station. It starts as Homework in.

@@ -638,14 +638,15 @@ Carrots.mode({
         bname.textContent = C.reward();
         bname.classList.remove('wrap');
         let size = C.fit(bname, bh * .7, 11);
-        // A long one goes on two lines.
-        if (bname.scrollWidth > bname.clientWidth + 1) {
+        // A long one goes on more lines, where they make it bigger.
+        const small = clamp(Math.min(g.w, g.h) * .045, 11, 18);
+        if (size < small || bname.scrollWidth > bname.clientWidth + 1) {
           const bh2 = Math.max(Math.min(g.signH * 1.9, room), 24);
           banner.style.height = n1(bh2) + 'px';
           bname.classList.add('wrap');
           size = C.fit(bname, Math.max(9, bh2 * .4), 9);
         }
-        if (size < 11) { banner.hidden = true; C.banner(true); }   // (too long to read there: the shell's own banner has it)
+        if (size < small * .8 || size < 11) { banner.hidden = true; C.banner(true); }   // (too long to read there: the shell's own banner has it)
       }
     }
     function showBubble(m) {
@@ -873,8 +874,11 @@ Carrots.mode({
         C.showAgain(0);
         return;
       }
-      const run = 950, total = run + 260 + tm.count + tm.bar * 4 + 1500 + 600 + 900 + 900;
-      C.busy(total);
+      const run = 950;
+      // (Busy while it plays, and not after it's cut short: it's 14 seconds long.)
+      let over = false;
+      const hold = setInterval(() => { if (over || gone()) clearInterval(hold); else C.busy(400); }, 200);
+      C.busy(400);
       // The mouse runs from the wings to the podium.
       drawCond('front');
       const x0 = G.w - G.cw * .6, y0 = G.front - G.edgeH - 2, x1 = G.podX, y1 = G.podY - 18 * G.ck;
@@ -921,6 +925,7 @@ Carrots.mode({
       if (!(await curtains(false, 800)) || gone()) return;
       flyRoses();
       C.snd.bell(1568, { vol: .04 }); C.snd.bell(2093, { vol: .035, at: .12 });
+      over = true;
       C.showAgain(200);
       later(() => { if (L.aud) L.aud.classList.remove('cheer'); }, 2600);
     }

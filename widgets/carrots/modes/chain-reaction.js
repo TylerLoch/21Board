@@ -44,6 +44,9 @@ Carrots.mode({
     #count[hidden], #word[hidden] { display: none; }
     #word.pop { animation: pop .6s cubic-bezier(.2, .9, .3, 1.3) both; }
     @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+    .plate { transition: opacity .25s; }
+    .plate.off { opacity: 0; }
+    body.rm .plate { transition: none; }
     .bob { animation: bob 2.6s ease-in-out infinite; }
     @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
     .tw { transform-box: fill-box; transform-origin: center; animation: tw 2.2s ease-in-out infinite; }
@@ -303,7 +306,7 @@ Carrots.mode({
     const CLOTH = `<g data-p="cloth"><path d="M38,${FY} C34,130 40,70 66,44 Q130,6 194,44 C220,70 226,130 222,${FY} Z" fill="var(--cloth)" ${K}/>` +
       `<path d="M70,60 C64,100 66,150 72,${FY - 4} M188,60 C194,100 192,150 186,${FY - 4}" fill="none" stroke="var(--cloth-2)" stroke-width="4" stroke-linecap="round"/>` +
       `<circle cx="130" cy="20" r="7" fill="var(--yellow)" ${K}/>` +
-      `<text x="130" y="112" text-anchor="middle" dominant-baseline="central" font-size="82" font-weight="900" fill="#fff" style="font-family:var(--font)">?</text></g>`;
+      `<path d="M109,95 C108,78 119,71 131,71 C144,71 153,79 153,91 C153,105 132,105 131,121" fill="none" stroke="#fff" stroke-width="15"/><circle cx="131" cy="137" r="9" fill="#fff"/></g>`;
     function cloth(P, x) {
       const u = eIn(sg(x, 0, .16));
       tf(P.cloth, `translate(${n1(40 * u)} ${n1(-250 * u)}) rotate(${n1(-16 * u)} 130 100)`);
@@ -510,6 +513,7 @@ Carrots.mode({
         if (w > 150) { tx.setAttribute('textLength', 150); tx.setAttribute('lengthAdjust', 'spacingAndGlyphs'); w = 150; }
         // A tag that points back at the part it names.
         const a = n1(-w / 2 - 6), b = n1(w / 2 + 6);
+        const x = (+g.dataset.i + 1) * MW + 22; g.dataset.a = n1(x + a - 7); g.dataset.b = n1(x + b);
         tag.setAttribute('d', `M${n1(a - 7)},0 L${a},-8 H${n1(b - 3)} Q${b},-8 ${b},-5 V5 Q${b},8 ${n1(b - 3)},8 H${a} Z`);
       });
       built = true;
@@ -566,7 +570,7 @@ Carrots.mode({
       const size = (words, width, top) => { wordEl.textContent = words; wordEl.style.width = width + 'px'; return C.fit(wordEl, top, 6); };
       const ok = words => geo.room >= 110 && size(words, geo.room, max) >= size(words, 4000, max) * .85;
       const rowMade = ok(madeWord()), rowSaid = ok(C.reward());
-      geo.small = !rowSaid && size(C.reward(), topWidth(), Math.min(geo.wordH * .8, geo.w * .12)) < 11;
+      geo.small = !rowSaid && size(C.reward(), topWidth(), Math.min(geo.wordH * .8, geo.w * .12)) < clamp(Math.min(geo.w, geo.h) * .036, 11, 16);
       geo.wordTop = !rowMade || (!rowSaid && !geo.small);
       wordEl.style.cssText = css; wordEl.hidden = was;
     }
@@ -588,9 +592,11 @@ Carrots.mode({
       if (c >= N && S.count >= N) C.showAgain(0);
     }
     function platesTo(c, pop) {
+      // (Only where the whole name is in the window, once the camera is there.)
+      const cm = camFor(c), inside = g => [g.dataset.a, g.dataset.b].every(x => { const at = geo.w / 2 + (+x - cm.x) * cm.s; return at >= 2 && at <= geo.w - 2; });
       world.querySelectorAll('.plate').forEach(g => {
-        const i = +g.dataset.i, on = C.opt('names') && i < c && plateOK();
-        show(g, on);
+        const i = +g.dataset.i, on = C.opt('names') && i < c && plateOK() && inside(g);
+        g.classList.toggle('off', !on);
         if (on && pop === i && !S.rm) g.firstChild.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.25)', offset: .6 }, { transform: 'none' }], { duration: 420, easing: 'ease-out' });
       });
     }
@@ -793,7 +799,7 @@ Carrots.mode({
         const vis = el => el && el.style.display !== 'none';
         return { links: links.slice(), job, running: !!run, revealed: S.count === S.goal && !run,
           ball: [Math.round(ballPos.x), Math.round(ballPos.y)], cam: cam && { x: Math.round(cam.x), s: +cam.s.toFixed(3) },
-          plates: [...world.querySelectorAll('.plate')].filter(vis).length, bubble: vis(bubEl), wordTop: geo.wordTop,
+          plates: world.querySelectorAll('.plate:not(.off)').length, bubble: vis(bubEl), wordTop: geo.wordTop,
           map: mapSvg.style.display !== 'none' };
       }
     };

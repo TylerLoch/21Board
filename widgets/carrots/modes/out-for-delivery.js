@@ -648,7 +648,7 @@ Carrots.mode({
     // ---- The box ----
     function boxArt(open) {
       const unit = (G.rv ? G.rv.bw : 100) / 144;
-      const lblOn = unit * 7.4 >= 9, stampTxt = unit * 13 >= 8;
+      const lblOn = unit * 7.4 >= 9, stampTxt = unit * 12.5 >= 8.8;
       let bars = '';
       [[17, 1.6], [20, 2.6], [24.4, 1.2], [27, 3], [31.4, 1.4], [34, 2.2], [37.6, 1.2], [40, 2.4]].forEach(([x, w]) => { bars += `<rect x="${x}" y="-48" width="${w}" height="11" fill="var(--label-ink)"/>`; });
       const back = open ? `
@@ -714,7 +714,19 @@ Carrots.mode({
         const pad = Math.max(4, wh * .08);
         Object.assign(wordsEl.style, { left: n1(wx) + 'px', top: n1(wy) + 'px', width: n1(ww) + 'px', height: n1(wh) + 'px', padding: `${n1(pad)}px ${n1(pad * 1.4)}px ${n1(pad + hidden)}px`, borderRadius: n1(Math.min(wh * .14, 22)) + 'px', borderTop: `${n1(Math.max(3, wh * .07))}px solid var(--paper-edge)` });
         wordsEl.textContent = words;
-        if (C.fit(wordsEl, Math.min(wh * .46, 150), 9) < 11) layoutReveal('');
+        let fs = C.fit(wordsEl, Math.min(wh * .46, 150), 9);
+        // Its last line stays above the box, which stands in front of the card's bottom edge. The open flaps reach higher, so
+        // wide words stay above those too.
+        const text = document.createRange(), edge = Math.max(3, wh * .07);
+        text.selectNodeContents(wordsEl);
+        const fit = below => {
+          wordsEl.style.paddingBottom = n1(pad + below) + 'px';
+          while (fs > 9 && text.getBoundingClientRect().height > wh - edge - pad * 2 - below) wordsEl.style.fontSize = (fs *= .95) + 'px';
+        };
+        fit(hidden);
+        const box = text.getBoundingClientRect(), flaps = bh * .28;
+        if (mode === 'stack' && box.width > bw * .56 && box.bottom - win.getBoundingClientRect().top > wy + wh - flaps) fit(flaps);
+        if (fs < clamp(Math.min(g.w, g.h) * .036, 11, 16)) layoutReveal('');
       }
     }
     function cancelReveal() {

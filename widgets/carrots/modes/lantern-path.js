@@ -635,7 +635,7 @@ Carrots.mode({
         const f0 = g.bannerH * .6, maxW = g.w - 2 * g.pad;
         const bw = Math.min(maxW, textW(str, 850, f0) + f0 * 1.6 + 6);
         Object.assign(wordsEl.style, { left: n1((g.w - bw) / 2) + 'px', top: g.pad + 'px', width: n1(bw) + 'px', height: g.bannerH + 'px' });
-        if (C.fit(wordsEl, f0, 9) < 11) { wordsEl.hidden = true; C.banner(partyOn); }   // (too long to read here)
+        if (C.fit(wordsEl, f0, 9) < clamp(Math.min(g.w, g.h) * .03, 11, 16)) { wordsEl.hidden = true; C.banner(partyOn); }   // (too long to read here)
       }
       // Surprise! beside the cottage.
       shoutEl.hidden = true;

@@ -592,7 +592,7 @@ Carrots.mode({
         box(wordsEl, (g.W - w) / 2, top, w, bh);
         wordsEl.style.fontSize = n1(fs) + 'px';
         if (wordsEl.scrollWidth > wordsEl.clientWidth + 1) fs = C.fit(wordsEl, fs, 8);
-        wordsEl.hidden = fs < 11;   // (too long to read there: the cheer says it)
+        wordsEl.hidden = fs < clamp(Math.min(g.W, g.H) * .03, 11, 16);   // (too long to read there: the cheer says it)
       }
       // The count, between the window's buttons.
       const rowTop = g.H - g.botH + g.gap * .5, rowH = g.botH - g.gap;
@@ -631,7 +631,7 @@ Carrots.mode({
         }
         if (cheerEl.scrollWidth > cheerEl.clientWidth + 1) C.fit(cheerEl, parseFloat(cheerEl.style.fontSize), 8);
         // (Too small to read anywhere here: the shell's own banner has the finish line.)
-        if (parseFloat(cheerEl.style.fontSize) < 11) { cheerEl.hidden = true; C.banner(said); }
+        if (parseFloat(cheerEl.style.fontSize) < clamp(Math.min(g.W, g.H) * .03, 11, 16)) { cheerEl.hidden = true; C.banner(said); }
       }
     }
 

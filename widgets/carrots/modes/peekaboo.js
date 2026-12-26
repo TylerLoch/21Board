@@ -80,6 +80,7 @@ Carrots.mode({
     body.rm .blinker, body.rm .blink, body.rm .wag, body.rm .twitch, body.rm .sniff, body.rm .tap, body.rm .breathe, body.rm .wave,
     body.rm .cloud, body.rm .fly, body.rm .star, body.rm .pop { animation: none; }
     body.rm .fly { opacity: .8; }
+    #scene.measure * { animation: none !important; }
     #bushIn, #outIn, #bushWrap { transform-box: fill-box; transform-origin: 50% 100%; }
   `,
   html: `
@@ -442,7 +443,9 @@ Carrots.mode({
       E.outIn.innerHTML = `<g class="breathe">${A.body}</g>`;
       const was = E.outG.style.display;
       E.outG.style.display = ''; E.outG.style.visibility = 'hidden';
+      svg.classList.add('measure');   // (its arms wave: every device measures them still)
       const bb = E.outIn.getBBox();
+      svg.classList.remove('measure');
       E.outG.style.visibility = ''; E.outG.style.display = was;
       const sc = Math.min(1.15, 232 / bb.height, 320 / bb.width), tx = -(bb.x + bb.width / 2) * sc;
       E.outIn.setAttribute('transform', `translate(${n1(tx)} 0) scale(${sc.toFixed(3)})`);
@@ -664,7 +667,7 @@ Carrots.mode({
         { transform: `translate(${p.x}px, ${p.y}px) rotate(${p.rot}deg) scale(${p.s}, ${p.s * .7})` }
       ], { duration: 950, easing: 'ease-in' });
       // (Cut short by the next tap, it has landed.)
-      a.onfinish = a.oncancel = () => { leaf.remove(); if (pileLeaf) pileLeaf.style.display = ''; };
+      a.onfinish = a.oncancel = () => { leaf.remove(); if (pileLeaf && i < pileN) pileLeaf.style.display = ''; };
     }
 
     // ---- The goal: the bush shakes, bursts into leaves, and the animal jumps out ----

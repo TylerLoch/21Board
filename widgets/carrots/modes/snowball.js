@@ -344,7 +344,7 @@ Carrots.mode({
         for (const w of ws) { const ww = mctx.measureText(w).width; if (cur && cur + sp + ww > inner) { lines++; cur = ww; } else cur += (cur ? sp : 0) + ww; }
         return lines * f * 1.08 + .2 * f + 8;
       };
-      const need = hAt(11.5);
+      const need = hAt(clamp(Math.min(G.W, G.H) * .036, 11.5, 24));
       return need <= G.capH * .84 ? G.capH : Math.min(G.H * .45, Math.ceil(need / .84) + 2);
     }
     function finCam() {

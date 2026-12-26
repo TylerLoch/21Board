@@ -56,7 +56,7 @@ self.CARROTS_LIST = (() => {
     { key: 'chain-reaction', cat: 'team', name: 'mode.chainReaction', goal: [3, 8, 24], opts: [
       { key: 'job', label: 'chainReaction.job', hint: 'chainReaction.job.hint', pick: true, def: 'surprise', values: { surprise: 'surprise', pancake: 'chainReaction.job.pancake', flower: 'chainReaction.job.flower', party: 'chainReaction.job.party' } },
       { key: 'names', label: 'chainReaction.names', hint: 'chainReaction.names.hint', def: true }] },
-    { key: 'bridge', cat: 'team', name: 'mode.bridge', goal: [3, 10, 30], opts: [
+    { key: 'bridge', top: true, cat: 'team', name: 'mode.bridge', goal: [3, 10, 30], opts: [
       { key: 'land', label: 'bridge.land', hint: 'bridge.land.hint', pick: true, def: 'meadow', values: { meadow: 'bridge.land.meadow', canyon: 'bridge.land.canyon', snow: 'bridge.land.snow', candy: 'bridge.land.candy' } }] },
 
     // ---- Goals
@@ -114,7 +114,7 @@ self.CARROTS_LIST = (() => {
     { key: 'coloring-page', cat: 'calm', name: 'mode.coloringPage', goal: [2, 10, 40], opts: [
       { key: 'pic', label: 'coloringPage.pic', hint: 'coloringPage.pic.hint', pick: true, def: 'surprise', values: { surprise: 'surprise', whale: 'coloringPage.pic.whale', lion: 'coloringPage.pic.lion', turtle: 'coloringPage.pic.turtle' } }] },
     { key: 'aquarium', cat: 'calm', name: 'mode.aquarium', goal: [3, 10, 30], opts: [{ key: 'spots', label: 'aquarium.spots', hint: 'aquarium.spots.hint', def: true }] },
-    { key: 'lantern-path', cat: 'calm', name: 'mode.lanternPath', goal: [3, 10, 24], opts: [] },
+    { key: 'lantern-path', top: true, cat: 'calm', name: 'mode.lanternPath', goal: [3, 10, 24], opts: [] },
 
     // ---- Mystery
     { key: 'egg-hatch', top: true, cat: 'mystery', name: 'mode.eggHatch', goal: [2, 8, 30], keeps: 'eggHatch.empty', opts: [
