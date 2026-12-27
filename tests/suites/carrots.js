@@ -440,15 +440,15 @@ module.exports = T => {
     await ctx.close();
   }],
 
-  ['Carrots: each one remembers its own settings', async browser => {
+  ['Carrots: each one remembers its own settings and its place', async browser => {
     const { ctx, page, errors } = await board(browser);
     const f = tf(page), pickOne = async k => { if (await F(page).evaluate(() => !window.__carrots.screen())) await ZC.choose(page, 'Choose a Carrot…', K); await f.locator(`.li[data-mode="${k}"]`).last().click(); await f.locator('.pvb .go').click(); };
     await pickOne('elevator');
     await f.locator('.stp input').fill('30'); await f.locator('.own').fill('Kickball'); await f.locator('[data-opt="music"]').click(); await f.locator('[data-opt="stop1"]').fill('4 Snack');
-    await f.locator('.start').click(); await must(plays(page, 'elevator'), 'the elevator');
+    await f.locator('.start').click(); await must(plays(page, 'elevator'), 'the elevator'); await tap(page, 2); await idle(page);
     // Six more, so it's out of Recent.
     for (const k of ['marble-jar', 'moon', 'long-cat', 'tug-of-war', 'stained-glass', 'volcano']) await start(page, k, { goal: 9, reward: 'dance' });
-    const c = await conf(page);
+    const c = await conf(page), runs = (await saved(page)).runs, was = runs.elevator;
     ok(c.recent.join() === 'volcano,stained-glass,tug-of-war,long-cat,moon' && Object.keys(c.modes).length === 7 && !('goal' in c), `Recent is the last 5, and every mode used keeps its settings (${JSON.stringify(c).slice(0, 400)})`);
     const seen = async () => [await f.locator('.stp input').inputValue(), await f.locator('.own').inputValue(), await f.locator('[data-opt="music"]').getAttribute('aria-checked'), await f.locator('[data-opt="stop1"]').inputValue()].join();
     await page.reload(); await boardUp(page); await must(plays(page, 'volcano'), 'the volcano after a reload');
@@ -457,6 +457,11 @@ module.exports = T => {
     const other = [await f.locator('.stp input').inputValue(), await f.locator('.own').inputValue(), await f.locator('[data-reward][aria-pressed="true"]').getAttribute('data-reward')].join();
     ok(again1 === '30,Kickball,true,4 Snack' && other === '9,,dance', `chosen again, a mode has the goal, finish line, words, and options it had, and another has its own (${again1} / ${other})`);
     await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+    // Its steps are kept too, however many came after it, and Start carries on from there.
+    await pickOne('elevator'); await F(page).evaluate(() => { window.__was = true; }); await f.locator('.start').click();
+    await must(eventually(async () => await F(page).evaluate(() => !window.__was) && await plays(page, 'elevator', 200), 15000), 'the elevator again');
+    const now = (await saved(page)).runs;
+    ok(Object.keys(runs).length === 7 && was.count === 2 && (await state(page)).count === 2 && JSON.stringify(now.elevator) === JSON.stringify(was) && Object.keys(now).length === 7, `every mode used keeps its steps, and carries on from them (${JSON.stringify([was, now.elevator, Object.keys(now)])})`);
     // What was saved before Recent was a list of keys still reads.
     await F(page).evaluate(() => Board21.saveConfig({ mode: 'long-cat', goal: 7, reward: 'own', words: { reward: 'Tacos' }, opts: {}, sound: 'quiet', recent: [{ mode: 'long-cat', goal: 7, reward: 'own', words: { reward: 'Tacos' } }, { mode: 'volcano', goal: 5, reward: 'movie', opts: { erupt: 'lava' }, words: {} }] }));
     await page.reload(); await boardUp(page); await must(plays(page, 'long-cat'), 'the cat from the older shape');
@@ -621,10 +626,10 @@ module.exports = T => {
     await f.locator('.stp input').fill('4'); await f.locator('[data-reward="recess"]').click(); await f.locator('.start').click();
     await must(until(page, () => window.__carrots && window.__carrots.state().up && window.__carrots.state().goal === 4), 'the new goal');
     ok((await state(page)).count === 3 && (await state(page)).reward === EN.t('reward.recess'), 'Start carries on with the new settings, from the same step');
-    // Choose a Carrot…, then the same mode, is a new start.
-    await choose('Choose a Carrot…'); await f.locator('.li[data-mode="volcano"]').last().click(); await f.locator('.pvb .go').click(); await f.locator('.start').click();
-    await must(until(page, () => window.__carrots && window.__carrots.state().up && window.__carrots.state().count === 0), 'a new start');
-    ok((await conf(page)).modes.volcano.goal === 4, 'a mode chosen again starts at 0, with the settings it had');
+    // Choose a Carrot…, then the same mode, carries on. Once it's finished, that's a new start.
+    const same = async () => { await choose('Choose a Carrot…'); await f.locator('.li[data-mode="volcano"]').last().click(); await f.locator('.pvb .go').click(); await F(page).evaluate(() => { window.__was = true; }); await f.locator('.start').click(); await must(eventually(async () => await F(page).evaluate(() => !window.__was) && await plays(page, 'volcano', 200), 15000), 'the volcano again'); return (await state(page)).count; };
+    const partway = await same(); await tap(page); await idle(page); const top = (await state(page)).count, fresh = await same();
+    ok(partway === 3 && top === 4 && fresh === 0 && (await conf(page)).modes.volcano.goal === 4, `a mode chosen again carries on, and a finished one starts at 0, with the settings it had (${[partway, top, fresh]})`);
     // Start over is there once there's a step.
     const has = async s => (await recent()).includes(s);
     const at0 = await has('Start over (off)');

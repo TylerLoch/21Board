@@ -6,8 +6,8 @@
  *   content  { runs: { "<mode>": { count, round, seed } }, keep: { "<mode>": { … } } }. A run is how far the class has come
  *            in a mode: the steps so far, how many times it has started over at the goal, and the number its pictures are
  *            drawn from. Each mode has its own, so a run always goes with its mode, whichever of the two arrives first
- *            from another device. The runs are those of the modes in Recent. keep is what a mode keeps between rounds,
- *            such as Egg hatch's shelf.
+ *            from another device. Every mode used in this window keeps its run. keep is what a mode keeps between
+ *            rounds, such as Egg hatch's shelf.
  *   config   { mode, modes, words, sound, recent }. mode is the one that plays. modes has the settings of every mode used
  *            in this window, by its key: { goal, reward, opts }. reward is what the finish line says: a ready-made one's
  *            key, or 'own' for the teacher's words. words has everything the teacher typed, by mode, so a template can
@@ -536,11 +536,13 @@
   function setIdle() { idle.hidden = !!cfg.play || open; $('crChoose').hidden = locked; }
   $('crChoose').addEventListener('click', () => openScreen('pick'));
   // Start, or a mode from Recent. how: 'new' from 0, 'going' carries on from where the class is, as after Change settings…,
-  // and 'back' takes up a mode from Recent where it was left. empty: the mode forgets what it kept, such as its shelf.
+  // 'back' takes up a mode from Recent where it was left, and 'pick' is a mode just chosen: it carries on too, unless it's
+  // finished. empty: the mode forgets what it kept, such as its shelf.
   function begin(p, how, empty) {
     p = readPlay(p);
     if (!p || locked) return;
-    const old = cfg.play, had = has(data.runs, p.mode) ? data.runs[p.mode] : null;
+    const old = cfg.modes[p.mode], had = has(data.runs, p.mode) ? data.runs[p.mode] : null;
+    if (how === 'pick') how = had && had.count && old && had.count < old.goal ? 'going' : 'new';
     let r = { count: 0, round: 0, seed: newSeed() };
     if (how !== 'new' && had) {
       // A finish stays, with Again there to go on. Before one, a goal now out of reach of the steps is one step away.
@@ -553,7 +555,7 @@
     cfg = { play: p, sound: cfg.sound, modes: { ...cfg.modes, [p.mode]: p }, recent };
     clearTimeout(keepT); keepT = 0;
     if (empty) { delete data.keep[p.mode]; if (L.byKey[p.mode].keepsRun) r = { count: 0, round: 0, seed: newSeed() }; }
-    data.runs = Object.fromEntries(recent.filter(k => k !== p.mode && has(data.runs, k)).map(k => [k, data.runs[k]]).concat([[p.mode, r]]));
+    data.runs[p.mode] = r;
     // (The run goes first, so another device that hears of the mode has it.)
     calm(Board21.save(clone(data)));
     calm(Board21.saveConfig(config(cfg)));
