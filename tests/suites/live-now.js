@@ -338,7 +338,7 @@ module.exports = T => {
     const both = (want, ms = 4000) => eventually(async () => await car(A) === want && await car(B) === want, ms), tapCar = async d => { const i = d === A ? ik.carrots : await twin(ik.carrots); await d.p.evaluate(i => window.__board21.focusWin(i), i); await F(d, i).locator('#win').click(); };
     await F(A, ik.carrots).locator('html').evaluate(() => { Carrots.host.begin({ mode: 'volcano', goal: 5 }, 'new'); });
     ok(await both('volcano 0 of 5', 10000), `a Carrot started on the laptop starts on both (${await car(A)}, ${await car(B)})`);
-    await tapCar(A); const one = await both('volcano 1 of 5'); await A.p.waitForTimeout(1200); await tapCar(B);
+    await tapCar(A); const one = await both('volcano 1 of 5'); await A.p.waitForTimeout(900); await tapCar(B);
     ok(one && await both('volcano 2 of 5'), `a step on either one shows on both (${await car(A)}, ${await car(B)})`); await quiet('steps in Carrots');   // (nothing for 3 s)
     ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
     for (const d of [A, B]) await d.c.close();
