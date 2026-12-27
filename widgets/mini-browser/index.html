@@ -176,7 +176,7 @@
     </div>
     <div class="row" id="crow" hidden>
       <span id="hint" data-t="crop.hint">Drag the edges in.</span>
-      <button type="button" class="pill" id="cundo" data-t="crop.undo">Undo</button>
+      <button type="button" class="pill" id="creset" data-t="b21.reset">Reset</button>
       <button type="button" class="pill go" id="cdone" data-t="b21.done">Done</button>
     </div>
   </div>
@@ -243,7 +243,7 @@
   let config = { bar: true }, locked = false, kiosk = false, ready = false;
   let screen = 'start', refused = '';   // 'start', 'site', 'wont' (refused: its name), or 'offline'
   let view = null, box = null;          // the view as it shows now, and where in the window
-  let mode = '', before = null, drag = null, cut = false;   // 'zoom' or 'crop'. before: what Undo goes back to. drag: a crop's edge being dragged. cut: one was, since Crop began
+  let mode = '', before = null, drag = null, cut = false;   // 'zoom' or 'crop'. before: what Reset goes back to. drag: a crop's edge being dragged. cut: one was, since Crop began
   let marks = false, editing = false, sheet = null, backTo = false;
 
   // With the 21Board Helper, an extension IT can install, this window knows where its website is (helper.js). Without
@@ -493,7 +493,7 @@
     constrain(); layout(); render(); if (m) save();
     if (m && keys) $(m).focus({ preventScroll: true });   // (back to the button that began it)
   }
-  // Undo: while cropping, the window and the website go back to how they were. After that, or from the menu, the whole
+  // Reset: while cropping, the window and the website go back to how they were. After that, or from the menu, the whole
   // website shows again in a window of the size it had.
   function uncrop() {
     if (kind !== 'crop') return;
@@ -612,7 +612,7 @@
     $('zoom').disabled = !site; $('zoom').classList.toggle('on', kind === 'zoom');
     $('crop').disabled = !site || locked; $('crop').classList.toggle('on', kind === 'crop');
     $('ribbon').classList.toggle('on', marks); $('ribbon').setAttribute('aria-expanded', String(marks));
-    $('cundo').disabled = kind !== 'crop';
+    $('creset').disabled = kind !== 'crop';
     // The address: its site in bold, then the rest. Gray once a link led somewhere else, which this page can't read.
     const shown = $('shown'), a = url ? hostOf(helper.now() || url) : null;
     shown.replaceChildren(); shown.classList.toggle('real', !!helper.now());
@@ -834,7 +834,7 @@
   $('zoom').onclick = () => enter('zoom'); $('crop').onclick = () => enter('crop');
   $('minus').onclick = () => zoomStep(-1); $('plus').onclick = () => zoomStep(1);
   $('pc').onclick = () => { if (kind === 'crop') { zoomTo(1); settle(); } else unzoom(); };
-  $('zreset').onclick = unzoom; $('zdone').onclick = $('cdone').onclick = leave; $('cundo').onclick = uncrop;
+  $('zreset').onclick = unzoom; $('zdone').onclick = $('cdone').onclick = leave; $('creset').onclick = uncrop;
   $('wtab').onclick = newTab; $('wtry').onclick = () => open(url, { anyway: true, keep: true });
   document.addEventListener('keydown', e => {
     if (e.key === 'Tab' && sheet) {   // (the keyboard stays in the sheet)

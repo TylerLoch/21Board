@@ -9,8 +9,9 @@
  *   close()            the screen goes.
  * They ask the shell, window.Carrots.host, for what plays (play), the keys of the last 5 modes (recent), the settings a mode
  * had last in this window (last), and settings checked and filled in (read). Nothing is saved while they're open. They hand
- * back { mode, goal, reward, opts, words } once, with begin(settings, how, empty): 'new' starts the mode from 0, and 'going'
- * changes the one that plays and keeps its steps. empty: the mode forgets what it kept, such as its shelf.
+ * back { mode, goal, reward, opts, words } once, with begin(settings, how, empty): 'pick' starts the mode, or carries on when
+ * the class left it partway, and 'going' changes the one that plays and keeps its steps. empty: the mode forgets what it
+ * kept, such as its shelf.
  *
  * Sizes, by the room there is: S is one thing at a time, the list and then the mode, and the settings with no mode beside
  * them. M and L show both. T is an M taller than it's wide. Past 1000 × 700, everything grows with the window, so it reads
@@ -505,7 +506,7 @@
       field(t('reward'), '', h('div', { class: 'rw', role: 'group', 'aria-label': t('reward') }, chips), own), own2);
     // (Its options can be out of sight under the rest: a button goes to them, and back.)
     const jump = own2.length ? h('button', { class: 'go op', type: 'button', text: t('options'), on: { click: () => { const end = form.scrollHeight - form.clientHeight; slide(form, { top: form.scrollTop > Math.min(end, own2[0].offsetTop - form.offsetTop) - 24 ? 0 : own2[0].offsetTop - form.offsetTop - 8 }); } } }) : null;
-    const start = h('button', { class: 'go start', type: 'button', text: t('b21.start'), on: { click: () => { typed(); p.words.reward = own.value; host.begin(p, now ? 'going' : 'new', empty); } } });
+    const start = h('button', { class: 'go start', type: 'button', text: t('b21.start'), on: { click: () => { typed(); p.words.reward = own.value; host.begin(p, now ? 'going' : 'pick', empty); } } });
     leave = now ? host.close : () => pick(true);
     put('settings', h('div', { class: 'lv' },
       h('div', { class: 'lvf' }, pic(m), h('div', { class: 'lvh' }, now ? button('ib', 'x', t('close'), host.close) : button('ib', 'back', t('goBack'), () => pick(true)), h('h1', { tabindex: '-1', text: t(m.name) }), dice ? surprise(t('another'), t('another'), () => lucky(m)) : null)),
