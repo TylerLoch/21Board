@@ -325,7 +325,7 @@ Carrots.mode({
         if (raw >= 1 && AN.get(key) === a) { AN.delete(key); a.res(true); }
       }
       applyPose();
-      if (AN.size) raf = requestAnimationFrame(loop);
+      if (AN.size && !raf) raf = requestAnimationFrame(loop);
     }
     function stopAll() {
       for (const a of AN.values()) a.res(false);

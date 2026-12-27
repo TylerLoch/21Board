@@ -305,7 +305,7 @@
       }
       return Object.assign(M.rewardBox ? { rewardBox: M.rewardBox } : {}, {
         round() { if (M.round) M.round(); },
-        layout(w, h) { K.w = w; K.h = h; stand(); },
+        layout(w, h) { K.w = w; K.h = h; stand(); if (S.count >= S.goal) C.showAgain(0); },   // (a new size cuts the ending short)
         render(o) {
           if (o.reason === 'again') {
             killAll(); FX.clear(); moving = null; K.phase = 'rest';

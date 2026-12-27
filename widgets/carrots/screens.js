@@ -243,6 +243,9 @@
   // ---- The size
   let size = '', scr = '';
   function fit() {
+    // The board's own buttons can sit over a corner, as ▦ does on a full board: the screen ends clear of them.
+    const c = ((Board21.context || {}).window || {}).corners || {}, off = (b, gap) => (b && (b.left || b.right) ? clamp(Number(b.height) || 0, 0, 2000) + gap : 0) + 'px';
+    view.style.bottom = off(c, 6); view.style.top = off(c.top, 4);
     const w = view.clientWidth, hh = view.clientHeight;
     if (!w || !hh) return;
     const tall = hh > w * 1.2, u = clamp(tall ? Math.min(w / 640, hh / 900) : Math.min(w / 1000, hh / 700), 1, 4), W = w / u, H = hh / u, was = size;
@@ -254,6 +257,7 @@
     if (was !== size) play(); else frameSize();
   }
   new ResizeObserver(fit).observe(view);
+  Board21.on('resize', fit);
   const looks = () => { view.classList.toggle('dark', Board21.theme === 'dark'); view.classList.toggle('less', Board21.lessMotion); };
   const slide = (el, to) => el.scrollTo({ ...to, behavior: Board21.lessMotion ? 'auto' : 'smooth' });
 
@@ -464,7 +468,7 @@
       if (m.letters && !goalSet) goalTo(lettersOf(m, words()) || range()[1]);
     }
     own.addEventListener('input', () => { p.reward = own.value.trim() ? 'own' : p.reward === 'own' ? L.REWARDS[0].key : p.reward; drawReward(); live(true); });
-    own.addEventListener('focus', () => { if (own.value.trim() && p.reward !== 'own') { p.reward = 'own'; drawReward(); live(true); } });
+    own.addEventListener('click', () => { if (own.value.trim() && p.reward !== 'own') { p.reward = 'own'; drawReward(); live(true); } });
     own.addEventListener('keydown', e => { if (e.key === 'Enter') own.blur(); });
 
     // The mode's own options.

@@ -543,11 +543,11 @@
     const old = cfg.play, had = has(data.runs, p.mode) ? data.runs[p.mode] : null;
     let r = { count: 0, round: 0, seed: newSeed() };
     if (how !== 'new' && had) {
-      // A goal already reached starts its next round. One that's now out of reach of the steps is one step away.
+      // A finish stays, with Again there to go on. Before one, a goal now out of reach of the steps is one step away.
       const goal = how === 'going' && old ? old.goal : p.goal, done = had.count >= goal;
-      r = { count: done ? 0 : Math.min(had.count, p.goal - 1), round: had.round + (done ? 1 : 0), seed: had.seed };
-      // A newly picked creature or picture comes now, not after a surprise.
-      if (old && L.byKey[p.mode].opts.some(o => o.pick && p.opts[o.key] !== old.opts[o.key] && p.opts[o.key] !== 'surprise')) Object.assign(r, { round: 0, seed: newSeed() });
+      r = { count: Math.min(had.count, done ? p.goal : p.goal - 1), round: had.round, seed: had.seed };
+      // A newly picked creature or picture comes now, not after a surprise. (From Recent, nothing was picked.)
+      if (how === 'going' && old && L.byKey[p.mode].opts.some(o => o.pick && p.opts[o.key] !== old.opts[o.key] && p.opts[o.key] !== 'surprise')) Object.assign(r, { round: 0, seed: newSeed() }, done ? { count: 0 } : {});
     }
     const recent = [p.mode].concat(cfg.recent.filter(k => k !== p.mode)).slice(0, RECENT);
     cfg = { play: p, sound: cfg.sound, modes: { ...cfg.modes, [p.mode]: p }, recent };
@@ -620,6 +620,7 @@
   });
   Board21.on('beforeclose', () => { if (keepT) save(); });
   addEventListener('pagehide', () => { leaving = true; });
+  addEventListener('pageshow', e => { if (e.persisted) leaving = false; });   // (Back brought the page as it was)
 
   // ---- What a mode can use ----------------------------------------------------------------------------------------------------------------------
   const C = window.Carrots = {

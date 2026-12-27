@@ -249,7 +249,7 @@ Carrots.mode({
     function readKept() {
       const k = C.kept(), name = v => (typeof v === 'string' ? v.slice(0, 14) : '');
       shelf = (Array.isArray(k.shelf) ? k.shelf : []).filter(p => p && KINDS.includes(p.kind)).slice(-SHELF).map(p => ({ kind: p.kind, name: name(p.name) }));
-      cur = { name: name(k.name) };
+      cur = { name: k.run === C.seed(9) ? name(k.name) : '' };
     }
     // This round's egg. A surprise is a pet that isn't on the shelf yet.
     function newEgg() {
@@ -321,7 +321,7 @@ Carrots.mode({
       const fs = Math.min(geo.rowH * .52, 46, (w - 12) / (per + 1.05));
       nameIn.style.fontSize = Math.max(9, fs).toFixed(1) + 'px';
     }
-    nameIn.addEventListener('input', () => { cur.name = nameIn.value; fitName(); C.keep({ shelf, name: cur.name }, true); });
+    nameIn.addEventListener('input', () => { cur.name = nameIn.value; fitName(); C.keep({ shelf, name: cur.name, run: C.seed(9) }, true); });
     nameIn.addEventListener('keydown', e => { if (e.key === 'Enter') nameIn.blur(); });
     // One step before the goal, the egg shivers now and then.
     function shiver() {

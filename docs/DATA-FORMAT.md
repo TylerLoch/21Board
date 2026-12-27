@@ -891,8 +891,9 @@ Carrots (`carrots`) saves `{ runs, keep }`. `runs` has a run for the mode that p
 the mode's key: `{ "volcano": { count, round, seed } }`. `count` is the steps so far, 0 to 1000. `round` is how many times
 the class has started again at the goal. `seed`, a whole number from 1 to 2147483646, is what the round's pictures are
 drawn from, so every device draws the same ones. A mode with no run starts at 0. `keep` is what a mode keeps between rounds,
-by its key. Egg hatch keeps `{ shelf, name }`: the last 40 pets, each `{ kind, name }`, and the name of the one that's out.
-Names are as typed, 14 characters at most. Fancy potato keeps `{ hall }`: the last 40 portraits, each `{ n, r }`, how many
+by its key. Egg hatch keeps `{ shelf, name, run }`: the last 40 pets, each `{ kind, name }`, and the name of the one that's
+out, with a number that names the round. The name of another round's pet reads as none. Names are as typed, 14 characters
+at most. Fancy potato keeps `{ hall }`: the last 40 portraits, each `{ n, r }`, how many
 fancy things that potato wore, 3 to 20, and its number, from 0. Skyline keeps `{ active, floors, stars }`: which tower the
 crane is on, from 0, and each tower's floors and gold stars, for 8 towers at most. The active tower's floors are the run's
 `count`. Class vs. me keeps `{ run, mine }`: the teacher's points in this round, for each the class's steps when it was

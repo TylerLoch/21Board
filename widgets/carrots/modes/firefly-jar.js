@@ -711,7 +711,7 @@ Carrots.mode({
       if (aSync) { const r = tween(aSync, now); sync = r.v; if (r.done) aSync = null; }
       tickFlies(now);
       draw(now);
-      if (needLoop()) raf = requestAnimationFrame(frame);
+      if (needLoop()) kick();   // (something above may have asked already)
     }
     function kick() { if (!raf) raf = requestAnimationFrame(frame); }
 

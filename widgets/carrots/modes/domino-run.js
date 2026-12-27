@@ -445,7 +445,7 @@ Carrots.mode({
         if (k >= 1) { anims.delete(a); if (a.done) a.done(); }
       }
       draw();
-      if (anims.size) raf = requestAnimationFrame(frame);
+      if (anims.size && !raf) raf = requestAnimationFrame(frame);   // (a move that ended may have asked already)
     }
     // A new move for one domino replaces the one still running, so a quick tap, Back, and tap leaves it standing.
     const cancel = b => { for (const a of anims) if (a.of === b) anims.delete(a); };

@@ -158,6 +158,21 @@ module.exports = T => {
       const next = [(await extra(page)).kind, (await extra(two)).kind];
       if (next[0] !== next[1] || next[0] === 'owl') wrong.push(`the next pets are ${next}`);
       await two.close();
+      // A name goes with its pet: not to the next one, whichever way it comes.
+      await tap(page, 3); await must(idle(page), 'the second ending'); await tf(page).locator('#name').fill('Pip');
+      await until(page, () => Carrots.kept().name === 'Pip');
+      await start(page, m.key, { goal: 3 }, 'back'); await must(idle(page), 'the egg from Recent');
+      if ((await extra(page)).name !== 'Pip') wrong.push(`the pet from Recent is “${(await extra(page)).name}”`);
+      await ZC.choose(page, 'Start over', K); await must(until(page, () => window.__carrots.state().count === 0), 'Start over'); await tap(page, 3); await must(idle(page), 'the third ending');
+      if ((await extra(page)).name) wrong.push(`the next pet is already “${(await extra(page)).name}”`);
+    }),
+    // One loop draws it, however many rounds it has had.
+    'firefly-jar': async ({ page, check, m }) => check('one loop, after many rounds', async wrong => {
+      await start(page, m.key, { goal: 4 });
+      const rate = () => F(page).evaluate(async () => { const was = window.requestAnimationFrame; let n = 0, frames = 0; window.requestAnimationFrame = f => { n++; return was(f); }; await new Promise(res => { const t = () => (++frames > 30 ? res() : was(t)); was(t); }); window.requestAnimationFrame = was; return n / 30; });
+      for (let i = 0; i < 3; i++) { for (let n = 1; n <= 4; n++) { await tap(page); await idle(page); } await again(page); await idle(page); }
+      let r = 0;
+      if (!await eventually(async () => (r = await rate()) < 1.2, 5000)) wrong.push(`${r.toFixed(1)} draws for each frame`);
     }),
     // The flower goes to the windowsill, in two tabs, and the next seed is another flower.
     garden: async ({ ctx, page, check, m }) => check('each flower stays on the windowsill, in two tabs', async wrong => {
@@ -620,6 +635,64 @@ module.exports = T => {
     await page.click(`.win[data-ikey="${K}"] .win-label`); await page.click('#menu [data-act="sub"][data-sub="sound"]'); await page.waitForSelector('#menu-sub.open');
     const sound = async want => { await page.click(`#menu-sub [data-id="sound:${want}"]`); return eventually(async () => (await conf(page)).sound === want && (await state(page)).sound === want); };
     ok(await sound('off') && await sound('quiet') && (await conf(page)).mode === 'volcano', 'Sound goes off and quiet, and is saved');
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+
+  ['Carrots: a finish stays until Again, Recent brings back the same picture, and nothing covers Start', async browser => {
+    const { ctx, page, errors } = await board(browser), f = tf(page), choose = label => ZC.choose(page, label, K);
+    const now = async () => { const s = await state(page); return [s.count, s.goal, s.again].join(); };
+    // Start on the settings screen, once the page has started again.
+    const go = async () => { await F(page).evaluate(() => { window.__was = true; }); await f.locator('.start').click(); await must(eventually(async () => await F(page).evaluate(() => !window.__was) && await plays(page, null, 200), 15000), 'the new settings'); await idle(page); };
+    await start(page, 'moon', { goal: 3 }); await tap(page, 3); await idle(page);
+    await choose('Change settings…'); await f.locator('.own').fill('Pajama day'); await go();
+    const words = await now(), said = (await state(page)).reward;
+    await choose('Change settings…'); await f.locator('.stp input').fill('5'); await go();
+    ok(words === '3,3,true' && said === 'Pajama day' && await now() === '3,5,false', `new words at the goal keep the finish, and a longer goal goes on from it (${words}, then ${await now()})`);
+    // Left at its goal, or halfway through a surprise, a mode from Recent is as it was.
+    await tap(page, 2); await idle(page);
+    await start(page, 'coloring-page', { goal: 3, opts: { pic: 'whale' } });
+    await tap(page, 3); await idle(page); await again(page); await must(until(page, () => window.__carrots.state().count === 0), 'the next round'); await tap(page); await idle(page);
+    const half = await state(page);
+    await choose('Moon'); await must(plays(page, 'moon'), 'the moon from Recent');
+    const moon = await now();
+    await choose(EN.t('mode.coloringPage')); await must(plays(page, 'coloring-page'), 'the page from Recent');
+    const same = await state(page);
+    ok(moon === '5,5,true', `a mode left at its goal comes back there from Recent, with Again (${moon})`);
+    ok(half.count === 1 && half.run.round === 1 && JSON.stringify(same.run) === JSON.stringify(half.run) && same.count === 1, `one left partway comes back to the same picture (${JSON.stringify([half.run, same.run])})`);
+    // Another picture picked at the goal is a new start.
+    await tap(page, 2); await idle(page); await choose('Change settings…');
+    await f.locator('select[data-opt="pic"]').selectOption('lion'); await go();
+    ok((await state(page)).count === 0, `another picture picked at the goal starts it (${await now()})`);
+    // Back in the browser brings the page as it was: a tap counts again.
+    await F(page).evaluate(() => { for (const t of ['pagehide', 'pageshow']) window.dispatchEvent(new PageTransitionEvent(t, { persisted: true })); });
+    await tap(page);
+    ok(await eventually(async () => (await state(page)).count === 1), 'after another website and Back, a tap still counts');
+    // A new size in the middle of an ending ends it, with Again there.
+    await start(page, 'volcano', { goal: 3 }); await tap(page, 2); await idle(page); await tap(page);
+    await must(until(page, () => window.__carrots.state().count === 3), 'the goal'); await sizeTo(page, 500, 400);
+    ok(await until(page, () => window.__carrots.state().again, null, 1500), 'a new size during an ending shows Again at once');
+    // By the keyboard, moving past the box for your own words picks nothing.
+    await choose('Change settings…'); await f.locator('.own').fill('Tacos'); await f.locator('[data-reward="movie"]').click();
+    await f.locator('.own').focus(); await page.keyboard.press('Tab');
+    const kept = await f.locator('[data-reward="movie"]').getAttribute('aria-pressed'); await f.locator('.own').click();
+    ok(kept === 'true' && await f.locator('[data-reward="movie"]').getAttribute('aria-pressed') === 'false', 'Tab past your own words keeps the finish line picked, and a click in them picks them');
+    // On a full board, ▦ has a corner: the buttons at the bottom end above it.
+    await page.keyboard.press('Escape');
+    const bad = [];
+    for (const [w, h] of [[1366, 768], [1024, 600], [768, 1024], [1920, 1080]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.evaluate(k => window.__board21.setMaximized(k, true), K); await page.waitForTimeout(500);
+      for (const [open, what] of [['Choose a Carrot…', '.pvb .go'], ['Change settings…', '.start']]) {
+        await choose(open); await f.locator(what).waitFor(); await page.waitForTimeout(400);
+        const b = await f.locator(what).boundingBox();
+        for (const x of [b.x + 4, b.x + b.width / 2, b.x + b.width - 4]) for (const y of [b.y + 4, b.y + b.height - 4]) {
+          const top = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e ? e.tagName + '.' + e.className : 'nothing'; }, [x, y]);
+          if (!/^IFRAME/.test(top)) bad.push(`${w} × ${h} ${what} at ${Math.round(x)}, ${Math.round(y)}: ${top}`);
+        }
+        await page.keyboard.press('Escape'); await must(until(page, () => !window.__carrots.screen()), 'the screen closing');
+      }
+    }
+    ok(!bad.length, `on a full board, nothing of the board’s is over Start or Choose (${bad.slice(0, 4).join(' | ')})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
