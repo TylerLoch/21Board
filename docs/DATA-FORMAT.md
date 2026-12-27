@@ -1016,10 +1016,11 @@ for none, which shows This or That, or the word as typed, 40 characters at most.
 on unless they're `false`. `paused` and `showPercent` are on only when `true`. Anything else reads as the first idea,
 the first pair, and 0 votes.
 
-Carrots (`carrots`) saves `{ runs, keep }`. `runs` has a run for the mode that plays and for each other mode in Recent, by
-the mode's key: `{ "volcano": { count, round, seed } }`. `count` is the steps so far, 0 to 1000. `round` is how many times
-the class has started again at the goal. `seed`, a whole number from 1 to 2147483646, is what the round's pictures are
-drawn from, so every device draws the same ones. A mode with no run starts at 0. `keep` is what a mode keeps between rounds,
+Carrots (`carrots`) saves `{ runs, keep }`. `runs` has a run for every mode used in the window, by the mode's key:
+`{ "volcano": { count, round, seed } }`. (2026.12.26-2 kept only those of the modes in Recent.) `count` is the steps so
+far, 0 to 1000. `round` is how many times the class has started again at the goal. `seed`, a whole number from 1 to
+2147483646, is what the round's pictures are drawn from, so every device draws the same ones. A mode with no run starts
+at 0. `keep` is what a mode keeps between rounds,
 by its key. Egg hatch keeps `{ shelf, name, run }`: the last 40 pets, each `{ kind, name }`, and the name of the one that's
 out, with a number that names the round. The name of another round's pet reads as none. Names are as typed, 14 characters
 at most. Fancy potato keeps `{ hall }`: the last 40 portraits, each `{ n, r }`, how many

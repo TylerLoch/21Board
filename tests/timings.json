@@ -447,7 +447,7 @@
   "Updating: only the files that changed download": 5,
   "Welcome: kiosk mode, browsers without Board Sync, an iPad upright, blocked storage, and the widget dev window": 5,
   "Board history: keys in the panel (Escape on its own, Tab)": 4,
-  "Carrots: each one remembers its own settings": 4,
+  "Carrots: each one remembers its own settings and its place": 4,
   "Dialogs: a name, the keyboard stays inside and goes back where it was": 4,
   "SDK: Board21.window.setSize(w, h, { inPlace: true }) keeps the window’s top-left exactly, grows over a window below, stops at the board’s edges, and leaves a window that fills the board as it is": 4,
   "Settings: shades and motion (light and dark, Reduce motion)": 4,

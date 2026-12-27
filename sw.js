@@ -12,18 +12,18 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.26-2';
+const VERSION = '2026.12.26-3';
 // Written by tools/release.js --urgent, never by hand: a device on a release older than this one installs this copy at
 // the first quiet moment (board.js, section 15). '' for none. A normal stamp keeps it.
 const URGENT_BELOW = '';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'c5ab1a43';
+const BUILD = 'bda585e2';
 const FILES = {
-  './': 'af0605ec5258162f',
-  'index.html': 'af0605ec5258162f',
-  'board.js': '903f0fb0cbe8f5bd',
-  'board-words.js': '2ccb8238e61ca060',
+  './': '15f3352a1c85ef8a',
+  'index.html': '15f3352a1c85ef8a',
+  'board.js': '16d61cb0e5a3f868',
+  'board-words.js': 'ae9b18cf9ba0f862',
   'sdk/board21.js': 'dcd45020a6eeacc5',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': 'b2f6c41de58c60b2',
@@ -42,7 +42,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '827e44eada102bf5',
+  'sdk/app.js': '79701351fe351a23',
   'sdk/app-words.js': 'a686b76ad83ef2dd',
   'sdk/emoji/picker.js': '2317dbad9f869deb',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -113,8 +113,8 @@ const FILES = {
   'widgets/carrots/index.html': '707f906163de796f',
   'widgets/carrots/words.js': 'cfb66a3208c52379',
   'widgets/carrots/list.js': '6e3171aa4c47e3c8',
-  'widgets/carrots/carrots.js': '2185e20876a38d90',
-  'widgets/carrots/screens.js': 'd1c5a65cc07597a3',
+  'widgets/carrots/carrots.js': '8cf6838a3d2092f5',
+  'widgets/carrots/screens.js': 'f3cf25dac1ca4acb',
   'widgets/carrots/preview.html': '14d8f53612c93a61',
   'widgets/carrots/kit.js': '54395196ffe5f489',
   'widgets/carrots/modes/aquarium.js': 'd0ede0a5468649ab',
@@ -266,8 +266,8 @@ const FILES = {
   'widgets/youtube-player/live.js': 'f326d695c2f556b9',
   'widgets/site-live.js': 'd1c3490ce83695bf',
   'widgets/youtube-player/words.js': 'df634f0dfa39bb2a',
-  'widgets/mini-browser/index.html': 'ec4f87e108dcf912',
-  'widgets/mini-browser/words.js': '5a469622eaded237',
+  'widgets/mini-browser/index.html': '89771018e36c9208',
+  'widgets/mini-browser/words.js': 'ef7a8e02a26f9113',
   'widgets/mini-browser/engine.js': '090550c065d573ae',
   'widgets/mini-browser/sites.js': '02e877a582b53f4f',
   'widgets/mini-browser/helper.js': '24353036589a7600',
