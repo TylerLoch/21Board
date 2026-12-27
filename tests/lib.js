@@ -2009,6 +2009,7 @@ async function helperChrome(site, opts = {}) {
   require('child_process').execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', file('k'), '-out', file('c'), '-days', '2', '-subj', '/CN=stand-in'], { stdio: 'pipe' });
   const server = https.createServer({ key: fs.readFileSync(file('k')), cert: fs.readFileSync(file('c')) }, (q, r) => {
     const url = new URL(q.url, 'https://' + q.headers.host);
+    if (url.hostname === 'android.clients.google.com') { r.writeHead(404); return r.end(); }   // (Chrome checks in by itself, now and then)
     if (url.hostname !== 'board.example') { asked.push(q.method + ' ' + url.href); return site(q, r, url); }
     const f = path.join(ROOT, decodeURIComponent(url.pathname).replace(/\/$/, '/index.html')), there = f.startsWith(ROOT + path.sep) && fs.existsSync(f) && fs.statSync(f).isFile();
     r.writeHead(there ? 200 : 404, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
