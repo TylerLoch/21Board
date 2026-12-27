@@ -490,7 +490,9 @@ module.exports = T => {
     const list = [await scrolled('.ls', 'scrollTop'), await scrolled('.chs', 'scrollLeft')], first = await f.locator('.li[aria-current="true"]').getAttribute('data-mode');
     await f.locator('.cp[data-cat="goal"]').tap(); await f.locator('.li[data-mode="volcano"]').tap();
     const seen = await f.locator('.pvb h2').textContent();
-    await f.locator('.pvb .go').tap(); await swipe('.sb', 0, -90);
+    // (The window takes the settings' own size as they open. A swipe in that same instant would move it.)
+    await f.locator('.pvb .go').tap(); await must(until(page, () => innerWidth < 700), 'the settings at their size'); await page.waitForTimeout(100);
+    await swipe('.sb', 0, -90);
     const form = await scrolled('.sb', 'scrollTop');
     ok(list[0] > 60 && list[1] > 30 && first === 'moon' && seen === EN.t('mode.volcano') && form > 40 && await place() === was, `a swipe scrolls, a tap picks, and the window stays put (${list}, ${form}, ${was} → ${await place()})`);
     // Options goes down to the mode's own, and back up.
