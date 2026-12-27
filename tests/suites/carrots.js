@@ -772,7 +772,7 @@ module.exports = T => {
     if (await page.locator('#modal.open .btn').count()) await page.locator('#modal.open .btn', { hasText: /Reset/ }).first().click();
     ok(await until(page, () => !!window.__carrots && !window.__carrots.state().mode && !document.getElementById('crCss').textContent, null, 10000), 'Reset… goes back to no mode');
     // Odd in the new shape too: settings for a mode that isn't here, words that aren't words, and a Recent of anything.
-    const read = await F(page).evaluate(() => { const all = []; for (const c of [{ mode: 'nope', modes: { nope: {}, __proto__: null }, words: 3, recent: 'x' }, { mode: 'moon', modes: { moon: 'x', volcano: { goal: 'x', reward: 'own' } }, words: { volcano: { reward: {} } }, recent: ['moon', 'moon', 4, null, 'constructor', 'volcano'] }]) { Board21.saveConfig(c); all.push(c); } return all.length; });
+    const read = await F(page).evaluate(async () => { const all = []; for (const c of [{ mode: 'nope', modes: { nope: {}, __proto__: null }, words: 3, recent: 'x' }, { mode: 'moon', modes: { moon: 'x', volcano: { goal: 'x', reward: 'own' } }, words: { volcano: { reward: {} } }, recent: ['moon', 'moon', 4, null, 'constructor', 'volcano'] }]) { await Board21.saveConfig(c); all.push(c); } return all.length; });
     await page.reload(); await boardUp(page); await must(plays(page, 'moon'), 'the moon');
     const kept = await F(page).evaluate(() => [Carrots.host.recent().join(), Carrots.host.last('volcano').reward, Carrots.host.last('moon').goal].join());
     ok(read === 2 && kept === 'moon,volcano,youDidIt,10', `odd settings by mode read as the nearest sound ones (${kept})`);
