@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carrots</title>
+<!--
+  A mode playing beside the teacher's list, and behind its settings. It's the same shell (carrots.js) and the mode's own
+  file, in a frame inside the window, with a small stand-in for Board21. The words, the language, the colors, and Reduce
+  motion are the window's. It saves nothing, makes no sound, takes no taps, and never takes the keyboard.
+
+  screens.js makes the frame and puts what to play on it, as frame.carrot: { config, data, zoom, top, play, ready() }. Where this
+  page can't reach the window around it, it stays empty, and the mode's picture shows instead.
+-->
+<script>
+(() => {
+  'use strict';
+  let how = null, B = null, P = null;
+  try { how = window.frameElement.carrot; B = parent.Board21; P = parent.document; } catch (e) { /* on its own, or sealed off */ }
+  if (!how || !B || !P) return;
+  const root = document.documentElement, later = v => Promise.resolve(v);
+  self.PREVIEW = how;
+  self.Board21 = {
+    theme: B.theme, lessMotion: B.lessMotion, language: B.language, languages: B.languages, format: B.format,
+    t: (key, vars) => B.t(key, vars), ui: (key, vars) => B.ui(key, vars),
+    get context() { return { window: { zoom: how.zoom, corners: how.top ? { top: { left: 1, right: 1, height: how.top } } : null } }; }, on() {}, save: () => later(true), saveConfig: () => later(true), menu: { set() {} },
+    window: { setTitle() {}, setMinSize() {}, getInfo: () => later({}) },
+    ready: () => later({ config: how.config, data: how.data, locked: true, window: { focused: false } })
+  };
+  for (const a of ['style', 'lang', 'data-b21-theme', 'data-b21-motion']) if (P.documentElement.hasAttribute(a)) root.setAttribute(a, P.documentElement.getAttribute(a));
+  for (const e of P.querySelectorAll('style[data-b21-font], style[data-b21-motion-css], #crShell')) document.head.appendChild(document.importNode(e, true));
+  HTMLElement.prototype.focus = function () {};
+})();
+</script>
+<style>
+  #back, #again { visibility: hidden; }
+</style>
+<style id="crCss"></style>
+</head>
+<body>
+<main id="win" tabindex="-1">
+  <div id="crReward" hidden></div>
+  <button id="back" class="wbtn nostep" type="button" disabled hidden></button>
+  <button id="again" class="wbtn nostep" type="button" hidden></button>
+</main>
+<div id="crIdle" hidden><button id="crChoose" type="button"></button></div>
+<div id="crScreen" hidden></div>
+<div id="crSay" hidden></div>
+<script>
+if (self.PREVIEW) (async () => {
+  'use strict';
+  for (const src of ['list.js', 'carrots.js']) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.body.appendChild(s); });
+  const me = window.__carrots, wait = ms => new Promise(r => setTimeout(r, ms));
+  while (!me.state().up) await wait(40);
+  PREVIEW.ready();
+  if (!PREVIEW.play) return;
+  // It steps by itself to the goal, stays there long enough to read, and starts again. A long way to go skips ahead, so
+  // the end always comes soon.
+  for (let steps = 0, read = false; ;) {
+    await wait(me.state().again ? 3400 : 1150);
+    while (me.busy()) await wait(150);
+    const s = me.state();
+    if (s.count >= s.goal) { if (s.again && read) { me.again(); steps = 0; read = false; } else read = s.again; }
+    else if (++steps > 4 && s.goal - s.count > 5) Carrots.setCount(s.goal - 4);
+    else me.step();
+  }
+})();
+</script>
+</body>
+</html>

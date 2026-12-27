@@ -34,11 +34,14 @@ const version = (/const VERSION = '([^']+)'/.exec(fs.readFileSync(path.join(ROOT
 if (!version) throw new Error('No VERSION in sw.js');
 t = t.split('{{version}}').join(version);
 
+// {{carrots}} is how many Carrots there are, from widgets/carrots/list.js.
+t = t.split('{{carrots}}').join(String(require('./carrots.js')()));
+
 // {{tile:id}} is a link to a widget's section, {{icon:id}} its small icon. tiles.json has each widget's name, icon and color.
 const tiles = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(HERE, 'tiles.json'), 'utf8')).map(w => [w.id, w]));
 const tile = id => { if (!tiles[id]) throw new Error('No tile for ' + id); return tiles[id]; };
 const icon = (id, sm) => `<span class="ticon${sm ? ' sm' : ''}" style="--c:${tile(id).color}" aria-hidden="true">${tile(id).icon}</span>`;
-// (A hyphenated word stays on one line: "Zones / Check-In", as in the Widget Picker.)
+// (A hyphenated word stays on one line: "Class / Check-In", as in the Widget Picker.)
 const tileName = name => name.replace(/[^\s-]+(?:-[^\s-]+)+/g, w => `<span class="nobr">${w}</span>`);
 // A tile also shows its card's line, the <p> under the name in the card's head, word for word, so the two agree.
 // It looks only inside that card, up to its own </article> and never past the next <article>, and only inside the

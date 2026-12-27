@@ -38,8 +38,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.26-1';
-  const BOARD_BUILD = '3eda0b88';
+  const BOARD_VERSION = '2026.12.26-2';
+  const BOARD_BUILD = '09523ef9';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -11833,6 +11833,15 @@
           return w === null ? ui(`history.line.tot.${idea}.${s}`) : w || ui(`history.line.tot.${s}`);
         };
         return [['a', a], ['b', b]].map(([s, count]) => ui('history.line.tot', { word: word(s), count })).join(', ');
+      },
+      // The steps so far in the mode its config shows, after the teacher's own reward ("Pajama day, 7 of 10"). A ready-made
+      // reward says nothing about the class, so then only the steps. None yet: no line.
+      carrots: (d, c) => {
+        const at = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {}), mode = strOf(at(c).mode), of = o => (Object.prototype.hasOwnProperty.call(at(o), mode) ? at(o[mode]) : {});
+        const n = of(d.runs).count, set = of(at(c).modes), goal = set.goal;
+        if (!Number.isInteger(n) || !Number.isInteger(goal) || n < 1 || goal > 1000) return '';
+        const steps = ui('history.line.steps', { n: Math.min(n, goal).toLocaleString('en-US'), goal: goal.toLocaleString('en-US') }), words = set.reward === 'own' ? strOf(of(at(c).words).reward) : '';
+        return words ? ui('history.line.reward', { words, steps }) : steps;
       },
       image: d => typeof d.src === 'string' && d.src ? strOf(d.name) || ui('history.line.pastedPicture') : '',   // (a Picture window's content, and the Player's picture)
       // The place and the day its forecast arrived ("Wheeling forecast, Nov 23"), not the forecast's numbers. A window

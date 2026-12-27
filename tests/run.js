@@ -156,7 +156,8 @@ process.on('unhandledRejection', e => {
   // (The suite is noted as its window opens: Playwright's events come from outside every suite.)
   const opens = (c, s = RUNNING.getStore()) => c.on('request', r => {
     const m = /^https?:\/\/[^/]+\/(?:__site\/[^/]+\/)?(widgets\/[\w-]+)\/(?:(modes\/[\w-]+)\.js)?/.exec(r.url());
-    if (m && (m[2] || r.isNavigationRequest())) use(m[2] ? m[1] + '/' + m[2] : m[1], s);
+    // (The board keeps a copy of every file for offline. That's no use of them.)
+    if (m && (m[2] ? !r.serviceWorker() : r.isNavigationRequest())) use(m[2] ? m[1] + '/' + m[2] : m[1], s);
   });
   const reads = f => {
     if (typeof f !== 'string') return;
@@ -244,5 +245,6 @@ process.on('unhandledRejection', e => {
   // tools/ci-wait.js and tools/test-halves.js read these two lines.
   console.log(`\n${passes} passed, ${fails} failed`);
   if (skips) console.log(`${skips} skipped\n` + skipped.map(t => '  ' + t).join('\n'));
-  process.exit(fails ? 1 : 0);
+  // Exit once all of it is written: exiting sooner cuts off the end of a long log on GitHub.
+  process.stdout.write('', () => process.exit(fails ? 1 : 0));
 })();

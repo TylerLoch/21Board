@@ -781,8 +781,8 @@ Add an entry to `widgets/registry.js`:
 
 `clash: 'later'` is for a widget whose content is only a setting or scratch work: the Timer's time, the Stopwatch's
 run and records, the Clock's set time and mark, the Chance window's dice, coin, and counts, the Traffic Light's light, the Player's video, slides, or
-picture and its History, the Calculator's problem and History, Mini Browser's website, and the forecast a Weather
-window saved. When Board Sync finds a window's content changed on two devices at once, it keeps the later change, and
+picture and its History, the Calculator's problem and History, Mini Browser's website, Carrots' steps, and the forecast a
+Weather window saved. When Board Sync finds a window's content changed on two devices at once, it keeps the later change, and
 Board history keeps the other. Without `clash`, it keeps both, the other as a labeled copy beside the window. Leave it
 out when the content holds anything typed, such as notes or names, so nothing anyone typed is lost.
 
@@ -853,8 +853,9 @@ app: { menu: 'strip', first: ['hide', 'clear-history'], undo: ['clear-history'] 
 - `menu`: where the app's name ⌄ goes when there's no title bar to draw in. `'tab'` is a small tab over the widget's
   top edge. `'strip'` is a slim bar above the widget. Anything else reads as `'tab'`.
 - `first`: menu rows that go in the app's first menu, such as the Calculator's Hide the answer and Clear history. An
-  action, an on/off row, a number row, or a run of choices, by any of its ids. They show in the widget's order, each
-  group under its heading. The
+  action, an on/off row, a number row, or a run of choices, by any of its ids. The start before a colon brings every
+  checked row that has it, as `recent` does for Carrots' `recent:volcano`. They show in the widget's order, each group
+  under its heading. The
   [21Board menus](https://docs.google.com/spreadsheets/d/1S3jnZvJCcuEJ8bLR4BzVJM5ZQqXHWxSY80CxXWJvmQ4/edit) Sheet's
   App menu column marks them. Every other row goes on Settings.
 - `pip`: `true` where Mini window helps, such as 21Timer.

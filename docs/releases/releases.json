@@ -245,5 +245,6 @@
 {"v": "2026.12.25-4", "s": "every board you export has your own images, and on a touch board a card’s name waits for a tap", "k": "better"},
 {"v": "2026.12.25-5", "s": "the emoji picker is now the Symbol Picker, where you pick an emoji or a picture of your own", "k": "better"},
 {"v": "2026.12.25-6", "s": "a Blank template leaves out your question and words in This or That, and the Symbol Picker’s last tab is Signs", "k": "better"},
-{"v": "2026.12.26-1", "s": "First/Then Board is now First/Then, and Zones Check-In is now Zones", "k": "better"}
+{"v": "2026.12.26-1", "s": "First/Then Board is now First/Then, and Zones Check-In is now Zones", "k": "better"},
+{"v": "2026.12.26-2", "s": "a new Carrots widget, with 67 ways to cheer your class on to a goal, one tap at a time", "k": "new"}
 ]

@@ -181,7 +181,7 @@ SCENES.heroDark = async () => {
   await ctx.close();
 };
 
-// ---- 3. picker.jpg: the Widget Picker, all 19 tiles
+// ---- 3. picker.jpg: the Widget Picker, all 20 tiles
 SCENES.picker = async () => {
   const { ctx, p } = await newBoard();
   await pickerOpen(p, 'left');
@@ -292,6 +292,31 @@ for (const [name, set] of Object.entries(CHANCE)) {
     await ctx.close();
   };
 }
+
+// ---- w-carrots*.jpg: the Carrots card. Choose a Carrot with Tug of war playing beside the list, then two Carrots partway:
+// Volcano 7 steps in, and Long cat 9 steps in.
+const carrot = async (p, ik, key, steps) => {
+  const f = frame(p, ik);
+  await f.locator(`[data-mode="${key}"]`).last().click(); await wait(p, 600);
+  await f.getByRole('button', { name: 'Choose', exact: true }).click(); await wait(p, 600);
+  await f.getByRole('button', { name: 'Start', exact: true }).click(); await wait(p, 1200);
+  await f.locator('html').evaluate(async (h, n) => { for (let i = 0; i < n; i++) { window.__carrots.step(); await new Promise(r => setTimeout(r, 900)); } }, steps);
+};
+for (const [name, r, set] of [
+  ['w-carrots', { w: 1080, h: 800 }, async (p, ik) => { await frame(p, ik).locator('[data-mode="tug-of-war"]').last().click(); await wait(p, 5200); }],
+  ['w-carrots-volcano', { w: 820, h: 600 }, (p, ik) => carrot(p, ik, 'volcano', 7)],
+  ['w-carrots-long-cat', { w: 820, h: 600 }, async (p, ik) => { await carrot(p, ik, 'long-cat', 9); await wait(p, 1500); }]
+]) SCENES[name] = async () => {
+  const { ctx, p } = await newBoard();
+  const ik = await addWin(p, 'carrots');
+  await setRect(p, ik, Object.assign({ x: Math.round((2400 - r.w) / 2), y: Math.round((1290 - r.h) / 2) }, r));
+  await wait(p, 900);
+  await set(p, ik);
+  await deselect(p);
+  await wait(p, 300);
+  await shot(p, `${name}.jpg`, await around(p, ik, 24));
+  await ctx.close();
+};
 
 // ---- w-dice-coin.gif: two pennies flipped, for What's New's Chance card. Three flips first, off film, so it ends on the
 // still's Heads 5, Tails 3 (w-dice-coin.jpg): then a finger taps Flip, for Heads Tails. (It loops, so one flip is enough.)
