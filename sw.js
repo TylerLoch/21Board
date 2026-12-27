@@ -18,12 +18,12 @@ const VERSION = '2026.12.26-3';
 const URGENT_BELOW = '';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '60d24dc8';
+const BUILD = 'c8c38c02';
 const FILES = {
-  './': '4178437dddb273ce',
-  'index.html': '4178437dddb273ce',
-  'board.js': '2cfedfaa30d2edde',
-  'board-words.js': 'e8d1fbf30aeae1c9',
+  './': '76b07e0cd97e1b0e',
+  'index.html': '76b07e0cd97e1b0e',
+  'board.js': '8cb187f1e2167ca4',
+  'board-words.js': 'ecdc7e40ed473ad1',
   'sdk/board21.js': '47e9cadb2eeaad2c',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '6387df382fe6ae0c',
@@ -42,7 +42,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '0e3db8f90aab757e',
+  'sdk/app.js': '5cf698c859eb3cf2',
   'sdk/app-words.js': 'a686b76ad83ef2dd',
   'sdk/emoji/picker.js': '2317dbad9f869deb',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -264,8 +264,8 @@ const FILES = {
   'widgets/youtube-player/index.html': '181809361e7e0179',
   'widgets/youtube-player/video-links.js': 'eb5822fd863afea5',
   'widgets/youtube-player/words.js': '9410e1fdbfa8da0e',
-  'widgets/mini-browser/index.html': '962611a89272063b',
-  'widgets/mini-browser/words.js': '5a469622eaded237',
+  'widgets/mini-browser/index.html': '27830547c8695f6a',
+  'widgets/mini-browser/words.js': 'ef7a8e02a26f9113',
   'widgets/mini-browser/engine.js': '090550c065d573ae',
   'widgets/mini-browser/sites.js': '02e877a582b53f4f',
   'widgets/mini-browser/helper.js': 'e3bef379cd725c8c',

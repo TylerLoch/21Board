@@ -304,12 +304,12 @@ module.exports = T => {
     const c2 = await part(); ok(c2.every((n, i) => Math.abs(n - c0[i]) <= 2), `a reload shows the same part (${c2})`);
     await choose(page, 'Undo crop'); await page.waitForTimeout(400); s = await look(page); w2.after = await win(page);
     ok(s.site.x === 0 && s.site.scale === 1 && Math.abs(w2.after.w - 1040) <= 1 && Math.abs(w2.after.h - 740) <= 1 && (await saved(page)).view === null, `Undo crop shows the whole website in a window as big as before (${JSON.stringify([s.site, w2.after])})`);
-    // Undo while cropping, and white on a dark board.
+    // Reset while cropping, and white on a dark board.
     await setTheme(page, 'dark'); await sizeTo(page, 1040, 700, 200, 100); w0 = await win(page);
     await inner(page).locator('#crop').click(); await page.waitForTimeout(200);
     ok(await eventually(async () => (await ring()).join() === '#ffffff,rgb(255, 255, 255),rgb(255, 255, 255)'), `on a dark board it’s white (${await ring()})`);
-    await pull(page, 'nw', 300, 200); await inner(page).locator('#cundo').click(); await page.waitForTimeout(400); w1 = await win(page); s = await look(page);
-    ok([w1.x - w0.x, w1.y - w0.y, w1.w - w0.w, w1.h - w0.h].every(n => Math.abs(n) <= 1) && w1.crop && s.site.x === 0 && s.site.y === 56, `Undo puts the window and the website back (${JSON.stringify([w0, w1, s.site])})`);
+    await pull(page, 'nw', 300, 200); await inner(page).getByRole('button', { name: 'Reset', exact: true }).click(); await page.waitForTimeout(400); w1 = await win(page); s = await look(page);
+    ok([w1.x - w0.x, w1.y - w0.y, w1.w - w0.w, w1.h - w0.h].every(n => Math.abs(n) <= 1) && w1.crop && s.site.x === 0 && s.site.y === 56, `Reset puts the window and the website back (${JSON.stringify([w0, w1, s.site])})`);
     await inner(page).locator('#cdone').click(); await page.waitForTimeout(200);
     ok(!(await win(page)).crop && (await saved(page)).view === null, 'and Done then keeps no crop');
     // A window that fills the board gets edges to drag, and the website doesn't move.
