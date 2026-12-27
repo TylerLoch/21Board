@@ -244,5 +244,6 @@ process.on('unhandledRejection', e => {
   // tools/ci-wait.js and tools/test-halves.js read these two lines.
   console.log(`\n${passes} passed, ${fails} failed`);
   if (skips) console.log(`${skips} skipped\n` + skipped.map(t => '  ' + t).join('\n'));
-  process.exit(fails ? 1 : 0);
+  // Exit once all of it is written: exiting sooner cuts off the end of a long log on GitHub.
+  process.stdout.write('', () => process.exit(fails ? 1 : 0));
 })();
