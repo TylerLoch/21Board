@@ -5,7 +5,7 @@
  *   node tests/changed.js
  */
 'use strict';
-const { changed, suites, minutes } = require('../tools/changed.js');
+const { changed, suites, unknown, minutes } = require('../tools/changed.js');
 let passed = 0, failed = 0;
 const is = (got, want, what) => { const a = JSON.stringify(got), b = JSON.stringify(want); if (a === b) passed++; else { failed++; console.log(`✗ FAIL ${what}\n    got  ${a}\n    want ${b}`); } };
 
@@ -52,6 +52,7 @@ const REC = { Dice: { file: 'tests/suites/dice.js', uses: ['widgets/dice'] }, Of
 is(suites(['widgets/dice'], REC), ['Dice', 'Offline'], 'the suites that use a widget');
 is(suites(['tests/suites/board.js'], REC), ['Readme'], 'the suites in a file that changed');
 is(suites([], REC), [], 'none');
+is(unknown(['widgets/dice', 'widgets/carrots', 'tests/suites/new.js', 'docs/ROADMAP.md'], REC), ['widgets/carrots', 'tests/suites/new.js'], 'a widget and a file of suites with no record yet. A page no suite reads isn’t one');
 is(minutes(['Dice', 'New'], { Dice: 120 }), 3, 'minutes, and one for a suite with no time');
 
 // The morning's issue (tools/morning.js).

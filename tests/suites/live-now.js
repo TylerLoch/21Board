@@ -333,6 +333,13 @@ module.exports = T => {
     await save(A, ik['name-picker'], `({ names: ['Ava', 'Ben', 'Cam', 'Dee'] })`); await A.p.evaluate(i => window.__board21.focusWin(i), ik['name-picker']); await A.p.waitForTimeout(600);
     await F(A, ik['name-picker']).locator('#go').click(); await A.p.waitForTimeout(300);
     ok(await eventually(() => same(ik['name-picker']), 1500), 'a pick is on both at once, so both screens play it'); await A.p.waitForTimeout(7000); await quiet('a pick');   // (the show plays to its end, then nothing for 3 s)
+    // Carrots: Start, and then each step, show on both.
+    const car = async d => F(d, d === A ? ik.carrots : await twin(ik.carrots)).locator('html').evaluate(() => { const s = window.__carrots && window.__carrots.state(); return s && s.up ? `${s.mode} ${s.count} of ${s.goal}` : 'nothing'; }).catch(() => 'nothing');
+    const both = (want, ms = 4000) => eventually(async () => await car(A) === want && await car(B) === want, ms), tapCar = async d => { const i = d === A ? ik.carrots : await twin(ik.carrots); await d.p.evaluate(i => window.__board21.focusWin(i), i); await F(d, i).locator('#win').click(); };
+    await F(A, ik.carrots).locator('html').evaluate(() => { Carrots.host.begin({ mode: 'volcano', goal: 5 }, 'new'); });
+    ok(await both('volcano 0 of 5', 10000), `a Carrot started on the laptop starts on both (${await car(A)}, ${await car(B)})`);
+    await tapCar(A); const one = await both('volcano 1 of 5'); await A.p.waitForTimeout(1200); await tapCar(B);
+    ok(one && await both('volcano 2 of 5'), `a step on either one shows on both (${await car(A)}, ${await car(B)})`); await quiet('steps in Carrots');   // (nothing for 3 s)
     ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
     for (const d of [A, B]) await d.c.close();
   }],

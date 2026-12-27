@@ -76,7 +76,8 @@ module.exports = T => {
     // the copy label: its own span, short, the whole sentence in its title and the name's label; kept after a reload
     await page.evaluate(() => window.__board21.pages.go(window.__board21.pages.ids()[0])); await settle(1200);
     const b = await page.evaluate(() => window.__board21.state.boardId);
-    const at = Date.now() - 60e3;
+    // (A minute ago, still today: just after midnight the label shows the date.)
+    const at = await page.evaluate(() => Math.max(Date.now() - 60e3, new Date().setHours(0, 0, 0, 0)));
     await page.evaluate(([b, at]) => {
       const B = window.__board21, i = B.state.insts.get('notes:2'), key = `inst:${b}:notes:2`;
       const v = Object.assign({}, i, { copyOf: { wid: B.state.insts.get('notes:1').wid, from: 'aaaaaaaaaaaa', name: 'the laptop', at } });

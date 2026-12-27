@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carrots</title>
+<script src="../../sdk/board21.js"></script>
+<script>
+  // The table as it is, too: a mode whose one line isn't written yet shows none (screens.js).
+  { const add = Board21.words; Board21.words = table => { self.CARROTS_WORDS = table.window; add(table); }; }
+</script>
+<script src="words.js"></script>
+<script src="list.js"></script>
+<script type="application/json" id="board21-widget">
+{
+  "id": "carrots",
+  "name": "Carrots",
+  "version": "1.0.0",
+  "languages": ["en", "es", "ru", "uk"],
+  "window": { "width": 560, "height": 420, "minWidth": 200, "minHeight": 160 }
+}
+</script>
+<!--
+  Carrots: a goal the class reaches together, one tap at a time, in one of many modes.
+
+  carrots.js   the shell: what's saved, the steps, the window's own buttons, the menu, and the API each mode is built on.
+  list.js      every mode: its category, goal, and options.
+  screens.js   the two screens for the teacher: choose a mode, then its settings.
+  preview.html the mode that plays on those screens: this shell again, in a frame, with a small stand-in for Board21.
+  kit.js       a second toolkit, for the modes that ask for it (kit: true).
+  modes/       one file a mode, loaded when it plays. Each brings its own CSS and markup, and only one is ever here: another
+               mode starts the page again.
+
+  Ids that start with cr are the shell's. The rest are the mode's.
+-->
+<style id="crShell">
+  :root {
+    --bg: var(--b21-bg); --surface: var(--b21-surface); --surface-2: var(--b21-surface-2); --text: var(--b21-text); --muted: var(--b21-muted);
+    --border: var(--b21-border); --accent: var(--b21-accent); --on-accent: var(--b21-on-accent); --font: var(--b21-font);
+    --shadow: 0 10px 28px rgba(15, 23, 42, .18);
+  }
+  :root[data-dark="1"] { --shadow: 0 10px 28px rgba(0, 0, 0, .5); }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    background: var(--bg); color: var(--text); font-family: var(--font); line-height: normal;
+    user-select: none; -webkit-user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  /* What the class sees. A mode's own markup goes in here, behind the window's two buttons. In an app, it starts below the
+     small tab with the app's name (--cr-tab). */
+  #win { position: absolute; inset: var(--cr-tab, 0px) 0 0; overflow: hidden; outline: none; }
+  #win.play { cursor: pointer; }
+  #win:focus-visible { box-shadow: inset 0 0 0 3px var(--accent); }
+  /* A screen for the teacher covers it. */
+  body.cr-screen #win { visibility: hidden; }
+
+  /* The window's own buttons: small but tappable at 200 × 160, large at full screen. They sit above the board's buttons
+     and clock where those cover a corner (--cr-l and --cr-r, how far up they reach). */
+  .wbtn {
+    position: absolute; z-index: 30; box-sizing: border-box; border-radius: 999px; cursor: pointer; padding: 0;
+    height: var(--btn, 44px); min-width: var(--btn, 44px); border: 1px solid var(--wbtn-border, rgba(0, 0, 0, .12));
+    background: var(--wbtn-bg, rgba(255, 255, 255, .86)); color: var(--wbtn-fg, #1f2937);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .14); display: grid; place-items: center;
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  }
+  :root[data-dark="1"] .wbtn { --wbtn-bg: rgba(30, 30, 30, .82); --wbtn-fg: #f9fafb; --wbtn-border: rgba(255, 255, 255, .16); }
+  .wbtn:active { transform: scale(.94); }
+  .wbtn[hidden] { display: none; }
+  #back { left: var(--btn-gap, 10px); bottom: max(var(--btn-bottom, var(--btn-gap, 10px)), var(--cr-l, 0px)); }
+  #back svg { width: 46%; height: 46%; }
+  #back:disabled { opacity: 0; pointer-events: none; }
+  #again {
+    right: var(--btn-gap, 10px); bottom: max(var(--btn-bottom, var(--btn-gap, 10px)), var(--cr-r, 0px)); padding: 0 calc(var(--btn, 44px) * .42);
+    font-size: calc(var(--btn, 44px) * .4); font-weight: 750; white-space: nowrap;
+    background: var(--accent); color: var(--on-accent); border-color: transparent;
+  }
+  /* A mode can swap the two (Carrots.swap): Tug of war's ‹ is on the other team's side. */
+  #win.cr-swap #back { left: auto; right: var(--btn-gap, 10px); bottom: max(var(--btn-bottom, var(--btn-gap, 10px)), var(--cr-r, 0px)); }
+  #win.cr-swap #again { right: auto; left: var(--btn-gap, 10px); bottom: max(var(--btn-bottom, var(--btn-gap, 10px)), var(--cr-l, 0px)); }
+  #win.cr-top #back { left: auto; right: var(--btn-gap, 10px); bottom: auto; top: max(var(--btn-gap, 10px), var(--cr-t, 0px)); }
+  #again.show { animation: crAgainIn .5s cubic-bezier(.2, .9, .3, 1.2) both; }
+  @keyframes crAgainIn { from { opacity: 0; transform: translateY(12px) scale(.9); } to { opacity: 1; transform: none; } }
+
+  /* The reward, for a mode with no place of its own for it (banner: true). It comes with the Again button. */
+  #crReward { position: absolute; z-index: 25; display: flex; align-items: center; align-items: safe center; justify-content: center; pointer-events: none; }
+  #crReward[hidden] { display: none; }
+  #crReward span {
+    box-sizing: border-box; max-width: 100%; padding: .22em .7em .26em; border-radius: .7em; text-align: center;
+    background: var(--cr-reward-bg, rgba(255, 255, 255, .94)); color: var(--cr-reward-fg, #1f2937); font-weight: 850; line-height: 1.12;
+    text-wrap: balance; box-shadow: 0 .12em .5em rgba(0, 0, 0, .24);
+  }
+  :root[data-dark="1"] #crReward span { border: 1.5px solid rgba(255, 255, 255, .22); background: var(--cr-reward-bg, rgba(30, 30, 34, .94)); color: var(--cr-reward-fg, #f9fafb); }
+  #crReward.show { animation: crRewardIn .55s cubic-bezier(.2, .9, .3, 1.35) both; }
+  @keyframes crRewardIn { from { opacity: 0; transform: translateY(-14px) scale(.7); } to { opacity: 1; transform: none; } }
+
+  /* Nothing chosen yet, on a locked board or a screen the teacher isn't at. */
+  #crIdle { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vmin; padding: 6vmin; box-sizing: border-box; }
+  #crIdle[hidden] { display: none; }
+  #crIdle svg { width: 34vmin; height: 34vmin; max-width: 200px; max-height: 200px; padding: 5vmin; box-sizing: border-box; border-radius: 22%; background: #0f766e; color: #fff; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #crIdle button {
+    min-height: 44px; max-width: 100%; padding: 6px 20px; border: 0; border-radius: 999px; background: var(--accent); color: var(--on-accent);
+    font-weight: 700; font-size: clamp(14px, 5vmin, 24px); line-height: 1.15; cursor: pointer;
+  }
+  #crScreen { position: absolute; inset: var(--cr-tab, 0px) 0 0; z-index: 50; background: var(--b21-bg); }
+  #crScreen[hidden] { display: none; }
+  #crSay { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  body.rm #again.show, body.rm #crReward.show { animation: none; }
+</style>
+<style id="crCss"></style>
+</head>
+<body>
+<main id="win" tabindex="-1">
+  <div id="crReward" hidden></div>
+  <button id="back" class="wbtn nostep" type="button" aria-label="Back one step" data-t-aria-label="back" disabled hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <button id="again" class="wbtn nostep" type="button" hidden></button>
+</main>
+<div id="crIdle" hidden>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.8 8.8c1.9-1.9 4.9-2 6.7-.3 1.7 1.8 1.6 4.8-.3 6.7-2.7 2.7-6.9 4.7-12.2 5.7 1-5.3 3-9.4 5.8-12.1z"/><path d="M15.5 8.5l5-5"/><path d="M15.5 8.5c-1.2-1.9-1.2-4 0-6"/><path d="M15.5 8.5c1.9 1.2 4 1.2 6 0"/><path d="M8.7 11.3l2.1 2.1"/><path d="M6.7 15.4l1.7 1.7"/></svg>
+  <button id="crChoose" type="button" data-t="choose">Choose a Carrot</button>
+</div>
+<div id="crScreen" hidden></div>
+<div id="crSay" role="status" aria-live="polite"></div>
+<script src="carrots.js"></script>
+<script src="screens.js"></script>
+</body>
+</html>
