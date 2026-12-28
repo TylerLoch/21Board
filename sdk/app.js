@@ -18,7 +18,9 @@
  *     The tab sits over the widget's top edge and pushes nothing. The strip is a slim title bar above the widget. Only
  *     the name shows: the widget's status (setTitle) is the button's description, for screen readers.
  *   - Notches, islands, cameras, and rounded corners: every control and the widget sit inside env(safe-area-inset-*).
- *     The widget's own background runs to every edge (sampleEdges), and theme-color follows it.
+ *     In a Home Screen app on an iPad or iPhone, at least 32 px from the top and 24 from the bottom, where iOS takes a
+ *     drag, as on the board (edges()). The widget's own background runs to every edge (sampleEdges), and theme-color
+ *     follows it.
  *   - The list: the widget's rows that the registry's app.first names (the menus Sheet's App menu column), each group
  *     under its heading, Mini window where app.pip asks for it, and Settings. Settings turns the window over to every
  *     other row, Language, Theme, Install, Update, and last Reset…. Done turns it back. With nothing up front, the name
@@ -38,8 +40,8 @@
     try { if (up.B21_MINI_BROWSER === true) { window.stop(); return; } } catch (e) { /* another site's page: look past it */ }
   }
   // Written by tools/release.js, never by hand: the release (VERSION in sw.js) and its build, as board.js has them.
-  const APP_VERSION = '2026.12.28-1';
-  const APP_BUILD = 'e434612f';
+  const APP_VERSION = '2026.12.28-2';
+  const APP_BUILD = '49d260a2';
   var me = document.currentScript;
   var ID = me && me.getAttribute('data-widget');
   var BASE = (me ? me.src : '').replace(/[?#].*$/, '').replace(/sdk\/app\.js$/, '');
@@ -331,6 +333,8 @@
   var STYLE = [
     '@font-face { font-family: "Inter"; src: url("' + BASE + 'fonts/Inter-21Board.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }',
     ':root { --sa-t: env(safe-area-inset-top, 0px); --sa-r: env(safe-area-inset-right, 0px); --sa-b: env(safe-area-inset-bottom, 0px); --sa-l: env(safe-area-inset-left, 0px); --k: 1; --up: 1; }',
+    ':root.edges { --sa-t: max(env(safe-area-inset-top, 0px), 32px); --sa-b: max(env(safe-area-inset-bottom, 0px), 24px); }',
+    ':root.edges.below { --sa-t: env(safe-area-inset-top, 0px); }',
     ':root { color-scheme: light; --stage: #d9dce1; --back: #f2f2f7; --row: #ffffff; --sep: #e5e7eb; --switch-off: #d1d5db; --head: #4b5563; --ring: #848c99; --tab-edge: rgba(0,0,0,.14); --shadow: 0 18px 50px rgba(0,0,0,.28), 0 4px 14px rgba(0,0,0,.12); }',
     ':root[data-theme="dark"] { color-scheme: dark; --stage: #0b0b0c; --back: #121212; --row: #262626; --sep: #3a3a3a; --switch-off: #4b5563; --head: #9ca3af; --ring: #7b8391; --tab-edge: rgba(255,255,255,.16); --shadow: 0 18px 50px rgba(0,0,0,.7), 0 4px 14px rgba(0,0,0,.5); }',
     '*, *::before, *::after { box-sizing: border-box; }',
@@ -535,6 +539,7 @@
     el.pop.addEventListener('focusout', function (e) { var to = e.relatedTarget; if (S.popOpen && to && !el.pop.contains(to) && to !== S.anchor) closePop(); });
     el.pop.addEventListener('click', onPop);
     window.addEventListener('resize', function () { if (S.flipped) moreBelow(); });
+    if (IOS && window.ResizeObserver) new ResizeObserver(layout).observe(el.probe, { box: 'border-box' });   // (an iPad's status bar that comes or goes with no new size)
     el.awayback.addEventListener('click', function () { Pip.close(); });
     el.ask.querySelector('.no').addEventListener('click', function () { closeAsk(); });
     el.ask.querySelector('.yes').addEventListener('click', function () { closeAsk(); resetWindow(); });
@@ -604,7 +609,18 @@
   function titlebarArea() {
     try { var r = navigator.windowControlsOverlay.getTitlebarAreaRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; } catch (e) { return null; }
   }
+  // A Home Screen app on an iPad or iPhone keeps clear of the screen's top and bottom (STYLE, .edges), by the board's own
+  // check (board.js Edge). .below: iOS already starts the page below its status bar, as it's as wide as the screen and
+  // shorter by a status bar. Shorter still, it's an iPadOS window. An iPhone's screen.width and height don't turn with it.
+  var IOS = navigator.standalone === true && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+  function edges() {
+    if (!IOS) return;
+    var w = window.innerWidth, h = window.innerHeight, long = Math.max(screen.width, screen.height), short = Math.min(screen.width, screen.height), gap = (w > h ? short : long) - h, root = document.documentElement.classList;
+    root.add('edges');
+    root.toggle('below', w >= (w > h ? long : short) - 1 && gap >= 20 && gap <= 70);
+  }
   function insets() {
+    edges();
     var cs = getComputedStyle(el.probe), px = function (v) { return Math.max(0, Math.round(parseFloat(v) || 0)); };
     return { t: px(cs.paddingTop), r: px(cs.paddingRight), b: px(cs.paddingBottom), l: px(cs.paddingLeft) };
   }
@@ -1214,7 +1230,8 @@
     });
   }
   // Under its button, centered on it, 4 px below, kept 8 px inside the safe area, and never past its bottom. Too tall for
-  // that, its rows get tighter first, as the board's menu does. (Its offsets are in its own zoomed px.)
+  // that, its rows get tighter first, as the board's menu does. Still too tall on an iPhone on its side, it opens beside
+  // its button, as high as it needs. (Its offsets are in its own zoomed px.)
   function placePop() {
     if (!S.popOpen || !S.anchor) return;
     var g = S.geo, a = S.anchor.querySelector('.pill') || S.anchor;
@@ -1225,11 +1242,13 @@
     p.classList.remove('compact', 'tight');
     if (p.getBoundingClientRect().height > tall) p.classList.add('compact');
     if (p.getBoundingClientRect().height > tall) p.classList.add('tight');
+    var h = p.getBoundingClientRect().height, beside = IOS && h > tall;
+    if (beside) { tall = g.vh - g.sa.b - g.sa.t; top = Math.max(g.sa.t, g.vh - g.sa.b - h); }
     p.style.maxHeight = tall / z + 'px';
     p.style.top = top / z + 'px';
     fitChoices();
     var w = p.getBoundingClientRect().width;
-    var left = Math.min(Math.max(r.left + r.width / 2 - w / 2, g.sa.l + 8), g.vw - g.sa.r - 8 - w);
+    var left = Math.min(Math.max(beside ? r.right + 4 : r.left + r.width / 2 - w / 2, g.sa.l + 8), g.vw - g.sa.r - 8 - w);
     p.style.left = left / z + 'px';
   }
   function togglePop(b) { if (S.popOpen) closePop(); else openPop(b); }

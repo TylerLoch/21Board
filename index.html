@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="e434612f">
+<html lang="en" data-build="49d260a2">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -51,8 +51,17 @@
       --title-muted: #4b5563;  /* every title bar's subtitle, number and ⌄, and an unfocused window's name: readable on both tints */
       --on-primary: #ffffff;   /* text on --primary (dark theme uses dark text: the accent shades are light there) */
       --title-h: 40px;
+      /* The screen's top and bottom edges: the safe area. In a Home Screen app on an iPad or iPhone (.edges, set by
+         board.js Edge), at least 32 and 24 px, as a drag there is iOS's. With .below, iOS already starts the page below
+         its status bar. --screen-ui: what an edge is divided by where things are drawn at --ui, so there it's whole
+         screen px at every Size. */
+      --screen-t: env(safe-area-inset-top, 0px);
+      --screen-b: env(safe-area-inset-bottom, 0px);
+      --screen-ui: 1;
       color-scheme: light;
     }
+    :root.edges { --screen-t: max(env(safe-area-inset-top, 0px), 32px); --screen-b: max(env(safe-area-inset-bottom, 0px), 24px); --screen-ui: var(--ui, 1); }
+    :root.edges.below { --screen-t: env(safe-area-inset-top, 0px); }
     body.dark {
       --primary: #60a5fa;
       --primary-soft: rgba(96, 165, 250, 0.18);
@@ -335,7 +344,7 @@
 
     /* ---------------------------------------------------------- Widget Picker */
     .picker-btn {
-      position: fixed; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 1001;
+      position: fixed; bottom: calc(16px + var(--screen-b) / var(--screen-ui)); z-index: 1001;
       width: 56px; height: 56px; border-radius: 16px;
       background: var(--toolbar-bg); border: 1px solid var(--border);
       box-shadow: var(--shadow); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
@@ -350,7 +359,7 @@
     /* "Not saved" (SaveNote in board.js): stays above the Widget Picker button while the board isn't stored.
        "Reconnect folder" and the like (FolderNote): the same, while the linked Google Drive folder can't be used. */
     .save-note, .save-note:hover, .folder-note, .folder-note:hover {
-      position: fixed; z-index: 999; bottom: calc(86px + env(safe-area-inset-bottom)); height: 40px; padding: 0 14px 0 12px;   /* (an open panel or Settings covers it) */
+      position: fixed; z-index: 999; bottom: calc(86px + var(--screen-b) / var(--screen-ui)); height: 40px; padding: 0 14px 0 12px;   /* (an open panel or Settings covers it) */
       border-radius: 20px; font-size: 14px; font-weight: 600; white-space: nowrap;
       background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; box-shadow: var(--shadow);
     }
@@ -360,7 +369,7 @@
     .save-note[hidden], .folder-note[hidden] { display: none; }
 
     .panel {
-      position: fixed; bottom: calc(4px + env(safe-area-inset-bottom)); z-index: 1000;
+      position: fixed; bottom: calc(4px + var(--screen-b) / var(--screen-ui)); z-index: 1000;
       display: none; flex-direction: column; gap: 10px;
       padding: 12px; max-height: calc(100% - 8px); max-width: calc(100% - 8px);
       background: var(--toolbar-bg); border: 1px solid var(--border); border-radius: 24px;
@@ -608,7 +617,7 @@
     /* ------------------------------------------------------------ Settings */
     .sheet {
       --sw: min(var(--sheet-w), calc(100vw / var(--ui, 1) - 32px));   /* (a sheet's width, in its own px) */
-      position: fixed; z-index: 1050; bottom: calc(84px + env(safe-area-inset-bottom)); top: 16px;
+      position: fixed; z-index: 1050; bottom: calc(84px + var(--screen-b) / var(--screen-ui)); top: 16px;
       width: var(--sw); display: none; flex-direction: column; /* zoomed: see --ui */
       background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
       box-shadow: 0 20px 60px rgba(0, 0, 0, .25); overflow: hidden;
@@ -1031,7 +1040,7 @@
     #sync-setup.tight .ss-foot { padding: 6px 0 12px; }
 
     /* -------------------------------------------------------------- Toast */
-    #toasts { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 3000; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; width: max-content; max-width: calc(100vw / var(--ui, 1) - 180px); }
+    #toasts { position: fixed; left: 50%; bottom: calc(24px + var(--screen-b) / var(--screen-ui)); transform: translateX(-50%); z-index: 3000; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; width: max-content; max-width: calc(100vw / var(--ui, 1) - 180px); }
     .toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 18px; min-height: 46px; border-radius: 23px; background: #1f2937; color: #fff; font-size: 14.5px; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); animation: toast-in .2s ease-out; }
     body.dark .toast { background: #f3f4f6; color: #111827; }
     .toast button { color: #93c5fd; font-weight: 700; padding: 0 10px; height: 32px; border-radius: 16px; }
@@ -1169,7 +1178,7 @@
     /* A padlock in each top corner above ▦ (board.js: Lock.place): ▦ mirrored, below the iPad's status bar, never under 44 × 44.
        Over windows, as ▦ is (z-index 1001); under menus, dialogs, messages and the start-up cover. (One line a rule: a test
        leaves them out to stand in for a page from an earlier build.) */
-    .lock-pad { position: fixed; top: calc(16px + env(safe-area-inset-top) / var(--ui, 1)); z-index: 1001; width: max(56px, calc(44px / var(--ui, 1))); height: max(56px, calc(44px / var(--ui, 1))); border-radius: 28.6%; background: var(--toolbar-bg); border: 1px solid var(--border); box-shadow: var(--shadow); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); zoom: var(--ui, 1); touch-action: none; -webkit-touch-callout: none; }
+    .lock-pad { position: fixed; top: calc(16px + var(--screen-t) / var(--ui, 1)); z-index: 1001; width: max(56px, calc(44px / var(--ui, 1))); height: max(56px, calc(44px / var(--ui, 1))); border-radius: 28.6%; background: var(--toolbar-bg); border: 1px solid var(--border); box-shadow: var(--shadow); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); zoom: var(--ui, 1); touch-action: none; -webkit-touch-callout: none; }
     .lock-pad.left { left: calc(16px + env(safe-area-inset-left)); }
     .lock-pad.right { right: calc(16px + env(safe-area-inset-right)); }
     .lock-pad[hidden] { display: none; }
@@ -1201,10 +1210,10 @@
        messages open over it. Moving or down, the shade covers the board at 1040, with the pull tabs over it at 1045,
        each target 44 × 44 around its face. (One line a rule: a test leaves them out to stand in for a page from an
        earlier build.) */
-    .shade-tab, .shade-spot { position: fixed; top: calc(env(safe-area-inset-top) / var(--ui, 1)); z-index: 997; zoom: var(--ui, 1); padding: 0; border: 0; border-radius: 0; background: none; --fw: max(56px, calc(44px / var(--ui, 1))); --fh: max(26px, calc(20px / var(--ui, 1))); width: max(calc(44px / var(--ui, 1)), calc(16px + var(--sx) + var(--fw))); height: max(calc(44px / var(--ui, 1)), calc(5px + var(--fh))); touch-action: none; -webkit-touch-callout: none; }
+    .shade-tab, .shade-spot { position: fixed; top: calc(var(--screen-t) / var(--ui, 1)); z-index: 997; zoom: var(--ui, 1); padding: 0; border: 0; border-radius: 0; background: none; --fw: max(56px, calc(44px / var(--ui, 1))); --fh: max(26px, calc(20px / var(--ui, 1))); width: max(calc(44px / var(--ui, 1)), calc(16px + var(--sx) + var(--fw))); height: max(calc(44px / var(--ui, 1)), calc(5px + var(--fh))); touch-action: none; -webkit-touch-callout: none; }
     .shade-tab.left, .shade-spot.left { left: 0; --sx: env(safe-area-inset-left, 0px); }
     .shade-tab.right, .shade-spot.right { right: 0; --sx: env(safe-area-inset-right, 0px); }
-    body.full-window:not(.shade-on) .shade-tab, body.full-window .shade-spot { height: max(calc(5px + var(--fh)), min(calc(44px / var(--ui, 1)), calc((var(--title-px, 40px) - env(safe-area-inset-top)) / var(--ui, 1)))); }
+    body.full-window:not(.shade-on) .shade-tab, body.full-window .shade-spot { height: max(calc(5px + var(--fh)), min(calc(44px / var(--ui, 1)), calc((var(--title-px, 40px) - var(--screen-t)) / var(--ui, 1)))); }
     .shade-spot { visibility: hidden; pointer-events: none; }
     .shade-tab[hidden], .shade-spot[hidden], #shade[hidden], #shade-hem[hidden] { display: none; }
     .shade-tab { cursor: grab; }
@@ -1218,7 +1227,7 @@
     .shade-tab .face svg { width: calc(var(--fh) * 22 / 26); height: calc(var(--fh) * 22 / 26); stroke-width: 2.1; }
     .shade-tab:focus-visible .face { outline: 2px solid var(--primary); outline-offset: 2px; }
     .shade-tab.held .face { background: var(--active-bg); color: var(--primary); }
-    body.shade-on .shade-tab { z-index: 1045; width: var(--fw); height: max(var(--fh), calc(44px / var(--ui, 1))); top: calc(5px + env(safe-area-inset-top) / var(--ui, 1) + (var(--fh) - max(var(--fh), calc(44px / var(--ui, 1)))) / 2); }
+    body.shade-on .shade-tab { z-index: 1045; width: var(--fw); height: max(var(--fh), calc(44px / var(--ui, 1))); top: calc(5px + var(--screen-t) / var(--ui, 1) + (var(--fh) - max(var(--fh), calc(44px / var(--ui, 1)))) / 2); }
     body.shade-on .shade-tab.left { left: calc(16px + var(--sx)); }
     body.shade-on .shade-tab.right { right: calc(16px + var(--sx)); }
     body.shade-on .shade-tab .face { top: calc((max(var(--fh), calc(44px / var(--ui, 1))) - var(--fh)) / 2); }
@@ -1280,7 +1289,7 @@
     /* (board.js: CornerClock.) Beside a Widget Picker button on its inner side, as tall as it and drawn like it. Taps
        go through it to the windows under it. Toasts keep clear of it (--clock-room: how far in from the edge it reaches). */
     .corner-clock {
-      position: fixed; z-index: 998; bottom: calc(16px + env(safe-area-inset-bottom)); height: 56px; padding: 0 18px;
+      position: fixed; z-index: 998; bottom: calc(16px + var(--screen-b) / var(--screen-ui)); height: 56px; padding: 0 18px;
       display: flex; align-items: center; gap: 14px; white-space: nowrap; pointer-events: none; zoom: var(--ui, 1);
       border-radius: 16px; background: var(--toolbar-bg); border: 1px solid var(--border); box-shadow: var(--shadow);
       backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
@@ -1308,6 +1317,24 @@
     .lang-opt .tick svg { width: 13px; height: 13px; stroke-width: 3.5; }
 
     /* (end of classroom features) */
+
+    /* ------------------------------------------------------- A Home Screen app on an iPad or iPhone (board.js Edge) */
+    /* What has no safe-area inset of its own keeps its gap, or the edge where that's more. */
+    .edges .menu { max-height: calc((100vh - max(8px, var(--screen-t)) - max(8px, var(--screen-b))) / var(--ui, 1)); }
+    .edges .panel { max-height: calc(100% - 8px - (var(--screen-t) + var(--screen-b)) / var(--ui, 1)); }
+    .edges .sheet { top: calc(max(16px, var(--screen-t)) / var(--ui, 1)); }
+    .edges :is(#modal, #sync-setup, .lock-notice) { padding-top: max(16px, var(--screen-t)); padding-bottom: max(16px, var(--screen-b)); }
+    .edges .ss-card { height: min(520px, calc((100vh - max(64px, var(--screen-t) + var(--screen-b))) / var(--ui, 1))); }
+    .edges #sync-setup.one .ss-card { max-height: calc((100vh - max(32px, var(--screen-t) + var(--screen-b))) / var(--ui, 1)); }
+    /* The focus ring shows outside a window at either edge, so none is drawn inside. (With .below, the page ends there.) */
+    .edges:not(.below) .win.focused:not(.maximized).at-t::before { border-top-width: 0; }
+    .edges .win.focused:not(.maximized).at-b::before { border-bottom-width: 0; }
+    /* A full window ends at both edges. The strips past it take its title bar's color, so it still looks full. */
+    .edges .win.maximized { --strip: var(--titlebar); box-shadow: 0 var(--strip-t) var(--strip), 0 var(--strip-b) var(--strip); }
+    .edges .win.maximized.focused { --strip: var(--focus-title); }
+    .edges .win.maximized.attention { animation: attention-strip 1s ease-in-out 5; }
+    @keyframes attention-strip { 50% { box-shadow: 0 var(--strip-t) var(--primary), 0 var(--strip-b) var(--primary); } }
+    .edges .less-motion .win.maximized.attention { --strip: var(--primary); animation: none; }
 
     /* ------------------------------------------------------- The welcome on a brand-new board (board.js Welcome) */
     /* On the board with no dimming, under the ▦ buttons, the Widget Picker, Settings, menus, and dialogs. It ends above the
