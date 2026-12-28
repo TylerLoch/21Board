@@ -637,6 +637,8 @@ zoom factor, so the board looks the same everywhere:
   arrangement. Pointer movement is divided by the zoom, so drags follow the finger.
 - **Fill** (`shape: "free"`; Settings → Appearance → Board shape): the board is the whole window at zoom = `scale`. Windows that don't
   fit a smaller window are moved inside when drawn (their saved rect is kept).
+- In a Home Screen app on an iPad or iPhone, both shapes sit between the screen's top and bottom edges, so `y = 0` is
+  just below the status bar. Saved rects don't change.
 - **Scale** (`scale`): how big windows, title bars, and menus are, as on a 1920 × 1080 screen (at 1.0, a
   window's CSS px are screen px there). Changing it multiplies every rect's position, width, and content
   height by `old/new` (the title bar stays 40 px), so windows keep their place and content area on the
