@@ -41,7 +41,7 @@
   }
   // Written by tools/release.js, never by hand: the release (VERSION in sw.js) and its build, as board.js has them.
   const APP_VERSION = '2026.12.28-2';
-  const APP_BUILD = 'cd9cdcae';
+  const APP_BUILD = '49d260a2';
   var me = document.currentScript;
   var ID = me && me.getAttribute('data-widget');
   var BASE = (me ? me.src : '').replace(/[?#].*$/, '').replace(/sdk\/app\.js$/, '');
@@ -611,13 +611,13 @@
   }
   // A Home Screen app on an iPad or iPhone keeps clear of the screen's top and bottom (STYLE, .edges), by the board's own
   // check (board.js Edge). .below: iOS already starts the page below its status bar, as it's as wide as the screen and
-  // shorter. An iPhone's screen.width and height don't turn with it.
+  // shorter by a status bar. Shorter still, it's an iPadOS window. An iPhone's screen.width and height don't turn with it.
   var IOS = navigator.standalone === true && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
   function edges() {
     if (!IOS) return;
-    var w = window.innerWidth, h = window.innerHeight, long = Math.max(screen.width, screen.height), short = Math.min(screen.width, screen.height), root = document.documentElement.classList;
+    var w = window.innerWidth, h = window.innerHeight, long = Math.max(screen.width, screen.height), short = Math.min(screen.width, screen.height), gap = (w > h ? short : long) - h, root = document.documentElement.classList;
     root.add('edges');
-    root.toggle('below', w >= (w > h ? long : short) - 1 && (w > h ? short : long) - h >= 20);
+    root.toggle('below', w >= (w > h ? long : short) - 1 && gap >= 20 && gap <= 70);
   }
   function insets() {
     edges();
@@ -1230,7 +1230,8 @@
     });
   }
   // Under its button, centered on it, 4 px below, kept 8 px inside the safe area, and never past its bottom. Too tall for
-  // that, its rows get tighter first, as the board's menu does. (Its offsets are in its own zoomed px.)
+  // that, its rows get tighter first, as the board's menu does. Still too tall on an iPhone on its side, it opens beside
+  // its button, as high as it needs. (Its offsets are in its own zoomed px.)
   function placePop() {
     if (!S.popOpen || !S.anchor) return;
     var g = S.geo, a = S.anchor.querySelector('.pill') || S.anchor;
@@ -1241,11 +1242,13 @@
     p.classList.remove('compact', 'tight');
     if (p.getBoundingClientRect().height > tall) p.classList.add('compact');
     if (p.getBoundingClientRect().height > tall) p.classList.add('tight');
+    var h = p.getBoundingClientRect().height, beside = IOS && h > tall;
+    if (beside) { tall = g.vh - g.sa.b - g.sa.t; top = Math.max(g.sa.t, g.vh - g.sa.b - h); }
     p.style.maxHeight = tall / z + 'px';
     p.style.top = top / z + 'px';
     fitChoices();
     var w = p.getBoundingClientRect().width;
-    var left = Math.min(Math.max(r.left + r.width / 2 - w / 2, g.sa.l + 8), g.vw - g.sa.r - 8 - w);
+    var left = Math.min(Math.max(beside ? r.right + 4 : r.left + r.width / 2 - w / 2, g.sa.l + 8), g.vw - g.sa.r - 8 - w);
     p.style.left = left / z + 'px';
   }
   function togglePop(b) { if (S.popOpen) closePop(); else openPop(b); }

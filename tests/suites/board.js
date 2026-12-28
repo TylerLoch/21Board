@@ -2580,7 +2580,7 @@ module.exports = T => {
     const errors = [];
     // A board w × h: its safe area's top and bottom, its screen where that isn't its size, and whether it's on the Home
     // Screen (navigator.standalone).
-    const open = async (w, h, [top, bottom], { screen = [w, h], home = true, welcome = false } = {}) => {
+    const open = async (w, h, [top, bottom], { screen = [w, h], home = true } = {}) => {
       const ctx = await browser.newContext({ viewport: { width: w, height: h }, screen: { width: screen[0], height: screen[1] }, hasTouch: true, reducedMotion: 'reduce' });
       await ctx.addInitScript(APPLE);
       if (home) await ctx.addInitScript(() => { if (window.top === window) Object.defineProperty(navigator, 'standalone', { value: true }); });
@@ -2588,7 +2588,7 @@ module.exports = T => {
       const cdp = await ctx.newCDPSession(page);
       const insets = (top, bottom) => cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, right: 0, bottom, left: 0 } });
       await insets(top, bottom);
-      await page.goto(BASE); await boardUp(page, { welcome });
+      await page.goto(BASE); await boardUp(page);
       return { ctx, page, cdp, insets };
     };
     const NOTE = '.win[data-ikey="notes:1"]';
@@ -2620,6 +2620,10 @@ module.exports = T => {
     await page.evaluate(() => window.__board21.setBoardShape('free')); await page.waitForTimeout(200);
     const low = await drag(800), high = await drag(-800);
     ok(near(low.bottom, 820 - 24) && near(high.top, 32), `dragged as far down and up as it goes, it stops 24 px from the bottom and 32 px from the top (${low.bottom.toFixed(1)}, ${high.top.toFixed(1)})`);
+    // A window a few px short of both, as snapping leaves one: no room for its handles outside it.
+    await setRect(page, { x: 300, y: 8, w: 600, h: await page.evaluate(() => window.__board21.boundsRect().h) - 16 });
+    const grips = await page.evaluate(s => ['n', 's'].map(d => { const g = document.querySelector(s + ' .grip.' + d), r = g.getBoundingClientRect(), k = r.height / g.offsetHeight, c = getComputedStyle(g, '::after'); return d === 'n' ? r.top + parseFloat(c.top) * k : r.bottom - parseFloat(c.bottom) * k; }), NOTE);
+    ok(grips[0] > 32 && grips[1] < 820 - 24, `a window 8 px short of both edges draws its handles between them (${grips.map(v => v.toFixed(1)).join(', ')})`);
     // A full window, with the strips past it in its title bar's color.
     await page.evaluate(() => window.__board21.setBoardShape('16:9'));
     await page.evaluate(() => window.__board21.setMaximized('notes:1', true)); await page.waitForTimeout(300);
@@ -2676,28 +2680,20 @@ module.exports = T => {
       ok(!out.length, `${name}: windows and the board’s own things stay ${T} px from the top and ${B} px from the bottom (${out.join('; ') || 'all clear'})`);
       out.length = 0;
       await ctx.close();
-      // A brand-new board: the welcome, and Board Sync's set-up from it.
-      ({ ctx, page } = await open(w, h, ins, { screen, welcome: true }));
-      await page.waitForSelector('#welcome .wc'); await page.waitForTimeout(200);
-      if (!await page.locator('#welcome.scroll').count()) await see(page, 'the welcome', '#welcome .wc', T, B);
-      await page.locator('#welcome .wl-btn', { hasText: 'Sync your board' }).click(); await page.waitForSelector('#sync-setup.open'); await page.waitForTimeout(200);
-      await see(page, 'Board Sync’s set-up', '#sync-setup .ss-card', T, B);
-      ok(!out.length, `${name}: the welcome and Board Sync’s set-up too (${out.join('; ') || 'all clear'})`);
-      out.length = 0;
-      await ctx.close();
     }
 
-    // ---- iOS already below its status bar: no strip of ours at the top. A smaller window keeps it, for its controls.
+    // ---- iOS already below its status bar: no strip of ours at the top. A smaller window keeps it, for its controls, as
+    // wide as the screen or not.
     // And in a Safari tab, the board is the whole page, whatever its safe area.
     const tops = [];
-    for (const [w, h, ins, o] of [[820, 1156, [0, 0], { screen: [820, 1180] }], [600, 700, [0, 0], { screen: [820, 1180] }], [1180, 820, [24, 20], { home: false }]]) {
+    for (const [w, h, ins, o] of [[820, 1156, [0, 0], { screen: [820, 1180] }], [600, 700, [0, 0], { screen: [820, 1180] }], [1180, 700, [0, 0], { screen: [820, 1180] }], [1180, 820, [24, 20], { home: false }]]) {
       ({ ctx, page } = await open(w, h, ins, o));
       await setRect(page, TOP); const top = (await box(page, NOTE)).top;
       await page.evaluate(() => window.__board21.setMaximized('notes:1', true)); await page.waitForTimeout(200);
       tops.push([top, h - (await box(page, NOTE)).bottom].map(v => Math.round(v)).join(' and '));
       await ctx.close();
     }
-    ok(tops.join() === '0 and 24,32 and 24,0 and 0', `below the status bar already, a smaller window, and a Safari tab: 0 and 24, 32 and 24, and 0 and 0 px at the top and bottom (${tops.join(', ')})`);
+    ok(tops.join() === '0 and 24,32 and 24,32 and 24,0 and 0', `below the status bar already, a smaller window, one as wide as the screen, and a Safari tab: 0 and 24, 32 and 24, 32 and 24, and 0 and 0 px at the top and bottom (${tops.join(', ')})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
 

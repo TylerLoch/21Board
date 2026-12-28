@@ -39,7 +39,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.28-2';
-  const BOARD_BUILD = 'cd9cdcae';
+  const BOARD_BUILD = '49d260a2';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -1893,7 +1893,7 @@
   // The edges: in a Home Screen app on an iPad or iPhone, how much of the screen iOS keeps for its own drags at the top
   // (Notification Center) and the bottom (the Home Screen, the Dock), in screen px. The board sits between them, so
   // nothing that's dragged rests there. Everywhere else both are 0, and the board is the whole screen. index.html sets
-  // them (.edges: --edge-t, --edge-b), and read() is the one place that reads them here.
+  // them (.edges: --screen-t, --screen-b), and read() is the one place that reads them here.
   const Edge = {
     on: !LAB && Mic.apple && navigator.standalone === true,
     t: 0, b: 0, box: null,
@@ -1903,18 +1903,19 @@
       if (!this.box) {
         const box = this.box = document.createElement('div');
         box.setAttribute('aria-hidden', 'true');
-        box.style.cssText = 'position:fixed;top:0;left:0;width:var(--edge-t,env(safe-area-inset-top,0px));height:var(--edge-b,env(safe-area-inset-bottom,0px));visibility:hidden;pointer-events:none';
+        box.style.cssText = 'position:fixed;top:0;left:0;width:var(--screen-t,env(safe-area-inset-top,0px));height:var(--screen-b,env(safe-area-inset-bottom,0px));visibility:hidden;pointer-events:none';
         document.body.append(box);
       }
       return this.box;
     },
     // For a page w × h: true if an edge changed. (.below: iOS already starts the page below its status bar, as it's as
-    // wide as the screen and shorter. An iPhone's screen.width and height don't turn with it.)
+    // wide as the screen and shorter by a status bar, 20 to 62 px. Shorter still, it's an iPadOS window, whose controls
+    // sit over the page's top. An iPhone's screen.width and height don't turn with it.)
     read(w, h) {
       if (!this.on) return false;
-      const long = Math.max(screen.width, screen.height), short = Math.min(screen.width, screen.height), root = document.documentElement.classList;
+      const long = Math.max(screen.width, screen.height), short = Math.min(screen.width, screen.height), gap = (w > h ? short : long) - h, root = document.documentElement.classList;
       root.add('edges');
-      root.toggle('below', w >= (w > h ? long : short) - 1 && (w > h ? short : long) - h >= 20);
+      root.toggle('below', w >= (w > h ? long : short) - 1 && gap >= 20 && gap <= 70);
       const r = this.inset().getBoundingClientRect(), changed = r.width !== this.t || r.height !== this.b;
       this.t = r.width; this.b = r.height;
       return changed;
@@ -1944,7 +1945,7 @@
   const uiAt = sc => Math.max(0.4, Math.min(sc, (window.innerWidth || Zoom.vw) / UI_FIT_W, (window.innerHeight - Edge.t - Edge.b || Zoom.vh) / UI_FIT_H));
   // How much bigger than its CSS size a resize handle is drawn (CSS --zi), so it stays touchable where the board is drawn small.
   const gripZoom = () => Math.min(2.5, Math.max(1, boardScale() / Zoom.s));
-  const GRIP_OUT = 16;   // how far the bottom handle reaches below a window, in its CSS px (index.html: .grip.s)
+  const GRIP_OUT = 16;   // how far the top and bottom handles reach past a window, in its CSS px (index.html: .grip.n, .grip.s)
 
   function updateZoom() {
     const d = desk(), H = d.clientHeight || window.innerHeight;
@@ -2597,12 +2598,13 @@
         this.animT = setTimeout(() => this.el.classList.remove('animate'), 260);
       }
       this.disp = { x: r.x, y: r.y, w: r.w, h: r.h };
-      // Sides flush with the board edge draw their handles and focus ring inside (the outside is clipped).
-      const v = viewRect(), cl = this.el.classList;
+      // Sides flush with the board edge draw their handles and focus ring inside (the outside is clipped). At the top and
+      // bottom on an iPad or iPhone, so does a side whose handle has no room outside: a drag past the edge is iOS's (Edge).
+      const v = viewRect(), cl = this.el.classList, close = e => e ? GRIP_OUT * gripZoom() : 0.5;
       cl.toggle('at-l', r.x <= v.x + 0.5);
-      cl.toggle('at-t', r.y <= v.y + 0.5);
+      cl.toggle('at-t', r.y <= v.y + close(Edge.t));
       cl.toggle('at-r', r.x + r.w >= v.x + v.w - 0.5);
-      cl.toggle('at-b', r.y + r.h >= v.y + v.h - 0.5);
+      cl.toggle('at-b', r.y + r.h >= v.y + v.h - close(Edge.b));
       const s = this.el.style;
       // A bar of the widget's own controls along its bottom (setBottomBar): the bottom handles stay off it (index.html).
       // With no room for them below the window, at or near the board's bottom edge, they sit just above the bar (bar-in).
@@ -15370,7 +15372,7 @@
         newer: 'sync.note.updateLabel' }[p]);
       for (const { b, side, bare } of this.els) {
         // (only what changed is written: this runs at every look at the folder, and a change is a change to the page)
-        const hide = !p || Picker.btns[side].hidden, bottom = up ? 'calc(132px + var(--edge-b, env(safe-area-inset-bottom)) / var(--edge-ui, 1))' : bare ? '86px' : '';   // above "Not saved", when both show
+        const hide = !p || Picker.btns[side].hidden, bottom = up ? 'calc(132px + var(--screen-b, env(safe-area-inset-bottom)) / var(--screen-ui, 1))' : bare ? '86px' : '';   // above "Not saved", when both show
         if (b.hidden !== hide) b.hidden = hide;
         if (p && b.dataset.is !== p) { b.dataset.is = p; b.innerHTML = `<span class="status-dot warn"></span>${text}`; b.setAttribute('aria-label', label); }
         if (b.style.bottom !== bottom) b.style.bottom = bottom;

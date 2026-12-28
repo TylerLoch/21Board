@@ -474,6 +474,16 @@ module.exports = T => {
       ok(got.name && near(got.name.y, T) && got.frame && near(got.frame.y, T) && got.frame.b <= H - B + 0.5, `21Timer on a real ${dev}: the name ⌄ and the widget start ${T} px down and end ${B} px up (${JSON.stringify(got)})`);
       await ctx.close();
     }
+    // The longest list, on the smallest iPhone on its side: every row still shows, down to Settings.
+    {
+      const ctx = await appContext(browser, { dev: 'iphoneL', home: true, opts: { viewport: { width: 667, height: 375 }, screen: { width: 375, height: 667 } } });
+      await ctx.addInitScript(APPLE);
+      const p = await openApp(ctx, 'calculator', '?menu=strip', { ins: [0, 0, 0, 0] });
+      await openList(p);
+      const list = await rect(p, '#pop'), set = await rect(p, '#pop [data-id="app:settings"]');
+      ok(list && set && list.y >= 31.5 && list.b <= 375 - 23.5 && set.b <= list.b, `the Calculator on an iPhone on its side: its list shows Settings, inside the edges (${JSON.stringify({ list, set })})`);
+      await ctx.close();
+    }
     // 6. The panel: the tab and the strip grow.
     {
       const ctx = await appContext(browser, { dev: 'panel' });
