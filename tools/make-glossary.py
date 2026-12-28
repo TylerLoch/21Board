@@ -384,7 +384,7 @@ add(C, 'check in (Zones)', 'registrarse', 'отметиться', 'відміт�
     'A student taps a card: "Toca tu zona para registrarte", "5 se registraron", "Toda la clase se registró". To the student who tapped, "Te registraste". ru and uk count with a colon, so the verb needs no gender: "Отметились: 5", "Відмітилися: 5". To the student, "Отмечено", "Відмічено". uk "відмітитися" in its "make a mark" sense. Not "позначитися", which means to affect.')
 add(C, 'class size', 'Tamaño de la clase', 'Учеников в классе', 'Учнів у класі', [], 'The number of students in the class.')
 add(C, 'counts (a tally)', 'Conteos', 'Подсчёт', 'Підрахунок', [],
-    'Zones\'s Counts view. "Counts cleared": "Conteos borrados", "Подсчёт сброшен", "Підрахунок скинуто".')
+    'Zones\' Counts view. "Counts cleared": "Conteos borrados", "Подсчёт сброшен", "Підрахунок скинуто".')
 add(C, 'breathe in / hold / breathe out', 'Inhala / Aguanta / Exhala', 'Вдох / Задержка / Выдох', 'Вдих / Затримка / Видих', [],
     'Box breathing, 4 seconds each. "In for 4": "Inhala 4 segundos", "Вдох на 4", "Вдих на 4". Spanish names the seconds once, so 4 isn\'t heard as 4 times.')
 add(C, 'belly', 'panza', 'живот', 'живіт', [],
@@ -551,7 +551,7 @@ add(C, 'quiet check', 'prueba de silencio', 'проверка тишины', 'п
 C = 'Mini Browser'
 add(C, 'website', 'sitio web', 'сайт', 'сайт', [], 'es "sitio" alone where room is short: "Dirección del sitio". uk "сайт" takes "сайту" in the genitive: "Адреса сайту".')
 add(C, 'bookmark', 'marcador', 'закладка', 'закладка', [], 'A saved website, as Chrome says it. es never "favorito". "Add bookmark": "Agregar marcador", "Добавить закладку", "Додати закладку".')
-add(C, 'crop (a website)', 'Recortar', 'Обрезать', 'Обрізати', [], 'Use the verb. Never uk "обрізання" or ru "обрезание". Both mean circumcision. ru "обрезка" is fine: "Отменить обрезку". uk "Undo crop" says what happens: "Показати весь сайт".')
+add(C, 'crop (a website)', 'Recortar', 'Обрезать', 'Обрізати', [], 'Use the verb. Never uk "обрізання" or ru "обрезание". Both mean circumcision. ru "обрезка" is fine: "Сбросить обрезку". uk "Reset crop" says what happens: "Показати весь сайт".')
 add(C, 'zoom (a website\'s)', 'Zoom', 'Масштаб', 'Масштаб', [], 'Zoom in: "Acercar", "Увеличить", "Збільшити". Zoom out: "Alejar", "Уменьшить", "Зменшити". Reset zoom: "Restablecer zoom", "Сбросить масштаб", "Скинути масштаб".')
 add(C, 'refresh (a website)', 'Recargar', 'Перезагрузить', 'Перезавантажити', [], 'It loads the website again, as Chrome says it. A district app\'s menu row is shorter in uk: "Оновити 21DocCam".')
 add(C, 'tab (a browser\'s)', 'pestaña', 'вкладка', 'вкладка', [], '"Open in new tab": "Abrir en otra pestaña", "Открыть в новой вкладке", "Відкрити в новій вкладці". A district app\'s menu row is shorter: "Открыть во вкладке", "Відкрити у вкладці". Never the screen shade\'s pull tab.')
