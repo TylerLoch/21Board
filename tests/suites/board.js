@@ -2627,6 +2627,9 @@ module.exports = T => {
     const tint = await page.evaluate(s => getComputedStyle(document.querySelector(s)).backgroundColor, NOTE + ' .win-title');
     const strips = [(await screenPixels(page, { x: 200, y: 4, width: 3, height: 1 }))[1], (await screenPixels(page, { x: 200, y: 812, width: 3, height: 1 }))[1]];
     ok(near(b.top, 32) && near(b.bottom, 820 - 24) && strips.every(c => c === tint), `a full window sits between the edges, and the strips past it take its title bar’s color (${b.top.toFixed(1)} to ${b.bottom.toFixed(1)}; ${strips.join(', ')}; ${tint})`);
+    const room = await page.evaluate(() => { const B = window.__board21, r = e => document.querySelector(e).getBoundingClientRect(), w = B.state.wins.get('notes:1').info(), f = r('.win[data-ikey="notes:1"]'), t = r('.win[data-ikey="notes:1"] .win-title');
+      return { low: [w.corners.height, (f.bottom - r('.picker-btn.left').top) / B.zoom.s], top: [w.corners.top.height, (r('.shade-spot.left').bottom - t.bottom) / B.zoom.s] }; });
+    ok([room.low, room.top].every(([told, is]) => Math.abs(told - is) < 3), `it’s told its corners from its own box (${JSON.stringify(room)})`);
     // ---- Turned, then a status bar that grows with no new size: everything moves.
     await page.setViewportSize({ width: 820, height: 1180 });
     const sits = async (T, B, h) => { const w = await box(page, NOTE), p = await box(page, '.picker-btn.left'), s = await box(page, '.shade-tab.left .face'); return near(w.top, T) && near(w.bottom, h - B) && s.top > T && s.top < T + 10 && p.bottom < h - B && p.bottom > h - B - 20; };
