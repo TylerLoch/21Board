@@ -38,8 +38,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.26-3';
-  const BOARD_BUILD = 'c8c38c02';
+  const BOARD_VERSION = '2026.12.28-1';
+  const BOARD_BUILD = 'e434612f';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -2604,7 +2604,7 @@
       // looks the same on every screen that shows it.
       const b = boundsRect();
       i.board = { width: Math.round(b.w), height: Math.round(b.h) };
-      // restored: the content size of a window that fills the board, once zoomed back out. After Undo crop, the Mini
+      // restored: the content size of a window that fills the board, once zoomed back out. After Reset crop, the Mini
       // Browser gives it back.
       if (i.maximized) { const r = fitRect(this.inst.rect, this.constraints(), b); i.restored = { width: Math.round(r.w), height: Math.round(r.h - TITLE_H) }; }
       // corners: the room the board's own buttons and clock take over its bottom corners (and, while locked, the padlocks

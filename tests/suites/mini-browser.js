@@ -299,11 +299,11 @@ module.exports = T => {
     await page.evaluate(k => window.__board21.setMaximized(k, true), K); await page.waitForTimeout(400); s = await look(page);
     ok(Math.abs(s.stage[2] / s.stage[3] - v.w / v.h) < 0.02 && (s.stage[3] >= s.h - 58 || s.stage[2] >= s.w - 2), `filling the board, the crop keeps its shape in the middle (${s.stage} of ${s.w} × ${s.h})`);
     await page.evaluate(k => window.__board21.setMaximized(k, false), K); await page.waitForTimeout(400);
-    // A reload keeps it, and Undo crop brings back the website and the window's size.
+    // A reload keeps it, and Reset crop brings back the website and the window's size.
     await page.reload(); await boardUp(page); await must(shows(page, '/'), 'the website opening after a reload'); await page.waitForTimeout(300);
     const c2 = await part(); ok(c2.every((n, i) => Math.abs(n - c0[i]) <= 2), `a reload shows the same part (${c2})`);
-    await choose(page, 'Undo crop'); await page.waitForTimeout(400); s = await look(page); w2.after = await win(page);
-    ok(s.site.x === 0 && s.site.scale === 1 && Math.abs(w2.after.w - 1040) <= 1 && Math.abs(w2.after.h - 740) <= 1 && (await saved(page)).view === null, `Undo crop shows the whole website in a window as big as before (${JSON.stringify([s.site, w2.after])})`);
+    await choose(page, 'Reset crop'); await page.waitForTimeout(400); s = await look(page); w2.after = await win(page);
+    ok(s.site.x === 0 && s.site.scale === 1 && Math.abs(w2.after.w - 1040) <= 1 && Math.abs(w2.after.h - 740) <= 1 && (await saved(page)).view === null, `Reset crop shows the whole website in a window as big as before (${JSON.stringify([s.site, w2.after])})`);
     // Reset while cropping, and white on a dark board.
     await setTheme(page, 'dark'); await sizeTo(page, 1040, 700, 200, 100); w0 = await win(page);
     await inner(page).locator('#crop').click(); await page.waitForTimeout(200);
@@ -320,8 +320,8 @@ module.exports = T => {
     await inner(page).locator('#cdone').click(); await page.waitForTimeout(400); let bk = await back();
     ok(bk.join() === 'true,1040,700', `Done with nothing cropped: it still fills the board, and Zoom back out gives its size (${bk})`);
     await inner(page).locator('#crop').click(); await page.waitForTimeout(400); await pull(page, 'se', -300, -200); await inner(page).locator('#cdone').click(); await page.waitForTimeout(300);
-    await choose(page, 'Undo crop'); await page.waitForTimeout(500); bk = await back();
-    ok(bk.join() === 'true,1040,700' && (await saved(page)).view === null, `Undo crop fills the board again, and Zoom back out gives its size (${bk})`);
+    await choose(page, 'Reset crop'); await page.waitForTimeout(500); bk = await back();
+    ok(bk.join() === 'true,1040,700' && (await saved(page)).view === null, `Reset crop fills the board again, and Zoom back out gives its size (${bk})`);
     ok(!errors.length, `no page errors (${errors.join(' | ')})`);
     await ctx.close();
   }],
@@ -350,8 +350,8 @@ module.exports = T => {
     await page.bringToFront(); await type(page, 'maps.example/m');
     ok(await shows(two, '/m') && (await saved(two)).url === 'https://maps.example/m', 'a second tab opens the same website');
     await sizeTo(page, 900, 640); await inner(page).locator('#crop').click(); await page.waitForTimeout(200); await pull(page, 'e', -300, 0); await inner(page).locator('#cdone').click(); await page.waitForTimeout(400);
-    await choose(page, 'Undo crop'); const sizes = async () => (await Promise.all([page, two].map(win))).map(w => [w.w, w.h - 40]).join(' ');
-    ok(await eventually(async () => await sizes() === '900,640 900,640') && (await page.waitForTimeout(500), await sizes()) === '900,640 900,640', `Undo crop gives the window its size back, in both tabs (${await sizes()})`);
+    await choose(page, 'Reset crop'); const sizes = async () => (await Promise.all([page, two].map(win))).map(w => [w.w, w.h - 40]).join(' ');
+    ok(await eventually(async () => await sizes() === '900,640 900,640') && (await page.waitForTimeout(500), await sizes()) === '900,640 900,640', `Reset crop gives the window its size back, in both tabs (${await sizes()})`);
     await two.close();
     // Locked: no typing, star, Add, or Crop. Bookmarks still open.
     await inner(page).locator('#star').click(); await inner(page).locator('#syes').click(); await page.waitForTimeout(150);
@@ -373,7 +373,7 @@ module.exports = T => {
     ok(JSON.stringify(await win(page)) === JSON.stringify(z0) && (await part()).join() === p0.join(), `Done gives the row's room back (${JSON.stringify([z0, await win(page)])})`);
     await choose(page, 'Crop website…'); await page.waitForTimeout(200); await pull(page, 'n', 0, 120); s = await look(page); const p1 = await part(); await inner(page).locator('#cdone').click(); await page.waitForTimeout(400); const p2 = await part();
     ok(s.stage[1] === 56 && p1[1] > 100 && p2.every((n, i) => Math.abs(n - p1[i]) <= 1) && !(await look(page)).bar, `with the toolbar off, the part Crop shows is the part that stays (${p1} → ${p2})`);
-    await choose(page, 'Undo crop'); await page.waitForTimeout(400); ok([(await win(page)).w, (await win(page)).h].join() === [z0.w, z0.h].join(), 'and Undo crop gives its size back');
+    await choose(page, 'Reset crop'); await page.waitForTimeout(400); ok([(await win(page)).w, (await win(page)).h].join() === [z0.w, z0.h].join(), 'and Reset crop gives its size back');
     await choose(page, 'Show toolbar');
     // No Internet: it says so, and the website comes back by itself.
     await ctx.setOffline(true); await inner(page).locator('#re').click(); await page.waitForTimeout(200);
@@ -488,7 +488,7 @@ module.exports = T => {
       await choose(page, 'Crop website…'); await pull(page, 'se', -800, -560); for (const x of await wrong()) bad.push(`${lang} smallest crop, Crop: ${x}`);
       await inner(page).locator('#cdone').click(); await page.waitForTimeout(150); for (const x of await wrong()) bad.push(`${lang} smallest crop: ${x}`);
       await choose(page, 'Zoom website…'); for (const x of await wrong()) bad.push(`${lang} smallest crop, Zoom: ${x}`); await inner(page).locator('#zdone').click();
-      await choose(page, 'Undo crop'); await page.waitForTimeout(300);
+      await choose(page, 'Reset crop'); await page.waitForTimeout(300);
       await page.evaluate(([k, d]) => { const b = window.__board21; b.state.data.set(k, d); b.state.wins.get(k).post('data', { data: d, reason: 'remote' }); }, [K, { bookmarks: marks, url: '', view: null }]); await page.waitForTimeout(150);
     }
     ok(!bad.length, `every view fits (${bad.length}: ${bad.slice(0, 12).join(' | ')})`);

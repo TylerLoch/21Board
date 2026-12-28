@@ -247,5 +247,6 @@
 {"v": "2026.12.25-6", "s": "a Blank template leaves out your question and words in This or That, and the Symbol Picker’s last tab is Signs", "k": "better"},
 {"v": "2026.12.26-1", "s": "First/Then Board is now First/Then, and Zones Check-In is now Zones", "k": "better"},
 {"v": "2026.12.26-2", "s": "a new Carrots widget, with 67 ways to cheer your class on to a goal, one tap at a time", "k": "new"},
-{"v": "2026.12.26-3", "s": "every Carrot keeps its steps, so your class can come back to any of them and pick up where it left off, and Undo in Mini Browser’s Crop is now Reset", "k": "better"}
+{"v": "2026.12.26-3", "s": "every Carrot keeps its steps, so your class can come back to any of them and pick up where it left off, and Undo in Mini Browser’s Crop is now Reset", "k": "better"},
+{"v": "2026.12.28-1", "s": "Undo crop in Mini Browser’s menu is now Reset crop, to match the Reset button in Crop", "k": "better"}
 ]

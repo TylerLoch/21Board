@@ -867,10 +867,10 @@ website's icon, or a globe when there's none. A tap opens the whole box to type 
 
 **Zoom and Crop.** Zoom has a slider, − and +, and a drag, a pinch, or the wheel moves the website. In Crop, the window's
 edges turn black on a light board and white on a dark one, and the website holds still as they move. Afterwards the
-window keeps its shape, and the website grows with it. *Undo crop* brings back the whole website and the window's size.
+window keeps its shape, and the website grows with it. *Reset crop* brings back the whole website and the window's size.
 With *Show toolbar* off, the window grows to make room for Zoom's and Crop's own row. *Done* gives the room back.
 
-**Pinned.** Every window of the pin shows the same crop. *Undo crop* gives only the window you tap its old size.
+**Pinned.** Every window of the pin shows the same crop. *Reset crop* gives only the window you tap its old size.
 
 **What it can't do.** A page can't read another site. So the address bar shows the address opened here, and turns gray
 once a link leads away. A link to a new tab does nothing. In Zoom, a drag can't scroll further down the website. Some

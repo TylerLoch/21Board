@@ -12,18 +12,18 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.26-3';
+const VERSION = '2026.12.28-1';
 // Written by tools/release.js --urgent, never by hand: a device on a release older than this one installs this copy at
 // the first quiet moment (board.js, section 15). '' for none. A normal stamp keeps it.
 const URGENT_BELOW = '';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'c8c38c02';
+const BUILD = 'e434612f';
 const FILES = {
-  './': '76b07e0cd97e1b0e',
-  'index.html': '76b07e0cd97e1b0e',
-  'board.js': '8cb187f1e2167ca4',
-  'board-words.js': 'ecdc7e40ed473ad1',
+  './': 'ddeef0cdba2d12f5',
+  'index.html': 'ddeef0cdba2d12f5',
+  'board.js': '9198b0a2e09f5120',
+  'board-words.js': 'ac0403a6b6be0367',
   'sdk/board21.js': '47e9cadb2eeaad2c',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
   'sdk/dev/board-shell.js': '6387df382fe6ae0c',
@@ -42,7 +42,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '5cf698c859eb3cf2',
+  'sdk/app.js': 'b3579c7fda0a03fb',
   'sdk/app-words.js': 'a686b76ad83ef2dd',
   'sdk/emoji/picker.js': '2317dbad9f869deb',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -265,7 +265,7 @@ const FILES = {
   'widgets/youtube-player/video-links.js': 'eb5822fd863afea5',
   'widgets/youtube-player/words.js': '9410e1fdbfa8da0e',
   'widgets/mini-browser/index.html': '27830547c8695f6a',
-  'widgets/mini-browser/words.js': 'ef7a8e02a26f9113',
+  'widgets/mini-browser/words.js': '772ecece511d65a6',
   'widgets/mini-browser/engine.js': '090550c065d573ae',
   'widgets/mini-browser/sites.js': '02e877a582b53f4f',
   'widgets/mini-browser/helper.js': 'e3bef379cd725c8c',
