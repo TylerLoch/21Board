@@ -5768,4 +5768,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.', 'history.line.tot.']
 };
-self.BOARD21_WORDS_BUILD = 'bda585e2';
+self.BOARD21_WORDS_BUILD = 'c620719d';

@@ -5,7 +5,8 @@ module.exports = T => {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, setTheme, renamePage, fillNote, DEV_WIDGET, DRIVE_PICK,
     readFolder, setUpSync, linkFolder, syncDev, hear, eventually, stamped, STAMPED, SITES, marked, parts, boardUp,
     VID2, YT_TITLES, D1, RK, V1, VH, VIMEO_TITLES, S1, VMSG, stubVideos, ytWin, ytLook, ytShow, picLook, picOpen,
-    picFile, PMSG, BASE, addWin, keepMenu, TESTS_DIR, contrast, lockBoard, unlockBoard
+    picFile, PMSG, BASE, addWin, keepMenu, TESTS_DIR, contrast, lockBoard, unlockBoard,
+    setCornerClock, winList, APPLE
   } = T;
   // The screen's pixels in clip (CSS px), as drawn, in device pixels: a screenshot, read back in the page. Its middle row,
   // or for a clip one pixel wide, its middle column, as 'rgb(…)'.
@@ -2571,6 +2572,128 @@ module.exports = T => {
     await place(page, 0.8); await read(page, 'light 80%');
     ok(!bad.length, `with the display scaled to 125% too (${said()})`);
     await ctx.close();
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+  }],
+
+  // The top edge is the larger of the safe area and 32 px, and the bottom edge the larger of the safe area and 24 px.
+  ['A Home Screen app on an iPad or iPhone: everything stays clear of the top and bottom edges, where iOS takes a drag (windows, a full window, the board’s own things; turned, a status bar that comes and goes; not in a Safari tab)', async (browser) => {
+    const errors = [];
+    // A board w × h: its safe area's top and bottom, its screen where that isn't its size, and whether it's on the Home
+    // Screen (navigator.standalone).
+    const open = async (w, h, [top, bottom], { screen = [w, h], home = true } = {}) => {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, screen: { width: screen[0], height: screen[1] }, hasTouch: true, reducedMotion: 'reduce' });
+      await ctx.addInitScript(APPLE);
+      if (home) await ctx.addInitScript(() => { if (window.top === window) Object.defineProperty(navigator, 'standalone', { value: true }); });
+      const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+      const cdp = await ctx.newCDPSession(page);
+      const insets = (top, bottom) => cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, right: 0, bottom, left: 0 } });
+      await insets(top, bottom);
+      await page.goto(BASE); await boardUp(page);
+      return { ctx, page, cdp, insets };
+    };
+    const NOTE = '.win[data-ikey="notes:1"]';
+    const box = (page, sel) => page.evaluate(sel => { const e = document.querySelector(sel), r = e && e.getBoundingClientRect(); return r && r.width ? { top: r.top, bottom: r.bottom, x: r.left } : null; }, sel);
+    const near = (a, b) => Math.abs(a - b) < 1;
+    const setRect = async (page, r) => { await page.evaluate(r => { const B = window.__board21; if (!B.state.wins.get('notes:1')) B.openWidget('notes'); B.setRect('notes:1', r); }, r); await page.waitForTimeout(150); };
+    const rects = async page => JSON.stringify((await winList(page)).map(w => w.rect));
+    const TOP = { x: 300, y: 0, w: 600, h: 440 };
+
+    // ---- An iPad on its side. A window saved at the very top can be grabbed, and nothing saved changes until it is.
+    let { ctx, page, cdp, insets } = await open(1180, 820, [24, 20]);
+    await setRect(page, TOP); await page.waitForTimeout(500);
+    const saved = await rects(page);
+    await page.reload(); await boardUp(page); await page.waitForTimeout(500);
+    let b = await box(page, NOTE);
+    ok(near(b.top, 32) && await rects(page) === saved, `a window saved at the very top opens 32 px down, and stays saved at the top (${b.top.toFixed(1)}; ${saved})`);
+    // (a finger on its title bar, left of its name)
+    const drag = async (dy, end = 'touchEnd') => {
+      const t = await box(page, NOTE + ' .win-title'), x = t.x + 20, y = (t.top + t.bottom) / 2, touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x, y, id: 1 }] });
+      await touch('touchStart', y);
+      for (let i = 1; i <= 8; i++) { await touch('touchMove', Math.min(819, Math.max(1, y + dy * i / 8))); await page.waitForTimeout(20); }
+      await touch(end); await page.waitForTimeout(250);
+      return box(page, NOTE);
+    };
+    const down = await drag(200);
+    ok(down.top > 150 && await rects(page) !== saved, `a drag by its title bar moves it, and saves its new place (${down.top.toFixed(1)})`);
+    const cut = await drag(-190, 'touchCancel');
+    ok(near(cut.top, down.top), `a drag iOS takes over puts it back where it was (${cut.top.toFixed(1)})`);
+    await page.evaluate(() => window.__board21.setBoardShape('free')); await page.waitForTimeout(200);
+    const low = await drag(800), high = await drag(-800);
+    ok(near(low.bottom, 820 - 24) && near(high.top, 32), `dragged as far down and up as it goes, it stops 24 px from the bottom and 32 px from the top (${low.bottom.toFixed(1)}, ${high.top.toFixed(1)})`);
+    // A window a few px short of both, as snapping leaves one: no room for its handles outside it.
+    await setRect(page, { x: 300, y: 8, w: 600, h: await page.evaluate(() => window.__board21.boundsRect().h) - 16 });
+    const grips = await page.evaluate(s => ['n', 's'].map(d => { const g = document.querySelector(s + ' .grip.' + d), r = g.getBoundingClientRect(), k = r.height / g.offsetHeight, c = getComputedStyle(g, '::after'); return d === 'n' ? r.top + parseFloat(c.top) * k : r.bottom - parseFloat(c.bottom) * k; }), NOTE);
+    ok(grips[0] > 32 && grips[1] < 820 - 24, `a window 8 px short of both edges draws its handles between them (${grips.map(v => v.toFixed(1)).join(', ')})`);
+    // A full window, with the strips past it in its title bar's color.
+    await page.evaluate(() => window.__board21.setBoardShape('16:9'));
+    await page.evaluate(() => window.__board21.setMaximized('notes:1', true)); await page.waitForTimeout(300);
+    b = await box(page, NOTE);
+    const tint = await page.evaluate(s => getComputedStyle(document.querySelector(s)).backgroundColor, NOTE + ' .win-title');
+    const strips = [(await screenPixels(page, { x: 200, y: 4, width: 3, height: 1 }))[1], (await screenPixels(page, { x: 200, y: 812, width: 3, height: 1 }))[1]];
+    ok(near(b.top, 32) && near(b.bottom, 820 - 24) && strips.every(c => c === tint), `a full window sits between the edges, and the strips past it take its title bar’s color (${b.top.toFixed(1)} to ${b.bottom.toFixed(1)}; ${strips.join(', ')}; ${tint})`);
+    const room = await page.evaluate(() => { const B = window.__board21, r = e => document.querySelector(e).getBoundingClientRect(), w = B.state.wins.get('notes:1').info(), f = r('.win[data-ikey="notes:1"]'), t = r('.win[data-ikey="notes:1"] .win-title');
+      return { low: [w.corners.height, (f.bottom - r('.picker-btn.left').top) / B.zoom.s], top: [w.corners.top.height, (r('.shade-spot.left').bottom - t.bottom) / B.zoom.s] }; });
+    ok([room.low, room.top].every(([told, is]) => Math.abs(told - is) < 3), `it’s told its corners from its own box (${JSON.stringify(room)})`);
+    // ---- Turned, then a status bar that grows with no new size: everything moves.
+    await page.setViewportSize({ width: 820, height: 1180 });
+    const sits = async (T, B, h) => { const w = await box(page, NOTE), p = await box(page, '.picker-btn.left'), s = await box(page, '.shade-tab.left .face'); return near(w.top, T) && near(w.bottom, h - B) && s.top > T && s.top < T + 10 && p.bottom < h - B && p.bottom > h - B - 20; };
+    const turned = await eventually(() => sits(32, 24, 1180), 3000);
+    await insets(60, 40);
+    const grown = await eventually(() => sits(60, 40, 1180), 3000);
+    ok(turned && grown, `turned, and with a taller status bar, a full window, ▦, and the pull tabs all move (${turned}, ${grown})`);
+    await ctx.close();
+
+    // ---- Each device, at 16:9 and Fill, then the board's own things.
+    const out = [], see = async (page, name, sel, T, B) => {
+      const r = await page.evaluate(sel => { const rs = [...document.querySelectorAll(sel)].map(e => e.getBoundingClientRect()).filter(r => r.width); return rs.length ? [Math.min(...rs.map(r => r.top)), innerHeight - Math.max(...rs.map(r => r.bottom))] : null; }, sel);
+      if (!r || r[0] < T - 0.6 || r[1] < B - 0.6) out.push(`${name} ${r ? r.map(v => v.toFixed(1)).join(' and ') : 'not shown'}`);
+    };
+    for (const [name, w, h, ins, screen, size, T, B] of [
+      ['an iPad upright, at Size 50%', 820, 1180, [24, 20], [820, 1180], 0.5, 32, 24], ['an iPad with a Home button, at Size 200%', 1024, 768, [20, 0], [768, 1024], 2, 32, 24],
+      ['an iPhone upright', 390, 844, [47, 34], [390, 844], 0.8, 47, 34], ['an iPhone on its side', 844, 390, [0, 21], [390, 844], 0.8, 32, 24]
+    ]) {
+      ({ ctx, page } = await open(w, h, ins, { screen }));
+      const s = (n, sel) => see(page, n, sel, T, B), key = async (k, ms = 200) => { await page.keyboard.press(k); await page.waitForTimeout(ms); };
+      await page.evaluate(size => window.__board21.setBoardScale(size), size);
+      for (const shape of ['free', '16:9']) {
+        await page.evaluate(shape => window.__board21.setBoardShape(shape), shape);
+        await setRect(page, { x: 0, y: 9999, w: 400, h: 340 }); await s(`a window at the foot of a ${shape} board`, NOTE);
+        await setRect(page, { x: 0, y: 0, w: 400, h: 340 }); await s(`a window at the top of a ${shape} board`, NOTE);
+      }
+      await setCornerClock(page, 'on');
+      await s('▦', '.picker-btn'); await s('the pull tabs', '.shade-tab .face');
+      if (await page.locator('.corner-clock:not([hidden])').count()) await s('the clock', '.corner-clock');
+      await page.evaluate(() => { const n = window.__board21.state.wins.get('notes:1'); n.handle({ type: 'toast', text: 'Hello.' }); n.handle({ type: 'emoji', reqId: 1 }); });
+      await page.waitForSelector('#emoji-sheet', { timeout: 10000 }); await page.waitForTimeout(300);
+      await s('a message', '#toasts .toast'); await s('the Symbol Picker', '#emoji-sheet'); await key('Escape');
+      await page.focus(NOTE + ' .win-label'); await key('Enter'); await page.click('#menu [data-act="lang"]'); await page.waitForTimeout(200);
+      await s('a window’s menu', '#menu'); await s('its submenu', '#menu-sub'); await key('Escape'); await key('Escape');
+      await page.click('.picker-btn.left'); await page.waitForTimeout(200); await s('the Widget Picker', '#panel');
+      await page.click('#panel [data-ctl="pages"]'); await page.waitForTimeout(200); await s('the page menu', '#pages-menu'); await key('Escape');
+      await openSettings(page); await page.waitForTimeout(200); await s('Settings', '#settings'); await key('Escape');
+      await page.evaluate(() => { for (const e of document.querySelectorAll('.save-note, .folder-note')) { e.hidden = false; e.textContent = 'Not saved'; } });
+      await s('the notes above ▦', '.save-note, .folder-note');
+      await page.evaluate(() => { for (const e of document.querySelectorAll('.save-note, .folder-note')) { e.hidden = true; e.textContent = ''; } });
+      await page.focus('.shade-tab.left'); await key('End'); await s('the pull tabs, down', '.shade-tab .face'); await key('Home');
+      await page.click('.picker-btn.left'); await page.click('#panel [data-ctl="lock"]'); await page.waitForTimeout(200); await s('a dialog', '#modal .modal-card'); await key('Escape'); await key('Escape');
+      await lockBoard(page, 'widgets', 'left', true); await page.waitForTimeout(200); await s('Lock’s notice', '.ln-card'); await s('the padlocks', '.lock-pad');
+      ok(!out.length, `${name}: windows and the board’s own things stay ${T} px from the top and ${B} px from the bottom (${out.join('; ') || 'all clear'})`);
+      out.length = 0;
+      await ctx.close();
+    }
+
+    // ---- iOS already below its status bar: no strip of ours at the top. A smaller window keeps it, for its controls, as
+    // wide as the screen or not.
+    // And in a Safari tab, the board is the whole page, whatever its safe area.
+    const tops = [];
+    for (const [w, h, ins, o] of [[820, 1156, [0, 0], { screen: [820, 1180] }], [600, 700, [0, 0], { screen: [820, 1180] }], [1180, 700, [0, 0], { screen: [820, 1180] }], [1180, 820, [24, 20], { home: false }]]) {
+      ({ ctx, page } = await open(w, h, ins, o));
+      await setRect(page, TOP); const top = (await box(page, NOTE)).top;
+      await page.evaluate(() => window.__board21.setMaximized('notes:1', true)); await page.waitForTimeout(200);
+      tops.push([top, h - (await box(page, NOTE)).bottom].map(v => Math.round(v)).join(' and '));
+      await ctx.close();
+    }
+    ok(tops.join() === '0 and 24,32 and 24,32 and 24,0 and 0', `below the status bar already, a smaller window, one as wide as the screen, and a Safari tab: 0 and 24, 32 and 24, 32 and 24, and 0 and 0 px at the top and bottom (${tops.join(', ')})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
 

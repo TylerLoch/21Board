@@ -12,21 +12,21 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.26-3';
+const VERSION = '2026.12.28-2';
 // Written by tools/release.js --urgent, never by hand: a device on a release older than this one installs this copy at
 // the first quiet moment (board.js, section 15). '' for none. A normal stamp keeps it.
 const URGENT_BELOW = '';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'bda585e2';
+const BUILD = 'c620719d';
 const FILES = {
-  './': '15f3352a1c85ef8a',
-  'index.html': '15f3352a1c85ef8a',
-  'board.js': '16d61cb0e5a3f868',
-  'board-words.js': 'ae9b18cf9ba0f862',
+  './': 'a08fac8d6f61835f',
+  'index.html': 'a08fac8d6f61835f',
+  'board.js': 'c5b104b9e0d11dc2',
+  'board-words.js': 'af556a610a35dcdf',
   'sdk/board21.js': 'dcd45020a6eeacc5',
   'sdk/board21-dev.js': '4f25dfe999f17d26',
-  'sdk/dev/board-shell.js': 'b2f6c41de58c60b2',
+  'sdk/dev/board-shell.js': '6fc426205f718145',
   'sdk/lab.html': '0f64e592aad54c02',
   'widgets/registry.js': 'f716468db1d0fa42',
   'widgets/cards.js': 'a066798208563b2b',
@@ -42,7 +42,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '79701351fe351a23',
+  'sdk/app.js': 'ecf4002d3284e18a',
   'sdk/app-words.js': 'a686b76ad83ef2dd',
   'sdk/emoji/picker.js': '2317dbad9f869deb',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -267,7 +267,7 @@ const FILES = {
   'widgets/site-live.js': 'd1c3490ce83695bf',
   'widgets/youtube-player/words.js': 'df634f0dfa39bb2a',
   'widgets/mini-browser/index.html': '89771018e36c9208',
-  'widgets/mini-browser/words.js': 'ef7a8e02a26f9113',
+  'widgets/mini-browser/words.js': '772ecece511d65a6',
   'widgets/mini-browser/engine.js': '090550c065d573ae',
   'widgets/mini-browser/sites.js': '02e877a582b53f4f',
   'widgets/mini-browser/helper.js': '24353036589a7600',

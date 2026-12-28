@@ -38,8 +38,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.26-3';
-  const BOARD_BUILD = 'bda585e2';
+  const BOARD_VERSION = '2026.12.28-2';
+  const BOARD_BUILD = 'c620719d';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -1750,7 +1750,7 @@
       const el = this.el();
       if (!el || el.hidden) return;
       const L = canvas();
-      const r = freeShape() ? { x: 0, y: 0, w: Zoom.vw, h: Zoom.vh } : { x: Zoom.ox, y: Zoom.oy, w: L.w * Zoom.s, h: L.h * Zoom.s };
+      const r = freeShape() ? { x: 0, y: 0, w: Zoom.vw, h: Zoom.vh + Edge.t + Edge.b } : { x: Zoom.ox, y: Zoom.oy, w: L.w * Zoom.s, h: L.h * Zoom.s };
       Object.assign(el.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
     },
     // A picture from the teacher's device: shrunk and re-compressed here (nothing is uploaded anywhere).
@@ -1896,7 +1896,41 @@
   const BASE_W = 1920, BASE_H = 1080;
   const SCALES = [0.5, 0.6, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
   const DEFAULT_SCALE = 0.8;
+  // (vh: the height between the edges below, which off an iPad or iPhone is the whole screen's.)
   const Zoom = { s: 1, ox: 0, oy: 0, vw: 0, vh: 0, ui: 1 };
+  // The edges: in a Home Screen app on an iPad or iPhone, how much of the screen iOS keeps for its own drags at the top
+  // (Notification Center) and the bottom (the Home Screen, the Dock), in screen px. The board sits between them, so
+  // nothing that's dragged rests there. Everywhere else both are 0, and the board is the whole screen. index.html sets
+  // them (.edges: --screen-t, --screen-b), and read() is the one place that reads them here.
+  const Edge = {
+    on: !LAB && Mic.apple && navigator.standalone === true,
+    t: 0, b: 0, box: null,
+    // A box as wide as the top edge and as tall as the bottom one, so its size changing tells (Shade.init). (A page from
+    // an earlier build has only the safe area.)
+    inset() {
+      if (!this.box) {
+        const box = this.box = document.createElement('div');
+        box.setAttribute('aria-hidden', 'true');
+        box.style.cssText = 'position:fixed;top:0;left:0;width:var(--screen-t,env(safe-area-inset-top,0px));height:var(--screen-b,env(safe-area-inset-bottom,0px));visibility:hidden;pointer-events:none';
+        document.body.append(box);
+      }
+      return this.box;
+    },
+    // For a page w × h: true if an edge changed. (.below: iOS already starts the page below its status bar, as it's as
+    // wide as the screen and shorter by a status bar, 20 to 62 px. Shorter still, it's an iPadOS window, whose controls
+    // sit over the page's top. An iPhone's screen.width and height don't turn with it.)
+    read(w, h) {
+      if (!this.on) return false;
+      const long = Math.max(screen.width, screen.height), short = Math.min(screen.width, screen.height), gap = (w > h ? short : long) - h, root = document.documentElement.classList;
+      root.add('edges');
+      root.toggle('below', w >= (w > h ? long : short) - 1 && gap >= 20 && gap <= 70);
+      const r = this.inset().getBoundingClientRect(), changed = r.width !== this.t || r.height !== this.b;
+      this.t = r.width; this.b = r.height;
+      return changed;
+    },
+    // How far a menu stays from the screen's top and bottom: gap px, or the edge where that's more.
+    gaps(gap) { return [Math.max(gap, this.t), Math.max(gap, this.b)]; }
+  };
   // Menus, the Widget Picker, Settings, toasts and dialogs are drawn at the board's size, but never bigger than
   // fits this screen (a size picked on a smartboard can arrive on a tablet or phone in a backup).
   const UI_FIT_W = 520, UI_FIT_H = 440;
@@ -1916,26 +1950,27 @@
   let sheetWidth = 0;
   const sheetW = () => sheetWidth || (sheetWidth = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sheet-w')));
   // Menus and the rest drawn at the board's size sc, as they fit this screen.
-  const uiAt = sc => Math.max(0.4, Math.min(sc, (window.innerWidth || Zoom.vw) / UI_FIT_W, (window.innerHeight || Zoom.vh) / UI_FIT_H));
+  const uiAt = sc => Math.max(0.4, Math.min(sc, (window.innerWidth || Zoom.vw) / UI_FIT_W, (window.innerHeight - Edge.t - Edge.b || Zoom.vh) / UI_FIT_H));
   // How much bigger than its CSS size a resize handle is drawn (CSS --zi), so it stays touchable where the board is drawn small.
   const gripZoom = () => Math.min(2.5, Math.max(1, boardScale() / Zoom.s));
-  const GRIP_OUT = 16;   // how far the bottom handle reaches below a window, in its CSS px (index.html: .grip.s)
+  const GRIP_OUT = 16;   // how far the top and bottom handles reach past a window, in its CSS px (index.html: .grip.n, .grip.s)
 
   function updateZoom() {
-    const d = desk();
+    const d = desk(), H = d.clientHeight || window.innerHeight;
     Zoom.vw = d.clientWidth || window.innerWidth;
-    Zoom.vh = d.clientHeight || window.innerHeight;
+    const moved = Edge.read(Zoom.vw, H);
+    Zoom.vh = H - Edge.t - Edge.b;
+    Zoom.oy = Edge.t;   // keep the top aligned
     const sc = boardScale();
-    if (freeShape()) { Zoom.s = sc; Zoom.ox = 0; Zoom.oy = 0; }
+    if (freeShape()) { Zoom.s = sc; Zoom.ox = 0; }
     else {
       const L = canvas();
       Zoom.s = Math.min(Zoom.vw / L.w, Zoom.vh / L.h);
-      Zoom.ox = (Zoom.vw - L.w * Zoom.s) / 2; // center left/right; keep the top aligned
-      Zoom.oy = 0;
+      Zoom.ox = (Zoom.vw - L.w * Zoom.s) / 2; // center left/right
     }
     Zoom.ui = uiAt(sc);
     document.documentElement.style.setProperty('--ui', String(Zoom.ui));
-    document.documentElement.style.setProperty('--title-px', TITLE_H * Zoom.s + 'px');   // (a full window's title bar on the screen: the shade's pull tabs, index.html)
+    document.documentElement.style.setProperty('--title-px', Edge.t + TITLE_H * Zoom.s + 'px');   // (the foot of a full window's title bar on the screen: the shade's pull tabs, index.html)
     if (SetupUI.on) requestAnimationFrame(() => SetupUI.fit());   // (Board Sync's set-up, at its new size)
     if (Welcome.on) requestAnimationFrame(() => Welcome.fit());   // (the welcome, too)
     // Resize handles and the focus ring stay at the board's scale even when the board is drawn
@@ -1945,11 +1980,12 @@
     // a screen with more pixels to each of the page's (display scaling, devicePixelRatio), as many as make one: 2 at 200%.
     const dpr = window.devicePixelRatio || 1;
     d.style.setProperty('--win-edge-w', Math.max(1, Math.round(dpr)) / dpr / Zoom.s + 'px');
+    if (Edge.on) { d.style.setProperty('--strip-t', -Edge.t / Zoom.s + 'px'); d.style.setProperty('--strip-b', Edge.b / Zoom.s + 'px'); }   // (past a full window: index.html, .edges)
     // Lightly shade the screen outside the 16:9 board, so it's clear why windows stop at its edge.
     const fr = document.getElementById('layout-frame');
     if (fr) {
       const L = canvas();
-      const show = !freeShape() && (Zoom.ox > 1 || L.h * Zoom.s < Zoom.vh - 1);
+      const show = !freeShape() && (Zoom.ox > 1 || L.h * Zoom.s < H - 1);
       fr.hidden = !show;
       if (show) {
         fr.style.width = L.w * Zoom.s + 'px'; fr.style.height = L.h * Zoom.s + 'px';
@@ -1961,13 +1997,13 @@
     CornerClock.place();   // section 12b: beside a Widget Picker button, at --ui
     Settings.place();      // section 12: Settings' columns and Board history's, at --ui
     EmojiSheet.place();    // section 11a: beside its window, at --ui
-    Shade.resized();       // section 12b: a pull is cut off, and the shade and its pull tabs drawn again
+    Shade.resized(moved);  // section 12b: a pull is cut off, and the shade and its pull tabs drawn again
   }
 
-  // The visible screen expressed in layout space (may extend past the 16:9 board on one axis).
+  // The visible screen between the edges expressed in layout space (may extend past the 16:9 board on one axis).
   const viewRect = () => {
     if (!Zoom.vw) updateZoom();
-    return { x: -Zoom.ox / Zoom.s, y: -Zoom.oy / Zoom.s, w: Zoom.vw / Zoom.s, h: Zoom.vh / Zoom.s };
+    return { x: -Zoom.ox / Zoom.s, y: -(Zoom.oy - Edge.t) / Zoom.s, w: Zoom.vw / Zoom.s, h: Zoom.vh / Zoom.s };
   };
   // Screen rect (e.g. getBoundingClientRect) -> layout space.
   const toLayout = r => ({ x: (r.left - Zoom.ox) / Zoom.s, y: (r.top - Zoom.oy) / Zoom.s, w: r.width / Zoom.s, h: r.height / Zoom.s });
@@ -2066,7 +2102,7 @@
       const corner = 80 * zoom;                              // the Widget Picker buttons in the bottom corners
       // Put it where there's room, clear of the Widget Picker buttons: the middle of the space below the
       // board, or the right margin above its button.
-      const box = below >= side ? { x: corner, y: bh, w: Zoom.vw - 2 * corner, h: below } : { x: Zoom.ox + bw, y: 0, w: side, h: Zoom.vh - corner };
+      const box = below >= side ? { x: corner, y: Zoom.oy + bh, w: Zoom.vw - 2 * corner, h: below } : { x: Zoom.ox + bw, y: Zoom.oy, w: side, h: Zoom.vh - corner };
       Object.assign(this.el.style, { left: '0px', top: '0px', maxWidth: Math.min(290, Math.max(200, box.w / zoom - 24)) + 'px' });   // measure unconstrained (a short, tall card)
       const r = { w: this.el.offsetWidth * zoom, h: this.el.offsetHeight * zoom };
       // No room for it at this size (its button would spill out or Hide would go off screen): leave it out.
@@ -2554,7 +2590,7 @@
     layout(animate) {
       const inst = this.inst;
       if (!inst) return;
-      const view = viewRect(); // the whole screen: a maximized window fills it
+      const view = viewRect(); // the whole screen, between the edges: a maximized window fills it
       const c = this.constraints();
       const echo = Echo.at(this);   // (being dragged on the live device: it stays under that hand)
       const r = echo || (inst.maximized ? { x: view.x, y: view.y, w: view.w, h: view.h } : fitRect(inst.rect, c, boundsRect()));
@@ -2573,12 +2609,13 @@
         this.animT = setTimeout(() => this.el.classList.remove('animate'), 260);
       }
       this.disp = { x: r.x, y: r.y, w: r.w, h: r.h };
-      // Sides flush with the board edge draw their handles and focus ring inside (the outside is clipped).
-      const v = viewRect(), cl = this.el.classList;
+      // Sides flush with the board edge draw their handles and focus ring inside (the outside is clipped). At the top and
+      // bottom on an iPad or iPhone, so does a side whose handle has no room outside: a drag past the edge is iOS's (Edge).
+      const v = viewRect(), cl = this.el.classList, close = e => e ? GRIP_OUT * gripZoom() : 0.5;
       cl.toggle('at-l', r.x <= v.x + 0.5);
-      cl.toggle('at-t', r.y <= v.y + 0.5);
+      cl.toggle('at-t', r.y <= v.y + close(Edge.t));
       cl.toggle('at-r', r.x + r.w >= v.x + v.w - 0.5);
-      cl.toggle('at-b', r.y + r.h >= v.y + v.h - 0.5);
+      cl.toggle('at-b', r.y + r.h >= v.y + v.h - close(Edge.b));
       const s = this.el.style;
       // A bar of the widget's own controls along its bottom (setBottomBar): the bottom handles stay off it (index.html).
       // With no room for them below the window, at or near the board's bottom edge, they sit just above the bar (bar-in).
@@ -2615,7 +2652,7 @@
       // looks the same on every screen that shows it.
       const b = boundsRect();
       i.board = { width: Math.round(b.w), height: Math.round(b.h) };
-      // restored: the content size of a window that fills the board, once zoomed back out. After Undo crop, the Mini
+      // restored: the content size of a window that fills the board, once zoomed back out. After Reset crop, the Mini
       // Browser gives it back.
       if (i.maximized) { const r = fitRect(this.inst.rect, this.constraints(), b); i.restored = { width: Math.round(r.w), height: Math.round(r.h - TITLE_H) }; }
       // corners: the room the board's own buttons and clock take over its bottom corners (and, while locked, the padlocks
@@ -4095,6 +4132,9 @@
     });
   }
 
+  // The screen turned or changed size, or its edges did (Edge).
+  function screenChanged() { scheduleLayoutAll(); Picker.render(); Pages.closeMenu(); }
+
   // =====================================================================
   // 8b. While live with another device (Live sync, section 13f): edits held, and moves shown as they're made
   // =====================================================================
@@ -5477,7 +5517,7 @@
     position(keep) {
       const w = this.win;
       if (!w) return;
-      const vh = window.innerHeight, M = 8, room = vh - 2 * M;
+      const vh = window.innerHeight, [T, B] = Edge.gaps(8), room = vh - T - B;
       // offsetWidth/Height: layout size, unaffected by the menu's scale-in animation.
       // (The CSS max-height is lifted while measuring so the full height is seen.)
       const zoom = Zoom.ui;   // the menu is drawn at this zoom (CSS zoom: var(--ui)), so its px are scaled
@@ -5548,18 +5588,18 @@
     keptRoom(m) {
       const p = this.place;
       if (!p) return 0;
-      const a = this.win.labelEl.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6;
+      const a = this.win.labelEl.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6, [T, B] = Edge.gaps(M);
       if ((p.side === 'right' && a.right + GAP + m.width > vw - M) || (p.side === 'left' && a.left - GAP - m.width < M)) return 0;
-      if (p.mode === 'above') return a.top - GAP - M;
+      if (p.mode === 'above') return a.top - GAP - T;
       const y = p.mode === 'below' ? a.bottom + GAP : p.y + a.top - p.ay;
-      return y < M ? 0 : vh - M - y;
+      return y < T ? 0 : vh - B - y;
     },
     // Where it goes. Below the title if it fits, else above, centered on the title; else beside it, as high as it can go.
     // keep: where it was, by its title (Menu.keptRoom has the room there), so it never jumps: right below it, right above
     // it, or beside it on the same side, as far up as it was.
     put(m, keep) {
       const a = this.win.labelEl.getBoundingClientRect(), zoom = Zoom.ui;
-      const vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6;
+      const vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6, [T, B] = Edge.gaps(M);
       const p = keep && this.place;
       let x, y, mode, side = 'mid';
       if (p) {
@@ -5567,7 +5607,7 @@
         y = mode === 'below' ? a.bottom + GAP : mode === 'above' ? a.top - GAP - m.height : p.y + a.top - p.ay;
         x = clamp(side === 'right' ? a.right + GAP : side === 'left' ? a.left - GAP - m.width : p.x + a.left - p.ax, M, vw - m.width - M);
       } else {
-        const below = vh - a.bottom - GAP - M, above = a.top - GAP - M;
+        const below = vh - a.bottom - GAP - B, above = a.top - GAP - T;
         if (m.height <= below || m.height <= above) {
           mode = m.height <= below ? 'below' : 'above';
           x = clamp(a.left + a.width / 2 - m.width / 2, M, vw - m.width - M);
@@ -5575,7 +5615,7 @@
         } else {
           // Neither fits: open beside the title, as high as it can while staying fully on screen.
           mode = 'beside';
-          y = clamp(a.top, M, Math.max(M, vh - m.height - M));
+          y = clamp(a.top, T, Math.max(T, vh - m.height - B));
           if (a.right + GAP + m.width <= vw - M) { x = a.right + GAP; side = 'right'; }
           else if (a.left - GAP - m.width >= M) { x = a.left - GAP - m.width; side = 'left'; }
           else x = clamp(a.left + a.width / 2 - m.width / 2, M, vw - m.width - M);
@@ -5606,7 +5646,7 @@
       for (const c of ['compact', 'tight']) f.classList.toggle(c, this.el.classList.contains(c));
       const rowH = this.el.style.getPropertyValue('--menu-row');
       if (rowH) f.style.setProperty('--menu-row', rowH); else f.style.removeProperty('--menu-row');
-      const zoom = Zoom.ui, vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6, room = vh - 2 * M;
+      const zoom = Zoom.ui, vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6, [T, B] = Edge.gaps(M), room = vh - T - B;
       f.style.left = f.style.top = '0px';
       if (!f.classList.contains('compact')) this.shorter(f, room, 38);
       if (f.offsetHeight * zoom > room) f.classList.add('compact');
@@ -5617,7 +5657,7 @@
       const rowTop = my + row.offsetTop * zoom - this.el.scrollTop * zoom;
       let x = mx + mw + GAP + fw <= vw - M ? mx + mw + GAP : mx - GAP - fw;
       x = clamp(x, M, vw - fw - M);
-      const y = clamp(rowTop - 6 * zoom, M, vh - fh - M);
+      const y = clamp(rowTop - 6 * zoom, T, vh - fh - B);
       f.style.left = x / zoom + 'px';
       f.style.top = y / zoom + 'px';
     },
@@ -5794,11 +5834,11 @@
     place() {
       const w = this.win, host = this.host;
       if (!w || !host) return;
-      const zoom = Zoom.ui, vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 10;
-      const W = Math.min(520, (vw - 2 * M) / zoom), H = Math.min(600, (vh - 2 * M) / zoom), sw = W * zoom, sh = H * zoom;
+      const zoom = Zoom.ui, vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 10, [T, B] = Edge.gaps(M);
+      const W = Math.min(520, (vw - 2 * M) / zoom), H = Math.min(600, (vh - T - B) / zoom), sw = W * zoom, sh = H * zoom;
       const r = w.el.getBoundingClientRect();
       const x = vw - r.right - GAP - M >= sw ? r.right + GAP : r.left - GAP - M >= sw ? r.left - GAP - sw : clamp(r.left + r.width / 2 - sw / 2, M, vw - M - sw);
-      const y = clamp(r.top, M, Math.max(M, vh - M - sh));
+      const y = clamp(r.top, T, Math.max(T, vh - B - sh));
       host.style.width = W + 'px'; host.style.height = H + 'px';
       host.style.left = x / zoom + 'px'; host.style.top = y / zoom + 'px';
       if (this.handle && this.handle.fit) this.handle.fit();
@@ -6368,18 +6408,18 @@
     place() {
       const ind = $('[data-ctl="pages"]', Picker.el), el = this.menuEl;
       if (!ind || !el) return;
-      const zoom = Zoom.ui, a = ind.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6;
+      const zoom = Zoom.ui, a = ind.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6, [T, B] = Edge.gaps(M);
       el.classList.remove('compact', 'tight');
       el.style.maxHeight = 'none';
       const size = () => ({ w: el.offsetWidth * zoom, h: el.offsetHeight * zoom });
       let m = size();
-      if (m.h > a.top - GAP - M) { el.classList.add('compact'); m = size(); }
-      if (m.h > a.top - GAP - M) { el.classList.add('tight'); m = size(); }
+      if (m.h > a.top - GAP - T) { el.classList.add('compact'); m = size(); }
+      if (m.h > a.top - GAP - T) { el.classList.add('tight'); m = size(); }
       el.style.maxHeight = '';
       const x = clamp(a.left + a.width / 2 - m.w / 2, M, vw - m.w - M);
-      const y = Math.max(M, a.top - GAP - m.h);
+      const y = Math.max(T, a.top - GAP - m.h);
       el.style.left = x / zoom + 'px';
-      el.style.top = Math.min(y, vh - m.h - M) / zoom + 'px';
+      el.style.top = Math.min(y, vh - m.h - B) / zoom + 'px';
     },
     // The Widget Picker's ‹ Page › controls.
     renderControls(root) {
@@ -7055,13 +7095,9 @@
       window.addEventListener('pointerup', e => { this.ended(e); this.up(e); }, true);
       window.addEventListener('pointercancel', e => { this.ended(e); if (this.pull && e.pointerId === this.pull.id) this.cut(); }, true);
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && this.pull) this.cut(); });
-      // An iPad's status bar that comes or goes with no new screen size moves where the pull tabs rest. A box sized by
-      // the safe area tells (insets).
-      const inset = document.createElement('div');
-      inset.setAttribute('aria-hidden', 'true');
-      inset.style.cssText = 'position:fixed;top:0;left:0;width:env(safe-area-inset-top,0px);height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
-      document.body.append(inset);
-      if (window.ResizeObserver) new ResizeObserver(() => this.insets()).observe(inset);
+      // An iPad's status bar that comes or goes with no new screen size moves where the pull tabs rest, and in a Home
+      // Screen app the whole board. A box sized by the safe area tells (Edge.inset).
+      if (window.ResizeObserver) new ResizeObserver(() => { if (Edge.on) screenChanged(); else this.insets(); }).observe(Edge.inset());
       // The Widget Picker, Settings, and Board history coming and going (and growing to their full size, or Settings to
       // hold a group: transitionend): a pull tab they cover hides (cover).
       if (window.MutationObserver) {
@@ -7201,12 +7237,12 @@
         if (b.classList.contains('covered') !== hit) b.classList.toggle('covered', hit);
       }
     },
-    // After each layout. The screen or Size changed: a pull is cut off, a slide ends where it was heading, and all is
-    // drawn again. Otherwise only the look.
-    resized() {
+    // After each layout. The screen, its edges (moved), or Size changed: a pull is cut off, a slide ends where it was
+    // heading, and all is drawn again. Otherwise only the look.
+    resized(moved) {
       if (!this.ready) return;
       const g = this.geo;
-      if (g && g.vw === window.innerWidth && g.vh === window.innerHeight && g.ui === (this.bare ? 1 : Zoom.ui || 1) && g.sc === boardScale()) { this.look(); return; }
+      if (!moved && g && g.vw === window.innerWidth && g.vh === window.innerHeight && g.ui === (this.bare ? 1 : Zoom.ui || 1) && g.sc === boardScale()) { this.look(); return; }
       if (this.pull && g) this.cut();
       if (this.sliding) this.settle();
       this.measure(); this.draw(); this.look();
@@ -7682,11 +7718,11 @@
   // What a window that fills the board is told about its corners (its info's `corners`): how far in from its left and
   // right edges, and up from its bottom, the board's own buttons there reach (▦, and the clock beside one), in its CSS
   // px. corners.top: the same for its top corners, down from the top of its content: the padlocks while the board is
-  // locked, or the pull tabs, else all 0. Such a window's content ends at the bottom of the screen, its sides are the
-  // screen's sides, and its title bar runs along the top (the padlocks and the pull tabs sit over its ends, which only
-  // drag).
+  // locked, or the pull tabs, else all 0. Such a window's content ends at the bottom edge of the screen, its sides are the
+  // screen's sides, and its title bar runs along the top edge (the padlocks and the pull tabs sit over its ends, which
+  // only drag).
   function cornerReach() {
-    const vw = window.innerWidth, vh = window.innerHeight, s = Zoom.s || 1;
+    const vw = window.innerWidth, vh = window.innerHeight - Edge.b, s = Zoom.s || 1;
     const reach = (sel, from) => {   // (from: the content's top on screen, for the top corners)
       let left = 0, right = 0, edge = from === undefined ? vh : from;
       for (const e of $$(sel)) {
@@ -7698,7 +7734,7 @@
       const height = from === undefined ? vh - edge : edge - from;
       return height > 0 ? { left: Math.ceil(left / s), right: Math.ceil(right / s), height: Math.ceil(height / s) } : { left: 0, right: 0, height: 0 };
     };
-    return Object.assign(reach(CORNER_LOW), { top: reach(CORNER_TOP, TITLE_H * s) });
+    return Object.assign(reach(CORNER_LOW), { top: reach(CORNER_TOP, Edge.t + TITLE_H * s) });
   }
   // What any other window is told while the board's own buttons sit over it (2026.11.24-4): the same, measured from its
   // own content on screen (d: its rect, as applyRect draws it), counting only the buttons over that content. Each counts
@@ -7840,7 +7876,7 @@
     const auto = !photoShown && !color, custom = !photoShown && isCustom;
     const sunMoon = '<svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="#4b5563"><circle cx="7.6" cy="7.6" r="1.9"/><path d="M7.6 3.4v.7M7.6 11.1v.7M3.4 7.6h.7M11.1 7.6h.7M4.6 4.6l.5.5M10.1 10.1l.5.5M4.6 10.6l.5-.5M10.1 5.1l.5-.5"/></g>' +
       '<path stroke="#e5e7eb" transform="translate(11.2 11.2) scale(.36)" d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg>';
-    const ratio = freeShape() ? (Zoom.vw || 16) / (Zoom.vh || 9) : 16 / 9;
+    const ratio = freeShape() ? (Zoom.vw || 16) / (Zoom.vh + Edge.t + Edge.b || 9) : 16 / 9;
     const preview = `<span class="bg-mini" id="bg-preview" style="aspect-ratio:${ratio.toFixed(4)};background-color:${color || 'var(--board-bg)'}">${photoShown
       ? `<span class="ph" style="background-size:${im.fit === 'whole' ? 'contain' : 'cover'};background-position:${photoPosition(im)};--fade:${im.fade}"></span>` : ''}</span>`;
     const content = `<div class="bg-block" id="bg-block"><div class="hint bg-scope">${pageScope()}</div>
@@ -7896,7 +7932,7 @@
   }
   // Where the photo sits in a box shaped like the board (fractions of the box), and the focus marker.
   function photoThumbGeometry(m, im) {
-    const ratio = freeShape() ? (Zoom.vw || 16) / (Zoom.vh || 9) : 16 / 9;
+    const ratio = freeShape() ? (Zoom.vw || 16) / (Zoom.vh + Edge.t + Edge.b || 9) : 16 / 9;
     const W = 1, H = 1 / ratio, ia = m.w / m.h;
     const k = im.fit === 'whole' ? Math.min(W / ia, H) : Math.max(W / ia, H);   // image height in box units
     const dw = k * ia, dh = k;
@@ -18275,7 +18311,7 @@
         newer: 'sync.note.updateLabel' }[p]);
       for (const { b, side, bare } of this.els) {
         // (only what changed is written: this runs at every look at the folder, and a change is a change to the page)
-        const hide = !p || Picker.btns[side].hidden, bottom = up ? 'calc(132px + env(safe-area-inset-bottom))' : bare ? '86px' : '';   // above "Not saved", when both show
+        const hide = !p || Picker.btns[side].hidden, bottom = up ? 'calc(132px + var(--screen-b, env(safe-area-inset-bottom)) / var(--screen-ui, 1))' : bare ? '86px' : '';   // above "Not saved", when both show
         if (b.hidden !== hide) b.hidden = hide;
         if (p && b.dataset.is !== p) { b.dataset.is = p; b.innerHTML = `<span class="status-dot warn"></span>${text}`; b.setAttribute('aria-label', label); }
         if (b.style.bottom !== bottom) b.style.bottom = bottom;
@@ -19200,9 +19236,9 @@
       const top = btn ? btn.getBoundingClientRect().top : H;
       this.el.style.bottom = Math.max(0, Math.round(H - top + 8 * zoom)) + 'px';
       // And its top 8 px below the screen shade's pull tabs' targets, while they show (their spots, which never move).
-      // (The card sits 16 px in from the welcome's own edge.)
-      const tabs = $$('.shade-spot:not([hidden])').map(e => e.getBoundingClientRect().bottom);
-      this.el.style.top = tabs.length ? Math.max(0, Math.round(Math.max(...tabs) + 8 * zoom - 16)) + 'px' : '';
+      // (The card sits 16 px in from the welcome's own edge.) Without them, below the screen's top edge.
+      const tabs = $$('.shade-spot:not([hidden])').map(e => e.getBoundingClientRect().bottom), low = tabs.length ? Math.max(...tabs) + 8 * zoom : Edge.t;
+      this.el.style.top = low ? Math.max(0, Math.round(low - 16)) + 'px' : '';
       this.el.classList.toggle('narrow', W / zoom < (this.acts().length > 2 ? 620 : 460) || H > W * 1.15);
       this.el.classList.remove('short', 'tiny', 'scroll');
       const wc = $('.wc', this.el), grown = () => { const t = getComputedStyle(wc).transform; return t && t !== 'none' ? new DOMMatrixReadOnly(t).a || 1 : 1; };
@@ -19591,7 +19627,7 @@
     });
     Pictures.init();
 
-    window.addEventListener('resize', () => { scheduleLayoutAll(); Picker.render(); Pages.closeMenu(); });
+    window.addEventListener('resize', screenChanged);
     const onFs = () => Picker.renderControls();
     document.addEventListener('fullscreenchange', onFs);
     document.addEventListener('webkitfullscreenchange', onFs);
