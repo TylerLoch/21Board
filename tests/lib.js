@@ -1469,6 +1469,9 @@ const keepMenu = p => p.evaluate(() => { window.__keepMenu = true; });
 // Meter. An init script, or run in a page before the Widget Picker opens, which checks again.
 const MIC_LISTED = () => { const md = navigator.mediaDevices; if (md) md.enumerateDevices = async () => [{ kind: 'audioinput', deviceId: '', groupId: '', label: '', toJSON() { return {}; } }]; };
 
+// An iPad or iPhone, as board.js and sdk/app.js tell one.
+const APPLE = () => { if (window.top !== window) return; Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' }); Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 }); };
+
 // ---- The 21Board Helper (helper/), for real, in full Chromium (channel 'chromium'), which loads extensions. The
 // headless shell the other suites use doesn't. Every address there is, real names too, answers from here over https, with
 // a certificate made for the run and thrown away after. Nothing leaves this machine.
@@ -1537,5 +1540,5 @@ module.exports = {
   ytMenu, ytData, ytChoose, ytShow, ytBox, ytHistory, ytPick, picWin, picLook, vfLook, vfData, PICKER, putFile, dropFile, ownProfile, picData, picConf, picMenu, picOpen, picFile, makePdf, pdfLook, pdfData,
   FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, ttIn, ttUp, TT_RWC, ttPlan, ttRun, setLanguage, defaultLanguage,
   oneFile, leftovers, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, CH_AUDIO, CH_WATCH, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
-  stubWeather, WXT, TESTS_DIR, RING_SPY, MENU_PICKS, keepMenu, MIC_LISTED, helperBuild, helperChrome, helperMissing, setBase, setSuite, counts, RUNNING
+  stubWeather, WXT, TESTS_DIR, RING_SPY, MENU_PICKS, keepMenu, MIC_LISTED, APPLE, helperBuild, helperChrome, helperMissing, setBase, setSuite, counts, RUNNING
 };

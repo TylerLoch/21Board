@@ -2,7 +2,7 @@
 // The helpers and stand-ins are kept here, not in tests/lib.js.
 'use strict';
 module.exports = T => {
-  const { fs, path, ROOT, ok, eventually, stubWeather, deploy, updateCheck, UPDATE_WAITS, stamped, STAMPED, boardUp, contrast, wordsOf, BASE } = T;
+  const { fs, path, ROOT, ok, eventually, stubWeather, deploy, updateCheck, UPDATE_WAITS, stamped, STAMPED, boardUp, contrast, wordsOf, APPLE, BASE } = T;
   const vm = require('vm'), child = require('child_process');
   const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
@@ -461,6 +461,17 @@ module.exports = T => {
         ok(sameColor(bottom, wb) && (!top || sameColor(top, wt)), `${id} on ${dev}: the widget’s own color runs to the edges (${JSON.stringify({ top, wt, bottom, wb })})`);
         await p.close();
       }
+      await ctx.close();
+    }
+    // On a real iPad or iPhone, at least 32 px at the top and 24 at the bottom, where iOS takes a drag. A page iOS starts
+    // below its status bar keeps none at the top.
+    for (const [dev, size, ins, T, B] of [['ipadL', {}, DEV.ipadL.ins, 32, 24], ['iphoneL', { screen: { width: 393, height: 852 } }, DEV.iphoneL.ins, 32, 24],
+      ['iphone', { viewport: { width: 393, height: 793 }, screen: { width: 393, height: 852 } }, [0, 0, 34, 0], 0, 34]]) {
+      const ctx = await appContext(browser, { dev, home: true, opts: size });
+      await ctx.addInitScript(APPLE);
+      const p = await openApp(ctx, 'timer', '?menu=tab', { ins }), H = p.viewportSize().height;
+      const got = { name: await rect(p, '#tabbtn'), frame: await rect(p, '#frame') };
+      ok(got.name && near(got.name.y, T) && got.frame && near(got.frame.y, T) && got.frame.b <= H - B + 0.5, `21Timer on a real ${dev}: the name ⌄ and the widget start ${T} px down and end ${B} px up (${JSON.stringify(got)})`);
       await ctx.close();
     }
     // 6. The panel: the tab and the strip grow.
