@@ -1112,8 +1112,13 @@
     daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max', forecast_days: 8, timezone: pl().tz, timeformat: 'unixtime', temperature_unit: 'fahrenheit', wind_speed_unit: 'mph' })
     + (withNow ? '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day' : '');
 
-  // The Weather Service's lookup, once per place: its grid, and its nearest station. Abroad it answers 404.
+  // The Weather Service covers the U.S. and its territories, which the search gives as countries of their own.
+  const TERRITORY = /^(America\/(Puerto_Rico|St_Thomas)|Pacific\/(Guam|Saipan|Pago_Pago))$/;
+  const covered = p => !p.country || p.country === 'United States' || TERRITORY.test(p.tz);
+  // The Weather Service's lookup, once per place: its grid, and its nearest station. A place abroad isn't asked about, and
+  // one saved with no country answers 404 there.
   function lookup() {
+    if (!nws && !covered(pl())) { nws = { abroad: true }; setMenu(); }
     if (nws) return Promise.resolve(nws);
     if (nwsAsk) return nwsAsk;
     const g = gen;

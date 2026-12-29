@@ -916,16 +916,26 @@ module.exports = T => {
       ok(b.wx.asked.some(a => a.path === '/stations/PHNL/observations') && b.wx.asked.some(a => a.path === '/v1/forecast' && a.query.timezone === 'Pacific/Honolulu' && a.query.latitude === '21.30694'), 'it asked about Honolulu: its forecast, and its airport’s reports');
       await b.page.locator(`.win[data-ikey="${K}"]`).screenshot({ path: OUT + 'weather-honolulu.png' });
       await b.ctx.close();
-      // A place outside the U.S. (the Weather Service answers 404): no alerts, and Now from Open-Meteo.
-      b = await WXT.board(browser, errors, { more: { 'api.weather.gov/points/51.5085,-0.1257': { status: 404, json: { title: 'Data Unavailable For Requested Point' } } } });
+      // A place outside the U.S.: Now from Open-Meteo, and nothing asked of the Weather Service.
+      b = await WXT.board(browser, errors);
       await WXT.open(b.page);
-      const n0 = b.wx.count(/alerts\/active/);
+      const n0 = b.wx.count(/api\.weather\.gov/);
       await WXT.put(b.page, 'config', { place: { id: 2643743, name: 'London', region: 'England', country: 'United Kingdom', lat: 51.50853, lon: -0.12574, tz: 'Europe/London' }, units: 'c', hide: [], simple: false, still: false, date: null });
       await b.page.waitForTimeout(1500);
       s = await F(b.page, () => document.querySelector('#app .place').textContent + ' / ' + [...document.querySelectorAll('#app .hero .src')].map(e => e.textContent).join(' | '));
       const m = await WXT.menuOf(b.page);
-      ok(/^London \/ From Open-Meteo/.test(s) && b.wx.count(/alerts\/active/) === n0 && !b.wx.asked.some(a => /stations\/.*\/observations/.test(a.path) && /London/.test(a.url)) && !/National Weather Service/.test(m),
-        `outside the U.S.: Now from Open-Meteo, no alerts asked for, and no Weather Service line in the menu (${s}; ${m.split(' | ').length} items)`);
+      ok(/^London \/ From Open-Meteo/.test(s) && b.wx.count(/api\.weather\.gov/) === n0 && !/National Weather Service/.test(m),
+        `outside the U.S.: Now from Open-Meteo, the Weather Service never asked, and no line for it in the menu (${s}; ${b.wx.count(/api\.weather\.gov/) - n0} asked)`);
+      // Its places outside the 50 states, and one with no country saved, are asked about. One it doesn't cover (it answers
+      // 404) shows as London does.
+      const asks = [];
+      for (const [name, country, lat, lon, tz] of [['San Juan', 'Puerto Rico', 18.46633, -66.10572, 'America/Puerto_Rico'], ['Charlotte Amalie', 'U.S. Virgin Islands', 18.3419, -64.9307, 'America/St_Thomas'], ['Dededo', 'Guam', 13.51777, 144.8391, 'Pacific/Guam'],
+        ['Saipan', 'Northern Mariana Islands', 15.21233, 145.7545, 'Pacific/Saipan'], ['Pago Pago', 'American Samoa', -14.27806, -170.7025, 'Pacific/Pago_Pago'], ['Paris', '', 48.85341, 2.3488, 'Europe/Paris']]) {
+        await WXT.put(b.page, 'config', { place: { id: 1000 + asks.length, name, region: '', country, lat, lon, tz }, units: 'f', hide: [], simple: false, still: false, date: null });
+        asks.push(await eventually(async () => b.wx.asked.some(a => a.host === 'api.weather.gov' && a.path.startsWith('/points/' + lat.toFixed(4).replace(/0+$/, ''))), 4000));
+      }
+      await b.page.waitForTimeout(600);
+      ok(asks.every(Boolean) && /^Paris/.test(await F(b.page, () => document.querySelector('#app .place').textContent)) && !/National Weather Service/.test(await WXT.menuOf(b.page)), `U.S. territories and a place with no country are asked about (${asks.join()})`);
       await b.ctx.close();
     });
 
