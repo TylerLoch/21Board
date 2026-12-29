@@ -420,7 +420,7 @@ A pick is a short string: an emoji, or one of the teacher's own images. Save it,
 | `Board21.locale` | The locale for dates, such as `'es-US'`. |
 | `Board21.uiLanguage`, `Board21.uiLocale` | The board's own: `'en'` and `'en-US'`. |
 | `Board21.languages`, `Board21.languageNames` | The four codes, and each language's name in that language. |
-| `Board21.format.date(date, options)`, `number(n, options)`, `list(items, type)`, `plural(n)`, `capital(text)` | Dates in the window's language, and numbers always in English form. See [Numbers and dates](#numbers-and-dates). |
+| `Board21.format.date(date, options)`, `number(n, options)`, `list(items, type)`, `plural(n)`, `dayPart(hour)`, `capital(text)` | Dates in the window's language, and numbers always in English form. See [Numbers and dates](#numbers-and-dates). |
 
 ---
 
@@ -748,6 +748,8 @@ Language row and stays English.
   For 24-hour time, pass `hourCycle: 'h23'`.
 - `format.list(items, type)` joins a list with `'and'` or `'or'` in the window's language. `format.plural(n)` gives
   a count's form. `format.capital(text)` capitalizes a month or weekday.
+- `format.dayPart(hour)` is `'night'`, `'morning'`, `'afternoon'`, or `'evening'` for an hour from 0 to 23. Night ends at
+  4 AM. Evening starts at 6 PM in English, 7 PM in Spanish, and 5 PM in Russian and Ukrainian.
 - `Board21.locale` is the window's locale, such as `'es-US'`. Pass it to other `Intl` calls for dates and words.
   Numbers always take `'en-US'`.
 

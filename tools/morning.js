@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * Tells the owner of the repository when the morning test failed. The last job of .github/workflows/tests.yml runs it
- * after each morning's run of every suite (5:20 Central).
+ * after the run of every suite each night (set for 9:20 PM Central, and often hours late).
  *
  *   node tools/morning.js            reads this run, on GitHub
  *   node tools/morning.js <run id>   shows what it would say about a run, and changes nothing
@@ -28,7 +28,7 @@ const plain = s => s.replace(/[\\`*_{}[\]<>|~]/g, '\\$&').replace(/@/g, '@\u200b
 
 // jobs: [{ name, conclusion, log: readLog's }]. How it went, and the words for the issue.
 function report(jobs, url, past = new Map()) {
-  const tests = jobs.filter(j => /^(Part \d+|Quick checks)$/.test(j.name)), bad = tests.filter(j => j.conclusion !== 'success');
+  const tests = jobs.filter(j => /^(Part \d+|Quick checks|Safari)$/.test(j.name)), bad = tests.filter(j => j.conclusion !== 'success');
   if (tests.length && !bad.length) return { ok: true };
   const fails = new Map(), stopped = [];
   let passed = 0, failed = 0, n = 0;
@@ -50,7 +50,7 @@ function report(jobs, url, past = new Map()) {
 
 async function main() {
   const run = gh(`repos/${repo}/actions/runs/${id}`), jobs = gh(`repos/${repo}/actions/runs/${id}/jobs?per_page=100`).jobs;
-  for (const j of jobs) if (/^(Part \d+|Quick checks)$/.test(j.name)) try { j.log = readLog(gh(`repos/${repo}/actions/jobs/${j.id}/logs`, { text: true })); } catch (e) { console.log(e.message); }
+  for (const j of jobs) if (/^(Part \d+|Quick checks|Safari)$/.test(j.name)) try { j.log = readLog(gh(`repos/${repo}/actions/jobs/${j.id}/logs`, { text: true })); } catch (e) { console.log(e.message); }
   const r = report(jobs, run.html_url, await history(repo, { days: 30, skip: run.id }).catch(() => new Map()));
   if (dry) { console.log(r.ok ? 'It passed.' : r.text); return; }
   const open = gh(`repos/${repo}/issues?state=open&labels=${encodeURIComponent(LABEL)}&per_page=1`)[0];

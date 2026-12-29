@@ -5,8 +5,8 @@ const test = require('node:test'), assert = require('node:assert'), fs = require
 const Rules = require('../sites/rules.js'), ROOT = path.join(__dirname, '..', '..'), TOOL = path.join(ROOT, 'tools', 'helper.js');
 const one = { origin: 'https://board.example', host: 'board.example', base: '/', test: false }, R = Rules.make(one);
 
-test('a rule needs 21Board on top, 21Board asking, and a website off the never list', () => {
-  const [xfo, csp, pay] = R.built();
+test('a rule needs 21Board on top, 21Board asking, and a website off the never list. 21Board itself is https only', () => {
+  const [xfo, csp, pay, safe] = R.built();
   for (const r of [xfo, csp]) {
     assert.deepEqual([r.condition.topDomains, r.condition.initiatorDomains, r.condition.resourceTypes], [['board.example'], ['board.example'], ['sub_frame']]);
     assert.deepEqual(r.condition.excludedRequestDomains, ['board.example'].concat(Rules.NEVER));
@@ -15,6 +15,10 @@ test('a rule needs 21Board on top, 21Board asking, and a website off the never l
   assert.deepEqual([xfo, csp].map(r => r.action.responseHeaders[0].header), ['x-frame-options', 'content-security-policy']);
   assert.deepEqual(csp.condition.responseHeaders[0].values, ['*frame-ancestors*']);
   assert.equal(pay.action.type, 'allow'); assert.ok(pay.priority > xfo.priority && pay.priority > csp.priority);
+  // 21Board's own name on http becomes https, over every other rule. A test build for an http address has no such rule.
+  assert.deepEqual([safe.action.type, safe.condition.requestDomains, safe.condition.urlFilter, safe.condition.resourceTypes], ['upgradeScheme', ['board.example'], '|http://', ['main_frame', 'sub_frame']]);
+  assert.ok(R.hold(5, ['a.example'], []).concat(R.added(R.readSettings({ on: false, neverSites: ['b.example'] }))).every(r => r.priority < safe.priority));
+  assert.equal(Rules.make(Object.assign({}, one, { origin: 'http://127.0.0.1:8000', host: '127.0.0.1', test: true })).built().length, 3);
 });
 
 test('never helped: accounts, money, mail, the district, and 21Board. Never a sign-in page, Drive, or Docs', () => {
@@ -40,7 +44,7 @@ test('IT’s settings, read back from the rules they make', () => {
   assert.deepEqual(R.readSettings({ on: 'no', neverSites: 'example.org' }), { on: true, never: [] });
   const s = R.readSettings({ on: false, neverSites: ['https://A.example.org/x', '*.b.example.org', 'c.example.org:443', 'c.example.org', '', 7, 'two words', 'localhost', 'bücher.example'] });
   assert.deepEqual(s, { on: false, never: ['a.example.org', 'b.example.org', 'c.example.org', 'xn--bcher-kva.example'] });
-  const rules = R.added(s), most = Math.max(...R.built().map(r => r.priority));
+  const rules = R.added(s), most = Math.max(...R.built().filter(r => r.action.type !== 'upgradeScheme').map(r => r.priority));
   assert.deepEqual(R.settingsIn(rules), s); assert.deepEqual(R.settingsIn([]), { on: true, never: [] }); assert.deepEqual(R.added({ on: true, never: [] }), []);
   assert.ok(rules.every(r => r.action.type === 'allow' && r.priority > most && r.condition.topDomains[0] === 'board.example'));
 });
@@ -62,7 +66,7 @@ test('tools/helper.js: it builds a copy for one 21Board, gives the ID its key ma
     const [code, says] = run('--out', out, '--origin', 'https://board.example', '--base', '21Board', '--version', '1.2', '--key', key);
     assert.equal(code, 0); assert.ok(says.includes(id) && read('update.xml').includes(`appid='${id}'`), says); assert.ok(!fs.readdirSync(out).some(f => /\.pem$/.test(f)), 'and the key stays where it was');
     const m = JSON.parse(read('manifest.json'));
-    assert.deepEqual([m.name, m.version, m.update_url, m.host_permissions], ['21Board Helper', '1.2', 'https://board.example/21Board/helper/update.xml', ['https://*/*']]);
+    assert.deepEqual([m.name, m.version, m.update_url, m.host_permissions], ['21Board Helper', '1.2', 'https://board.example/21Board/helper/update.xml', ['https://*/*', 'http://*.board.example/*']]);
     assert.deepEqual(m.permissions, ['declarativeNetRequestWithHostAccess', 'scripting', 'storage', 'webNavigation']);
     assert.deepEqual(m.content_scripts.map(s => s.matches), [['https://board.example/21Board/widgets/mini-browser/*', 'https://board.example/21Board/widgets/youtube-player/*']], 'no script runs in every website');
     assert.match(read('update.xml'), /21Board\/helper\/21board-helper\.crx' version='1\.2'/);

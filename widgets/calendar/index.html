@@ -554,7 +554,7 @@
     const e = ix.edge(d);
     if (e) out.push({ kind: 'school', name: Board21.t('ccsd.' + e), cls: 'cc k-school', icon: 'school' });
     for (const c of ix.ccsd(d)) out.push({ kind: 'noschool', name: Board21.t('ccsd.' + c.name), cls: 'cc k-noschool', icon: 'noschool', run: 'c:' + c.name + ':' + Cal.ymd(c.from) });
-    for (const x of ix.imported(d)) out.push({ kind: 'im', name: x.e.label || Board21.t('kind.event'), cls: 'im', icon: 'cal', t: x.e.t });
+    for (const x of ix.imported(d)) out.push({ kind: 'im', name: x.e.label || Board21.t('kind.event'), cls: 'im', icon: 'cal', t: x.e.d === Cal.ymd(d) ? x.e.t : undefined });   // (its time, on its first day)
     return out;
   }
   // A day's screen-reader name: its date as Intl gives it, then its items, then a 10th day of school.

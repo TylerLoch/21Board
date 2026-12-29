@@ -1,6 +1,6 @@
-// Tests for tools/release.js's urgent mark (URGENT_BELOW in sw.js). Run: node tests/release-tool.js
+// Tests for tools/release.js's urgent mark (URGENT_BELOW in sw.js) and tools/pack.js. Run: node tests/release-tool.js
 // (plain asserts, no dependencies; prints passed / failed counts). Each stamp is made in memory from the repo's files,
-// with sw.js's VERSION set by the test. No file is written.
+// with sw.js's VERSION set by the test. No file in the repo is written.
 'use strict';
 const fs = require('fs'), path = require('path');
 
@@ -35,6 +35,19 @@ test('A plain stamp that renames the urgent release says so, and --urgent again 
   const again = stamp(u, '2026.12.12-2', true);
   eq([mark(again), again.urgentWas], ['2026.12.12-2', ''], 'stamped --urgent under the new name');
   eq(stamp(stamp(u, '2026.12.12-2'), '2026.12.12-3').urgentWas, '', 'a stamp after that one');
+});
+
+test('tools/pack.js: one folder holds every file a device saves, and nothing else, and it never writes over one', () => {
+  const run = to => require('child_process').spawnSync(process.execPath, [path.join(ROOT, 'tools', 'pack.js'), to], { encoding: 'utf8' });
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'b21pack-')), to = path.join(dir, 'up');
+  try {
+    const r = run(to), walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.relative(to, path.join(d, e.name)).split(path.sep).join('/')]));
+    eq(r.status, 0, 'packed: ' + r.stdout + r.stderr);
+    const got = walk(to).sort(), stamp = Release.stampOf(repo), want = Array.from(new Set(['sw.js'].concat(Object.keys(stamp.files).map(u => (u === './' ? 'index.html' : u.endsWith('/') ? u + 'index.html' : u))))).sort();
+    eq(got, want, 'the files');
+    eq(got.filter(f => /^(docs|tests|tools|helper|\.)|keys|\.md$/.test(f)), [], 'nothing of the repo’s own');
+    eq([run(to).status, run(path.join(ROOT, 'up')).status, run('').status], [1, 1, 1], 'a folder with files in it, one in the repo, and none');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 for (const f of failures) console.log('FAIL ' + f);

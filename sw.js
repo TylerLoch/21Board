@@ -12,21 +12,22 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.29-1';
+const VERSION = '2026.12.29-3';
 // Written by tools/release.js --urgent, never by hand: a device on a release older than this one installs this copy at
 // the first quiet moment (board.js, section 15). '' for none. A normal stamp keeps it.
 const URGENT_BELOW = '';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '9d8ae8ad';
+const BUILD = '564ef961';
 const FILES = {
-  './': 'ba8bcbe4ad4a12de',
-  'index.html': 'ba8bcbe4ad4a12de',
-  'board.js': 'a6f179b060d1ccf7',
-  'board-words.js': 'd388422b3e16b551',
-  'sdk/board21.js': '01d8dcdd278bd2e2',
+  './': '12dd0c59fa50ad69',
+  'index.html': '12dd0c59fa50ad69',
+  'board.js': '6730ced7d5cdb596',
+  'board-words.js': '345a2f05870a5141',
+  'board-merge.js': '6b619e77146cb4a5',
+  'sdk/board21.js': '67d642a0786bddd4',
   'sdk/board21-dev.js': '03ac02ba960d6a90',
-  'sdk/dev/board-shell.js': 'cd55523cd83f728a',
+  'sdk/dev/board-shell.js': 'eab0e029e79742b5',
   'sdk/lab.html': '0f64e592aad54c02',
   'widgets/registry.js': 'f716468db1d0fa42',
   'widgets/cards.js': 'a066798208563b2b',
@@ -42,7 +43,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': 'f205d90b77a2bbba',
+  'sdk/app.js': '44d27c9a054a348c',
   'sdk/app-words.js': 'a686b76ad83ef2dd',
   'sdk/emoji/picker.js': 'b361ccf6931a8840',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -71,17 +72,17 @@ const FILES = {
   'sdk/pdfjs/iccs/LICENSE': '286e4fd7b447330b',
   'widgets/timer/index.html': '7ad7b8f2e29a03f8',
   'widgets/timer/words.js': 'eac14aa24ea7e82e',
-  'widgets/stopwatch/index.html': '5b45def743b46bb1',
+  'widgets/stopwatch/index.html': '11bccf9e101dcc56',
   'widgets/stopwatch/words.js': '74b621582fffb52e',
-  'widgets/task-timer/index.html': '4d69c4f6a399b2c1',
+  'widgets/task-timer/index.html': 'bb839de32e1ffd81',
   'widgets/task-timer/words.js': '72ffd03e052b8958',
-  'widgets/calendar/index.html': '4a7591537a41d556',
+  'widgets/calendar/index.html': '80a1a15927a2afec',
   'widgets/calendar/words.js': '219e0864ff0f892e',
   'widgets/calendar/cal-core.js': 'a4294a005c7669ae',
-  'widgets/calendar/ics.js': '064bee981014f80b',
-  'widgets/calendar/links.js': '87cc2ac3861acab3',
-  'widgets/clock/index.html': 'd57b4c19cdff4fb5',
-  'widgets/clock/words.js': '727d25bfe9be2303',
+  'widgets/calendar/ics.js': 'a662e9ff0b8ae3c6',
+  'widgets/calendar/links.js': 'd8b562d10649456c',
+  'widgets/clock/index.html': 'ecc4ca07c2fd441b',
+  'widgets/clock/words.js': 'c03de6a6bc97b3cd',
   'widgets/notes/index.html': 'adeea8ab82dd752c',
   'widgets/notes/words.js': '15b55d7b295606f5',
   'widgets/notes/fonts/CrayonLibre-21Board.woff2': '7456bd198b414e6c',
@@ -90,7 +91,7 @@ const FILES = {
   'widgets/notes/fonts/Excalifont-OFL.txt': '862c615026e6b939',
   'widgets/todo/index.html': 'da7c015633388422',
   'widgets/todo/words.js': '5af45deb5e9f839a',
-  'widgets/name-picker/index.html': '35b916af9a30b9a4',
+  'widgets/name-picker/index.html': 'c0144af7c277982f',
   'widgets/name-picker/style-bigname.js': '5086b3551d76937d',
   'widgets/name-picker/style-wheel.js': '65d3afe6a1f5cff3',
   'widgets/name-picker/style-spotlight.js': '608e451fb912f7cb',
@@ -104,9 +105,9 @@ const FILES = {
   'widgets/name-picker/style-groups.js': '197797693e456b00',
   'widgets/name-picker/style-bracket.js': '40cf689a8dbbfdf2',
   'widgets/name-picker/words.js': 'fba3d4c0cbce8e57',
-  'widgets/first-then-board/index.html': 'a8e18b75f79a7be2',
+  'widgets/first-then-board/index.html': 'a20c5b676327e52e',
   'widgets/first-then-board/words.js': '49fbbf98f3c23060',
-  'widgets/zones-check-in/index.html': 'd35f43a313bc486e',
+  'widgets/zones-check-in/index.html': 'dda6a7437d450a99',
   'widgets/zones-check-in/words.js': 'b38934b9de57ed2b',
   'widgets/this-or-that/index.html': '658854a002a3cf07',
   'widgets/this-or-that/words.js': '6d433736cea9a5f5',
@@ -271,14 +272,14 @@ const FILES = {
   'widgets/mini-browser/engine.js': '090550c065d573ae',
   'widgets/mini-browser/sites.js': '02e877a582b53f4f',
   'widgets/mini-browser/helper.js': '24353036589a7600',
-  'widgets/calculator/index.html': 'd3396d4da6be4e1f',
+  'widgets/calculator/index.html': 'efcdfafdc44e3d55',
   'widgets/calculator/words.js': '675d909820acbaba',
   'widgets/calculator/calc-engine.js': 'af78e9ef35bb08ea',
   'widgets/calculator/fonts/InterItalic-21Board.woff2': '010ed49308b8e8d4',
   'widgets/calculator/fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'widgets/weather/index.html': 'fc95aaf1bd0e21fb',
-  'widgets/weather/words.js': '083dfd2d7cbfd299',
-  'widgets/sdk-playground/index.html': 'eacc3204956cc65e',
+  'widgets/weather/index.html': '755f408533e3d8f8',
+  'widgets/weather/words.js': '8d742f4fb6dae410',
+  'widgets/sdk-playground/index.html': 'b29f6849ea9ca919',
   'widgets/timer/app/': 'e1874cd3098aa1bf',
   'widgets/timer/app/index.html': 'e1874cd3098aa1bf',
   'widgets/timer/app/manifest.webmanifest': '59762237de8e023b',
@@ -330,6 +331,7 @@ const SHELL_FILES = [
   'index.html',
   'board.js',
   'board-words.js',            // the board’s own words (board.js waits for them)
+  'board-merge.js',            // Board Sync’s merge (and for it)
   'sdk/board21.js',
   'sdk/board21-dev.js',        // the widget dev window and lab (for widget developers; small)
   'sdk/dev/board-shell.js',

@@ -771,8 +771,9 @@ module.exports = T => {
     const plain = await ttIn(page, ik, () => ({ told: !!(Board21.context.window && Board21.context.window.corners), pad: Array.from(document.querySelectorAll('.view'), v => getComputedStyle(v).paddingBottom + ' ' + getComputedStyle(v).paddingTop).join() }));
     ok(plain.told && plain.pad === '0px 0px,0px 0px', `a window under ▦ that doesn’t fill the board stays as it was (${JSON.stringify(plain)})`);
 
-    // 2. Locked, Widgets still work: the editor's Done and Keep going clear of the padlocks.
-    await fill(true);
+    // 2. Locked, Widgets still work: the editor's Done and Keep going clear of the padlocks. (Locked, it opens only with no
+    // activities.)
+    await fill(true); await put(ttPlan([]));
     await lockBoard(page, 'widgets');
     await editor();
     const top = await under('.edit-header button, .edit-header-title', '.lock-pad:not([hidden])');
@@ -1526,16 +1527,20 @@ module.exports = T => {
     const shown0 = await ttIn(page, ik, () => state.tasks[0].emoji + ' ' + state.tasks[0].card);
     ok(t0.emoji === '1️⃣' && t0.name === '1️⃣ Reading' && shown0 === '1️⃣ reading', `a keycap picked is kept after a reload (${t0.name}; ${shown0})`);
 
-    // 7. Locked: the sheet never opens. Done still closes the editor.
-    await editor();
+    // 7. Locked: the sheet never opens. An editor that's open closes, and one with no activities still takes them.
+    await editor(); await typed(); await page.keyboard.type('Spelling');
+    await lockBoard(page, 'widgets'); await page.waitForTimeout(700);
+    const l1 = [await page.locator('#emoji-sheet').count(), await view(), (await saved()).tasks.some(t => t.name.includes('Spelling'))];
+    await unlockBoard(page);
+    await ttPut(page, ik, ttPlan([]));
     await lockBoard(page, 'widgets');
-    await row(0).locator('.btn-emoji-picker').click(); await page.waitForTimeout(700);
-    const l1 = [await page.locator('#emoji-sheet').count(), await pic(0)];
-    await typed(); await page.keyboard.type('Spelling'); await page.keyboard.press('Enter'); await page.waitForTimeout(900);
+    await editor(); await ttTyped(f); await page.keyboard.type('Spelling'); await page.keyboard.press('Enter'); await page.waitForTimeout(900);
     const l2 = [await page.locator('#emoji-sheet').count(), await view()];
+    await row(0).locator('.btn-emoji-picker').click(); await page.waitForTimeout(700);
+    const l3 = await page.locator('#emoji-sheet').count();
     await f.locator('#view-edit .edit-header button').click(); await page.waitForTimeout(500);
-    ok(!l1[0] && l1[1] === '1️⃣' && !l2[0] && l2[1] === 'edit' && await page.locator('#emoji-sheet').count() === 0 && await view() === 'timer',
-      `on a locked board a row’s picture, Enter, and Done never open the sheet, and Done closes the editor (${l1.join(', ')}; ${l2.join(', ')}; ${await list()})`);
+    ok(l1.join() === '0,timer,true' && l2.join() === '0,edit' && !l3 && await page.locator('#emoji-sheet').count() === 0 && await view() === 'timer',
+      `on a locked board an open editor closes with what was typed, and with no activities, Enter, a row’s picture, and Done never open the sheet (${l1.join(', ')}; ${l2.join(', ')}; ${l3}; ${await list()})`);
     await unlockBoard(page);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();

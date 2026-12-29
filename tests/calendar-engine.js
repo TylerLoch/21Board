@@ -183,7 +183,29 @@ const dayNumbered = (ix, n) => { for (let d = D('2026-08-01'); d <= D('2027-07-3
     eq(dates(P(cal(ev('DTSTART;VALUE=DATE:20261221', 'DTEND;VALUE=DATE:20261226', 'SUMMARY:Break')))), ['2026-12-21→2026-12-25'], 'a 5-day DTEND, exclusive');
     eq(dates(P(cal(ev('DTSTART;VALUE=DATE:20270104', 'DURATION:P1W', 'SUMMARY:Week')))), ['2027-01-04→2027-01-10'], 'DURATION:P1W');
     eq(dates(P(cal(ev('DTSTART;VALUE=DATE:20261201', 'DTEND;VALUE=DATE:20270110', 'SUMMARY:Long')))), ['2026-12-01→2026-12-31'], 'an all-day event of 40 days keeps 31');
-    eq(dates(P(cal(ev('DTSTART;TZID=America/Chicago:20261207T090000', 'DTEND;TZID=America/Chicago:20261209T170000', 'SUMMARY:Retreat')))), ['2026-12-07 09:00'], 'a timed event over three days');
+    eq(dates(P(cal(ev('DTSTART;TZID=America/Chicago:20261207T090000', 'DTEND;TZID=America/Chicago:20261209T170000', 'SUMMARY:Retreat')))), ['2026-12-07 09:00→2026-12-09'], 'a timed event over three days');
+  });
+  await test('.ics: a timed event of 24 hours or more shows on every day, and an evening one on its first', () => {
+    need();
+    const Z = 'TZID=America/Chicago', T = (a, b, ...more) => dates(P(cal(ev(`DTSTART;${Z}:${a}`, b.startsWith('P') ? 'DURATION:' + b : `DTEND;${Z}:${b}`, ...more, 'SUMMARY:Camp'))));
+    eq(T('20261207T180000', '20261208T120000'), ['2026-12-07 18:00'], '6 PM to noon the next day');
+    eq(T('20261207T090000', '20261208T085900'), ['2026-12-07 09:00'], 'a minute under 24 hours');
+    eq(T('20261207T090000', '20261208T090000'), ['2026-12-07 09:00→2026-12-08'], '24 hours');
+    eq([T('20261207T090000', '20261209T000000'), T('20261207T000000', '20261208T000000')], [['2026-12-07 09:00→2026-12-08'], ['2026-12-07 00:00']], 'one that ends at midnight ends the day before');
+    eq([T('20261207T090000', 'P2DT6H'), T('20261207T090000', 'PT23H'), T('20261207T090000', 'PT30H')], [['2026-12-07 09:00→2026-12-09'], ['2026-12-07 09:00'], ['2026-12-07 09:00→2026-12-08']], 'a DURATION');
+    eq([T('20270313T120000', '20270314T120000'), T('20261031T120000', '20261101T113000')], [['2027-03-13 12:00→2027-03-14'], ['2026-10-31 12:00']], 'over a time change, by the clock');
+    eq(T('20261201T090000', '20270110T090000'), ['2026-12-01 09:00→2026-12-31'], 'one of 40 days keeps 31');
+    eq(T('20261020T190000', '20261022T100000', 'RRULE:FREQ=WEEKLY;COUNT=3'), ['2026-10-20 19:00→2026-10-22', '2026-10-27 19:00→2026-10-29', '2026-11-03 19:00→2026-11-05'], 'each one of a repeating trip, before and after November 1');
+    eq(T('20261207T090000', '20261209T170000', `RDATE;${Z}:20261214T130000`), ['2026-12-07 09:00→2026-12-09', '2026-12-14 13:00→2026-12-16'], 'one more date of its own');
+    eq(dates(P(cal(ev('DTSTART:20261207T150000Z', 'DTEND:20261209T210000Z', 'SUMMARY:Camp')))), ['2026-12-07 09:00→2026-12-09'], 'in UTC');
+  });
+  await test('.ics: a private event keeps its date and time, and no title', () => {
+    need();
+    const r = P(cal(ev('DTSTART;TZID=America/Chicago:20261204T140000', 'CLASS:PRIVATE', 'SUMMARY:IEP meeting'), ev('CLASS:confidential', 'DTSTART;VALUE=DATE:20261205', 'SUMMARY:Doctor'),
+      ev('DTSTART;VALUE=DATE:20261206', 'CLASS:PUBLIC', 'SUMMARY:Book fair'), ev('DTSTART;VALUE=DATE:20261212', 'CLASS:X-SECRET', 'SUMMARY:IEP again'),
+      ev('UID:x', 'DTSTART;VALUE=DATE:20261207', 'RRULE:FREQ=DAILY;COUNT=3', 'CLASS:PRIVATE', 'SUMMARY:Counseling'), ev('UID:x', 'RECURRENCE-ID;VALUE=DATE:20261208', 'DTSTART;VALUE=DATE:20261211', 'SUMMARY:Counseling moved')));
+    eq(r.events.map(e => e.d + '|' + (e.t || '') + '|' + e.label), ['2026-12-04|14:00|', '2026-12-05||', '2026-12-06||Book fair', '2026-12-07||', '2026-12-09||', '2026-12-11||', '2026-12-12||'], 'private, confidential, a class of its own, and one of a private set moved');
+    yes(!/IEP|Doctor|Counseling/.test(JSON.stringify(r)), 'their titles are never in the result');
   });
   await test('.ics: time zones across November 1, and a weekly 7 PM meeting', () => {
     need();
@@ -383,11 +405,15 @@ const dayNumbered = (ix, n) => { for (let d = D('2026-08-01'); d <= D('2027-07-3
     eq([r.name, r.events], ['CCSD21', [{ d: '2026-10-31', t: '19:00', label: 'Before the change' }, { d: '2026-11-01', t: '19:00', label: 'Board meeting' }, { d: '2026-12-21', to: '2026-12-23', label: 'Winter break' }]], 'two pages joined');
     const u = decodeURIComponent(f.calls[0][0]);
     yes(f.calls.length === 2 && u.startsWith('https://www.googleapis.com/calendar/v3/calendars/' + GID + '/events?') && u.includes('key=' + FAKE_KEY) && u.includes('singleEvents=true') &&
-      u.includes('fields=summary,nextPageToken,items(status,summary,start,end)') && f.calls[1][0].includes('pageToken=p2'), 'the API’s address: ' + u);
+      u.includes('fields=summary,nextPageToken,items(status,summary,visibility,start,end)') && f.calls[1][0].includes('pageToken=p2'), 'the API’s address: ' + u);
     eq([f.calls[0][1].referrerPolicy, f.calls[0][1].credentials], ['strict-origin-when-cross-origin', 'omit'], 'the board’s origin as its referrer, no cookies');
     const err = async status => (await Links.read({ url: GICS }, Object.assign({ fetch: fakeFetch(() => ({ status, body: { error: {} }, type: 'application/json' })), key: FAKE_KEY }, WIN))).error;
     eq([await err(403), await err(404), await err(503)], ['blocked', 'notPublic', 'later'], '403, 404, and 503');
     eq(Links.apiToEvents({ summary: 'X', items: [{ summary: 'Long', start: { date: '2026-12-01' }, end: { date: '2027-01-15' } }] }).events, [{ d: '2026-12-01', to: '2026-12-31', label: 'Long' }], 'a span over 31 days keeps 31');
+    eq(Links.apiToEvents({ summary: 'X', items: [
+      { summary: 'Camp', start: { dateTime: '2026-12-07T09:00:00-06:00' }, end: { dateTime: '2026-12-09T15:00:00-06:00' } }, { summary: 'Dance', start: { dateTime: '2026-12-11T18:00:00-06:00' }, end: { dateTime: '2026-12-12T00:00:00-06:00' } },
+      { summary: 'IEP meeting', visibility: 'private', start: { date: '2026-12-14' }, end: { date: '2026-12-15' } }] }).events,
+    [{ d: '2026-12-07', to: '2026-12-09', t: '09:00', label: 'Camp' }, { d: '2026-12-11', t: '18:00', label: 'Dance' }, { d: '2026-12-14', label: '' }], 'a timed trip on every day, an evening on one, and a private event with no title');
   });
   await test('Links: any other link with plain fetch', async () => {
     need();

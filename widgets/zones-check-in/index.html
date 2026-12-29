@@ -337,7 +337,7 @@
   let undoAt = -Infinity;
   function undo() {
     const cur = shown(), t = performance.now();
-    if (!cur.undo.length || t - undoAt < GUARD) return;   // (a double touch takes back one change, not two)
+    if (!cur.undo.length || heldBack(cur) || t - undoAt < GUARD) return;   // (a double touch takes back one change, not two)
     undoAt = t;
     const rest = cur.undo.slice(), last = rest.pop();
     state = { day: today(), counts: Object.fromEntries(IDS.map((id, i) => [id, last[i]])), undo: rest };
@@ -536,11 +536,15 @@
   // Start over's picture: the board's Reset picture, the circle arrow. Edit…'s: the board's pencil.
   const START_OVER = '<svg viewBox="0 0 24 24"><path d="M4.87 11.48A7.5 7.5 0 1 0 13.19 6.4"/><path d="M7.2 6.3L12 2.3L12 10.3Z" fill="currentColor" stroke-width="1.5"/></svg>';
   const PENCIL = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
+  // (Locked, a student can check in, and undo one check-in. Clearing or changing the class's counts waits for the teacher,
+  // and so does undoing either.)
+  const locked = () => !!(Board21.context && Board21.context.locked);
+  const heldBack = cur => { const last = cur.undo[cur.undo.length - 1]; return locked() && !!last && IDS.reduce((n, id, i) => n + Math.abs(cur.counts[id] - last[i]), 0) !== 1; };
   function setMenu(cur, n) {
     const items = [
-      { id: 'undo', label: Board21.ui('menu.undo'), disabled: !cur.undo.length },
-      { id: 'clear', label: Board21.ui('menu.startOver'), icon: START_OVER, disabled: !n },
-      { id: 'edit', label: Board21.ui('menu.edit'), icon: PENCIL },
+      { id: 'undo', label: Board21.ui('menu.undo'), disabled: !cur.undo.length || heldBack(cur) },
+      { id: 'clear', label: Board21.ui('menu.startOver'), icon: START_OVER, disabled: locked() || !n },
+      { id: 'edit', label: Board21.ui('menu.edit'), icon: PENCIL, disabled: locked() },
       { separator: true },
       { id: 'counts', label: Board21.ui('menu.counts'), checked: config.showCounts, keepOpen: false },
       { id: 'daily', label: Board21.ui('menu.daily'), checked: config.daily, keepOpen: false },
@@ -674,12 +678,15 @@
   Board21.on('menu', id => {
     id = String(id);
     if (id === 'undo') undo();
-    else if (id === 'clear') startOver();
-    else if (id === 'edit') openEdit();
+    else if (id === 'clear') { if (!locked()) startOver(); }
+    else if (id === 'edit') { if (!locked()) openEdit(); }
     else if (id === 'counts') { config.showCounts = !config.showCounts; saveConfig(); render(); }
     else if (id === 'daily') { config.daily = !config.daily; saveConfig(); render(); }
     else if (id === 'sound') { config.sound = !config.sound; saveConfig(); render(); if (config.sound) Sound.sample(); else Sound.stop(); }
   });
+
+  // Locked with Edit… open: what's typed is kept, and it closes.
+  Board21.on('lock', () => { if (locked() && view === 'edit') { fillInputs(true); back(); } else render(); });
 
   // ---- Changed in another copy of the board (the smartboard and a laptop), or by an import
   Board21.on('data', d => { state = readState(d); render(true); });

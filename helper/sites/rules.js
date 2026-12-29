@@ -60,12 +60,15 @@
     const frame = extra => Object.assign({ resourceTypes: ['sub_frame'], topDomains: [one.host] }, extra);
     const asked = extra => frame(Object.assign({ initiatorDomains: [one.host], excludedRequestDomains: Array.from(new Set([one.host].concat(NEVER))) }, extra));
     const drop = header => ({ type: 'modifyHeaders', responseHeaders: [{ header, operation: 'remove' }] });
+    // 21Board is only ever on https. A page at its name on http, or at a name under it, would count as 21Board above. So
+    // Chrome asks for https before anything leaves the device, and never falls back. Stays on with IT's switch off.
+    const safe = one.origin.startsWith('https:') ? [{ id: 4, priority: 10, action: { type: 'upgradeScheme' }, condition: { resourceTypes: ['main_frame', 'sub_frame'], requestDomains: [one.host], urlFilter: '|http://' } }] : [];
     // The rules built into the Helper (rules.json).
     const built = () => [
       { id: 1, priority: 1, action: drop('x-frame-options'), condition: asked({ responseHeaders: [{ header: 'x-frame-options' }] }) },
       { id: 2, priority: 1, action: drop('content-security-policy'), condition: asked({ responseHeaders: [{ header: 'content-security-policy', values: ['*frame-ancestors*'] }] }) },
       { id: 3, priority: 2, action: { type: 'allow' }, condition: frame({ regexFilter: `^[a-z]+://[^/?#]+(/[^/?#]*)*/(${PATHS.join('|')})([/?#]|$)` }) }
-    ];
+    ].concat(safe);
     // IT's settings, as rules above those. An allow rule leaves the website's headers as they came. They stay in place
     // while the Helper sleeps, and it reads its settings back from them when it wakes.
     const OFF = 1, MORE = 2;

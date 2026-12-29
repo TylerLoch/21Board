@@ -21,6 +21,7 @@
  *                Settings → About shows both, and exported files carry them
  *   index.html   data-build on <html>, so board.js can tell that the page it runs in is the same build
  *   board-words.js  BOARD21_WORDS_BUILD, so board.js can tell its words are the same build too
+ *   board-merge.js  BOARD21_MERGE_BUILD, the same for Board Sync's merge
  *   sdk/app.js   APP_VERSION and APP_BUILD, the same two for 21Board apps (a widget in a window of its own)
  * Then it runs each guide's build.js, which writes its dist/ and its index.html, the copy GitHub Pages serves
  * (docs/static-page.js). The Teacher Guide and the Calculator manual show the version, and the manual holds the
@@ -50,6 +51,7 @@ const SLOTS = {
   board: ['board.js', /(\bconst BOARD_BUILD = ')([^']*)(';)/],
   page: ['index.html', /(<html\b[^>]*\sdata-build=")([^"]*)(")/],
   words: ['board-words.js', /(\bself\.BOARD21_WORDS_BUILD = ')([^']*)(';)/],
+  merge: ['board-merge.js', /(\bself\.BOARD21_MERGE_BUILD = ')([^']*)(';)/],
   appVersion: ['sdk/app.js', /(\bconst APP_VERSION = ')([^']*)(';)/],
   app: ['sdk/app.js', /(\bconst APP_BUILD = ')([^']*)(';)/],
   build: ['sw.js', /(\bconst BUILD = ')([^']*)(';)/],
@@ -71,7 +73,7 @@ function offlineFiles(read) {
 
 /*
  * read(file) returns a file's bytes (a Buffer). Returns the stamp for those files:
- *   { version, build, urgent, out: { 'sw.js', 'board.js', 'index.html', 'board-words.js', 'sdk/app.js': the files as they should be }, changed: [...] }
+ *   { version, build, urgent, out: { 'sw.js', 'board.js', 'index.html', 'board-words.js', 'board-merge.js', 'sdk/app.js': the files as they should be }, changed: [...] }
  * `changed` lists the files that are not the ones the stamp in sw.js was made for. opts.urgent: mark this release
  * urgent (URGENT_BELOW). urgent is the mark the stamp leaves, '' for none. urgentWas: the mark, when it is the name
  * this plain stamp changes (the release got a new VERSION after --urgent, or is the next one), else ''.
@@ -97,12 +99,12 @@ function stamp(read, opts = {}) {
   if (opts.urgent) set('urgent', version);
   const urgent = (SLOTS.urgent[1].exec(out['sw.js']) || [])[2] || '';
   const urgentWas = urgent && urgent === was && was !== version ? urgent : '';
-  set('board', ''); set('page', ''); set('words', ''); set('app', ''); set('build', '');
+  set('board', ''); set('page', ''); set('words', ''); set('merge', ''); set('app', ''); set('build', '');
   const before = set('files', '{}');
   const build = sha(['sw.js'].concat(list).map(url => `${url} ${sha(bytes(url))}\n`).join('')).slice(0, 8);
 
   // Each file as it will be served, stamp included: what the service worker checks its downloads against.
-  set('board', build); set('page', build); set('words', build); set('app', build); set('build', build);
+  set('board', build); set('page', build); set('words', build); set('merge', build); set('app', build); set('build', build);
   const files = {};
   for (const url of list) files[url] = sha(bytes(url)).slice(0, 16);
   set('files', '{\n' + list.map(url => `  '${url}': '${files[url]}'`).join(',\n') + '\n}');
@@ -111,6 +113,12 @@ function stamp(read, opts = {}) {
   try { old = vm.runInNewContext('(' + before + ')'); } catch (e) { /* no stamp yet */ }
   const changed = Array.from(new Set(list.concat(Object.keys(old)))).filter(url => old[url] !== (list.includes(url) ? sha(read(page(url))).slice(0, 16) : undefined));
   return { version, build, urgent, urgentWas, out, changed };
+}
+
+// The stamp sw.js holds: { version, files: { address: fingerprint } }.
+function stampOf(read) {
+  const t = read('sw.js').toString('utf8');
+  return { version: /\bconst VERSION = '([^']+)';/.exec(t)[1], files: Object.assign({}, vm.runInNewContext('(' + SLOTS.files[1].exec(t)[2] + ')')) };
 }
 
 // Every file git tracks, read for a Google API key. Returns the problems (none: []), or null when git can't list them.
@@ -143,7 +151,7 @@ function calendarWarning(text, today) {
   return `The district calendar ${when}. Add the next school year to widgets/ccsd21.js. See README, Calendar.`;
 }
 
-module.exports = { stamp, keyCheck, calendarWarning, SLOTS };
+module.exports = { stamp, stampOf, offlineFiles, keyCheck, calendarWarning, SLOTS };
 
 if (require.main === module) {
   const ROOT = path.join(__dirname, '..');

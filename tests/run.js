@@ -16,6 +16,7 @@
  * docs, helper, or a file of suites, with commas between. A suite with no record there always runs. GitHub sets it from
  * tools/changed.js when a push changes only such files.
  * TEST_SUITES=<folder> runs the suites in another folder, such as tests/fixtures/runner/ for the Test runner suite.
+ * ENGINE=webkit runs them in Safari's engine. Only tests/safari/ is written for it, and GitHub runs that each night.
  * Exits 1 if a check fails, and 2 for --help, an unknown option, words that match no title, or a TEST_LIMIT that isn't
  * minutes.
  *
@@ -26,7 +27,7 @@
  * touch input and the widget SDK. Screenshots go to tests/output/.
  */
 'use strict';
-const { chromium } = require('playwright');
+const { chromium, webkit } = require('playwright');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -178,7 +179,7 @@ process.on('unhandledRejection', e => {
     process.exit(2);
   }
   // Letters snap to whole pixels, as on GitHub's runner, so a cut that shows there shows here too.
-  const browser = await chromium.launch({ args: ['--font-render-hinting=full'] });
+  const browser = process.env.ENGINE === 'webkit' ? await webkit.launch() : await chromium.launch({ args: ['--font-render-hinting=full'] });
   // Each suite runs in a store of its own, lib.js's RUNNING, which keeps the contexts it opens. What it leaves open is
   // closed when it ends, which ends its pages' timers, videos, and sync rounds.
   const keep = async c => {

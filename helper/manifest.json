@@ -12,7 +12,8 @@
     "webNavigation"
   ],
   "host_permissions": [
-    "https://*/*"
+    "https://*/*",
+    "http://*.boardapp.ccsd21.org/*"
   ],
   "background": {
     "service_worker": "sw.js"

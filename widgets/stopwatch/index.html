@@ -1746,6 +1746,7 @@
   function toggle(id, label, on, greyed) { var it = { id: id, label: label, checked: on, keepOpen: false }; if (greyed) it.disabled = true; return it; }
   // The rows and their ids are the Stopwatch tab of the 21Board menus sheet, in its order. The board adds Fill the
   // board, Reset, and Close after them. Every row closes the menu (keepOpen: false), as the sheet says.
+  function locked() { return !!(Board21.context && Board21.context.locked); }
   function setMenu() {
     var items = [], ph = phase();
     if (freshNext()) items.push({ id: 'resume', label: Board21.ui('resume'), icon: ICON.resume });
@@ -1754,7 +1755,7 @@
     if (cfg.record) {
       var r = record(), u = state.earlier[cfg.goal][0];
       if (u != null && u !== r) items.push({ id: 'restore', label: Board21.ui('menu.restore', { time: fmt(u) }), icon: ICON.restore });
-      if (r != null) items.push({ id: 'clear', label: Board21.ui('menu.clear'), icon: ICON.clear });
+      if (r != null) items.push({ id: 'clear', label: Board21.ui('menu.clear'), icon: ICON.clear, disabled: locked() });   // (locked, the record stays)
     }
     if (items.length) items.push({ id: 'line:1', separator: true });
     items.push({ id: 'hundredths', label: Board21.ui('menu.hundredths'), checked: cfg.hundredths, keepOpen: false });
@@ -1778,7 +1779,7 @@
     if (id === 'undo') return undoReset();
     if (id === 'unlap') return removeLap();
     if (id === 'resume') return resume();
-    if (id === 'clear') return clearRecord();
+    if (id === 'clear') return locked() ? undefined : clearRecord();
     if (id === 'restore') return restoreRecord();
     if (id === 'goal:short' || id === 'goal:long') {
       var g = id === 'goal:long' ? 'long' : 'short';
@@ -1801,6 +1802,7 @@
   function offRace() { if (running() && !cfg.record && state.race) { state.race = null; save(); } }
   Board21.on('data', function (d) { state = cleanData(d); offRace(); render(false); });
   Board21.on('config', function (c) { cfg = cleanCfg(c); offRace(); render(false); });
+  Board21.on('lock', setMenu);
   Board21.on('theme', function () { metricsCache = {}; minCache = {}; cur.key = ''; render(false); });
   var resizeRaf = 0, fontTimer = 0;
   function relayout() {
