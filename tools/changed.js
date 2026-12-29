@@ -28,7 +28,7 @@ const { SLOTS } = require('./release.js');
 const REGISTRY = 'widgets/registry.js';
 const LOADERS = ['index.html', 'board.js', 'sw.js', 'board-words.js', 'board-merge.js', 'sdk/board21.js', 'sdk/app.js', 'sdk/board21-dev.js'];   // a widget's file named in one of these is the board's too
 // No suite reads these. The quick checks still do.
-const UNREAD = /^(docs\/(whats-new|releases)\/|tests\/(calc-engine|calendar-engine|mini-browser-engine|words|waits|docs|release-tool|changed)\.js$|\.github\/workflows\/(prune-branches|vendor)\.yml$|\.gitignore$|tests\/(timings|uses|waits)\.json$|tools\/(changed|ci-tested|ci-wait|flakes|morning)\.js$)/;
+const UNREAD = /^(docs\/(whats-new|releases)\/|tests\/safari\/|tests\/(calc-engine|calendar-engine|mini-browser-engine|words|waits|docs|release-tool|changed)\.js$|\.github\/workflows\/(prune-branches|vendor)\.yml$|\.gitignore$|tests\/(timings|uses|waits)\.json$|tools\/(changed|ci-tested|ci-wait|flakes|morning)\.js$)/;
 const DOCS = /^(docs\/|[A-Z]+(\.md)?$)/;
 
 // Reads a repository: a commit's file, and the files that differ between two.
