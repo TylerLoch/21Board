@@ -1781,7 +1781,27 @@ module.exports = T => {
     const big = (await A.p.locator('#modal.open .modal-card').innerText()).replace(/\s+/g, ' ');
     ok(await A.p.evaluate(() => window.__board21.link.trouble.code) === 'big' && /\. The board is too big to sync\. Remove some long notes, then try again\./.test(big), `a board too big to sync: “Not synced”, and why (“${big}”)`);
     await A.p.keyboard.press('Escape');
-    await syncWaits(A.p);
+    await syncWaits(A.p, { maxFile: 20e6 });
+    ok(await eventually(async () => { await syncNow(A.p); return await note(A.p) === ''; }), 'small enough again, it goes, and so does the note');
+
+    // ---- A round that doesn't finish, for an error in 21Board: never "Up to date". Once: Settings alone says so. Twice in
+    // a row: the note and one message too. All of it goes by itself once a round merges, with nothing lost.
+    const breaks = (step, n) => A.p.evaluate(([step, n]) => { const M = window.__board21.merge, was = M[step]; let left = n; window.__works = () => { M[step] = was; }; M[step] = (...a) => { if (left-- > 0) throw new Error('(a test’s)'); return was(...a); }; }, [step, n]);
+    const look = () => A.p.evaluate(() => window.__board21.link.check(true)), nameThere = async () => (await ownJSON(A.p)).board.name;
+    const oops = A.p.locator('.toast', { hasText: 'Couldn’t sync this board with your folder: the file couldn’t be saved in the folder. 21Board keeps trying.' });
+    await breaks('stamp', 1); await renamePage(A.p, 'One that broke'); await syncNow(A.p);
+    const once = [await status(A.p), await note(A.p), await oops.count(), await nameThere()];
+    ok(/^Not synced\. Changes made here aren’t in your folder yet\./.test(once[0]) && once[1] === '' && once[2] === 0 && once[3] !== 'One that broke', `a round that doesn’t finish: the status says “Not synced. …”, with no note and no message yet (${once.join(' / ')})`);
+    ok(await eventually(async () => { await look(); return await nameThere() === 'One that broke' && /^Up to date\./.test(await status(A.p)); }) && await oops.count() === 0, 'it is tried again by itself: the change goes, and the status says “Up to date.”, with nothing said');
+    await A.p.evaluate(() => window.__works()); await breaks('join', 1e9); await renamePage(A.p, 'Several broke'); for (let i = 0; i < 3; i++) await syncNow(A.p);
+    ok(await note(A.p) === 'Not synced' && await oops.count() === 1 && /^Not synced\./.test(await status(A.p)), `rounds that keep failing: the note, the status, and one message (${await note(A.p)}, ${await oops.count()})`);
+    // (A send round still takes this device's changes out. Nothing comes in, so it isn't up to date.)
+    await A.p.evaluate(() => window.__board21.link.round('send'));
+    ok(await nameThere() === 'Several broke' && await note(A.p) === 'Not synced' && /^Not synced\./.test(await status(A.p)), 'what goes out meanwhile doesn’t say all is well while nothing comes in');
+    await B.p.evaluate(() => window.__board21.updateBoard({ background: { color: '#dcfce7', pattern: 'none' } })); await syncNow(B.p); await deliver(B.p, A.p);
+    await A.p.evaluate(() => window.__works());
+    ok(await eventually(async () => { await look(); return await note(A.p) === '' && await oops.count() === 0 && /^Up to date\./.test(await status(A.p)); }) && Object.values(await shownBoard(A.p))[0].color === '#dcfce7' && Object.values(await shownBoard(A.p))[0].name === 'Several broke',
+      `once a round works, the note and the message go by themselves, the status says “Up to date.”, and the other device’s change is here (“${await status(A.p)}”)`);
 
     // ---- When the folder can't be used: missing, and Chrome wanting to be asked again.
     await A.p.evaluate(() => { window.__drive = { gone: true }; }); await A.p.evaluate(() => window.__board21.link.check(true));

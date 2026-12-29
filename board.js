@@ -9381,6 +9381,7 @@
     beatAt: 0, freshAt: 0,   // when 21Board was last seen running here; when it opened, or the device woke up or came back online (see awake)
     trouble: null,      // why the folder can't be used right now: {kind: 'missing' | 'send', code, since, at, said}
     failed: null,       // the last write that didn't work: {at, code}
+    broken: null,       // rounds that didn't finish since one merged: {n, at} (see broke)
     unsent: false,      // changes made here aren't in the folder (a write failed or can't be made)
     newer: null,        // a device whose file is from a newer 21Board: its name
     big: 0,             // this device's file is over LINK_BIG: its size
@@ -9411,7 +9412,7 @@
       if (name === 'folder') {
         this.dir = value && typeof value === 'object' && value.kind === 'directory' ? value : null;
         this.files.clear(); this.listed = new Set(); this.peers = {}; this.badPhotos.clear(); this.waiting.clear(); this.histWait.clear(); this.histPics.clear(); this.histFailAt = 0; this.notedAt = 0;
-        this.trouble = this.failed = this.newer = null; this.checkedAt = 0; this.unsent = false;
+        this.trouble = this.failed = this.broken = this.newer = null; this.checkedAt = 0; this.unsent = false;
         if (this.started) this.refresh(); else FolderNote.update();
       } else if (name === 'state') {
         const v = value && typeof value === 'object' ? value : {};
@@ -9588,14 +9589,31 @@
       t.code = code; t.at = Date.now();
       if (t.said || code === 'readonly') return;
       t.said = true;
-      toast(ui({ full: 'sync.stuck.full', big: 'sync.stuck.big' }[code] || 'sync.stuck.cantSave'), { action: ui('common.details'), timeout: 10000, onAction: () => FolderNote.explain() });
+      t.toast = toast(ui({ full: 'sync.stuck.full', big: 'sync.stuck.big' }[code] || 'sync.stuck.cantSave'), { action: ui('common.details'), timeout: 10000, onAction: () => FolderNote.explain() });
     },
-    // This device's file is written again: "Not synced" goes.
+    // This device's file is written again: "Not synced" goes. (Not while rounds don't finish: a send round may still
+    // write it, with nothing from the other devices coming in.)
     unstuck() {
       const was = this.failed || (this.trouble && this.trouble.kind === 'send');
       this.failed = null; this.unsent = false;
-      if (this.trouble && this.trouble.kind === 'send') this.trouble = null;
+      if (this.trouble && this.trouble.kind === 'send' && !this.broken) this.trouble = null;
       if (was) this.redraw();
+    },
+    // A round didn't finish: an error in 21Board, not in the folder. Settings says "Not synced" at once, never "Up to
+    // date", and the round is tried again after LINK_RETRY_MS (check). One may pass, so the note on the board and the
+    // message wait for a second. All three go once a round merges (mended).
+    broke() {
+      const n = (this.broken ? this.broken.n : 0) + 1;
+      this.broken = { n, at: Date.now() };
+      if (n > 1) this.stuck('other');
+    },
+    mended() {
+      if (!this.broken) return;
+      this.broken = null;
+      if (this.failed) return;
+      const t = this.trouble && this.trouble.toast;
+      if (t && t.isConnected) t.remove2();
+      this.unstuck();
     },
 
     // ---- linking (from a tap)
@@ -9970,8 +9988,8 @@
       if (!force && Date.now() - this.lastCheck < 4000) return;
       this.lastCheck = Date.now();
       const dir = this.dir;
-      const failedAgo = Date.now() - ((this.failed || {}).at || 0);
-      let due = !!(this.sync && this.sync.mode) || !this.sync || this.owed || Date.now() - this.dailyAt >= 20 * 36e5 || this.unsent && (failedAgo < 0 || failedAgo >= this.waits.retry);
+      const failedAgo = Date.now() - ((this.failed || {}).at || 0), brokeAgo = this.broken ? Date.now() - this.broken.at : 0;
+      let due = !!(this.sync && this.sync.mode) || !this.sync || this.owed || Date.now() - this.dailyAt >= 20 * 36e5 || this.unsent && (failedAgo < 0 || failedAgo >= this.waits.retry) || !!this.broken && (brokeAgo < 0 || brokeAgo >= this.waits.retry);
       try {
         for await (const [name, h] of dir.entries()) {
           if (h.kind !== 'file' || !/\.21board$/i.test(name)) continue;
@@ -10040,14 +10058,17 @@
       // (a round that takes changes made here out: "Syncing…" until it has, also while it reads the folder or is put off)
       this.carrying = this.carrying || kind === 'send' || !!this.firstChange;
       if (kind === 'full') { clearTimeout(this.timers.full); this.timers.full = 0; this.firstChange = 0; }
-      const run = this.running = (async () => {
+      const gen = this.gen, run = this.running = (async () => {
         try {
           await this.locked(async lock => {
             if (!lock) { this.want(kind, this.waits.quiet); return; }
             let later = false;
             try { later = await this.roundLocked(kind) === 'later'; } finally { if (!later) this.carrying = false; }
           }, true);
-        } catch (err) { console.warn('21Board: a Board Sync round didn’t finish', err); }
+        } catch (err) {
+          console.warn('21Board: a Board Sync round didn’t finish', err);
+          if (gen === this.gen && this.dir) this.broke();   // (not one Unlink or Erase ended)
+        }
       })();
       this.redraw(true);
       try { await run; } finally {
@@ -10290,6 +10311,7 @@
       }
       if (clone) await this.fork();
       const after = await this.afterRound(this.afterOf(r, done), { urgent: !!mode || !!clone || this.urgent, mode });
+      this.mended();
       // The page shown was deleted (or was a placeholder the board replaces): another page is shown first, then a
       // round deletes it. (Not from inside the round: going to a page waits for rounds, and its widgets save.)
       if (heldShown && gen === this.gen) {
@@ -11051,7 +11073,7 @@
       this.stopTimers();
       this.dir = null; this.perm = 'none'; this.files.clear(); this.listed = new Set(); this.peers = {}; this.badPhotos.clear(); this.got.clear(); this.media.clear(); this.hcache = new Map(); this.owed = false;
       this.picNames.clear(); this.histPics.clear(); this.notedAt = 0;
-      this.trouble = this.failed = this.newer = this.sync = this.linked = this.afterDecide = null; this.unsent = this.welcoming = false; this.checkedAt = 0; this.quiet = {}; this.waiting.clear(); this.histWait.clear(); this.slowPhotos.clear(); this.fresh = true;
+      this.trouble = this.failed = this.broken = this.newer = this.sync = this.linked = this.afterDecide = null; this.unsent = this.welcoming = false; this.checkedAt = 0; this.quiet = {}; this.waiting.clear(); this.histWait.clear(); this.slowPhotos.clear(); this.fresh = true;
       this.st = { device: null, tidy: {}, shown: {} };
       FolderNote.update();
     },
@@ -11069,7 +11091,7 @@
         out.push(f.devName || (p && p.name) ? ui('sync.status.waitingDevice', { name: f.devName || p.name }) : ui('sync.status.waitingAnother'));
       }
       // (a write that fails: not "Up to date" under the warning that changes aren't reaching the other devices)
-      else if (this.unsent || this.problem() === 'send') out.push(sync.wroteAt ? ui('sync.status.notSyncedLast', { when: when(sync.wroteAt) }) : ui('sync.status.notSynced'));
+      else if (this.unsent || this.broken || this.problem() === 'send') out.push(sync.wroteAt ? ui('sync.status.notSyncedLast', { when: when(sync.wroteAt) }) : ui('sync.status.notSynced'));
       else if (sync.wroteAt) out.push(ui('sync.status.upToDateWhen', { when: when(sync.wroteAt) }));
       else out.push(ui('sync.status.upToDate'));
       const me = this.dev(), seen = new Set(Array.from(this.files.values(), f => f.dev).filter(Boolean));
