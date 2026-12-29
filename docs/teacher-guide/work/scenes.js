@@ -1050,9 +1050,9 @@ SCENES['w-weather'] = async () => {
   await ctx.close();
 };
 
-// ---- Noise Meter: one window through its own buttons and menu, at each level the stand-in microphone sets (dBFS; the
-// room's quiet is -60, and Whisper's goal 12 dB above it). A new window Paused, then Start: Level at Just right, Face at
-// Getting loud, Dial at Too loud, and its menu with Goal open.
+// ---- Noise Meter: one window through its own buttons and menu, at each level the stand-in microphone sets (dBFS; it
+// learns -60 as the room's quiet, and Whisper's goal is 12 dB above it). A new window Paused, then Start: Level at Just
+// right, Face at Getting loud, Dial at Too loud, and its menu with Goal open.
 SCENES['w-noise-meter'] = async () => {
   const { ctx, p, blocked } = await newBoard();
   const ik = await addWin(p, 'noise-meter');
@@ -1063,9 +1063,11 @@ SCENES['w-noise-meter'] = async () => {
   const state = () => frame(p, ik).locator('body').evaluate(b => b.dataset.state + ' ' + b.dataset.level + ' ' + b.dataset.look);
   log('  new', await state());
   await shot(p, 'w-noise-meter-paused.jpg', await around(p, ik, 24));
-  await S.micDb(p, -56);   // (4 dB: Just right)
+  await S.micDb(p, -60);   // (the room's quiet, which it learns in 2 seconds)
   await frame(p, ik).locator('#card button').click();
-  await settle(5000);
+  await wait(p, 3000);
+  await S.micDb(p, -56);   // (4 dB: Just right)
+  await settle(4000);
   log('  level', await state());
   await shot(p, 'w-noise-meter.jpg', await around(p, ik, 24));
   await choose(p, ik, 'Face', { exact: true, sub: 'look' });

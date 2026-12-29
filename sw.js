@@ -12,19 +12,19 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.29-3';
+const VERSION = '2026.12.29-4';
 // Written by tools/release.js --urgent, never by hand: a device on a release older than this one installs this copy at
 // the first quiet moment (board.js, section 15). '' for none. A normal stamp keeps it.
 const URGENT_BELOW = '';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = '564ef961';
+const BUILD = '26daf4b5';
 const FILES = {
-  './': '12dd0c59fa50ad69',
-  'index.html': '12dd0c59fa50ad69',
-  'board.js': '6730ced7d5cdb596',
-  'board-words.js': '345a2f05870a5141',
-  'board-merge.js': '6b619e77146cb4a5',
+  './': '52e996d1e85ed823',
+  'index.html': '52e996d1e85ed823',
+  'board.js': '43c78e8e916f34b4',
+  'board-words.js': 'd1d830a247ba6eb0',
+  'board-merge.js': 'd237fffd446ede16',
   'sdk/board21.js': '67d642a0786bddd4',
   'sdk/board21-dev.js': '03ac02ba960d6a90',
   'sdk/dev/board-shell.js': 'eab0e029e79742b5',
@@ -43,7 +43,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '44d27c9a054a348c',
+  'sdk/app.js': '5dfa0c85bf0bf583',
   'sdk/app-words.js': 'a686b76ad83ef2dd',
   'sdk/emoji/picker.js': 'b361ccf6931a8840',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -260,8 +260,8 @@ const FILES = {
   'widgets/dice/canvas.js': '71ef8db30703cdf0',
   'widgets/traffic-light/index.html': 'd42156198241d49c',
   'widgets/traffic-light/words.js': '86ef73af80d70a46',
-  'widgets/noise-meter/index.html': '41a5c5bdb155f0b7',
-  'widgets/noise-meter/words.js': 'd1485063d6bc9e4f',
+  'widgets/noise-meter/index.html': '89e023ebb6465181',
+  'widgets/noise-meter/words.js': '6a822736edf85a94',
   'widgets/youtube-player/index.html': 'f5893cccd15d30e8',
   'widgets/youtube-player/video-links.js': 'eb5822fd863afea5',
   'widgets/youtube-player/live.js': 'f326d695c2f556b9',

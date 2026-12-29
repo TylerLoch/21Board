@@ -1119,12 +1119,14 @@ too, and its `w` and `h` are its size zoomed back out. Its config is `{ bar: fal
 devices change it at once, Board Sync keeps the later change (`clash: 'later'`), and Board history keeps the other. The
 other's bookmarks join the end of the later list, up to 60. Board history lists the open website's name, or the bookmarks'.
 
-The Noise Meter (`noise-meter`) saves no content. Its config is `{ look, goal, floor, sound }`. `look` is `"level"`,
+The Noise Meter (`noise-meter`) saves no content. Its config is `{ look, goal, quiet, sound }`. `look` is `"level"`,
 `"face"`, or `"dial"`. `goal` is a voice level, `"silent"`, `"whisper"`, `"partner"`, or `"group"`, or a goal of the
-teacher's own as a number of dB above the room's quiet, from `3` to `28`. `floor` is the room's quiet from *Set to
-room…*, in dBFS from `-100` to `0`, and is left out until it's set. `sound` is `"chime"`, `"gentle"`, or `"off"`. Each
-key is checked when read. A bad one takes its default, which is Level, Whisper, the built-in quiet, and No sound. The
-level and everything heard are never saved, synced, in Board history, or in a `.21board` file.
+teacher's own as a number of dB above the room's quiet, from `3` to `28`. `quiet` is the room's quiet from *Set to
+room…*, in dBFS from `-95` to `0`, and is left out until it's set. `sound` is `"chime"`, `"gentle"`, or `"off"`. Each
+key is checked when read. A bad one takes its default, which is Level, Whisper, no quiet, and No sound. Before
+2026.12.29-4 the quiet was `floor`, measured without the voice filter. It's ignored, and gone once the config is next
+saved. The level, the quiet it learns by itself, and everything heard are never saved, synced, in Board history, or in
+a `.21board` file.
 
 The Clock (`clock`) saves `{ set, markAt }`, the lesson. `set` is `null` when not setting the time, `{ at: null }`
 while setting it but following the real time after *Now*, and `{ at }` for a set time, in minutes since midnight from
