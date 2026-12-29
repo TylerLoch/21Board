@@ -37,7 +37,7 @@
     if (m.op === 'who') return void answer(kept);
     if (m.op === 'wins') { kept.wins = m.wins; return; }
     if (m.op === 'here' || m.op === 'off') return greet(m);
-    if (m.op === 'at') { const h = new URL(m.url).hostname.replace(/^www\./, ''); if (!kept.seen.includes(h)) kept.seen = kept.seen.concat(h).slice(-100); }
+    if (m.op === 'at') { const h = new URL(m.url).hostname.replace(/^www\./, ''); if (h && !kept.seen.includes(h)) kept.seen = kept.seen.concat(h).slice(-100); }
     say(m);
   });
   const start = () => tell(Object.assign({ op: 'hello' }, kept)).then(greet);

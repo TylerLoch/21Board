@@ -97,7 +97,7 @@
     // ---- Where each website is
     function at(p, d, o = {}) {
       const was = p.site;
-      p.seen.add(bare(hostOf(d.url)));
+      if (R.web(d.url)) p.seen.add(bare(hostOf(d.url)));   // (not the frame's own blank page)
       p.site = { frame: d.frameId, doc: d.documentId, url: d.url, tapped: R.never(d.url, set.never) };   // (no script there to hear a tap)
       tell(p, { op: 'at', url: d.url, step: d.transitionType === 'manual_subframe', same: false, late: !!o.late, tapped: !was || was.tapped, signin: R.signin(d.url) });
       if (!set.on || R.never(d.url, set.never)) return;
@@ -224,9 +224,10 @@
       if (p) { share(p); if (w.kind === 'small') tell(p, { op: 'closed' }); }
     });
     function forget(p) { pages.delete(p.doc); for (const w of wins.values()) if (w.page === p.doc && w.kind === 'signin') shut(w); rest(); }
-    // The website itself, in a small window, to sign in. One for each Mini Browser window.
+    // The website itself, in a small window, to sign in. One for each Mini Browser window, and
+    // only at an address a website can have.
     async function small(p, url) {
-      if (!popups(p) || !p.seen.has(bare(hostOf(url))) || Rules.under(hostOf(url), one.host)) return;
+      if (!popups(p) || !R.web(url) || !p.seen.has(bare(hostOf(url))) || Rules.under(hostOf(url), one.host)) return;
       const had = Array.from(wins.values()).find(w => w.kind === 'small' && w.page === p.doc), t = had && await quiet(chrome.tabs.get(had.tab));
       if (t) return quiet(chrome.windows.update(t.windowId, { focused: true, state: 'normal' }));
       const box = await quiet(chrome.windows.create({ url, type: 'popup', width: 960, height: 720, focused: true }));
