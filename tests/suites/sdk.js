@@ -1683,6 +1683,69 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
+  ['SDK: a slow start (a save before the board’s answer, and an answer after more than 4 seconds), and a page another site frames', async (browser) => {
+    const errors = [], watch = p => { p.on('pageerror', e => errors.push(e.message)); return p; };
+    const ctx = await browser.newContext({ viewport: { width: 1408, height: 860 } });
+    const page = watch(await ctx.newPage());
+    await page.goto(BASE); await boardUp(page); await freeBoard(page);
+    await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]'); await page.keyboard.press('Escape');
+    const full = await addWin(page, 'notes'), empty = await addWin(page, 'notes');
+    const NOTE = { text: 'Math at 9' }, LOOK = { theme: 'sticky', color: 'green', fit: false, px: 30 }, PINK = { theme: 'sticky', color: 'pink', fit: false, px: 40 };
+    await seedWin(page, full, NOTE, LOOK);
+    const dir = OUT + 'upload' + path.sep; fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(dir + 'slow.html', `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><script src="../../sdk/board21.js"></script>
+<script type="application/json" id="board21-widget">{"id":"slow","name":"Slow","version":"1.0.0","window":{"width":320,"height":240}}</script><title>Slow</title></head><body></body></html>`);
+    await page.setInputFiles('#widget-input', dir + 'slow.html');
+    const up = 'dev-slow:1', all = [full, empty, up];
+    ok(await eventually(() => page.evaluate(iks => iks.every(ik => { const w = window.__board21.state.wins.get(ik); return !!w && w.connected; }), all)), '(two notes, one with something saved, and an uploaded widget)');
+    // From here the board's answer waits in each window, until answer().
+    await ctx.addInitScript(() => {
+      if (!/^b21-board:/.test(window.name)) return;
+      window.addEventListener('message', e => {
+        if (!e.isTrusted || !e.data || e.data.type !== 'init') return;
+        e.stopImmediatePropagation();
+        window.__answer = () => window.dispatchEvent(new MessageEvent('message', { data: e.data, origin: e.origin, source: e.source }));
+      });
+    });
+    const each = fn => Promise.all(all.map(ik => frameNamed(page, ik).evaluate(fn)));
+    const start = async () => { await page.reload(); await boardUp(page); return eventually(async () => (await each(() => !!window.__answer)).every(Boolean)); };
+    const answer = async () => { await each(() => window.__answer()); await page.waitForTimeout(500); };
+    const shows = ik => frameNamed(page, ik).evaluate(() => document.getElementById('t').value);
+    const saved = ik => page.evaluate(async ik => { const r = Object.fromEntries((await window.__board21.store.getAll()).map(x => [x.key, x.value])), b = window.__board21.state.boardId; return JSON.stringify([r[`data:${b}:${ik}`], r[`conf:${b}:${ik}`]]); }, ik);
+
+    // Typed in, and set, before the answer.
+    const held = await start();
+    for (const [ik, text] of [[full, 'x'], [empty, 'Quiz Friday']]) {
+      await page.locator(`.win[data-ikey="${ik}"] iframe`).click(); await page.keyboard.type(text);
+      await frameNamed(page, ik).evaluate(c => { window.__kept = Board21.saveConfig(c).then(() => 'answered', e => e.message); }, PINK);
+    }
+    const early = (await each(() => Board21.context === null)).every(Boolean);
+    await answer();
+    const f = await shows(full), e = await shows(empty), done = await Promise.all([full, empty].map(ik => frameNamed(page, ik).evaluate(() => window.__kept)));
+    ok(held && early && f === NOTE.text && await saved(full) === JSON.stringify([NOTE, LOOK]), `typed in before the board answers, a note keeps what was saved, and its settings, on screen and in storage (${f}, ${await saved(full)})`);
+    ok(e === 'Quiz Friday' && await saved(empty) === JSON.stringify([{ text: 'Quiz Friday' }, PINK]), `an empty note keeps what was typed, and its settings (${e}, ${await saved(empty)})`);
+    ok(done.join() === 'answered,answered', `each early save’s promise resolves (${done})`);
+
+    // An answer that takes longer than the SDK waits for one on a page another site frames.
+    await start();
+    await page.waitForTimeout(4500);   // (that wait is 4 s)
+    const waits = await each(() => Board21.context === null);
+    await answer();
+    const on = await each(() => Board21.embedded), late = await shows(full);
+    const alone = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('21board:standalone:')));
+    ok(waits.every(Boolean) && on.every(Boolean) && late === NOTE.text && !alone.length, `every window waits for the board, then shows what is saved (${JSON.stringify([waits, on, late, alone])})`);
+    await ctx.close();
+
+    // Another site frames a widget's page: only 21Board's own site is heard as the board.
+    const ctx2 = await browser.newContext({ viewport: { width: 800, height: 600 } }), other = watch(await ctx2.newPage());
+    await other.goto(BASE.replace('127.0.0.1', 'localhost') + '__dev/framed.html');
+    const framed = () => frameNamed(other, 'notes:1').evaluate(() => JSON.stringify([Board21.context && Board21.context.standalone, document.getElementById('t').value]));
+    const loaded = await eventually(async () => await framed() === '[null,""]', 3000);
+    await other.evaluate(() => window.frames[0].postMessage({ b21: 1, type: 'init', context: { data: { text: 'From elsewhere' }, theme: 'light', window: {} } }, '*'));
+    ok(loaded && await eventually(async () => await framed() === '[true,""]'), `a page another site frames takes nothing from it, and runs on its own (${await framed()})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx2.close();
+  }],
   ['SDK: Reduce motion reaches widgets (context.lessMotion, data-b21-motion on <html>, Board21.lessMotion, the motion event, at load and live, the device’s own setting too, and a widget made by others calms down)', async (browser) => {
     const errors = [];
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });

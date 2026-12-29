@@ -95,7 +95,8 @@ The template also has a words table, so its window comes in four languages. See 
 
 ## API reference
 
-All methods are safe to call before `ready()` resolves; they wait for it.
+All methods are safe to call before `ready()` resolves; they wait for it. A save made before then is kept only in a
+window with nothing saved. Otherwise what's saved stays, and `ready()` gives it to you.
 
 ### Lifecycle
 
@@ -149,7 +150,7 @@ language. So build your words once, as the page loads, and save anything you nee
 
 | Call | Description |
 | --- | --- |
-| `Board21.save(data)` | Save this instance's **content**. Returns a Promise that resolves once it's stored. Call it whenever the state changes. 21Board batches rapid writes. `save(null)` clears it. If the device can't store it, the Promise rejects ("Not saved yet"). 21Board keeps the data, shows the teacher *Not saved*, and tries again by itself, so the widget needn't retry or show an error. |
+| `Board21.save(data)` | Save this instance's **content**. Returns a Promise that resolves once it's stored. Call it whenever the state changes. 21Board batches rapid writes. `save(null)` clears it. Before `ready()`, it never replaces what's already saved. If the device can't store it, the Promise rejects ("Not saved yet"). 21Board keeps the data, shows the teacher *Not saved*, and tries again by itself, so the widget needn't retry or show an error. |
 | `Board21.load()` | Promise of the saved content (same as `context.data`). |
 | `Board21.saveConfig(config)` | Save this instance's **config** (preferences). |
 | `Board21.loadConfig()` | Promise of the saved config. |

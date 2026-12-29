@@ -138,7 +138,7 @@ module.exports = T => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, serviceWorkers: 'block' });   // (so the page's files can be swapped below)
     await ctx.addInitScript(STORAGE_FAULTS);
     const page = await ctx.newPage();
-    const errors = []; page.on('pageerror', e => { if (!/Not saved yet/.test(e.message)) errors.push(e.message); });   // (Notes doesn't catch a failed save())
+    const errors = []; page.on('pageerror', e => errors.push(e.message));   // (a failed save() a widget doesn't catch is no error)
     const note = page.frameLocator('.win[data-ikey="notes:1"] iframe');
     const until = async (fn, ms = 6000) => { for (const t = Date.now(); Date.now() - t < ms; await page.waitForTimeout(100)) if (await fn().catch(() => false)) return true; return false; };
     const noteIs = text => until(async () => await note.locator('#t').inputValue() === text);

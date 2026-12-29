@@ -726,7 +726,7 @@ module.exports = T => {
     // Board history's own database fails while window.__failHist is 'read' or 'write'.
     await ctx.addInitScript(() => { const T = IDBDatabase.prototype.transaction; IDBDatabase.prototype.transaction = function (stores, mode) { if (this.name === '21Board-history' && window.__failHist === (mode === 'readwrite' ? 'write' : 'read')) throw new DOMException('board history can’t be used (test)', 'UnknownError'); return T.apply(this, arguments); }; });
     const page = await ctx.newPage();
-    const errors = []; page.on('pageerror', e => { if (!/Not saved yet/.test(e.message)) errors.push(e.message); });   // (Notes doesn't catch a failed save())
+    const errors = []; page.on('pageerror', e => errors.push(e.message));   // (a failed save() a widget doesn't catch is no error)
     await page.goto(BASE); await boardUp(page); await freeBoard(page);
     const H = (fn, arg) => page.evaluate(fn, arg);
     await H(() => window.__board21.history.cfg({ quiet: 300, every: 900, skipOpen: true }));
