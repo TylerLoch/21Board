@@ -925,9 +925,9 @@ every coin since Start over, 0 to 999,999. `d20` is the D20 faces, each 1 to 20,
 any bad entry reads as no last result, and it shows only while its length matches the number of coins or D20s. Each
 mode keeps its own last result. A throw saves all of it with a new `throwId`: the time in ms in base 36, a dash, a
 random part, a dash, and the mode, such as `mj4k2x1a-q8z3-coin`, up to 40 letters, digits, and dashes. A new number of
-coins or D20s saves that mode's result empty, and Start over saves the counts at 0 and `coins` empty, each with the same
-`throwId`. An old Dice window, with `{ values }` and `{ count, showTotal }` or nothing, opens as Dice with its dice,
-count, and total, and nothing is saved on open.
+dice, coins, or D20s saves that mode's result empty, and Start over saves the counts at 0 and `coins` empty, each with
+the same `throwId`. An old Dice window, with `{ values }` and `{ count, showTotal }` or nothing, opens as Dice with its
+dice, count, and total, and nothing is saved on open.
 
 Another copy throws only for a fresh `throwId`: one it hasn't seen since it opened, naming the mode it shows, from the
 last 10 s. It lands on the same result in silence, so only the copy that threw plays the coin's sound. Anything else

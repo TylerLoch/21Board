@@ -1063,6 +1063,14 @@ module.exports = T => {
       const d = await chLook(page, k);
       ok(air3 === await chAir(page, k) && c.hint === 'Tap to flip' && c.coins.join() === 'Coin,Coin,Coin' && c.words.join() === ',,' && d.readout === 'Tap to roll' && d.dice.join() === '20' && !d.said,
         `a fresh throw with no flip in it shows Tap to flip, and with no roll Tap to roll, with no throw (${JSON.stringify(c)}; ${JSON.stringify(d)})`);
+      // A new number of dice starts over from 1, 2, 3, … in every copy, and after a reload: none keep the last roll.
+      await chMode(page, k, 'dice'); await chPut(page, k, { values: [6, 5], coins: [], heads: 0, tails: 0, d20: [], throwId: '' });
+      await chMust(eventually(async () => (await chLook(page2, k)).dice.join() === '6,5', 4000), 'the roll in the second tab');
+      await chPick(page, k, 'count:4');
+      const heard = await eventually(async () => (await chLook(page2, k)).dice.join() === '1,2,3,4', 4000), four = [await chLook(page, k), await chLook(page2, k)];
+      await page2.reload(); await boardUp(page2); await chMust(chUp(page2, k), 'the window after a reload');
+      four.push(await chLook(page2, k));
+      ok(heard && four.every(x => x.dice.join() === '1,2,3,4'), `four dice after a roll of two show 1, 2, 3, 4 here, in the other tab, and after a reload (${four.map(x => x.dice.join()).join(' / ')})`);
       await ctx.close();
     }
     // Two devices on one folder.
