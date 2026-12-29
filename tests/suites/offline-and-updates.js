@@ -1484,6 +1484,26 @@ module.exports = T => {
       'and offline the new release runs whole, the files it copied included');
     await ctx.setOffline(false);
     await ctx.close();
+
+    // ---- first visits: what Settings says of the offline copy once one try is over
+    {
+      const site = deploy('first', { version: 'TEST-1' }), at = BASE + '__site/first/';
+      const visit = async () => {
+        const c = await browser.newContext({ viewport: { width: 1366, height: 768 } }), p = watch(await c.newPage());
+        await p.goto(at); await boardUp(p);
+        await p.waitForFunction(() => ['ready', 'error'].includes(window.__board21.state.sw.state), null, { timeout: 30000 }).catch(() => {});
+        await openSettings(p, ['advanced']);
+        const says = await p.locator('#st-offline').innerText();
+        await c.close();
+        return says;
+      };
+      // A file the server is too busy to give, and one cut off halfway, once each: asked for again in the same try.
+      const once = (f, how) => { let done = false; site.fault[f] = res => { if (done) return; done = true; how(res); return true; }; };
+      once('widgets/dice/index.html', res => { res.writeHead(503); res.end(); });
+      once('widgets/notes/index.html', res => { res.writeHead(200, { 'Content-Type': 'text/html', 'Content-Length': 9999 }); res.write('<!DOCTYPE'); setTimeout(() => res.destroy(), 50); });
+      const again = await visit();
+      ok(again.includes('Ready to work offline'), `two files that each fail to arrive once don’t cost the offline copy (${again})`);
+    }
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
   // "Updated to …" (board.js section 15, updatedNote): the first time a tab runs a release this device hasn't run before,

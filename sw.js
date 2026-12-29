@@ -388,6 +388,17 @@ const PRECACHE = Array.from(new Set(SHELL_FILES.concat(WIDGET_FILES, APP_FILES))
 
 const fingerprint = async buf => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buf)), b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
 
+// A file from the server, and its bytes (null: the server has none to give). When the connection drops, or the server is
+// too busy to answer, it's asked for twice more, 1 and 2 seconds apart, so that one hiccup doesn't cost the whole copy.
+const download = async (url, tries = 3) => {
+  try {
+    const res = await fetch(new Request(url, { cache: 'reload' }));   // 'reload' skips the HTTP cache
+    if (tries === 1 || (res.status < 500 && res.status !== 429)) return [res, res.ok ? await res.arrayBuffer() : null];
+  } catch (e) { if (tries === 1) throw e; }
+  await new Promise(done => setTimeout(done, 1000 * (4 - tries)));
+  return download(url, tries - 1);
+};
+
 // Downloads this version's offline copy: every file, each one checked, and only then saved. (One download at a time.)
 let saving = null;
 const saveCopy = () => saving || (saving = (async () => {
@@ -411,8 +422,7 @@ const saveCopy = () => saving || (saving = (async () => {
   const files = await Promise.all(PRECACHE.map(async url => {
     const have = await kept(url);
     if (have) return [url, have];
-    const res = await fetch(new Request(url, { cache: 'reload' }));   // 'reload' skips the HTTP cache
-    const body = res.ok ? await res.arrayBuffer() : null;
+    const [res, body] = await download(url);
     if (!body) wrong(`${url} on the server answered ${res.status}`);
     if (await fingerprint(body) !== FILES[url]) wrong(`${url} on the server is not the file this version was released with`);
     // A fresh Response (one that followed a redirect can't answer a page load), without the headers that
