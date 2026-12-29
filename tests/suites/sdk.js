@@ -1133,8 +1133,8 @@ module.exports = T => {
           if (!it) { ok(false, `${px}, ${HEAD[name]} open: the ⋯ menu has “${act}”`); continue; }
           let before = null, done = false, what = '';
           if (name === 'events') {
-            await page.locator('#b21-dev .ev > div').last().click();
-            ok(await page.evaluate(() => { const r = document.getElementById('b21-dev').shadowRoot, d = Array.from(r.querySelectorAll('.ev > div')).pop(); return getComputedStyle(d.querySelector('.j')).display !== 'none'; }), `${px}: a tap on an event opens its details`);
+            await page.locator('#b21-dev .ev > div', { has: page.locator('.j') }).last().click();   // (an error's row has no details)
+            ok(await page.evaluate(() => { const r = document.getElementById('b21-dev').shadowRoot, d = Array.from(r.querySelectorAll('.ev .j')); return d.filter(j => getComputedStyle(j).display !== 'none').length === 1; }), `${px}: a tap on an event opens its details`);
             await tap('[data-act="more"]', '⋯');
           }
           if (act === 'open2') before = await B(() => window.__board21.state.wins.size);
