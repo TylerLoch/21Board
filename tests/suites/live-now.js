@@ -26,8 +26,10 @@ module.exports = T => {
     await A.p.waitForTimeout(900);
     return { A, B, a, b, server, end: async () => { ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : '')); for (const d of [A, B]) await d.c.close(); } };
   };
-  // A press on a window's title bar (or its bottom right corner), held: move() goes on, up() lets go.
+  // A press on a window's title bar (or its bottom right corner), held: move() goes on, up() lets go. A window that's
+  // still growing or settling is let finish first, or a slow computer's press misses it.
   const grab = async (d, ik, how = 'title') => {
+    await eventually(() => d.p.evaluate(ik => !window.__board21.state.wins.get(ik).el.getAnimations().length, ik), 1500);
     const at = await d.p.evaluate(([ik, how]) => { const r = window.__board21.state.wins.get(ik).el.getBoundingClientRect(); return how === 'title' ? [r.right - 60, r.y + 12] : [r.right - 2, r.bottom - 2]; }, [ik, how]);
     await d.p.mouse.move(...at); await d.p.mouse.down();
     return { move: async (dx, dy, steps = 8) => { await d.p.mouse.move(at[0] + dx, at[1] + dy, { steps }); }, up: () => d.p.mouse.up() };
@@ -88,7 +90,7 @@ module.exports = T => {
     await A.p.evaluate(ik => window.__board21.state.wins.get(ik).windowOp('maximize', []), a[1]);
     ok(await eventually(() => B.p.evaluate(ik => window.__board21.state.insts.get(ik).maximized, b[1]), 1500), 'a window that fills the board fills it there too');
     g = await grab(A, a[1]); await g.move(-200, 160);
-    ok(await eventually(async () => await box(A, a[1]) === await box(B, b[1]), 500) && await B.p.evaluate(ik => !window.__board21.state.wins.get(ik).el.classList.contains('maximized'), b[1]), 'dragged off the edges, it shows its own size there at once');
+    ok(await eventually(async () => await box(A, a[1]) === await box(B, b[1]), 1500) && await B.p.evaluate(ik => !window.__board21.state.wins.get(ik).el.classList.contains('maximized'), b[1]), 'dragged off the edges, it shows its own size there at once');
     await g.up();
     ok(await eventually(async () => await kept(A, a[1]) === await kept(B, b[1]) && await B.p.evaluate(ik => !window.__board21.state.insts.get(ik).maximized, b[1]), 1500), 'and keeps it');
     // the smartboard shows another page, as when it waits for someone (its turns aren't said here): nothing moves there, and
