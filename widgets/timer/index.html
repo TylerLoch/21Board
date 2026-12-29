@@ -703,7 +703,8 @@
   // Browsers only let a page make sound once it has been tapped, and run its clock late while it is behind
   // another tab or window. So the tap on Start gets the sound ready and sets the alarm ahead, on the sound's own
   // clock: it rings on time even while 21Board isn't the tab or window on screen. An alarm that can't sound yet
-  // (the page was loaded again and hasn't been tapped since) rings as soon as 21Board is tapped.
+  // (the page was loaded again and hasn't been tapped since) rings as soon as 21Board is tapped, within a minute
+  // of its end.
   // Several copies of 21Board can be open, and only one should ring: the copy with the alarm set holds a lock
   // (shared by the copies) until its timer is started again or reset, and another copy rings at the end only
   // if nobody holds it.
@@ -793,6 +794,7 @@
   // sound's clock stops while the device sleeps, so it can fall behind. Nothing is set where another device rings.
   function plan() {
     if (audio) {
+      if (alarm && ringEnd !== null && !audible() && Date.now() - ringEnd > LATE_MS) setAlarm(null);   // (unheard for a minute: too late)
       const now = audio.currentTime, name = soundName(), here = name !== 'off' && ringsHere();
       if (audio.state === 'suspended' && navigator.userActivation && navigator.userActivation.hasBeenActive) audio.resume().catch(() => {});
       if (running() && left() > 0) {

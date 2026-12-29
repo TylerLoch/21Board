@@ -65,7 +65,8 @@ What devices do with a release:
 - A device keeps **one complete release** for offline use and runs only that. The page, `board.js`, the SDK, and the
   widgets always match. The device saves a release only when every file matches the stamp, so a half-finished
   upload, a dropped connection, or a Wi-Fi sign-in page can't leave it with part of one. Until then it keeps the
-  release it has, and tries again every hour and each time 21Board starts.
+  release it has, and tries again every hour and each time 21Board starts. The files that came wait on the device, and
+  the next try asks only for the rest.
 - An update downloads only the files that changed. The device copies the rest from the release it has, and checks
   each one against the stamp.
 - Once a new release is saved, it installs itself when 21Board next starts, or when the board is seen again after an
@@ -577,8 +578,8 @@ being typed in, is due again.
 
 - **Synced through “21Board”** says how syncing is going, with *Change…* and *Unlink*. For example: "Up to date.
   This device’s latest changes went to your folder at 9:42 AM. Shared with the smartboard. Last change at 9:40 AM."
-  It says "Not synced. …" while changes made here can't be written. Once the only other device has left the folder,
-  it says which one, and when.
+  It says "Not synced. …" while changes made here can't reach the folder. Once the only other device has left the
+  folder, it says which one, and when.
 - **This device’s name** shows on your other devices and in this device's file name.
 - **Keep history copies in the folder.**
 
@@ -635,8 +636,8 @@ the devices still on that folder too. What its Undo does afterwards:
 
 - *Reconnect folder*: Chrome wants permission again. One tap.
 - *Folder unavailable*: the folder can't be found. 21Board keeps looking.
-- *Not synced*: this device's changes can't be written, because there's no room or the board is too big. Tap it to
-  see what to do. 21Board keeps trying.
+- *Not synced*: this device's changes can't be written, because there's no room, the board is too big, or something
+  went wrong. Tap it to see what to do. 21Board keeps trying.
 - *Update 21Board*.
 
 A folder you can only view still shows your other devices' changes. *Not synced* appears only once you change

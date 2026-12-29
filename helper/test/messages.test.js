@@ -71,8 +71,11 @@ test('what the scripts may ask, with every type checked', async () => {
   assert.equal(w.did.sent.length, n, 'nothing else gets through');
   await site({ op: 'page', title: 'T'.repeat(900), status: 403 }); assert.equal(w.said('title')[0].title.length, 200); assert.equal(w.said('turned').length, 0, 'a 403 counts only on a sign-in page');
   await w.emit('onCommitted', nav({ url: 'https://accounts.google.com/in', documentId: 'g' })); await site({ op: 'page', title: 'Sorry', status: 403 }, { documentId: 'g', url: 'https://accounts.google.com/in', origin: 'https://accounts.google.com' }); assert.equal(w.said('turned').length, 1);
-  // The small window: only for a website this window has shown, one at a time, and not on a locked board.
-  for (const url of ['https://other.example/', 'https://board.example/', 'javascript:1', 'http://kids.example/', 7]) await ask({ op: 'small', url });
+  // The small window: only for a website this window has shown, one at a time, and not on a locked board. A blank page is no
+  // website. It stays off the list, and opens nothing even if it were there.
+  await w.emit('onCommitted', nav({ url: 'about:blank', documentId: 'blank' })); assert.deepEqual(Array.from(w.sites.pages.get('mini').seen), ['kids.example', 'accounts.google.com']);
+  w.sites.pages.get('mini').seen.add('');
+  for (const url of ['https://other.example/', 'https://board.example/', 'javascript:1', 'http://kids.example/', 'about:blank', 'chrome://version/', 7]) await ask({ op: 'small', url });
   await site({ op: 'small', url: 'https://kids.example/' }); await settle(); assert.equal(w.did.made.length, 0);
   await ask({ op: 'small', url: 'https://www.kids.example/' }); await settle(); await ask({ op: 'small', url: 'https://kids.example/' }); await settle(); assert.deepEqual(w.did.made.map(o => [o.url, o.type]), [['https://www.kids.example/', 'popup']]);
   await w.emit('tabRemoved', 900); assert.equal(w.said('closed').length, 1);
@@ -130,9 +133,11 @@ function windowOf(file, more = {}) {
   return { box, posted, say };
 }
 test('the page and the Helper’s script in it hear only their own window', async () => {
-  const asked = [], doc = { documentElement: { setAttribute() {}, removeAttribute() {}, hasAttribute: () => false } };
-  const s = windowOf('helper/sites/widget.js', { B21: one, document: doc, chrome: { runtime: { id: 'helper', sendMessage: async m => { asked.push(m); return null; }, onMessage: { addListener() {} } } } });
+  const asked = [], hears = [], doc = { documentElement: { setAttribute() {}, removeAttribute() {}, hasAttribute: () => false } };
+  const s = windowOf('helper/sites/widget.js', { B21: one, document: doc, chrome: { runtime: { id: 'helper', sendMessage: async m => { asked.push(m); return null; }, onMessage: { addListener: f => hears.push(f) } } } });
   asked.length = 0;
+  let kept; for (const m of [{ op: 'at', url: 'about:blank' }, { op: 'at', url: 'https://www.kids.example/' }, { op: 'who' }]) hears[0]({ b21: 'sites', ...m }, { id: 'helper' }, k => { kept = k; });
+  assert.deepEqual(Array.from(kept.seen), ['kids.example'], 'it keeps the websites it was told of, and no blank page');
   const small = { b21helper: 1, to: 'helper', op: 'small', url: 'https://kids.example/' };
   s.say(small, { source: {} }); s.say(small, { origin: 'https://kids.example' }); for (const m of [null, 'x', { ...small, b21helper: 2 }, { ...small, to: 'page' }, { ...small, op: 'hello2' }, { ...small, op: 'constructor' }, { ...small, url: 7 }, { ...small, url: 'x'.repeat(5000) }, { ...small, op: 'scroll', x: 'a' }]) s.say(m);
   assert.deepEqual(asked, []); s.say(small); assert.deepEqual(asked.map(m => ({ ...m })), [{ op: 'small', url: 'https://kids.example/', b21: 'sites' }]);

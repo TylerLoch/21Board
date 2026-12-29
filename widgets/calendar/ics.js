@@ -5,7 +5,7 @@
 // it ends). Every time shows in the device's time zone; an all-day event stays on its date.
 (function () {
   'use strict';
-  const MAX_BYTES = 5 * 1024 * 1024, MAX_READ = 20000, MAX_STEPS = 5000, MAX_OUT = 60000, MAX_RUN = 31;
+  const MAX_BYTES = 5 * 1024 * 1024, MAX_READ = 20000, MAX_STEPS = 20000, MAX_ALL = 2e6, MAX_OUT = 60000, MAX_RUN = 31;
   const KEEP = { DTSTART: 1, DTEND: 1, DURATION: 1, SUMMARY: 1, RRULE: 1, RDATE: 1, EXDATE: 1, 'RECURRENCE-ID': 1, UID: 1, STATUS: 1 };
   const WINDOWS = {
     'Eastern Standard Time': 'America/New_York', 'Central Standard Time': 'America/Chicago', 'Mountain Standard Time': 'America/Denver',
@@ -118,45 +118,59 @@
   function ruleOf(text) {
     const r = {};
     for (const part of String(text).split(';')) { const e = part.indexOf('='); if (e > 0) r[part.slice(0, e).toUpperCase()] = part.slice(e + 1).trim(); }
-    const ok = new Set(['FREQ', 'INTERVAL', 'COUNT', 'UNTIL', 'BYDAY', 'BYMONTHDAY', 'BYMONTH', 'WKST']);
+    const ok = new Set(['FREQ', 'INTERVAL', 'COUNT', 'UNTIL', 'BYDAY', 'BYMONTHDAY', 'BYMONTH', 'BYSETPOS', 'WKST']);
     if (!/^(DAILY|WEEKLY|MONTHLY|YEARLY)$/.test(r.FREQ || '') || Object.keys(r).some(k => !ok.has(k))) return null;
     const rule = { freq: r.FREQ, interval: Math.max(1, Math.min(1000, parseInt(r.INTERVAL || '1', 10) || 1)) };
     if (r.COUNT !== undefined) { const c = parseInt(r.COUNT, 10); if (!(c > 0)) return null; rule.count = c; }
     if (r.UNTIL !== undefined) { rule.until = timeOf(r.UNTIL, {}); if (!rule.until) return null; }
+    // (Each value once, so a list is never longer than its real ones.)
+    const list = v => Array.from(new Set(v.split(',').map(s => s.trim().toUpperCase())));
+    const nums = (v, good) => { const l = Array.from(new Set(list(v).map(Number))); return l.every(n => Number.isInteger(n) && good(n)) ? l : null; };
+    const wk = String(r.WKST || '').toUpperCase();
+    rule.wkst = wk in WD ? WD[wk] : 1;   // (Monday when it doesn't say)
     if (r.BYDAY !== undefined) {
-      rule.byday = r.BYDAY.split(',').map(s => BYDAY.exec(s.trim().toUpperCase())).map(m => m && { n: m[1] ? +m[1] : 0, wd: WD[m[2]] });
-      if (rule.byday.some(x => !x || Math.abs(x.n) > 5) || (rule.byday.some(x => x.n) && !/MONTHLY|YEARLY/.test(rule.freq))) return null;
+      const most = rule.freq === 'YEARLY' && r.BYMONTH === undefined ? 53 : 5;   // (the 20th Monday of the year)
+      rule.byday = list(r.BYDAY).map(s => BYDAY.exec(s)).map(m => m && { n: m[1] ? +m[1] : 0, wd: WD[m[2]] });
+      if (rule.byday.some(x => !x || Math.abs(x.n) > most) || (rule.byday.some(x => x.n) && !/MONTHLY|YEARLY/.test(rule.freq))) return null;
     }
-    if (r.BYMONTHDAY !== undefined) { rule.bymonthday = r.BYMONTHDAY.split(',').map(Number); if (rule.bymonthday.some(n => !(n === -1 || (n >= 1 && n <= 31)))) return null; }
-    if (r.BYMONTH !== undefined) { rule.bymonth = r.BYMONTH.split(',').map(Number); if (rule.bymonth.some(n => !(n >= 1 && n <= 12))) return null; }
-    if (rule.freq === 'YEARLY' && rule.byday && !rule.bymonth) return null;
+    if (r.BYMONTHDAY !== undefined) { rule.bymonthday = nums(r.BYMONTHDAY, n => n === -1 || (n >= 1 && n <= 31)); if (!rule.bymonthday) return null; }
+    if (r.BYMONTH !== undefined) { rule.bymonth = nums(r.BYMONTH, n => n >= 1 && n <= 12); if (!rule.bymonth) return null; }
+    if (r.BYSETPOS !== undefined) { rule.bysetpos = nums(r.BYSETPOS, n => n !== 0 && Math.abs(n) <= 366); if (!rule.bysetpos) return null; }
+    if (rule.freq === 'YEARLY' && rule.byday && rule.bymonthday && !rule.bymonth) return null;
     return rule;
   }
-  // The days of one month that the rule picks (BYMONTHDAY, BYDAY with or without an ordinal), or the start's day.
+  // The days that BYDAY picks, with or without an ordinal, among len days from first: a month's, or a year's.
+  function byDays(byday, first, len) {
+    const days = [];
+    for (const b of byday) {
+      const all = [];
+      for (let n = first + (b.wd - wday(first) + 7) % 7; n < first + len; n += 7) all.push(n);
+      if (!b.n) days.push(...all); else { const x = b.n > 0 ? all[b.n - 1] : all[all.length + b.n]; if (x !== undefined) days.push(x); }
+    }
+    return days;
+  }
+  // The days of one month that the rule picks (BYMONTHDAY, BYDAY), or the start's day.
   function inMonth(rule, y, m, startDay) {
     const len = monthDays(y, m), first = num(y, m, 1);
     let days;
     if (rule.bymonthday) days = rule.bymonthday.map(d => (d === -1 ? len : d)).filter(d => d <= len).map(d => first + d - 1);
-    else if (rule.byday) {
-      days = [];
-      for (const b of rule.byday) {
-        const all = [];
-        for (let d = 0; d < len; d++) if (wday(first + d) === b.wd) all.push(first + d);
-        if (!b.n) days.push(...all); else { const x = b.n > 0 ? all[b.n - 1] : all[all.length + b.n]; if (x !== undefined) days.push(x); }
-      }
-    } else days = startDay <= len ? [first + startDay - 1] : [];
+    else if (rule.byday) days = byDays(rule.byday, first, len);
+    else days = startDay <= len ? [first + startDay - 1] : [];
     if (rule.bymonthday && rule.byday) days = days.filter(n => rule.byday.some(b => wday(n) === b.wd));
-    return Array.from(new Set(days)).sort((a, b) => a - b);
+    return days;
   }
   // Every occurrence of a repeating start, as day numbers in its clock: from the start (COUNT counts from there, before
-  // the window too), or with no COUNT from the first period near the window; at most 5,000 periods; until the window ends.
-  function expand(start, rule, fromN, toN) {
+  // the window too), or with no COUNT from the first period near the window; at most 20,000 periods; until the window ends.
+  // room: the periods left for the whole feed. With none left, only the start. (Counted, never timed: two devices must read
+  // a feed the same.)
+  function expand(start, rule, fromN, toN, room) {
     const s = start.day, x = ofNum(s), out = [s];
     let count = 1;
+    if (rule.count === 1) return out;
     const until = rule.until;
     const beyond = n => {
       if (!until) return false;
-      if (!start.timed || !until.timed) return n > until.day;
+      if (!start.timed || !until.timed || Math.abs(n - until.day) > 2) return n > until.day;   // (only its own days need the time)
       return at(start, n) > (until.zone === 'UTC' ? at(until, until.day) : instant(start.zone, ofNum(until.day).y, ofNum(until.day).m, ofNum(until.day).d, until.h, until.mi, until.s));
     };
     const iv = rule.interval, months = (y, m) => y * 12 + m - 1;
@@ -167,25 +181,32 @@
       else if (rule.freq === 'MONTHLY') { const f = ofNum(fromN); k = Math.max(0, Math.floor((months(f.y, f.m) - 1 - months(x.y, x.m)) / iv)); }
       else { const f = ofNum(fromN); k = Math.max(0, Math.floor((f.y - 1 - x.y) / iv)); }
     }
-    const weekStart = s - ((wday(s) + 6) % 7);   // Monday of the start's week
+    const inWeek = wd => (wd - rule.wkst + 7) % 7, weekStart = s - inWeek(wday(s));   // the first day of the start's week
     for (let step = 0; step < MAX_STEPS; step++, k++) {
-      let days;
-      if (rule.freq === 'DAILY') { const n = s + k * iv; days = [n]; }
+      if (--room.left < 0) return [s];
+      let days, first;   // first: the period's first day
+      if (rule.freq === 'DAILY') { first = s + k * iv; days = [first]; }
       else if (rule.freq === 'WEEKLY') {
-        const w = weekStart + k * 7 * iv;
-        days = (rule.byday ? rule.byday.map(b => w + ((b.wd + 6) % 7)) : [w + ((wday(s) + 6) % 7)]).sort((a, b) => a - b);
+        first = weekStart + k * 7 * iv;
+        days = rule.byday ? rule.byday.map(b => first + inWeek(b.wd)) : [first + inWeek(wday(s))];
       } else if (rule.freq === 'MONTHLY') {
         const mi = months(x.y, x.m) + k * iv, y = Math.floor(mi / 12), m = mi % 12 + 1;
+        first = num(y, m, 1);
         days = inMonth(rule, y, m, x.d);
       } else {
         const y = x.y + k * iv;
-        days = [].concat(...(rule.bymonth || [x.m]).map(m => inMonth(rule, y, m, x.d)));
+        first = num(y, 1, 1);
+        days = rule.byday && !rule.bymonth ? byDays(rule.byday, first, num(y + 1, 1, 1) - first) : [].concat(...(rule.bymonth || [x.m]).map(m => inMonth(rule, y, m, x.d)));
       }
+      if ((room.left -= Math.max(0, days.length - 1)) < 0) return [s];   // (a period of many days counts each one)
+      if (!(first <= toN + 2)) break;   // (past the window, also for a rule whose days never come)
+      if (rule.bymonth) days = days.filter(n => rule.bymonth.includes(ofNum(n).m));
+      days = Array.from(new Set(days)).sort((a, b) => a - b);
+      if (rule.bysetpos) days = days.filter((n, i, all) => rule.bysetpos.includes(i + 1) || rule.bysetpos.includes(i - all.length));
       let past = false;
       for (const n of days) {
         if (n <= s) continue;
         const o = ofNum(n);
-        if (rule.bymonth && !rule.bymonth.includes(o.m)) continue;
         if (rule.freq === 'DAILY' && rule.byday && !rule.byday.some(b => b.wd === wday(n))) continue;
         if (rule.freq === 'DAILY' && rule.bymonthday && !rule.bymonthday.some(d => d === o.d || (d === -1 && o.d === monthDays(o.y, o.m)))) continue;
         if (beyond(n) || n > toN + 2) { past = true; break; }
@@ -271,7 +292,7 @@
       recurIds.get(uid(ev)).add(t.timed ? 't' + at(t, t.day) : 'd' + t.day);
     }
     const masters = new Set(vevents.filter(ev => !one(ev, 'RECURRENCE-ID')).map(uid));
-    const out = [];
+    const out = [], room = { left: MAX_ALL };
     const push = (start, n, span, label) => {
       if (start.timed) { const x = local(at(start, n)); out.push({ d: x.d, t: x.t, label }); return; }
       const e = { d: dstr(n) };
@@ -286,18 +307,18 @@
       if (status(ev) === 'CANCELLED') continue;
       if (rid) { push(start, start.day, span, label); continue; }   // a moved occurrence, or one whose event isn't here
       const rule = one(ev, 'RRULE') ? ruleOf(one(ev, 'RRULE').value) : null;
-      let days = rule ? expand(start, rule, fromN, toN) : [start.day];
-      for (const t of valuesOf(ev.RDATE)) days.push(t.day);
+      const days = (rule ? expand(start, rule, fromN, toN, room) : [start.day]).map(n => [start, n]);
+      for (const t of valuesOf(ev.RDATE)) days.push([t.timed && start.timed ? t : start, t.day]);   // (one with a time keeps its own)
       const ex = new Set(), exDays = new Set();
       for (const t of valuesOf(ev.EXDATE)) { if (t.timed && start.timed) ex.add('t' + at(t, t.day)); else exDays.add(t.day); }
       const moved = (masters.has(uid(ev)) && recurIds.get(uid(ev))) || new Set();
       const seen = new Set();
-      for (const n of days) {
-        const k = keyOf(start, n);
+      for (const [st, n] of days) {
+        if (n < fromN - 2 || n > toN + 2) continue;   // (first: a time zone's work is slow)
+        const k = keyOf(st, n);
         if (seen.has(k) || ex.has(k) || exDays.has(n) || moved.has(k)) continue;
         seen.add(k);
-        if (n < fromN - 2 || n > toN + 2) continue;
-        push(start, n, span, label);
+        push(st, n, span, label);
       }
       if (out.length > MAX_OUT) break;
     }

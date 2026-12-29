@@ -1471,7 +1471,7 @@
     const list = h('div', { class: 'imps', id: 'ics-list' });
     const pv = h('div', { class: 'pv', id: 'ics-preview', hidden: true });
     const msg = h('p', { class: 'msg', id: 'ics-msg', hidden: true });
-    const dl = h('button', { class: 'sbtn', type: 'button', id: 'ics-download', hidden: true, onclick: () => { if (s.msgUrl) window.open(s.msgUrl, '_blank', 'noopener'); } }, Board21.t('ics.download'));
+    const dl = h('button', { class: 'sbtn', type: 'button', id: 'ics-download', hidden: true, onclick: () => { if (s.msgUrl) window.open(s.msgUrl, '_blank', 'noopener,noreferrer'); } }, Board21.t('ics.download'));
     const imp = h('button', { class: 'sbtn primary', type: 'button', id: 'ics-import', disabled: true, onclick: () => doImport() }, Board21.t('ics.import'));
     const cancel = h('button', { class: 'sbtn', type: 'button', id: 'ics-cancel', onclick: closeSheet }, Board21.t('b21.cancel'));
     const done = h('button', { class: 'sbtn primary', type: 'button', id: 'ics-done', onclick: closeSheet }, Board21.t('b21.done'));
@@ -1524,7 +1524,7 @@
       if (!v) return s.draw();
       if (/^BEGIN:VCALENDAR/i.test(v)) { s.mode = 'text'; s.src = 'paste'; s.name = ''; preview(Ics.parse(v, cap('file'))); return; }
       const n = L.normalize(v, { bare: true });
-      if (n.error) { s.msg = n.error === 'private' ? 'private' : /^(https?|webcals?|ftp|javascript):|^www\./i.test(v) ? 'badLink' : 'notCal'; s.msgUrl = n.error === 'private' ? v.replace(/^webcals?:\/\//i, 'https://') : null; return s.draw(); }
+      if (n.error) { s.msg = n.error === 'private' ? 'private' : /^(https?|webcals?|ftp|javascript):|^www\./i.test(v) ? 'badLink' : 'notCal'; s.msgUrl = n.error === 'private' ? v.replace(/^(webcals?|http):\/\//i, 'https://') : null; return s.draw(); }
       s.mode = 'link'; s.link = n;
       const id = Cal.linkId(n.url);
       if (!content.imports.some(i => i.id === id) && content.imports.filter(i => i.src === 'link').length >= Cal.MAX_LINKS) s.msg = 'maxLinks';

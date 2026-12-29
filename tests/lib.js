@@ -151,6 +151,8 @@ const DEV_ROUTES = {
   '/__dev/console.html': () => `<!DOCTYPE html><html><head><script src="${BASE}sdk/board21.js"></script><script>window.__seen = []; const o = console.error; console.error = function () { window.__seen.push(Array.from(arguments).join(' ')); return o.apply(console, arguments); }; Board21.ready().then(() => setTimeout(() => console.error('after ready'), 50));</script></head><body>console</body></html>`,
   '/__dev/shim-write.html': () => `<!doctype html><script>fetch('widget.html').then(r => r.text()).then(h => { document.open(); document.write(h); document.close(); });</script>`,
   '/__dev/shim-blob.html': () => `<!doctype html><script>fetch('widget.html').then(r => r.text()).then(h => location.replace(URL.createObjectURL(new Blob([h], { type: 'text/html' }))));</script>`,
+  // A widget's page in a frame named as the board names one. Opened at localhost, it's another site's page around it.
+  '/__dev/framed.html': () => `<!doctype html><iframe name="b21-board:notes:1" src="${BASE}widgets/notes/index.html" width="500" height="400"></iframe>`,
   // The page around the preview, on another origin (localhost vs 127.0.0.1), like gemini.google.com around its preview.
   '/__dev/top.html': q => `<!doctype html><body style="margin:0"><iframe src="${BASE.replace('127.0.0.1', 'localhost')}__dev/${q.get('s')}" sandbox="allow-scripts${q.get('opaque') ? '' : ' allow-same-origin'}" style="width:760px;height:560px;border:0"></iframe>`
 };
@@ -373,7 +375,7 @@ const sameBoards = async (...ps) => { const all = (await Promise.all(ps.map(show
 // Every text typed (in Notes) is in some window of the board.
 const notesText = async p => Object.values(await shownBoard(p)).flatMap(pg => Object.values(pg.wins).map(w => (w.data && w.data.text) || '')).join('\n');
 // The ledger lost (the database thrown away under an open board; Erase does it on purpose).
-const loseLedger = p => p.evaluate(() => window.__board21.store.tx('readwrite', s => { s.delete(IDBKeyRange.bound('link:mine-', 'link:mine-￿')); s.delete('link:sync'); }));
+const loseLedger = p => p.evaluate(() => window.__board21.store.tx('readwrite', s => { s.delete(IDBKeyRange.bound('link:mine-', 'link:mine-\uffff')); s.delete('link:sync'); }));
 // Types in a Notes window (by its ikey), as a teacher does, then leaves it and waits until it is no longer busy (Link.waits.busy). (A
 // round landing between the tap and the typing can show the note's text again: tried again then.)
 const typeNote = async (p, ik, text) => {

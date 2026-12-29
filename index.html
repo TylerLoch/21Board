@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="49d260a2">
+<html lang="en" data-build="749f839e">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -455,7 +455,7 @@
     .panel.has-pins.tight .pin-sec + .tile-grid { min-height: 104px; }
     .panel.has-pins.one .pin-sec, .panel.has-pins.one .pin-rows, .panel.has-pins.one .pin-sec + .tile-grid { flex: none; min-height: 0; }
     .panel.has-pins.one .pin-rows, .panel.has-pins.one .pin-sec + .tile-grid { overflow: visible; }
-    .panel.has-pins .tile-grid .widget-tile:focus-visible { outline-offset: -2px; }   /* (its ring inside it: nothing clips it at a list's edge) */
+    .panel .widget-tile:focus-visible { outline-offset: -2px; }   /* (its ring inside it: nothing clips it at a list's edge) */
     .panel.has-pins .pin-sec, .panel.has-pins .pin-rows, .panel.has-pins .pin-sec + .tile-grid { transition: none !important; }   /* (Reduce motion's .01ms transitions would hold their old sizes while fitSplit measures) */
     .pin-sec .widget-tile .badge { border-color: var(--titlebar); }
     @media (hover: hover) { .pin-sec .widget-tile:hover { background: color-mix(in srgb, var(--primary) 10%, transparent); } }
@@ -1415,7 +1415,7 @@
   <div id="boot-note" data-t-none>21Board is slow to start. Check your connection and reload the page.</div>
 
   <div id="panel" class="panel" role="dialog" aria-label="Widget Picker" data-t-aria-label="common.widgetPicker">
-    <div class="panel-widgets" role="list"></div>
+    <div class="panel-widgets"></div>
     <button class="pin-below" data-pin-below aria-describedby="picker-widgets" hidden><span class="n"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
     <button class="pin-below pins" data-pin-below="pins" aria-describedby="picker-pins" hidden><span class="n"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
     <div class="panel-sep"></div>
