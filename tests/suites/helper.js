@@ -30,7 +30,7 @@ module.exports = T => {
     if (h === 'accounts.google.com') {   // (as Google does: 403 in any frame. In a window of its own, it answers whoever opened it.)
       if (framed) return send(page('Sorry', '403'), no, 403);
       if (p === '/back') return go(u.searchParams.get('to'));   // (someone it knows goes straight back)
-      return send(page('Google', `<button id="yes" onclick="opener && opener.postMessage('signed in', '*'); window.close()">Allow</button> <a id="cb" href="https://kids.example/callback">Continue</a> <a id="next" href="/back?to=https://sso.example.org/start">Next</a> <a id="help" target="_blank" href="https://support.google.com/">Help</a>`, 0), no);
+      return send(page('Google', `<button id="yes" onclick="opener && opener.postMessage('signed in', '*'); window.close()">Allow</button> <a id="cb" href="https://kids.example/callback">Continue</a> <a id="next" href="/back?to=https://sso.example.org/start">Next</a> <a id="next2" href="/back?to=https://sso.example.ca/start">Next</a> <a id="help" target="_blank" href="https://support.google.com/">Help</a>`, 0), no);
     }
     if (h === 'clever.com') return send(page('Clever', '<a id="back" href="https://kids.example/home">Log in</a> <a id="same" href="https://accounts.google.com/in">Google</a>', 0));
     if (h === 'launchpad.classlink.com') return send(page('ClassLink', '', 0), no);
@@ -48,7 +48,7 @@ module.exports = T => {
       return send(page('Refuse ' + p), no);
     }
     if (h === 'home.example') return go('https://plain.example/en/start');
-    if (h === 'sso.example.org') return send(p === '/start' ? '<script>location.replace("/in")</script>' : page('School login', '<a id="in" href="https://kids.example/callback">Log in</a>', 0));   // (a school's login, whose first page moves on at once)
+    if (h === 'sso.example.org' || h === 'sso.example.ca') return send(p === '/start' ? '<script>location.replace("/in")</script>' : page('School login', '<a id="in" href="https://kids.example/callback">Log in</a>', 0));   // (a school's login, whose first page moves on at once)
     if (h === 'lax.example' || h === 'kids.example') {
       const same = h === 'kids.example' ? 'SameSite=None' : 'SameSite=Lax', signed = /in=1/.test(q.headers.cookie || '');
       if (p === '/auth') return go('https://accounts.google.com/popup');
@@ -261,7 +261,7 @@ module.exports = T => {
     const go = async (blank, to) => (await web(p)).evaluate(([blank, u]) => { w = open(blank ? '' : u, 'signin', 'width=480,height=600'); if (blank) w.location = u; }, [blank, 'https://accounts.google.com/back?to=' + encodeURIComponent(to)]);
     await kids(); await go(false, 'https://kids.example/callback'); q = await pop(/callback/); await tap(q, '#tell'); ok(await heard('came back') && await closed(), 'a sign-in that knows the teacher goes straight back, and the website hears');
     await kids(); await go(true, 'https://sso.example.org/in'); q = await pop(/sso/); await q.waitForTimeout(300); await q.reload(); await q.click('#in'); await must(eventually(async () => await q.title() === 'Callback'), 'the website’s own page after the school’s login'); await tap(q, '#tell'); ok(await heard('came back') && await closed(), 'and so does one that goes by the school’s own login page');
-    await kids(); await click('#g'); q = await pop(/google/); await p.waitForTimeout(300); await q.click('#next'); ok(await eventually(async () => await q.title() === 'School login'), 'a school’s login that moves on by itself stays too'); await q.close();
+    for (const [end, a] of [['.org', '#next'], ['.ca', '#next2']]) { await kids(); await click('#g'); q = await pop(/google/); await p.waitForTimeout(300); await q.click(a); ok(await eventually(async () => await q.title() === 'School login'), `a school’s login at a ${end} that moves on by itself stays too`); await q.close(); }
     // What a website could try. Each closes at once, and what it asked for opens in the window.
     const nothing = async (what, shown) => ok(await shows(p, shown) && await closed(), `${what}: closed, and it opens in the window (${await heading(await web(p))}, ${tabs(d)})`);
     await kids(); await click('#game'); await nothing('a blank pop-up sent to a game', 'kids /game');

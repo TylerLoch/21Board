@@ -49,7 +49,7 @@ Helper's help too. It couldn't reach the saved boards.
 
 A new 21Board can bring a new Helper. Its version is in `manifest.json`. Do steps 1 to 4 again, with the same key, and
 replace both files. If Chrome says a CRX file is there already, choose **Proceed anyway**. Chrome updates the Helper
-within hours, and only to a higher version. To raise it yourself, add `--version 1.0.1` to both commands.
+within hours, and only to a higher version. To raise it yourself, add `--version 1.0.3` to both commands.
 
 ### Settings
 
@@ -95,6 +95,8 @@ A website is helped only when all three are true:
 
 So a frame inside a website is never helped. Nor is a website in another tab, or one in 21Board while 21Board shows
 inside another page.
+
+A website can send itself to another one. If that one refuses, Mini Browser asks for it, so it's helped too.
 
 The rules go by 21Board's address, so they cover every window that shows a website, such as a Player. The other
 scripts run only in Mini Browser.
