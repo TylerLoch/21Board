@@ -198,7 +198,9 @@
     sizer.textContent = (t.value || t.placeholder) + '​'; // the zero-width space keeps a trailing new line counted
     const fits = px => { sizer.style.fontSize = px + 'px'; return sizer.scrollHeight <= h + 0.5 && sizer.scrollWidth <= w + 0.5; };
     let lo = MIN_PX, hi = Math.max(MIN_PX, Math.min(MAX_PX, h * 0.6)), best = MIN_PX;
-    if (fits(hi)) best = hi;
+    // The smallest size first: a long note that doesn't fit even there is laid out once a key, not ten times.
+    if (!fits(MIN_PX)) best = MIN_PX;
+    else if (fits(hi)) best = hi;
     else for (let i = 0; i < 14 && hi - lo > 0.5; i++) { const mid = (lo + hi) / 2; if (fits(mid)) { best = mid; lo = mid; } else hi = mid; }
     // The size used must fit too, with no word past the end of its line, where the note would break it in two. (Such a
     // word can sit in the padding, where scrollWidth misses it, and letters don't always widen evenly with the size.)

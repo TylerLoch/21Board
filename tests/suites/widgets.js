@@ -1063,6 +1063,14 @@ module.exports = T => {
       const d = await chLook(page, k);
       ok(air3 === await chAir(page, k) && c.hint === 'Tap to flip' && c.coins.join() === 'Coin,Coin,Coin' && c.words.join() === ',,' && d.readout === 'Tap to roll' && d.dice.join() === '20' && !d.said,
         `a fresh throw with no flip in it shows Tap to flip, and with no roll Tap to roll, with no throw (${JSON.stringify(c)}; ${JSON.stringify(d)})`);
+      // A new number of dice starts over from 1, 2, 3, … in every copy, and after a reload: none keep the last roll.
+      await chMode(page, k, 'dice'); await chPut(page, k, { values: [6, 5], coins: [], heads: 0, tails: 0, d20: [], throwId: '' });
+      await chMust(eventually(async () => (await chLook(page2, k)).dice.join() === '6,5', 4000), 'the roll in the second tab');
+      await chPick(page, k, 'count:4');
+      const heard = await eventually(async () => (await chLook(page2, k)).dice.join() === '1,2,3,4', 4000), four = [await chLook(page, k), await chLook(page2, k)];
+      await page2.reload(); await boardUp(page2); await chMust(chUp(page2, k), 'the window after a reload');
+      four.push(await chLook(page2, k));
+      ok(heard && four.every(x => x.dice.join() === '1,2,3,4'), `four dice after a roll of two show 1, 2, 3, 4 here, in the other tab, and after a reload (${four.map(x => x.dice.join()).join(' / ')})`);
       await ctx.close();
     }
     // Two devices on one folder.
@@ -1285,6 +1293,13 @@ module.exports = T => {
     ok(!long.overflowY && !long.overflowX, 'all the text fits in the window');
     await page.evaluate(() => window.__board21.setRect('notes:1', { x: 60, y: 60, w: 700, h: 520 })); await page.waitForTimeout(500);
     ok((await info()).size > long.size, 'resizing the window re-fits the text');
+    // A note too long even for the smallest letters: it scrolls at 12 px, and each key tries that size alone.
+    await f.locator('#t').fill('Open your math book to page twelve. '.repeat(300)); await page.waitForTimeout(300);
+    const full = await info();
+    await f.locator('#sizer').evaluate(s => { window.__sizes = new Set(); new MutationObserver(l => { for (const m of l) window.__sizes.add((/font-size: ([^;]+)/.exec(m.oldValue) || [])[1]); window.__sizes.add(s.style.fontSize); }).observe(s, { attributes: true, attributeFilter: ['style'], attributeOldValue: true }); });
+    await page.keyboard.press('a');
+    const laid = await eventually(() => f.locator('body').evaluate(() => window.__sizes.size > 0), 3000), sizes = await f.locator('body').evaluate(() => [...window.__sizes].join(', '));
+    ok(laid && full.size === 12 && sizes === '12px', `a note too long for the window is 12 px, and a key tries no other size (${full.size}px; ${sizes})`);
     // Links.
     await f.locator('#t').fill('Class site: www.example.org/room12 and https://ccsd21.org/calendar. Bring library books.');
     await page.mouse.click(1000, 700); await page.waitForTimeout(300);
