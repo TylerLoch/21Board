@@ -2452,7 +2452,8 @@
       this.loadingEl = $('.win-loading', el);
       this.shieldEl = $('.win-shield', el);   // (district apps: see coverApps)
       el.addEventListener('animationend', e => { if (e.target === el) el.classList.remove('opening'); });
-      this.labelEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); Menu.toggle(this); } });
+      // (Not the repeats of a key that brought the keyboard here, held: dialogKey.)
+      this.labelEl.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !(e.repeat && dialogHeld)) { e.preventDefault(); Menu.toggle(this); } });
       // Tab to the window's name brings the window to the front, as a tap does.
       this.labelEl.addEventListener('focus', () => { if (this.labelEl.matches(':focus-visible')) focusWin(this.ikey); });
       this.renderTitle();
@@ -4584,9 +4585,18 @@
       for (const side of ['left', 'right']) {
         const b = $(`.picker-btn.${side}`);
         b.innerHTML = svg('waffle', 'fill');
-        b.addEventListener('click', () => this.toggle(side));
+        // (From the keyboard, e.detail 0, it goes on to the first tile. Enter held doesn't press that too: dialogKey.)
+        b.addEventListener('click', e => {
+          this.toggle(side);
+          const t = e.detail === 0 && this.side === side && $('.widget-tile', this.el);
+          if (t) { dialogHeld = true; t.focus({ preventScroll: true }); }
+        });
         this.btns[side] = b;
       }
+      // Whether the keyboard is in the panel by a key, not by a tap or a click on a button there (Escape, in initUI).
+      this.el.addEventListener('focusin', e => { this.byKey = e.target.matches(':focus-visible'); });
+      // A window opened from the keyboard: it goes on to the window's name.
+      const onto = (e, ikey) => { const w = e.detail === 0 && S.wins.get(ikey); if (w) { dialogHeld = true; w.labelEl.focus({ preventScroll: true }); } };
       $('.panel-controls', this.el).addEventListener('click', e => {
         const b = e.target.closest('[data-ctl]');
         if (b) this.control(b.dataset.ctl);
@@ -4596,7 +4606,7 @@
         if (!t) return;
         const side = this.side;
         this.close();
-        openWidget(t.dataset.widget, { side });
+        onto(e, openWidget(t.dataset.widget, { side }));
       });
       // Pinned: a tap on a pinned tile opens a window of it on the page shown; Edit opens Settings at Pinned; a "6 more"
       // pill scrolls its list down, the pins' or the widgets'. (A page from another build has no pill: null-safe.)
@@ -4609,7 +4619,7 @@
         const side = this.side, wid = t.dataset.pin, was = (this.pinned || []).find(p => p.wid === wid);
         this.close();
         if (!Pins.byWid(wid)) { if (was) toast(ui('picker.unpinned', { name: was.name }), { noTranslate: true }); return; }   // (unpinned while the picker was open)
-        Pins.open(wid, { side });
+        onto(e, Pins.open(wid, { side }));
       });
       $('.panel-widgets', this.el).addEventListener('scroll', () => this.fitMore(true), { passive: true, capture: true });   // (and the pins' and the widgets' own)
       // Inter can arrive after the first paint, and change where names wrap and the row's width: measure again.
@@ -4678,10 +4688,10 @@
       this.fitRow();
       const g = $('.panel-widgets', this.el), tiles = widgets.map(a => {
         const c = counts.get(a.id) || 0;
-        // A long name is cut to two lines (…): the tooltip starts with it in full, and it is what a screen reader says
-        // (a list item takes its name only from here), then what the widget does.
+        // A long name is cut to two lines (…): the tooltip starts with it in full, and it is what a screen reader says,
+        // then what the widget does.
         const about = a.description && a.description !== a.name ? a.description : '';
-        return `<button class="widget-tile" role="listitem" data-widget="${esc(a.id)}" aria-label="${esc(a.name)}"` +
+        return `<button class="widget-tile" data-widget="${esc(a.id)}" aria-label="${esc(a.name)}"` +
           `${about ? ` aria-description="${esc(about)}"` : ''} title="${esc(about ? a.name + '\n' + about : a.name)}">` +
           `<span class="widget-icon" style="--c:${esc(a.color)}">${a.icon}</span><span class="widget-name">${a.dev || a.devOnly ? esc(a.name) : tileName(a.name)}</span>` +
           (c ? `<span class="badge" aria-label="${esc(ui('picker.openCount', { n: c }))}">${c}</span>` : '') +
@@ -4695,11 +4705,11 @@
       // a description, the list's name, so a screen reader can tell the two pills apart (index.html, aria-describedby).
       const sec = !!pinTiles && modern, kept = open ? this.lists().map(l => l.scrollTop) : null;
       this.el.classList.toggle('has-pins', sec);
+      g.removeAttribute('role');   // (a page from another build has a list here: the tiles are buttons, for a screen reader too)
       if (sec) {
-        g.removeAttribute('role');
         g.innerHTML = `<div class="pin-sec"><div class="pin-head"><span class="pin-title" aria-hidden="true">${svg('pin')}${ui.html('picker.pinned')}</span><button class="pin-edit" data-pin-edit aria-label="${esc(ui('picker.editPinsLabel'))}">${ui.html('picker.editPins')}</button></div>` +
-          `<div class="tile-grid pin-rows" id="picker-pins" role="list" aria-label="${esc(ui('picker.pinned'))}">${pinTiles}</div></div><div class="tile-grid" id="picker-widgets" role="list" aria-label="${esc(ui('picker.widgets'))}">${tiles}</div>`;
-      } else { g.setAttribute('role', 'list'); g.innerHTML = pinTiles + tiles; }
+          `<div class="tile-grid pin-rows" id="picker-pins" role="group" aria-label="${esc(ui('picker.pinned'))}">${pinTiles}</div></div><div class="tile-grid" id="picker-widgets" role="group" aria-label="${esc(ui('picker.widgets'))}">${tiles}</div>`;
+      } else g.innerHTML = pinTiles + tiles;
       this.fitNames();
       this.fitCols();
       this.fitMore();
@@ -4712,7 +4722,7 @@
       if (!w) return '';
       const copy = p.copyOf ? ui('common.copyLabel', { time: copyWhen(p.copyOf.at, false) }) : '';
       const desc = p.copyOf ? ui('picker.pinCopyDesc', { widget: w.name, version: copyVersion(p.copyOf) }) : w.name;
-      return `<button class="widget-tile pin-tile${copy ? ' copy' : ''}" role="listitem" data-pin="${esc(p.wid)}" aria-label="${esc(p.name)}" aria-description="${esc(desc)}" title="${esc(p.name + '\n' + w.name)}">` +
+      return `<button class="widget-tile pin-tile${copy ? ' copy' : ''}" data-pin="${esc(p.wid)}" aria-label="${esc(p.name)}" aria-description="${esc(desc)}" title="${esc(p.name + '\n' + w.name)}">` +
         `<span class="widget-icon" style="--c:${esc(w.color)}">${w.icon}</span><span class="widget-name" translate="no">${esc(p.name)}</span>` +
         (copy ? `<span class="pin-copy" translate="no">${esc(copy)}</span>` : '') + (count ? `<span class="badge" aria-label="${esc(ui('picker.openCount', { n: count }))}">${count}</span>` : '') + '</button>';
     },
@@ -4929,7 +4939,7 @@
       });
       // The arrow keys (and Home, End) go from item to item, as in any menu, a greyed widget row too (a screen reader says
       // it's dimmed). Tab goes on working too. ArrowRight on a submenu row (Language, or a widget's) opens its flyout.
-      const arrows = (e, el) => {
+      const arrows = this.arrows = (e, el) => {   // (the Pages menu's too)
         if (!/^(ArrowDown|ArrowUp|Home|End)$/.test(e.key)) return false;
         const all = $$('button:not(:disabled)', el);
         if (!all.length) return false;
@@ -5994,10 +6004,14 @@
     initMenu() {
       this.menuEl = $('#pages-menu');
       if (!this.menuEl) return;
+      this.menuEl.addEventListener('keydown', e => Menu.arrows(e, this.menuEl));
       this.menuEl.addEventListener('click', e => {
         const t = e.target.closest('[data-act]');
         if (!t || t.disabled) return;
         this.closeMenu();
+        // (From the keyboard, it goes back to the page indicator, as after Escape. A dialog then sends it on to ▦.)
+        const ind = e.detail === 0 && $('[data-ctl="pages"]', Picker.el);
+        if (ind) { dialogHeld = true; ind.focus(); }
         const act = t.dataset.act;
         if (act === 'go') this.go(+t.dataset.id);
         else if (act === 'new') this.add();
@@ -16643,9 +16657,18 @@
       else if (Menu.win) { const w = Menu.win; Menu.close(); w.labelEl.focus(); }
       else if (Pages.open) { Pages.closeMenu(); const ind = $('[data-ctl="pages"]', Picker.el); if (ind) ind.focus(); }
       else if (LockNotice.open) LockNotice.close('escape');   // (the board stays locked)
-      else if (Picker.side) Picker.close();
+      else if (Picker.side) { const b = Picker.byKey && Picker.el.contains(document.activeElement) && Picker.btns[Picker.side]; Picker.close(); if (b) b.focus(); }
       else if (Settings.isOpen) Settings.close(true);   // (the whole panel, Board history beside the list too: the keyboard on ▦)
       else if (HistorySheet.isOpen) HistorySheet.close();   // (on its own: the whole panel, the keyboard back on what opened it)
+    });
+    // ← and → go along a row of choices (a radiogroup), and Enter or Space picks. ↑ and ↓ still scroll.
+    document.addEventListener('keydown', e => {
+      if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+      const t = e.target, row = t.closest && t.closest('[role="radio"]') === t && t.closest('[role="radiogroup"]');
+      if (!row) return;
+      const all = $$('[role="radio"]:not(:disabled)', row);
+      e.preventDefault();
+      all[(all.indexOf(t) + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length].focus();
     });
     // No browser menu on a right-click, a long press, or the menu key. Links keep it, for Copy link address and Open in
     // new tab. Text boxes keep it too, for spell-check, Cut, Copy, and Paste. Developer mode keeps it everywhere, for
@@ -16712,6 +16735,7 @@
   // can't be opened or read, or start-up throws, the cover says so: never an empty board that looks ready.
   // It is made here, not in index.html, so it also shows when the page and this script are different versions.
   const Startup = {
+    behind: [],   // what the card that says the board couldn't open puts out of the keyboard's reach (fail)
     el: null, ready: false, failed: null, says: null,   // (what the cover says after 1.5 s: mixedStart’s or launchUpdate’s words, else startup.opening, read when shown)
     cover() {
       // A dark board starts dark, as it was last on this device, until its settings are read (applySettings). The
@@ -16725,7 +16749,7 @@
       document.body.appendChild(el);
       setTimeout(() => { if (this.el === el && !this.failed) el.textContent = this.says || ui.boot('startup.opening', 'Opening your board…'); }, 1500);
     },
-    done() { if (this.el) this.el.remove(); this.el = null; this.failed = null; this.ready = true; },
+    done() { this.behind.forEach(x => { x.inert = false; }); this.behind = []; if (this.el) this.el.remove(); this.el = null; this.failed = null; this.ready = true; },
     // What the cover says from 1.5 s (null: startup.opening), at once if it says something already.
     say(t) { this.says = t; if (this.el && !this.failed && this.el.textContent) this.el.textContent = t || ui.boot('startup.opening', 'Opening your board…'); },
     // opts.storage: the board couldn't be opened or read. The teacher can try again (a reload), or carry on
@@ -16739,6 +16763,9 @@
       const why = String((err && [err.name, err.message].filter(Boolean).join(': ')) || err || ui.boot('error.unknown', 'Unknown')).slice(0, 200);
       el.style.background = 'rgba(0, 0, 0, .45)';
       el.setAttribute('role', 'alertdialog');
+      el.setAttribute('aria-modal', 'true');
+      this.behind = Array.from(document.body.children).filter(x => x !== el && !x.inert);
+      this.behind.forEach(x => { x.inert = true; });
       // (ui.boot: this card shows even when board-words.js didn’t load, in English then.)
       el.setAttribute('aria-label', ui.boot('startup.openFailed', '21Board couldn’t open your board'));
       el.innerHTML = `<div class="modal-card"><h3>${esc(opts.storage ? ui.boot('startup.openFailed', '21Board couldn’t open your board') : ui.boot('startup.startFailed', '21Board couldn’t start'))}</h3>

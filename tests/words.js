@@ -1432,7 +1432,7 @@ const LANG_COUNTS = [
   ['tools/words.js', 'the School names’ count when read', /if \(parts\.length === (\d+)\) add\(/, n => n],
   ['tools/words.js', 'the Sheet’s mixes', /mix < (\d+)/, n => 2 ** n],   // (each language from the file or the Sheet)
   ['sdk/emoji/picker.js', 'the search’s languages', /i < (\d+); i\+\+\) \{\s*const \[nw, tg, full, kw\] = IDX/, n => n],
-  ['sdk/emoji/picker.js', 'the best match’s languages', /i < (\d+); i\+\+\) \{\s*const \[nw, , , kw\] = IDX/, n => n]
+  ['sdk/emoji/picker.js', 'the best match’s languages', /i < (\d+); i\+\+\) \{\s*const \[nw, , , kw\] = N\[/, n => n]
 ];
 function langProblems(readText) {
   const sdkText = readText('sdk/board21.js'), S = W.loadRegion(sdkText), out = [];

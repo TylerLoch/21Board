@@ -1667,8 +1667,49 @@ module.exports = T => {
     await mp.keyboard.press('Enter'); await mp.waitForTimeout(300);
     const inList = await mp.frameLocator('.win[data-ikey="name-picker:1"] iframe').locator('html').evaluate(() => document.hasFocus() && document.activeElement.id === 'list');
     ok(inList, 'choosing Edit list by keyboard puts the keyboard in the list, as a tap does');
-    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await mctx.close();
+
+    // The Widget Picker by keyboard: into its tiles, back to ▦, and on to the window it opens. Then the Pages menu. A
+    // mouse, a finger, and a pen leave the keyboard where they always have.
+    const kctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, hasTouch: true });
+    const kp = await kctx.newPage(); kp.on('pageerror', e => errors.push(e.message));
+    await kp.goto(BASE); await boardUp(kp);
+    const spot = () => kp.evaluate(() => { const a = document.activeElement;
+      return a.matches('.picker-btn') ? '▦' : a.matches('.widget-tile') ? 'tile ' + a.getAttribute('aria-label') : a.matches('.win-label') ? 'name of ' + a.closest('.win').dataset.ikey
+        : a.closest('#pages-menu') ? a.querySelector('.label').textContent : a.closest('#panel') ? a.dataset.ctl : a.tagName; });
+    const wins = () => kp.evaluate(() => [...window.__board21.state.wins.keys()].join());
+    const holdEnter = async () => { for (let i = 0; i < 4; i++) { await kp.keyboard.down('Enter'); await kp.waitForTimeout(40); } await kp.keyboard.up('Enter'); };   // (a key that is down already repeats)
+    const tile1 = 'tile ' + await kp.locator('#panel .widget-tile').first().getAttribute('aria-label');
+    await kp.focus('.picker-btn.right'); await holdEnter();
+    const into = [await spot(), await wins()];
+    await kp.keyboard.press('Tab'); await kp.keyboard.press('Escape');
+    into.push(await spot());
+    ok(into.join(' | ') === [tile1, '', '▦'].join(' | '), `Enter on ▦ goes to the Widget Picker’s first tile, held or not, and Escape back to ▦ (${into.join(' | ')})`);
+    await kp.keyboard.press('Enter'); await kp.focus('#panel [data-widget="notes"]');
+    const heard = await kp.locator('#panel').getByRole('button', { name: 'Notes', exact: true }).count();
+    await holdEnter(); await kp.waitForTimeout(300);
+    ok(await wins() === 'notes:1' && await spot() === 'name of notes:1' && !await kp.locator('#menu.open').count() && heard === 1, `Enter on a tile, which a screen reader calls a button, goes on to its window’s name (${await wins()}; ${await spot()}; ${heard})`);
+    await kp.focus('.picker-btn.right'); await kp.keyboard.press('Enter'); await kp.focus('[data-ctl="pages"]'); await kp.keyboard.press('Enter');
+    const pages = [await spot()];
+    for (const key of ['ArrowDown', 'ArrowDown', 'ArrowUp', 'Home', 'ArrowUp', 'ArrowDown', 'End']) { await kp.keyboard.press(key); pages.push(await spot()); }
+    ok(pages.join(', ') === 'Page 1, New page, Duplicate this page, New page, Page 1, Rename this page…, Page 1, Rename this page…', `in the Pages menu too, the arrow keys, Home, and End go from item to item (${pages.join(', ')})`);
+    await holdEnter(); await kp.waitForSelector('#modal.open');
+    const naming = await spot(); await kp.keyboard.press('Escape');
+    ok(naming === 'INPUT' && await spot() === '▦' && await kp.evaluate(() => window.__board21.pages.ids().length) === 1, `Rename this page… from there, then Escape: the keyboard is on ▦ (${naming}, ${await spot()})`);
+    const cdpk = await kctx.newCDPSession(kp), mid = async sel => { const b = await kp.locator(sel).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+    const pen = async sel => { const at = await mid(sel); for (const type of ['mousePressed', 'mouseReleased']) await cdpk.send('Input.dispatchMouseEvent', Object.assign({ type, button: 'left', clickCount: 1, pointerType: 'pen' }, at)); };
+    const by = { mouse: sel => kp.click(sel), finger: sel => kp.tap(sel), pen }, left = [];
+    for (const [name, press] of Object.entries(by)) {
+      await press('.picker-btn.left'); await kp.waitForTimeout(100); const opened = await spot();
+      await press('[data-ctl="pages"]'); await press('[data-ctl="pages"]'); await kp.keyboard.press('Escape'); await kp.waitForTimeout(100); const shut = await spot();
+      await press('.picker-btn.left'); await press('#panel [data-widget="timer"]'); await kp.waitForTimeout(400); const after = await spot();
+      await press('.picker-btn.left'); await press('[data-ctl="pages"]'); await press('#pages-menu [data-act="rename"]'); await kp.waitForSelector('#modal.open');
+      await press('#modal .btn:not(.primary)'); await kp.waitForTimeout(100);
+      left.push(`${name}: ${opened}, ${shut}, ${after}, ${await spot()}`);
+    }
+    ok(left.join('; ') === ['mouse', 'finger', 'pen'].map(x => x + ': ▦, BODY, BODY, BODY').join('; '), `opened by a mouse, a finger, or a pen, the keyboard goes nowhere new (${left.join('; ')})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await kctx.close();
   }],
   ['Pages (multiple boards)', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true });
