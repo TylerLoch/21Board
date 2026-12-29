@@ -1167,8 +1167,6 @@ module.exports = T => {
     ok(await eventually(async () => { const j = await ownJSON(B.p); return j && !j.sync.left; }), 'the smartboard’s next write says it is back');
     await deliver(B.p, A.p); await syncNow(A.p);
     ok(await A.p.evaluate(() => { const p = Object.values(window.__board21.link.sync.peers)[0]; return !!p && !p.left; }) && await sameBoards(A.p, B.p), 'and the laptop merges it at once');
-    const asks = await B.p.evaluate(() => { const L = window.__board21.link; try { L.changed(['settings']); return !!L.firstChange && !!L.timers.full; } catch (e) { return e.message; } });
-    ok(asks === true, `after Unlink and linking again, a change on the smartboard still goes by itself (${asks})`);
 
     // ---- 6. Unlink the smartboard, delete two pages and edit a note on it, link it again: the pages come back.
     for (const n of ['Math', 'Art']) { await A.p.evaluate(n => window.__board21.pages.create({ end: true, name: n }), n); await A.p.waitForTimeout(700); }
@@ -1291,6 +1289,9 @@ module.exports = T => {
     await setClock(A.p, 61 * DAY); await syncNow(A.p);
     ok(await eventually(async () => !await fileText(A.p, eName)), 'and the laptop removes the erased device’s file after 60 days');
     await setClock(A.p, 0);
+    await setUpAgain(B.p); const settled = await eventually(async () => B.p.evaluate(() => { const L = window.__board21.link; return !!L.sync && !L.sync.mode && !L.running; }));
+    const asks = await B.p.evaluate(() => { const L = window.__board21.link; try { L.changed(['settings']); return !!L.firstChange && !!L.timers.full; } catch (e) { return e.message; } });
+    ok(settled && asks === true, `after Erase everything and linking again in the same tab, a change on the smartboard still goes by itself (${asks})`);
 
     // ---- 12. Kiosk and the widget dev window: no Board Sync.
     const K = await browser.newContext({ viewport: { width: 1280, height: 720 } }); await K.addInitScript(DRIVE_PICK);
