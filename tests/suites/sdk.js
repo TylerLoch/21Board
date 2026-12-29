@@ -2871,9 +2871,11 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     await page.evaluate(id => window.__board21.history.restore(id, {}), at);
     ok(await eventually(async () => await imgs(page, todo) === 1) && saved.length >= 1 && !emptied, `Go back brings the image back. Board history keeps each image once, and an image taken off isn’t “emptied” (${saved.length} kept, ${emptied})`);
     // ---- Erase everything takes Mine and Recent.
+    await page.evaluate(() => { localStorage.setItem('21board:standalone:notes', '{"data":{"text":"On its own"}}'); });
     await openSettings(page, ['advanced']); await page.click('#settings [data-act="erase"]'); await page.locator('#modal.open .btn', { hasText: /^Erase everything$/ }).click();
     await page.waitForFunction(() => window.__board21.state.insts.size === 0, null, { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(500);
     ok(await page.evaluate(() => window.__board21.images.list().length === 0 && !localStorage.getItem('21board-emoji-recent')), 'Erase everything erases Mine and Recent');
+    ok(await page.evaluate(() => localStorage.getItem('21board:standalone:notes') === null && localStorage.getItem('21board-last-release') !== null), 'and what a widget shown on its own kept');
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],

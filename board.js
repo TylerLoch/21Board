@@ -8474,7 +8474,8 @@
           // (Board Sync: this device's file says it was erased, and no round in another tab writes between that and the clear.)
           const clear = () => Store.tx('readwrite', s => { s.clear(); });
           if (!temp && Link.dir) await Link.locked(async () => { await Link.farewell(true); await clear(); }); else await clear();
-          try { localStorage.removeItem('21board-emoji-recent'); } catch (e) { /* blocked */ }   // (the Symbol Picker's Recent)
+          // (the Symbol Picker's Recent, and what any widget shown on its own kept here: sdk/board21.js, standaloneKey)
+          try { for (const k of Object.keys(localStorage)) if (k === '21board-emoji-recent' || k.startsWith('21board:standalone:')) localStorage.removeItem(k); } catch (e) { /* blocked */ }
           // (The other pages are gone, and their ids may be used again: their versions go too, also those of pages
           // deleted with their Undo still offered. See Pages.)
           if (!temp) for (const b of new Set(others.concat(Array.from(Pages.gone())))) if (b !== S.boardId) await BoardHistory.purgeBoard(b);
