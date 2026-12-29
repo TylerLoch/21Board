@@ -586,7 +586,8 @@
       entry: a.entry,
       srcdoc: typeof a.srcdoc === 'string' ? a.srcdoc : null,   // test mode: the widget's HTML itself
       files: Array.isArray(a.files) ? a.files : [a.entry],
-      icon: typeof a.icon === 'string' && /^\s*<svg/i.test(a.icon) ? a.icon : `<svg viewBox="0 0 24 24">${ICONS.widget}</svg>`,
+      // (The registry's as it is. In test mode it's from the widget's own file: shapes only, as a menu's icon.)
+      icon: (typeof a.icon === 'string' && /^\s*<svg/i.test(a.icon) && (LAB ? safeSVG(a.icon) : a.icon)) || `<svg viewBox="0 0 24 24">${ICONS.widget}</svg>`,
       color: /^#[0-9a-f]{3,8}$/i.test(a.color || '') ? a.color : '#64748b',
       permissions: Array.isArray(a.permissions) ? a.permissions.filter(p => /^[a-z-]+$/.test(p)) : [],
       languages: normLangs(a.languages),   // the languages its words table has: two or more give its windows the Language row

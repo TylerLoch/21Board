@@ -934,8 +934,32 @@ module.exports = T => {
       return r;
     });
     ok(labPaste.open && !labPaste.paste, `the test board’s Widget Picker has no Paste (${JSON.stringify(labPaste)})`);
+    const lab = await page.evaluateHandle(() => window.__board21DevWindow), cam = () => lab.evaluate(d => JSON.stringify(d.camera())), cam0 = await cam();
     await page.evaluate(() => document.getElementById('b21-dev').shadowRoot.querySelector('[data-act="edit"]').click()); await page.waitForTimeout(300);
     ok(await page.evaluate(() => !document.getElementById('editor').hidden && !document.getElementById('b21-dev')), '"Edit code" goes back to the code');
+    await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+    ok(await cam() === cam0, `and the dev window it closed no longer follows the page (${await cam()})`);
+    // An icon in the pasted file is a picture, as a menu's is: its shapes only. What the test board says about its windows
+    // shows as text, in the footer and in Data.
+    const code = await page.inputValue('#code'), ICON = '<svg viewBox=\\"0 0 24 24\\"><path d=\\"M5 5h14v14H5z\\"/><foreignObject><b>More</b></foreignObject></svg>';
+    await page.fill('#code', code.replace('"name": "Counter"', () => `"icon": "${ICON}", "name": "Counter"`)); await page.click('#run');
+    const tileOf = () => { const b = kids(page.mainFrame())[0]; return b.evaluate(() => Array.from(document.querySelectorAll('.widget-tile .widget-icon *'), n => n.localName).join()); };
+    ok(await eventually(async () => await tileOf() === 'svg,path'), `a pasted widget’s icon is its shapes, and nothing else (${await tileOf().catch(() => 'no test board')})`);
+    board = kids(page.mainFrame())[0];
+    await page.locator('#b21-dev [data-drawer="data"]').click(); await page.waitForTimeout(500);   // (the test board has answered by then)
+    await board.evaluate(() => {
+      const say = m => parent.postMessage(Object.assign({ b21lab: 1 }, m), '*'), size = { w: '<i>9</i>', h: '<i>9</i>', minW: '<i>9</i>', minH: '<i>9</i>', maxW: '<i>9</i>', maxH: '<i>9</i>', resizable: true };
+      say({ type: 'view', win: null, info: size });
+      say({ type: 'state', focused: 'counter:1', settings: {}, instances: [1, 2].map(n => ({ ikey: 'counter:' + n, n: `<i>${n}</i>`, open: true, data: null, config: null })) });
+    });
+    const texts = await page.evaluate(async () => {
+      await new Promise(r => setTimeout(r, 100));
+      const r = document.getElementById('b21-dev').shadowRoot;
+      return { foot: Array.from(r.querySelectorAll('.foot *'), n => n.localName).join(), list: Array.from(r.querySelectorAll('.dbody option'), o => o.textContent).join() };
+    });
+    ok(texts.foot === 'b,span' && texts.list === 'Counter <i>1</i>,Counter <i>2</i>', `the footer and the list of windows show text (${JSON.stringify(texts)})`);
+    await page.locator('#b21-dev [data-act="edit"]').click();
+    await page.fill('#code', code);
     // A words table row without Spanish and Russian: Checks says so, and Copy fix request names the row and what it lacks.
     await page.evaluate(() => { window.__copied = []; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: t => { window.__copied.push(t); return Promise.resolve(); } } }); });
     await page.fill('#code', (await page.inputValue('#code')).replace(/\s*es: 'Sumar uno',/, '').replace(/\s*ru: 'Прибавить один',/, ''));
@@ -1108,6 +1132,11 @@ module.exports = T => {
           const act = TAPS[name], it = its.find(i => i.act === act);
           if (!it) { ok(false, `${px}, ${HEAD[name]} open: the ⋯ menu has “${act}”`); continue; }
           let before = null, done = false, what = '';
+          if (name === 'events') {
+            await page.locator('#b21-dev .ev > div').last().click();
+            ok(await page.evaluate(() => { const r = document.getElementById('b21-dev').shadowRoot, d = Array.from(r.querySelectorAll('.ev > div')).pop(); return getComputedStyle(d.querySelector('.j')).display !== 'none'; }), `${px}: a tap on an event opens its details`);
+            await tap('[data-act="more"]', '⋯');
+          }
           if (act === 'open2') before = await B(() => window.__board21.state.wins.size);
           if (act === 'reload') await Promise.all(kids(board()).map(f => f.evaluate(() => { window.__mark = 1; })));
           if (act === 'shape') before = await page.evaluate(() => window.__board21DevWindow.state().lastView.shape);
