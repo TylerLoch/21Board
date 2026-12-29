@@ -113,6 +113,12 @@ function stamp(read, opts = {}) {
   return { version, build, urgent, urgentWas, out, changed };
 }
 
+// The stamp sw.js holds: { version, files: { address: fingerprint } }.
+function stampOf(read) {
+  const t = read('sw.js').toString('utf8');
+  return { version: /\bconst VERSION = '([^']+)';/.exec(t)[1], files: Object.assign({}, vm.runInNewContext('(' + SLOTS.files[1].exec(t)[2] + ')')) };
+}
+
 // Every file git tracks, read for a Google API key. Returns the problems (none: []), or null when git can't list them.
 const KEY = /AIza[0-9A-Za-z_-]{35}/;
 function keyCheck(root) {
@@ -143,7 +149,7 @@ function calendarWarning(text, today) {
   return `The district calendar ${when}. Add the next school year to widgets/ccsd21.js. See README, Calendar.`;
 }
 
-module.exports = { stamp, keyCheck, calendarWarning, SLOTS };
+module.exports = { stamp, stampOf, offlineFiles, keyCheck, calendarWarning, SLOTS };
 
 if (require.main === module) {
   const ROOT = path.join(__dirname, '..');

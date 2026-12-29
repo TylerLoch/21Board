@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * Tells the owner of the repository when the morning test failed. The last job of .github/workflows/tests.yml runs it
- * after each morning's run of every suite (5:20 Central).
+ * after the run of every suite each night (set for 9:20 PM Central, and often hours late).
  *
  *   node tools/morning.js            reads this run, on GitHub
  *   node tools/morning.js <run id>   shows what it would say about a run, and changes nothing
