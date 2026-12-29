@@ -138,7 +138,7 @@ module.exports = T => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, serviceWorkers: 'block' });   // (so the page's files can be swapped below)
     await ctx.addInitScript(STORAGE_FAULTS);
     const page = await ctx.newPage();
-    const errors = []; page.on('pageerror', e => { if (!/Not saved yet/.test(e.message)) errors.push(e.message); });   // (Notes doesn't catch a failed save())
+    const errors = []; page.on('pageerror', e => errors.push(e.message));   // (a failed save() a widget doesn't catch is no error)
     const note = page.frameLocator('.win[data-ikey="notes:1"] iframe');
     const until = async (fn, ms = 6000) => { for (const t = Date.now(); Date.now() - t < ms; await page.waitForTimeout(100)) if (await fn().catch(() => false)) return true; return false; };
     const noteIs = text => until(async () => await note.locator('#t').inputValue() === text);
@@ -1305,6 +1305,25 @@ module.exports = T => {
       await ctx.close();
     }
 
+    // ---- a copy that doesn't answer: the browser can stop one at any time, as when the device sleeps
+    {
+      // Asked to, this release's copy leaves the next question without an answer. It answers the one after that its files
+      // aren't all there, and never says how saving them again went.
+      const quiet = t => t.replace("self.addEventListener('message', event => {\n", m => `let quiet = 0;\n${m}  const ask = event.data || {};\n  if (ask.type === 'TEST_QUIET') quiet = 2;\n` +
+        "  if (quiet && ask.type === 'GET_VERSION') { if (--quiet === 0) event.ports[0].postMessage({ version: VERSION, build: BUILD, copy: false }); return; }\n");
+      deploy('quiet', { version: 'TEST-1', change: Object.assign(marked('v1'), { 'sw.js': quiet }) });
+      ok(String(SITES.quiet.files['sw.js']).includes('TEST_QUIET'), '(a release whose copy can be told not to answer)');
+      const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+      await ctx.addInitScript(UPDATE_WAITS, { tick: 1000 });
+      const page = watch(await ctx.newPage());
+      await page.goto(BASE + '__site/quiet/'); await controlled(page);
+      await page.evaluate(() => navigator.serviceWorker.controller.postMessage({ type: 'TEST_QUIET' }));
+      await page.reload(); await boardUp(page);
+      const said = await page.waitForFunction(() => { const s = window.__board21.state.sw; return s.state === 'ready' && { version: s.version }; }, null, { timeout: 20000 }).then(h => h.jsonValue(), () => null);
+      ok(!!said && said.version === 'TEST-1', `Settings doesn’t say “Ready to work offline” before the copy has said so, and the copy is asked until it does (${JSON.stringify(said)})`);
+      await ctx.close();
+    }
+
     // ---- the offline copy saved by the release before builds (it replaced its files one at a time)
     {
       // (Without the icons that release had and the site no longer does: icon.svg, icon-maskable-512.png and
@@ -1334,7 +1353,7 @@ module.exports = T => {
       });
       const page = watch(await ctx.newPage());
       await page.goto(url); await controlled(page); await withDice(page);
-      ok(await page.evaluate(() => caches.keys().then(k => k.join())) === '21board-OLD-1', '(a device with that release’s offline copy)');
+      ok(await page.evaluate(() => caches.keys().then(k => k.join())) === '21board-OLD-1' && await eventually(() => page.evaluate(() => window.__board21.state.sw.state === 'ready')), '(a device with that release’s offline copy, ready to work offline)');
       deploy('old', { version: 'TEST-2', change: marked('v2') });
       await page.reload(); await boardUp(page); await offered(page);
       // By now the old copy has fetched the new board.js for next time, but at this address not the new page.

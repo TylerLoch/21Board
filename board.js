@@ -586,7 +586,8 @@
       entry: a.entry,
       srcdoc: typeof a.srcdoc === 'string' ? a.srcdoc : null,   // test mode: the widget's HTML itself
       files: Array.isArray(a.files) ? a.files : [a.entry],
-      icon: typeof a.icon === 'string' && /^\s*<svg/i.test(a.icon) ? a.icon : `<svg viewBox="0 0 24 24">${ICONS.widget}</svg>`,
+      // (The registry's as it is. In test mode it's from the widget's own file: shapes only, as a menu's icon.)
+      icon: (typeof a.icon === 'string' && /^\s*<svg/i.test(a.icon) && (LAB ? safeSVG(a.icon) : a.icon)) || `<svg viewBox="0 0 24 24">${ICONS.widget}</svg>`,
       color: /^#[0-9a-f]{3,8}$/i.test(a.color || '') ? a.color : '#64748b',
       permissions: Array.isArray(a.permissions) ? a.permissions.filter(p => /^[a-z-]+$/.test(p)) : [],
       languages: normLangs(a.languages),   // the languages its words table has: two or more give its windows the Language row
@@ -2725,7 +2726,7 @@
         case 'activate': touched(); focusWin(this.ikey); closePopups(); if (!Timers.rings(this)) Timers.tapped(); break;   // (a Timer or a Task Timer stops a ring itself)
         // A paste or drop the widget didn't take, as if on the board (section 15c). Not from a widget uploaded in
         // Developer mode: it is sealed off, and opens nothing.
-        case 'paste': case 'drop': if (Array.isArray(m.files) && EmojiSheet.take(m.files)) break; if (!this.widget.sealed && Array.isArray(m.files)) Pictures.fromWin(this, m.files, m.type, m.text); break;
+        case 'paste': case 'drop': if (this.widget.sealed || !Array.isArray(m.files) || EmojiSheet.take(m.files)) break; Pictures.fromWin(this, m.files, m.type, m.text); break;
         case 'key': touched(); if (m.key === 'Escape') closePopups(); break;   // (a key or the wheel: someone is there)
         case 'save': this.saveContent('data', m.data, m.reqId); break;
         case 'saveConfig': this.saveContent('conf', m.config, m.reqId); break;
@@ -8482,7 +8483,8 @@
           // (Board Sync: this device's file says it was erased, and no round in another tab writes between that and the clear.)
           const clear = () => Store.tx('readwrite', s => { s.clear(); });
           if (!temp && Link.dir) await Link.locked(async () => { await Link.farewell(true); await clear(); }); else await clear();
-          try { localStorage.removeItem('21board-emoji-recent'); } catch (e) { /* blocked */ }   // (the Symbol Picker's Recent)
+          // (the Symbol Picker's Recent, and what any widget shown on its own kept here: sdk/board21.js, standaloneKey)
+          try { for (const k of Object.keys(localStorage)) if (k === '21board-emoji-recent' || k.startsWith('21board:standalone:')) localStorage.removeItem(k); } catch (e) { /* blocked */ }
           // (The other pages are gone, and their ids may be used again: their versions go too, also those of pages
           // deleted with their Undo still offered. See Pages.)
           if (!temp) for (const b of new Set(others.concat(Array.from(Pages.gone())))) if (b !== S.boardId) await BoardHistory.purgeBoard(b);
@@ -15526,14 +15528,14 @@
     });
     // A copy's {version, build, copy}. (null: it didn't answer. No build: a copy saved by a version from before
     // builds.) copy false: its files aren't all saved any more. It saves them again and then answers once more;
-    // until that says it worked, Settings doesn't say "Ready to work offline".
+    // until that says it worked, Settings doesn't say "Ready to work offline". Nor does it with no answer at all.
     const ask = sw => new Promise(resolve => {
       const ch = new MessageChannel();
       let answers = 0;
-      const say = v => { S.sw.state = !v || v.copy !== false ? 'ready' : answers > 1 ? 'error' : 'checking'; status(); resolve(v); };
+      const say = v => { if (v) S.sw.state = v.copy !== false ? 'ready' : answers > 1 ? 'error' : 'checking'; status(); resolve(v); };
       const t = setTimeout(() => say(null), 3000);
       ch.port1.onmessage = e => { clearTimeout(t); answers++; say(e.data || null); };
-      sw.postMessage({ type: 'GET_VERSION' }, [ch.port2]);
+      try { sw.postMessage({ type: 'GET_VERSION' }, [ch.port2]); } catch (e) { clearTimeout(t); say(null); }
     });
     const same = v => !!v && v.build === BOARD_BUILD && pageBuild() === BOARD_BUILD;
     // The copy this tab is answered from. If the tab isn't that build (another tab had it take over), starting
@@ -15552,6 +15554,9 @@
       if (same(v)) sw.postMessage({ type: 'CLAIM' });
       else if (newest) offer(S.sw.updateReady || true, true);   // (said at once: its widgets now come from the new copy)
     };
+    // Asks the copy in use, if there is one. At start, and on each beat until Settings can say how the copy is: a copy that
+    // is slow, or that the browser stopped before it had answered, as when the device sleeps, is asked again.
+    const look = () => { if (sws.controller) controlled(); else if (reg && reg.active && reg.active.state === 'activated') meet(reg.active, false); };
     let had = !!sws.controller;
     sws.addEventListener('controllerchange', () => {
       if (!had) { had = true; controlled(); }
@@ -15573,8 +15578,7 @@
       if (reg.waiting && sws.controller) offer(reg.waiting);   // (left waiting at start, as another tab is open: quietly)
       [reg.installing, reg.waiting, reg.active].forEach(watch);
       reg.addEventListener('updatefound', () => watch(reg.installing));
-      if (sws.controller) controlled();
-      else if (reg.active && reg.active.state === 'activated') meet(reg.active, false);
+      look();
     }).catch(err => {
       console.warn('21Board: service worker registration failed', err);
       S.sw.state = 'error';
@@ -15618,6 +15622,7 @@
     const beat = () => {
       const now = Date.now(), slept = document.visibilityState === 'visible' && now - tick - UPDATE_WAITS.tick >= UPDATE_WAITS.away;
       tick = now;
+      if (S.sw.state === 'checking') look();
       if (slept) back(); else quiet();
       setTimeout(beat, UPDATE_WAITS.tick);
     };

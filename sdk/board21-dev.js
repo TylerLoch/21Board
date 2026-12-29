@@ -370,7 +370,8 @@
       var out = function (b) { if (!b) return false; var x = cam.tx + b.x * cam.k, y = cam.ty + b.y * cam.k; return x < 0 || y < 0 || x + b.w * cam.k > r.width || y + b.h * cam.k > r.height; };
       if (key !== st.fitKey || out(v.win) || out(v.menu)) { st.fitKey = key; place(true); }
     }
-    window.addEventListener('resize', function () { place(false); });
+    var ends = new AbortController();   // (destroy ends this window's listeners on the page)
+    window.addEventListener('resize', function () { place(false); }, { signal: ends.signal });
 
     // ---- messages from the test board (and relaying for the AI tool's preview)
     window.addEventListener('message', function (e) {
@@ -404,7 +405,7 @@
       }
       // Messages from the page hosting this preview (e.g. an AI tool's answers): pass them down to the widget.
       if (window.parent !== window && e.source === window.parent && !(m && (m.b21lab || m.b21))) send('relay', { data: m });
-    });
+    }, { signal: ends.signal });
 
     // ---- events
     function addEvent(ev) {
@@ -445,7 +446,9 @@
 
     // ---- footer: what the window is right now
     function renderFoot() {
-      var v = st.lastView, i = v && v.info, w = info.widget;
+      // (What the test board says about a window: numbers only, as these go in as markup.)
+      var v = st.lastView, i = v && v.info, w = info.widget, num = function (x) { return x == null ? null : Number(x); };
+      if (i) i = { w: num(i.w), h: num(i.h), ratio: num(i.ratio), minW: num(i.minW), minH: num(i.minH), maxW: num(i.maxW), maxH: num(i.maxH), resizable: i.resizable, maximized: i.maximized };
       var parts = [];
       if (w) parts.push('<b>' + esc(w.name) + '</b>');
       if (i) {
@@ -498,7 +501,7 @@
         st.ikey = cur.ikey;
         var focused = document.activeElement === host && root.activeElement && root.activeElement.tagName === 'TEXTAREA';
         if (focused) return;   // don't replace what's being typed
-        b.innerHTML = (insts.length > 1 ? '<label>Window <select data-k="inst">' + insts.map(function (i) { return '<option value="' + esc(i.ikey) + '"' + (i.ikey === cur.ikey ? ' selected' : '') + '>' + esc(info.widget.name) + ' ' + i.n + '</option>'; }).join('') + '</select></label>' : '') +
+        b.innerHTML = (insts.length > 1 ? '<label>Window <select data-k="inst">' + insts.map(function (i) { return '<option value="' + esc(i.ikey) + '"' + (i.ikey === cur.ikey ? ' selected' : '') + '>' + esc(info.widget.name + ' ' + i.n) + '</option>'; }).join('') + '</select></label>' : '') +
           '<label>Content <small>Board21.save() · not in templates</small></label><textarea data-k="data" spellcheck="false">' + esc(pretty(cur.data)) + '</textarea>' +
           '<label>Config <small>Board21.saveConfig() · in templates</small></label><textarea data-k="config" spellcheck="false">' + esc(pretty(cur.config)) + '</textarea>' +
           '<div class="row"><button class="btn primary" data-act="apply" title="Sends it to the widget as if it changed in another tab">Send as a change from another tab</button></div>' +
@@ -538,12 +541,12 @@
       st.fitKey = ''; place(true);
     }
     root.addEventListener('click', function (e) {
+      var row = e.target.closest && e.target.closest('.ev > div');   // (an event: its details open and close)
+      if (row) { pop.hidden = true; row.classList.toggle('open'); return; }
       var t = e.target.closest ? e.target.closest('button') : null;
       if (!t) { if (!pop.hidden && !e.target.closest('.pop')) pop.hidden = true; return; }
       if (t.hasAttribute('data-view')) { setView(t.getAttribute('data-view')); return; }
       if (t.hasAttribute('data-drawer')) { pop.hidden = true; openDrawer(t.getAttribute('data-drawer')); return; }
-      var ev = t.closest('.ev > div');
-      if (ev) { ev.classList.toggle('open'); return; }
       var act = t.getAttribute('data-act');
       if (act !== 'more') pop.hidden = true;
       switch (act) {
@@ -607,7 +610,7 @@
       else if (k === 'inst') { st.ikey = e.target.value; renderDrawer(); }
       else if (k === 'hidewin') renderDrawer();
     });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { pop.hidden = true; } });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { pop.hidden = true; } }, { signal: ends.signal });
 
     $('[data-k="screen"]').value = st.screen;
     $('[data-k="lang"]').value = st.lang;
@@ -622,7 +625,7 @@
       state: function () { return st; },
       send: send,
       camera: function () { return cam; },
-      destroy: function () { host.remove(); }
+      destroy: function () { ends.abort(); host.remove(); }
     };
     window.__board21DevWindow = api;
     return api;
