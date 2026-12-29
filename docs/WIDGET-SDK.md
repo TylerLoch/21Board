@@ -989,6 +989,7 @@ storage, so it can't read this site's real boards. *Edit code* goes back to the 
     itself, the board stops talking to it and the window says *This test widget left its page*. Upload the
     file again to start it. Like any page, it can still open a link in a new tab when tapped, and
     the link's address can carry anything the widget holds: what it shows and its window's saved content.
+    A test widget is code you trust with what you type into it.
   - **Kept on this device only.** The file's text is stored on this device, apart from boards, so the
     window comes back after a reload, offline, and in other tabs. It is never in an export, full or
     template, nor in Board history or the Google Drive folder. Those carry the window and its content only,

@@ -2726,7 +2726,7 @@
         case 'activate': touched(); focusWin(this.ikey); closePopups(); if (!Timers.rings(this)) Timers.tapped(); break;   // (a Timer or a Task Timer stops a ring itself)
         // A paste or drop the widget didn't take, as if on the board (section 15c). Not from a widget uploaded in
         // Developer mode: it is sealed off, and opens nothing.
-        case 'paste': case 'drop': if (Array.isArray(m.files) && EmojiSheet.take(m.files)) break; if (!this.widget.sealed && Array.isArray(m.files)) Pictures.fromWin(this, m.files, m.type, m.text); break;
+        case 'paste': case 'drop': if (this.widget.sealed || !Array.isArray(m.files) || EmojiSheet.take(m.files)) break; Pictures.fromWin(this, m.files, m.type, m.text); break;
         case 'key': touched(); if (m.key === 'Escape') closePopups(); break;   // (a key or the wheel: someone is there)
         case 'save': this.saveContent('data', m.data, m.reqId); break;
         case 'saveConfig': this.saveContent('conf', m.config, m.reqId); break;

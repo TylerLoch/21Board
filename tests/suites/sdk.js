@@ -1369,6 +1369,19 @@ module.exports = T => {
     if (sheetUp) await rainbow.click();
     ok(sheetUp && await eventually(async () => await frame(page, 'dev-pick:1').locator('#got').textContent() === '"🌈"'),
       `an uploaded file’s Board21.pickEmoji opens the board’s emoji sheet, and the pick reaches it (${await frame(page, 'dev-pick:1').locator('#got').textContent()})`);
+    // With the picker open, a picture pasted in the file's own page stays there.
+    await frame(page, 'dev-pick:1').locator('#b').click();
+    const again = await rainbow.waitFor({ timeout: 8000 }).then(() => true, () => false);
+    const dot = await pngOf(page, 64, 64);
+    await frame(page, 'dev-pick:1').locator('body').evaluate((body, src) => {
+      const t = new DataTransfer(), bytes = Uint8Array.from(atob(src.split(',')[1]), c => c.charCodeAt(0));
+      t.items.add(new File([bytes], 'Dot.png', { type: 'image/png' }));
+      body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: t, bubbles: true, cancelable: true }));
+    }, dot);
+    await page.waitForTimeout(600);
+    const step = await page.evaluate(() => { const h = document.getElementById('emoji-sheet'); return h ? ['.b21ep-cell[data-ch]', '.b21ep-name'].map(q => Array.from(h.shadowRoot.querySelectorAll(q)).some(e => e.getClientRects().length)).join() : 'closed'; });
+    ok(again && step === 'true,false', `a picture pasted in an uploaded file isn’t added to the teacher’s own images (${again}, ${step})`);
+    await page.keyboard.press('Escape');
     await B(ik => window.__board21.deleteInstance(ik), 'dev-pick:1');
 
     // ---- It can't take its window to another site (where its policy wouldn't follow), and a page that takes its
