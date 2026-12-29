@@ -7,13 +7,13 @@ module.exports = T => {
   // The stand-in microphone, in every frame: getUserMedia gives a Web Audio tone as loud as top.__mic.db (dBFS), at
   // top.__mic.hz, or fails with top.__mic.fail; enumerateDevices lists top.__mic.devices microphones; silent: pure
   // digital silence. The tone is a voice: its level moves up to 3 dB either way, four times a second. steady: it holds
-  // still, as a fan does. It notes what was asked, each track handed out, each MediaRecorder made, each tone another
-  // AudioContext starts (the sound when too loud), and in each window the filters it makes. noFilter: Web Audio makes
-  // none. permissions.query answers top.__mic.perm.
+  // still, as a fan does. name: which microphone it is. It notes what was asked, each track handed out, each
+  // MediaRecorder made, each tone another AudioContext starts (the sound when too loud), and in each window the filters
+  // it makes. noFilter: Web Audio makes none. permissions.query answers top.__mic.perm.
   const MIC = () => {
     let top = window;
     try { top = window.top; void top.location.href; } catch (e) { top = window; }
-    if (window === top) window.__mic = Object.assign({ db: -58, hz: 1000, steady: false, noFilter: false, fail: null, devices: 1, perm: 'prompt', silent: false, wait: 0, asked: [], tracks: [], recorders: 0, tones: 0 }, window.__micStart || {});
+    if (window === top) window.__mic = Object.assign({ db: -58, hz: 1000, steady: false, noFilter: false, name: 'Built-in', fail: null, devices: 1, perm: 'prompt', silent: false, wait: 0, asked: [], tracks: [], recorders: 0, tones: 0 }, window.__micStart || {});
     const M = () => { try { return top.__mic || null; } catch (e) { return null; } };
     const mine = new WeakSet();
     if (window.OscillatorNode) {
@@ -47,6 +47,7 @@ module.exports = T => {
       const set = () => { const x = M(); if (x) o.frequency.value = x.hz || 1000; g.gain.value = !x || x.silent ? 0 : Math.SQRT2 * Math.pow(10, (x.db + (x.steady ? 0 : VOICE[Math.floor(performance.now() / 250) % 7])) / 20); };
       set();
       const iv = setInterval(set, 20), tr = d.stream.getAudioTracks()[0], stop = tr.stop.bind(tr);
+      Object.defineProperty(tr, 'label', { value: m.name });
       tr.stop = () => { stop(); clearInterval(iv); ac.close().catch(() => {}); };
       m.tracks.push(tr);
       return d.stream;
@@ -195,10 +196,11 @@ module.exports = T => {
     ok(typeof cf.goal === 'number' && cf.goal > 12 && R2.find(r => r.id === 'goal').value === 'Custom' && R2.find(r => r.id === 'goal').sub.every(x => !x.checked),
       `dragged up, the goal is a number of dB above Whisper's, and the menu says Custom (${JSON.stringify(cf)})`);
     // (a browser that can't say where the look is drawn, such as one with it hidden)
-    await F(p).locator('.gg').first().evaluate(() => { SVGSVGElement.prototype.getScreenCTM = () => null; });
+    await F(p).locator('.gg').first().evaluate(() => { const P = SVGSVGElement.prototype; window.__ctm = P.getScreenCTM; P.getScreenCTM = () => null; });
     const g2 = await F(p).locator('.gg').first().boundingBox();
     await p.mouse.move(g2.x + g2.width / 2, g2.y + g2.height / 2); await p.mouse.down(); await p.mouse.move(g2.x + g2.width / 2, g2.y + g2.height / 2 - 40, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(400);
     ok((await conf(p)).goal === cf.goal && !errors.length, `with no place for the look on the screen, a drag does nothing (${JSON.stringify(await conf(p))}, ${errors.join(' | ')})`);
+    await frameNamed(p, IK).evaluate(() => { SVGSVGElement.prototype.getScreenCTM = window.__ctm; });
     const flag = await F(p).locator('.gname').first().textContent();
     ok(flag === W.t('goal.custom'), `the goal mark's name reads Goal (${flag})`);
     await pick(p, 'goal:whisper', 'goal');
@@ -266,11 +268,19 @@ module.exports = T => {
     await press(p, '#card button');
     ok(await stateIs(p, 'listening'), 'Try again: listening again');
 
-    // ---- A hidden tab stops the microphone; shown again, it listens again.
-    await frameNamed(p, IK).evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
+    // ---- A hidden tab stops the microphone; shown again, it listens again. On the same microphone, it still knows the
+    // room's quiet. On another, it learns it again.
+    const tab = hidden => frameNamed(p, IK).evaluate(h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
+    await stays(p, 'ok', 2600);   // (it learns the quiet)
+    await micSet(p, { db: -28 }); await levelIs(p, 'loud', 9000);
+    await tab(true);
     ok(await eventually(async () => await live(p) === 0, 3000), 'a hidden tab stops every track');
-    await frameNamed(p, IK).evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new Event('visibilitychange')); });
+    await tab(false);
     ok(await stateIs(p, 'listening') && await eventually(async () => await live(p) === 1, 3000), 'shown again, it listens again');
+    ok(await levelIs(p, 'loud', 9000), 'the class still talks: still Too loud');
+    await tab(true); await micSet(p, { name: 'USB' }); await tab(false); await stateIs(p, 'listening');
+    ok(await stays(p, 'ok', 6000), 'back with another microphone: it learns the room again');
+    await micSet(p, { db: -58 });
 
     // ---- The track ends. With a microphone still listed (a USB one unplugged, the built-in one there): Paused, with
     // Start. With none left: No microphone, no button.
@@ -442,11 +452,13 @@ module.exports = T => {
     await ctx.close();
   }],
 
-  ['Noise Meter: the room’s quiet, learned from made-up rooms: down at once, up after 15 steady seconds, never up for voices, and nothing from silence', async () => {
-    const page = fs.readFileSync(path.join(ROOT, 'widgets/noise-meter/index.html'), 'utf8'), a = page.indexOf('// #region The room\'s quiet'), b = page.indexOf('// #endregion The room\'s quiet', a);
-    ok(a >= 0 && b > a, 'the page has its room’s quiet region');
-    if (a < 0 || b < 0) return;
-    const roomQuiet = require('vm').compileFunction(page.slice(a, b) + '\nreturn roomQuiet;', [], { filename: 'noise-meter#quiet' })();
+  ['Noise Meter: the room’s quiet, learned from made-up rooms: down at once, up after 15 steady seconds, never up for voices, nothing from silence, and no sound from it moving', async () => {
+    const page = fs.readFileSync(path.join(ROOT, 'widgets/noise-meter/index.html'), 'utf8');
+    const region = name => { const a = page.indexOf('// #region ' + name), b = page.indexOf('// #endregion ' + name, a); return a >= 0 && b > a ? page.slice(a, b) : ''; };
+    const learning = region('The room\'s quiet'), level = region('The level');
+    ok(!!learning && !!level, 'the page has its two regions, the room’s quiet and the level');
+    if (!learning || !level) return;
+    const { roomQuiet, talking } = require('vm').compileFunction(learning + '\nreturn { roomQuiet, talking };', [], { filename: 'noise-meter#quiet' })();
     // Sounds as the meter hears them: noise in a voice's or a projector's octaves, 16,000 samples a second, and a reading
     // in dBFS every 50 ms. Voices come in syllables, four or five a second, with pauses. Always the same ones.
     const SR = 16000, SEC = 20, N = SR * SEC, dB = p => 10 * Math.log10(p);
@@ -480,14 +492,38 @@ module.exports = T => {
     // A voice over the fan never lifts it, from its first second on.
     const shout = fan.map(([t, db]) => [t + SEC * 1000, dB(10 ** (db / 10) + (t >= 1000 ? 10 ** -2.5 : 0))]);
     ok(near(hear(q, shout.filter(r => r[0] < 34000)), -48), `someone talks over it: still the fan's average (${q.quiet})`);
-    for (const [name, x] of [['two students', crowd(2, .7)], ['a class in pairs', crowd(12, .6)]]) {
+    // Set to room…: a share of the 5-second checks, one from each second, that move as voices do.
+    const moves = list => { let n = 0; for (let t = 0; t < 15000; t += 1000) n += talking(list.filter(r => r[0] >= t && r[0] < t + 5000)); return n / 15; };
+    for (const [name, x] of [['two students', crowd(2, .7)], ['a class in pairs', crowd(12, .6)], ['25 students at once', crowd(25, .85)]]) {
+      const list = reads(x, -35);
       q = roomQuiet(-60);
-      ok(hear(q, reads(x, -35)) === -60, `${name} talking for 20 seconds: no change (${q.quiet})`);
+      ok(hear(q, list) === -60 && moves(list) > .7, `${name} talking for 20 seconds: no change, and Set to room… hears talking (${q.quiet}, ${Math.round(moves(list) * 100)}% of the time)`);
     }
-    // ---- Silence
-    q = roomQuiet(-50);
-    ok(hear(q, flat(20000, -120)) === -50, 'digital silence: no change');
-    ok(hear(roomQuiet(null), flat(5000, -120)) == null, 'and it never sets the first quiet');
+    ok(moves(fan) === 0, 'and never in a fan');
+    // Between two louder stretches, 13.6 steady seconds look like 15 for half a second, as a crowd sometimes does.
+    q = roomQuiet(-60);
+    const louder = (ms, from) => flat(ms, -40, from).map(([t, db]) => [t, db + 5 + 3 * Math.sin(t / 150)]);
+    ok(hear(q, [...louder(5000, 0), ...flat(13600, -40, 5000), ...louder(6000, 18600)]) === -60, `steady for a moment: no change (${q.quiet})`);
+    // ---- Silence: digital, or the hiss a microphone's own switch can leave.
+    for (const db of [-120, -100]) {
+      q = roomQuiet(-50);
+      ok(hear(q, flat(20000, db)) === -50 && hear(roomQuiet(null), flat(5000, db)) == null, `silence at ${db} dBFS: no change, and never the first quiet (${q.quiet})`);
+    }
+    q = roomQuiet(-60);
+    ok(hear(q, [...fan.filter(r => r[0] < 10000), ...flat(3000, -120, 10000), ...fan.filter(r => r[0] < 10000).map(([t, db]) => [t + 13000, db])]) === -60, `silence starts the 15 seconds over (${q.quiet})`);
+
+    // ---- The level, with the sound on and a Silent goal. A class talks from Start on, hushes, says one more thing, and
+    // hushes. The room's quiet falls during the last talking, which is too short to count, so nothing plays.
+    const meter = require('vm').compileFunction(`${learning}\n${level}
+      const Date = { now: () => at }, conf = { sound: 'chime' }, LV = ['ok', 'warn', 'loud'], goalDb = () => 6, warnEdge = () => 3;
+      const above = db => (Q.quiet == null ? 0 : Math.max(0, Math.min(30, db - Q.quiet))), setLevel = k => { D.lvl = k; }, playSound = () => { played++; };
+      const D = { hist: [], avg: 0, lvl: 'ok', over: [0, 0], below: [0, 0], last: -1e9, lastT: 0, under: 0, armed: true, played: -1e9 };
+      let Q = roomQuiet(null), at = 0, played = 0;
+      return list => { for (const [t, db] of list) { at = t; decide(db, t); } return { played, quiet: Q.quiet, level: D.lvl }; };`, [], { filename: 'noise-meter#level' })();
+    let r = meter([...flat(5000, -30), ...flat(2100, -53, 5000), ...flat(2000, -33, 7100), ...flat(4000, -53, 9100)]);
+    ok(r.played === 0 && near(r.quiet, -53, .1), `the room's quiet falls: no sound (${JSON.stringify(r)})`);
+    r = meter(flat(6000, -33, 13100));
+    ok(r.played === 1 && r.level === 'loud', `then the class talks on: Too loud, with the sound (${JSON.stringify(r)})`);
   }],
 
   ['Noise Meter: hears voices more than fans and learns the room’s quiet (a sensitive and a weak microphone, a fan that comes on, a hum), its filters, and Show numbers', async (browser) => {
@@ -530,42 +566,46 @@ module.exports = T => {
     ok(await levelIs(p, 'loud', 9000), 'voices over the fan still count: Too loud');
     await micSet(p, { db: -30, hz: 60, steady: true });
     ok(await levelIs(p, 'ok', 12000) && await eventually(async () => await title() === '0 dB over quiet (−70)', 5000), `the voices stop, and a mains hum as loud as they were counts for almost nothing (${await title()})`);
-    await press(p, '#pause'); await pick(p, 'goal:whisper', 'goal');
-    ok(await title() === 'Paused' && Object.keys(await conf(p)).sort().join() === 'goal,look,sound', `paused, the title bar is as it was, and neither the numbers nor what it learned are saved (${JSON.stringify(await conf(p))})`);
+    await press(p, '#pause');
+    ok(await title() === 'Paused', `paused, the title bar is as it was (${await title()})`);
     ok(!errors.length, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
 
-  ['Noise Meter: Set to room… on a sensitive microphone and a muted one, a quiet saved by an older 21Board, and no sound from the room’s quiet moving', async (browser) => {
+  ['Noise Meter: Set to room… while a class talks, with a fan that just came on, and on a sensitive, a turned-down, and a muted microphone, and a quiet saved by an older 21Board', async (browser) => {
     const { ctx, p, errors } = await board(browser);
     const W = words();
-    // An older 21Board saved the room's quiet without the filters, as floor: not read, and gone with the next change.
-    // A class that talks from Start on is the quiet it knows, until it hushes. That moves the quiet, and plays nothing.
-    await open(p, { w: 480, h: 400 }, { look: 'level', goal: 'whisper', floor: -30, sound: 'chime' });
-    const tones = () => p.evaluate(() => window.__mic.tones);
+    // An older 21Board saved the room's quiet without the filters, as floor: not read, and gone with the next change. A
+    // quiet out of range isn't read either. So a class that talks from Start on is the only quiet it knows.
+    await open(p, { w: 480, h: 400 }, { look: 'level', goal: 'whisper', floor: -30, quiet: -200, sound: 'chime' });
+    const check = async () => { await pick(p, 'room'); return stateIs(p, 'check', 2000); };
+    const says = (k, ms = 9000) => eventually(async () => (await look(p)).card.includes(W.t(k)), ms);
+    const saved = async () => JSON.stringify(await conf(p));
     await micSet(p, { db: -35 });
     ok(await startIt(p) && await stays(p, 'ok', 4000), 'a class talks from Start on: Just right');
-    await micSet(p, { db: -60, steady: true });
-    ok(await stays(p, 'ok', 5000) && await tones() === 0, 'it hushes, the room’s quiet falls, and no sound plays');
-    await micSet(p, { db: -35, steady: false });
-    ok(await levelIs(p, 'loud', 9000) && await eventually(async () => await tones() > 0, 2000), 'it talks again: Too loud, with the sound');
-    await pick(p, 'sound:off', 'sound');
-    ok(!('floor' in await conf(p)), `the old floor is gone (${JSON.stringify(await conf(p))})`);
-    await press(p, '#pause');
+    await check();
+    ok(await says('check.loud') && (await conf(p)).quiet === -200, `Set to room… while they talk: Still too loud, and nothing is saved (${await saved()})`);
+    await pick(p, 'pause');
 
-    // ---- Set to room…
-    const check = async () => { await pick(p, 'room'); return stateIs(p, 'check', 2000); };
-    await micSet(p, { db: -60, steady: true });
-    await startIt(p); await check();
-    ok(await eventually(async () => (await look(p)).card.includes(W.t('check.done')), 9000) && Math.abs((await conf(p)).quiet - -60) < 1, `a quiet room sets it (${(await conf(p)).quiet})`);
+    // ---- A quiet it has heard. Then anything over the goal is too loud, however steady, until it's part of the room.
+    await learned(p, -60);
+    await micSet(p, { db: -35, steady: false });
+    ok(await levelIs(p, 'loud', 9000) && await eventually(async () => await p.evaluate(() => window.__mic.tones) > 0, 2000), 'they hush, then talk: Too loud, with the sound');
+    await pick(p, 'sound:off', 'sound');
+    ok(!('floor' in await conf(p)) && !('quiet' in await conf(p)), `the old quiets are gone (${await saved()})`);
+    await micSet(p, { db: -38, steady: true }); await check();
+    ok(await says('check.loud') && !('quiet' in await conf(p)), `a fan just came on, over the goal: Still too loud (${await saved()})`);
+    ok(await eventually(async () => { const c = (await look(p)).card; if (c.includes(W.t('check.loud'))) await press(p, '#card button'); return c.includes(W.t('check.done')); }, 25000) && Math.abs((await conf(p)).quiet - -38) < 1, `Try again, once it has run 15 seconds: All set (${await saved()})`);
+    await stateIs(p, 'listening', 4000); await press(p, '#pause');
+
+    // ---- That quiet, on a more sensitive microphone, 18 dB up in a room as quiet: it sets on Whisper too.
+    await micSet(p, { db: -20 }); await startIt(p); await check();
+    ok(await says('check.done') && Math.abs((await conf(p)).quiet - -20) < 1, `a sensitive microphone: All set (${await saved()})`);
     await stateIs(p, 'listening', 4000);
-    await micSet(p, { db: -40 }); await check();
-    ok(await eventually(async () => (await look(p)).card.includes(W.t('check.done')), 9000) && Math.abs((await conf(p)).quiet - -40) < 1, `a sensitive microphone, 20 dB up in a room as quiet: it sets on Whisper too (${(await conf(p)).quiet})`);
-    await stateIs(p, 'listening', 4000);
-    for (const [name, mute] of [['silent', () => micSet(p, { silent: true })], ['muted', async () => { await micSet(p, { silent: false }); await p.evaluate(() => window.__mic.tracks.forEach(t => t.dispatchEvent(new Event('mute')))); }]]) {
-      if ((await look(p)).state !== 'listening') { await micSet(p, { silent: false }); await press(p, '#card button'); await stateIs(p, 'listening'); }
+    for (const [name, mute] of [['turned-down', () => micSet(p, { db: -100 })], ['muted', async () => { await micSet(p, { db: -20 }); await p.evaluate(() => window.__mic.tracks.forEach(t => t.dispatchEvent(new Event('mute')))); }]]) {
+      if ((await look(p)).state !== 'listening') { await micSet(p, { db: -20 }); await press(p, '#card button'); await stateIs(p, 'listening'); }
       await mute(); await check();
-      ok(await stateIs(p, 'silent', 9000) && (await look(p)).card.includes(W.t('silent.title')) && Math.abs((await conf(p)).quiet - -40) < 1, `a ${name} microphone: Can't hear anything, and nothing is saved (${JSON.stringify(await conf(p))})`);
+      ok(await stateIs(p, 'silent', 9000) && (await look(p)).card.includes(W.t('silent.title')) && Math.abs((await conf(p)).quiet - -20) < 1, `a ${name} microphone: Can't hear anything, and nothing is saved (${await saved()})`);
     }
     ok(!errors.length, 'no page errors: ' + errors.join(' | '));
     await ctx.close();

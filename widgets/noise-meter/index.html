@@ -127,10 +127,52 @@
   // ---- What it measures. Sound becomes one loudness number 20 times a second (RMS in dBFS), and the sound is gone.
   const STEP = 50;        // ms between readings
   const SCALE = 30;       // the meter runs from the room's quiet to 30 dB above it
-  const QUIET_MIN = -95;  // the lowest room's quiet Set to room… saves, in dBFS
+  const SILENT = -120;    // dBFS: a microphone that's off or muted
+  const USUAL = -60;      // dBFS: a quiet room on most microphones
   // Voice levels: dB above the room's quiet. Getting loud starts 6 dB under the goal (3 dB with Silent).
   const GOALS = { silent: 6, whisper: 12, partner: 20, group: 26 }, GOAL_KEYS = Object.keys(GOALS);
   const LOOKS = ['level', 'face', 'dial'], SOUND_KEYS = ['chime', 'gentle'], LV = ['ok', 'warn', 'loud'];
+
+  // #region The room's quiet
+  // How loud the room is with no one talking, in dBFS. The window learns it while it listens, and never saves it. saved:
+  // the quiet from Set to room…, or null. add(t, db) hears each reading, t in ms. quiet is null until it knows. heard:
+  // this microphone has heard a room about that quiet. Averages are of power. This region reads no outer name, so
+  // tests/suites/noise-meter.js can load it.
+  const QUIET_MIN = -95;   // dBFS: the lowest quiet. A reading under it is a microphone that's off, and counts for nothing.
+  const mean = dbs => 10 * Math.log10(dbs.reduce((s, db) => s + 10 ** (db / 10), 0) / dbs.length);
+  // smooth: readings, [t, db] each, averaged over 250 ms, the quietest first. pct: the one a share of the way up.
+  const smooth = reads => reads.map(([t], i) => { let a = i; while (a > 0 && reads[a - 1][0] > t - 250) a--; return mean(reads.slice(a, i + 1).map(r => r[1])); }).sort((a, b) => a - b);
+  const pct = (sorted, share) => sorted[Math.floor(share * (sorted.length - 1))];
+  // talking: 5 seconds of readings move as voices do. Fans and vents stay under this, and most crowds go over it.
+  const talking = reads => { const all = smooth(reads); return pct(all, .5) - pct(all, .1) > .6; };
+  function roomQuiet(saved) {
+    let quiet = saved, heard = false, reads = [], since = 0, tried = 0, steady = 0;
+    return {
+      get quiet() { return quiet; },
+      get heard() { return heard; },
+      add(t, db) {
+        if (db < QUIET_MIN) return;
+        // A second or more with no sound starts the 2 and the 15 seconds over.
+        if (!reads.length || t - reads[reads.length - 1][0] >= 1000) { reads = []; since = t; steady = 0; }
+        reads.push([t, db]);
+        while (reads[0][0] <= t - 15000) reads.shift();
+        if (t - since < 2000) return;
+        // Down at once: a room can't be quieter than what's in it.
+        const now = mean(reads.filter(r => r[0] > t - 2000).map(r => r[1]));
+        if (quiet == null || now < quiet - 1) quiet = now;
+        if (now <= quiet + 3) heard = true;
+        // Up only for a steady sound, such as a fan. The loudest and the quietest tenth don't count, so a cough or a first
+        // word doesn't move it. A whole class talking at once can hold this still for half a second, so it takes 4 tries in
+        // a row.
+        if (t - since < 15000 || t - tried < 250) return;
+        tried = t;
+        const all = smooth(reads), low = pct(all, .1), high = pct(all, .9);
+        steady = high - low <= .9 ? steady + 1 : 0;
+        if (steady >= 4) quiet = mean(all.filter(x => x >= low && x <= high));
+      }
+    };
+  }
+  // #endregion The room's quiet
 
   // ---- Settings (config), keys only: { look, goal (a voice level's key or dB), quiet (dBFS, after Set to room…), sound }.
   // An older 21Board saved floor, measured without the voice filter. It isn't read, and the next save drops it.
@@ -150,39 +192,6 @@
   const warnEdge = () => goalDb() - (conf.goal === 'silent' ? 3 : 6);
   const goalName = () => (goalKey() ? t('goal.' + conf.goal) : t('goal.custom'));
 
-  // #region The room's quiet
-  // How loud the room is with no one talking, in dBFS. The window learns it while it listens, and never saves it. saved:
-  // the quiet from Set to room…, or null. add(t, db) hears each reading, t in ms. quiet is null until it knows. Averages
-  // are of power. This region reads no outer name, so tests/suites/noise-meter.js can load it.
-  const SILENT = -120;   // dBFS: a microphone that's off or muted. It counts for nothing here.
-  const mean = dbs => 10 * Math.log10(dbs.reduce((s, db) => s + 10 ** (db / 10), 0) / dbs.length);
-  // smooth: readings, [t, db] each, averaged over 250 ms, the quietest first. pct: the one a share of the way up.
-  const smooth = reads => reads.map(([t], i) => { let a = i; while (a > 0 && reads[a - 1][0] > t - 250) a--; return mean(reads.slice(a, i + 1).map(r => r[1])); }).sort((a, b) => a - b);
-  const pct = (sorted, share) => sorted[Math.floor(share * (sorted.length - 1))];
-  function roomQuiet(saved) {
-    let quiet = saved, reads = [], since = 0, tried = 0;
-    return {
-      get quiet() { return quiet; },
-      add(t, db) {
-        if (db <= SILENT) return;
-        // A second or more with no sound starts the 2 and the 15 seconds over.
-        if (!reads.length || t - reads[reads.length - 1][0] >= 1000) { reads = []; since = t; }
-        reads.push([t, db]);
-        while (reads[0][0] <= t - 15000) reads.shift();
-        if (t - since < 2000) return;
-        // Down at once: a room can't be quieter than what's in it.
-        const now = mean(reads.filter(r => r[0] > t - 2000).map(r => r[1]));
-        if (quiet == null || now < quiet - 1) quiet = now;
-        // Up only for a steady sound, such as a fan. Voices never hold that still. The loudest and the quietest tenth
-        // don't count, so a cough or a first word doesn't move it.
-        if (t - since < 15000 || t - tried < 250) return;
-        tried = t;
-        const all = smooth(reads), low = pct(all, .1), high = pct(all, .9);
-        if (high - low <= .9) quiet = mean(all.filter(x => x >= low && x <= high));
-      }
-    };
-  }
-  // #endregion The room's quiet
   let Q = roomQuiet(null);
   // dB above the room's quiet, 0 to 30. 0 until it knows the quiet.
   const above = db => (Q.quiet == null ? 0 : clamp(db - Q.quiet, 0, SCALE));
@@ -763,7 +772,7 @@
   // Measuring (research 1.1 to 1.3): RMS in dBFS every 50 ms, after the voice filter. The display layer eases the
   // graphic (rise τ 0.25 s, fall τ 1 s). The decision layer averages 3 s, needs 2 dB past an edge, and holds 2 s to get
   // louder and 3 s to get quieter, with at most one change every 2 s.
-  const A = { gen: 0, ctx: null, stream: null, track: null, an: null, buf: null, iv: 0, raf: 0, resume: false, zero: 0, muted: false };
+  const A = { gen: 0, ctx: null, stream: null, track: null, mic: null, an: null, buf: null, iv: 0, raf: 0, resume: false, zero: 0, muted: false };
   const D = { hist: [], recent: [], avg: 0, raw: 0, v: 0, lvl: 'ok', over: [0, 0], below: [0, 0], last: -1e9, lastT: 0, lastF: 0, step: 0, under: 0, armed: true, played: -1e9 };
 
   function stopAll() {
@@ -822,7 +831,9 @@
     an.fftSize = 2048;
     [src, ...voiceFilter(ctx), an].reduce((a, b) => { a.connect(b); return b; });
     A.an = an; A.buf = new Float32Array(an.fftSize);
-    resetDecision();
+    // Coming back to the tab keeps the quiet it learned, on the same microphone. A tap on Start learns it again.
+    resetDecision(again && track.label === A.mic);
+    A.mic = track.label;
     A.iv = setInterval(sample, STEP);
     setState('listening');
   }
@@ -835,8 +846,8 @@
     try { return [make('highpass', 110, 20 * Math.log10(.6), 0), make('highpass', 300, 20 * Math.log10(.55), 0), make('peaking', 2700, .6, 1.2)]; } catch (e) { return []; }
   }
 
-  function resetDecision() {
-    Q = roomQuiet(conf.quiet);
+  function resetDecision(keepQuiet) {
+    if (!keepQuiet) Q = roomQuiet(conf.quiet);
     Object.assign(D, { hist: [], recent: [], avg: 0, raw: 0, v: 0, over: [0, 0], below: [0, 0], last: -1e9, lastT: 0, under: 0 });
     setLevel('ok');
   }
@@ -854,21 +865,24 @@
       if (!A.zero) A.zero = now;
       else if (now - A.zero >= 10000) { stopAll(); setState('silent'); return; }
     } else A.zero = 0;
-    if (state === 'check') { checkSample(db, now); return; }
+    // (it learns during the quiet check too, so a fan that just came on counts as quiet by Try again)
+    if (state === 'check') { Q.add(now, db); checkSample(db, now); return; }
     if (state !== 'listening') return;
+    decide(db, now);
+    D.raw = above(db);
+    D.recent.push([now, db]);
+    while (D.recent.length && D.recent[0][0] < now - 250) D.recent.shift();
+    if (numbers) showTitle();
+  }
+
+  // #region The level
+  // tests/suites/noise-meter.js loads this with stand-ins for the names it reads.
+  function decide(db, now) {
     // When the room's quiet falls, the hold for louder starts over. So the fall alone never turns the level Too loud, or
     // plays the sound.
     const was = Q.quiet;
     Q.add(now, db);
     if (Q.quiet < was - 1) D.over = [0, 0];
-    D.raw = above(db);
-    D.recent.push([now, db]);
-    while (D.recent.length && D.recent[0][0] < now - 250) D.recent.shift();
-    decide(db, now);
-    if (numbers) showTitle();
-  }
-
-  function decide(db, now) {
     const H = D.hist;   // (in dBFS, so a new room's quiet counts for all 3 seconds at once)
     H.push([now, db]);
     while (H.length && H[0][0] < now - 3000) H.shift();
@@ -905,6 +919,7 @@
       D.armed = false;
     }
   }
+  // #endregion The level
 
   // The display layer, drawn with the screen. With less motion, it steps 4 times a second with no easing.
   function frame(now) {
@@ -939,12 +954,14 @@
     ring();
     if (now - check.t0 < 5000) return;
     // A microphone that's off or muted has no quiet to save.
-    const heard = check.xs.filter(x => x[1] > SILENT);
+    const heard = check.xs.filter(x => x[1] >= QUIET_MIN);
     if (A.muted || heard.length < check.xs.length / 2) { stopAll(); setState('silent'); return; }
-    const xs = heard.map(x => x[1]).sort((a, b) => a - b), mid = xs[Math.floor(xs.length / 2)], all = smooth(heard);
-    // Over the goal and moving, as voices do: the old quiet stays. Over it and steady is a quiet room on a more sensitive
-    // microphone, or one with a fan on.
-    if (above(mid) >= goalDb() && pct(all, .5) - pct(all, .1) > 1.2) { phase = 'loud'; paint(); return; }
+    const xs = heard.map(x => x[1]).sort((a, b) => a - b), mid = xs[Math.floor(xs.length / 2)];
+    // Too loud is over the goal from a quiet this microphone has heard. Counted from a guess, the room must also move as
+    // voices do, since a steady one is a quiet room on a more sensitive microphone. The guess is a saved quiet it hasn't
+    // heard, which may be another device's. With none saved it's the usual quiet, as a class may have talked since Start.
+    const over = quiet => mid - quiet >= goalDb();
+    if (Q.heard && over(Q.quiet) || (conf.quiet == null || !Q.heard) && over(conf.quiet == null ? USUAL : conf.quiet) && talking(heard)) { phase = 'loud'; paint(); return; }
     conf.quiet = r1(clamp(mid, QUIET_MIN, 0)); saveConf();
     phase = 'done'; paint();
     check.tmr = setTimeout(() => { if (state === 'check' && phase === 'done') { resetDecision(); setState('listening'); } }, 1500);

@@ -41,7 +41,9 @@ Done:
 - Records nothing. Only its settings save and sync.
 
 Next:
-- Try it in real classrooms with Show numbers, and tune the goals.
+- Try it in real classrooms with Show numbers. Tune the goals, and when Set to room… says Still too loud.
+- See if a long steady sound, such as an alarm, confuses it there. If the class is talking when the sound stops, the
+  talking counts as quiet until they hush.
 
 Later ideas:
 - Stars, a night sky that earns a star for every quiet minute.
