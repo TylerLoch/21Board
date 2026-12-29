@@ -873,6 +873,25 @@ module.exports = T => {
       const end = [om(), nws()];
       ok(mid[0] === was[0] && mid[1] > was[1] && end[0] > mid[0], `it asks Open-Meteo again only once Retry-After (1.5 hours) has passed, and the Weather Service meanwhile (Open-Meteo ${was[0]}, ${mid[0]}, ${end[0]}; the Weather Service ${was[1]}, ${mid[1]}, ${end[1]})`);
       await b.ctx.close();
+      // Open-Meteo answers with no forecast in it: the Weather Service's, at once.
+      b = await WXT.board(browser, errors, { more: { 'api.open-meteo.com/v1/forecast': { json: { error: true } } } });
+      await WXT.open(b.page);
+      s = await text(b.page);
+      ok(/39°/.test(s) && /Forecast from the National Weather Service/.test(s), `an answer with no forecast in it: the National Weather Service’s (${s.replace(/\n+/g, ' / ').slice(0, 120)})`);
+      await b.ctx.close();
+      // Why it feels different, in the Now view: the wind only when it blows, the damp only in the heat, and the same only
+      // when it is.
+      const why = [];
+      for (const [t, feels, wind, want] of [[25, 15, 11, 'Wind makes it feel colder.'], [50, 45, 0, ''], [95, 90, 10, ''], [75, 79, 2, ''], [60, 59, 0, 'About the same as the temperature.'], [90, 97, 5, 'Humidity makes it feel warmer.']]) {
+        const om = WX_FIX('om-forecast-wheeling.json'); Object.assign(om.current, { temperature_2m: t, apparent_temperature: feels, wind_speed_10m: wind });
+        b = await WXT.board(browser, errors, { more: { 'api.open-meteo.com/v1/forecast': { json: om }, 'api.weather.gov/stations/KPWK/observations': { status: 500 } } });
+        await WXT.open(b.page); await WXT.size(b.page, 900, 560);
+        await WXT.wf(b.page).locator('#app .hero[data-go="now"]').click(); await b.page.waitForTimeout(300);
+        const got = await F(b.page, () => { const c = [...document.querySelectorAll('#app .dnow .card')].pop(), w = c.querySelector('.why'); return { feels: c.querySelector('.big').textContent, why: w ? w.textContent : '' }; });
+        if (got.feels !== feels + '°' || got.why !== want) why.push(`${t}°, feels ${feels}°, wind ${wind}: “${got.why}”, not “${want}”`);
+        await b.ctx.close();
+      }
+      ok(!why.length, `why it feels different is true (${why.join('; ')})`);
       // A school day (Tue Dec 1, 11:50 AM) with Open-Meteo turning the school away: the Weather Service's hours start at
       // this hour, and the school hours still ahead are enough for Today.
       const T429 = { 'api.open-meteo.com/v1/forecast': { status: 429, headers: { 'retry-after': '5400', 'access-control-expose-headers': 'retry-after' }, json: { error: true } } };
@@ -1343,7 +1362,17 @@ module.exports = T => {
         for (const [w, h] of [[900, 560], [480, 360], [380, 280]]) { await WXT.size(page, w, h); labs.push(`${date} at ${w} × ${h}: ${(await through()).join(', ')}`); }
       }
       ok(labs.length === 6 && labs.every(l => /: \S+°, \S+°$/.test(l) && !/ under /.test(l)), `the chart’s line runs through neither the high nor the low (${labs.join(' | ')})`);
+      // Compared with today, by the two highs as shown. Today's is 40.4°F, 4.7°C.
       await WXT.size(page, 900, 560);
+      const cmp = [];
+      for (const [hi, units, date, days] of [[40.6, 'f', '2019-01-31', 1], [39.6, 'f', '2019-02-01', 2], [41.6, 'c', '2019-02-02', 3]]) {
+        const near = T.wxShift(WX_FIX('om-archive-2019-01-30.json'), days * 86400); near.daily.temperature_2m_max = [hi];
+        wx.answers['archive-api.open-meteo.com/v1/archive'] = { json: near };
+        await WXT.put(page, 'config', Object.assign({}, await WXT.conf(page), { date, units })); await page.waitForTimeout(800);
+        cmp.push(await F(page, () => [document.querySelector('#app .temp').textContent, ...[...document.querySelectorAll('#app .cmp b, #app .cmp > span')].map(e => e.textContent)].join(' ')));
+      }
+      ok(cmp.join(' | ') === '41°F 1° warmer Today’s high is 40°. | 40°F Same as today Today’s high is 40°. | 5°C Same as today Today’s high is 5°.', `highs that round apart, or together, compare as shown (${cmp.join(' | ')})`);
+      await WXT.put(page, 'config', Object.assign({}, await WXT.conf(page), { units: 'f' })); await page.waitForTimeout(300);
       await WXT.wf(page).locator('#app [data-act="today"]').click(); await page.waitForTimeout(500);
       ok(((await WXT.conf(page)) || {}).date === null && !(await page.evaluate(k => window.__board21.state.wins.get(k).subtitle, K)), 'Back to today returns, and the subtitle goes');
       // A summer day: the archive keeps standard time all year, so its hours run from 1 AM daylight time. The chart puts
