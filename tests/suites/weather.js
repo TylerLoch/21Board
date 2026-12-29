@@ -882,13 +882,14 @@ module.exports = T => {
       // Why it feels different, in the Now view: the wind only when it blows, the damp only in the heat, and the same only
       // when it is.
       const why = [];
-      for (const [t, feels, wind, want] of [[25, 15, 11, 'Wind makes it feel colder.'], [50, 45, 0, ''], [95, 90, 10, ''], [75, 79, 2, ''], [60, 59, 0, 'About the same as the temperature.'], [90, 97, 5, 'Humidity makes it feel warmer.']]) {
+      for (const [t, feels, wind, want, c] of [[50.4, 49.4, 10, 'About the same as the temperature.', '10'], [25, 15, 11, 'Wind makes it feel colder.'], [50, 45, 0, ''], [95, 90, 10, ''], [75, 79, 2, ''], [60, 59, 0, 'About the same as the temperature.'], [90, 97, 5, 'Humidity makes it feel warmer.']]) {
         const om = WX_FIX('om-forecast-wheeling.json'); Object.assign(om.current, { temperature_2m: t, apparent_temperature: feels, wind_speed_10m: wind });
         b = await WXT.board(browser, errors, { more: { 'api.open-meteo.com/v1/forecast': { json: om }, 'api.weather.gov/stations/KPWK/observations': { status: 500 } } });
         await WXT.open(b.page); await WXT.size(b.page, 900, 560);
+        if (c) await WXT.choose(b.page, 'units:c');   // (10° and 10° in °C)
         await WXT.wf(b.page).locator('#app .hero[data-go="now"]').click(); await b.page.waitForTimeout(300);
         const got = await F(b.page, () => { const c = [...document.querySelectorAll('#app .dnow .card')].pop(), w = c.querySelector('.why'); return { feels: c.querySelector('.big').textContent, why: w ? w.textContent : '' }; });
-        if (got.feels !== feels + '°' || got.why !== want) why.push(`${t}°, feels ${feels}°, wind ${wind}: “${got.why}”, not “${want}”`);
+        if (got.feels !== (c || feels) + '°' || got.why !== want) why.push(`${t}°, feels ${feels}°, wind ${wind}: “${got.why}”, not “${want}”`);
         await b.ctx.close();
       }
       ok(!why.length, `why it feels different is true (${why.join('; ')})`);

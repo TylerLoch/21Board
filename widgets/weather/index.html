@@ -1114,7 +1114,7 @@
 
   // The Weather Service covers the U.S. and its territories, which the search gives as countries of their own.
   const TERRITORY = /^(America\/(Puerto_Rico|St_Thomas)|Pacific\/(Guam|Saipan|Pago_Pago))$/;
-  const covered = p => !p.country || p.country === 'United States' || TERRITORY.test(p.tz);
+  const covered = p => !p.country || /^(United States|U\.?S\.?A?\b)/i.test(p.country) || TERRITORY.test(p.tz);
   // The Weather Service's lookup, once per place: its grid, and its nearest station. A place abroad isn't asked about, and
   // one saved with no country answers 404 there.
   function lookup() {
@@ -1848,8 +1848,10 @@
       body = back(t('card.alerts')) + `<div class="scroll">${list}</div><p class="foot">${esc(t('credit.nwsFrom'))}</p>`;
     } else {
       const g = n ? group(n.code) : 'cloudy', day = n ? n.day : true;
+      // (The two can round to one number in °C. Then nothing makes it feel different.)
+      const why = n && n.why && T(n.feels, o) === T(n.t, o) ? 'why.same' : n && n.why;
       const cards = [shown('wind') && n ? wind(d, o, true) : '', shown('air') && d.air ? airCard(d, true) : '',
-        n && fin(n.feels) ? `<section class="card"><h3>${use('u-thermo')}${esc(t('card.feels'))}</h3><div class="stack" style="flex:1"><div class="big">${T(n.feels, o)}</div>${n.why ? `<span class="why">${esc(t(n.why))}</span>` : ''}</div></section>` : ''].filter(Boolean);
+        n && fin(n.feels) ? `<section class="card"><h3>${use('u-thermo')}${esc(t('card.feels'))}</h3><div class="stack" style="flex:1"><div class="big">${T(n.feels, o)}</div>${why ? `<span class="why">${esc(t(why))}</span>` : ''}</div></section>` : ''].filter(Boolean);
       const fromNws = d.src === 'nws', withAir = shown('air') && d.air, hl = t(fromNws ? 'credit.hlNws' : withAir ? 'credit.hlAir' : 'credit.hlOm');
       body = back(t('b21.now')) + `<div class="dnow"><div class="hero"><div class="temp">${n ? num(n.t, o) : '–'}<span class="deg">°</span>${U(o)}</div><div class="cond">${use(icon(CODE[g], day))}<span>${words(g, day)}</span></div>${src(d, 'l')}<div class="hl">${esc(t('hl.high'))} <b>${T(d.today.hi, o)}</b>&nbsp;&nbsp; ${esc(t('hl.low'))} <b>${T(d.today.lo, o)}</b></div></div>
         <div class="cards n${cards.length}">${cards.join('')}</div></div><p class="foot">${brand(esc(hl))}</p>`;

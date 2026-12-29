@@ -198,6 +198,7 @@
         first = num(y, 1, 1);
         days = rule.byday && !rule.bymonth ? byDays(rule.byday, first, num(y + 1, 1, 1) - first) : [].concat(...(rule.bymonth || [x.m]).map(m => inMonth(rule, y, m, x.d)));
       }
+      if ((room.left -= Math.max(0, days.length - 1)) < 0) return [s];   // (a period of many days counts each one)
       if (!(first <= toN + 2)) break;   // (past the window, also for a rule whose days never come)
       if (rule.bymonth) days = days.filter(n => rule.bymonth.includes(ofNum(n).m));
       days = Array.from(new Set(days)).sort((a, b) => a - b);

@@ -285,9 +285,12 @@ const dayNumbered = (ix, n) => { for (let d = D('2026-08-01'); d <= D('2027-07-3
     const lists = work(cal(ev('DTSTART;VALUE=DATE:20261201', `RRULE:FREQ=YEARLY;BYMONTH=${Array(300).fill(2)};BYMONTHDAY=${Array(300).fill(30)}`, 'SUMMARY:Lists')));
     const old = work(cal(...Array.from({ length: 50 }, (_, i) => ev('DTSTART;TZID=America/Chicago:20000101T090000', 'RRULE:FREQ=DAILY;COUNT=9000;UNTIL=20991231T000000Z', 'SUMMARY:Old ' + i))));
     yes(dates(lists.r).join() === '2026-12-01' && lists.n < 1000 && !old.r.events.length && old.n < 1000, `300 months and days that never land, and 50 daily events over since 2024 (${lists.n} and ${old.n} steps)`);
-    // Rules in one feed share 2,000,000 periods, 19,543 for each of these. Past that, a rule keeps its first date.
+    // Rules in one feed share 2,000,000 periods, 19,543 for each of these, or their days, some 47,000 for each of the
+    // yearly ones. Past that, a rule keeps its first date.
     const many = P(cal(...Array.from({ length: 110 }, (_, i) => ev('DTSTART;VALUE=DATE:19750101', 'RRULE:FREQ=DAILY;COUNT=90000;BYMONTH=12;BYMONTHDAY=25', 'SUMMARY:Old ' + i)), ev('DTSTART;VALUE=DATE:20261207', 'RRULE:FREQ=WEEKLY', 'SUMMARY:Last')));
     eq([many.events.filter(e => e.label === 'Last').map(e => e.d), many.events.filter(e => e.d === '2027-12-25').length], [['2026-12-07'], 102], '110 daily rules from 1975, then a weekly one');
+    const years = P(cal(...Array.from({ length: 50 }, (_, i) => ev('DTSTART;VALUE=DATE:19000101', 'RRULE:FREQ=YEARLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;COUNT=90000', 'SUMMARY:Old ' + i))));
+    eq(years.total, 42 * 731, '50 yearly rules with every day of the year, from 1900: 42 are read');
   });
   await test('.ics: cancelled events, VALARM and VTODO, no notes or places, the cut at 1,000, the 5 MB limit, a web page, and the same text twice', () => {
     need();

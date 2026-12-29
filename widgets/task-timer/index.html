@@ -895,7 +895,7 @@
     // or window. So the tap on Start gets the sound ready and sets it ahead, on the sound's own clock (alarm): it rings on
     // time even while 21Board isn't the tab or window on screen, for as long as Rings for says (ring), until a tap. A
     // sound that can't be heard yet (the page was loaded again and hasn't been tapped since) rings as soon as 21Board is
-    // tapped.
+    // tapped, within a minute of its end.
     // Several copies of 21Board can be open, and only one should ring: the copy with the sound set holds a lock (shared by
     // the copies) while it runs and while time's up shows, and another copy rings at the end only if nobody holds it.
     // With Keep going, the next activity's sound is set ahead while the last one's still rings: alarm, then ring.
