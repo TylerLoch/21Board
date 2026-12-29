@@ -917,8 +917,15 @@ to go up and 3 to come back. A short burst changes nothing. A small window shows
 **Goal.** Silent, Whisper, Partner voice, or Group voice. Whisper at first. Drag the goal's mark, or use the arrow
 keys, for a goal of your own. Getting loud starts a little below the goal.
 
-**Set to room…** listens to the quiet room for 5 seconds, and counts everything after from that quiet. If the room is
-too loud, it says Still too loud and keeps the old quiet. Set it again when the device moves to another room.
+**Fans and vents.** Vents and humming lights count much less than voices. A fan or a projector that comes on counts at
+first. After 15 steady seconds, it's part of the room's quiet.
+
+**The room's quiet.** It learns the room while it listens. Start it while the class is quiet. If they're talking, it
+catches up once they hush for 2 seconds.
+
+**Set to room…** listens to the quiet room for 5 seconds and saves that quiet, so the next Start begins there. If the
+class talks over the goal, it says Still too loud and keeps the old quiet. If the microphone is off or muted, it says
+Can't hear anything and saves nothing. Set it again in another room, or on another device.
 
 **Sound.** Chime, Gentle, or No sound. No sound at first. It plays when the room turns Too loud, at most once every 30 seconds,
 and not again until the room has stayed under the goal for 10 seconds.
@@ -931,13 +938,22 @@ No microphone when none is left. A locked board keeps it listening, with no Paus
 microphone, and checks again when one is plugged in or out. iPads always show it. A Noise Meter that arrives another
 way, such as by Board Sync, says No microphone and keeps its settings.
 
-**Saved.** Only its settings: the look, the goal, the room's quiet, and the sound. They save and sync like any widget's.
-The level is never saved, synced, in Board history, or in a `.21board` file.
+**Saved.** Only its settings: the look, the goal, the quiet from *Set to room…*, and the sound. They save and sync like
+any widget's. The level, and the quiet it learns by itself, are never saved, synced, in Board history, or in a
+`.21board` file.
 
 **For IT**
 
 - Audio never leaves the device. Every 50 ms the window turns a slice of sound into one loudness number and drops the
   slice. No recording, no storage, and no network. No voiceprint is made.
+- Three filters weigh the sound close to how ears do. On stand-in sounds, an air vent lost about 10 dB, mains hum 20,
+  talking 2, a projector's fan 2, and whispers none.
+- The room's quiet starts at the one *Set to room…* saved, or at the average of the first 2 seconds. It drops as soon as
+  2 seconds average more than 1 dB under it. It rises only after 15 steady seconds, to their average. Each Start begins
+  again. Coming back to the tab doesn't.
+- **Show numbers**, in its menu, is for trying the meter in real rooms. The title bar then reads `12 dB over quiet
+  (−54)`: the last 3 seconds over the room's quiet, then that quiet in dBFS. It stops at 30. Keep the window at its usual
+  size to see it all. It's off at first and never saved. It goes away when the widget leaves Developer mode.
 - To skip the prompt on managed Chromebooks, allow the microphone by policy. See
   [Chrome policies](docs/CHROME-POLICIES.md).
 - A server that sends `Permissions-Policy: microphone=()` turns the Noise Meter off. Allow `microphone=(self)`.
