@@ -1556,6 +1556,9 @@ Importing an all-pages file offers two choices:
 Either way it is all or nothing. If a page can't be added, those that were go again and this device's pages stay.
 The theme, accent color, and default widget language stay as they are.
 
+A file brings up to 1,000 pages. On each, the 100 open windows in front stay open. Any more come in closed, with their
+content.
+
 *Replace this page* keeps this page's background photo unless the file brings one. It takes the file's `scale` and
 `shape`, so the board looks exactly as it did, zoomed to fit this screen. A file from before board sizes existed is
 fitted into the 16:9 board. *Add to this page* fits the file's whole board into this one with one uniform factor,

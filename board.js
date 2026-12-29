@@ -8921,7 +8921,7 @@
     // Every page (an all-pages backup, see buildAllExport): each one read as a file of its own; the board above
     // is the one marked main. (A page that can't be read is left out, never the others.)
     if (Array.isArray(j.pages) && j.pages.length > 1 && j.kind !== 'template') {
-      out.pages = j.pages.slice(0, 200).map(e => {
+      out.pages = j.pages.slice(0, 1000).map(e => {
         if (e && e.main) return out;
         try { return parseBoardFile(JSON.stringify({ format: '21board', formatVersion: 1, kind: 'full', viewport: e.viewport, board: e.board, media: e.media, instances: e.instances }), { pinned }); } catch (err) { return null; }
       }).filter(Boolean);
@@ -8930,6 +8930,7 @@
     return out;
   }
 
+  const IMPORT_OPEN = 100;   // windows a page from a file opens with, at most
   async function importFile(file) {
     if (!await Lock.letIn(file)) return;   // locked: refused, or unlock first (section 12b)
     let parsed;
@@ -8937,6 +8938,9 @@
       await dialog({ title: ui(Welcome.on ? 'import.cantOpenTitle' : 'import.cantImportTitle'), message: err.message, actions: [{ label: ui('common.ok'), value: true, kind: 'primary' }] });
       return;
     }
+    // Of a page's open windows, the 100 in front stay open. The rest come in closed, with their content: each one open is
+    // a page to load, and thousands would stop the board at every start.
+    for (const p of parsed.pages || [parsed]) p.instances.filter(i => i.open).sort((a, b) => b.z - a.z).slice(IMPORT_OPEN).forEach(i => { i.open = false; });
     // (a device file names its photo and its windows' pictures: this device's own, or the ones in Photos)
     const lost = await Link.picsIn(parsed);
     if (Welcome.on) return Welcome.openFile(file, parsed, lost);   // (a brand-new board: straight in, no question)
@@ -8945,10 +8949,10 @@
     const openCount = parsed.instances.filter(i => i.open).length;
     const missing = new Set(parsed.instances.filter(i => !getWidget(i.widgetId)).map(i => i.widgetId));
     const template = parsed.kind === 'template';
-    // Replace keeps this page (its uid): with Board Sync, its windows and content change on the other devices too, and
+    // Replace keeps this page (its uid, below): with Board Sync, its windows and content change on the other devices too, and
     // so do the file's theme, accent color and default widget language, which are the whole board's (said, when they
     // differ from this board's).
-    const uid = S.board.uid, look0 = Object.fromEntries(lookParts().map(k => [k, S.settings[k]]));
+    const look0 = Object.fromEntries(lookParts().map(k => [k, S.settings[k]]));
     const looks = [parsed.theme && parsed.theme !== look0.theme && 'theme', parsed.accent && parsed.accent !== accentNow() && 'accent',
       parsed.widgetLanguage && parsed.widgetLanguage !== look0.widgetLanguage && 'language'].filter(Boolean);
     const alsoKey = { theme: 'import.also.theme', accent: 'import.also.accent', language: 'import.also.language', 'theme accent': 'import.also.themeAccent',
@@ -8971,7 +8975,8 @@
       const opened = () => Array.from(S.insts.values()).filter(i => i.open).length, before = opened();   // (Add: a district app's window isn't added twice)
       // (Board Sync: no round runs while it is put on the board, see Link.swap; then one syncs it.)
       const pins = { added: [], replaced: [] };
-      const undoId = await Link.swap(() => applyImport(parsed, mode, { uid: replace ? uid : null, keepCreated: replace, photo: 'file', history: { reason: replace ? 'import' : 'add', label }, pins: replace ? 'take' : 'keep', added: pins.added, replaced: pins.replaced }));
+      // (this page is the one shown now: another tab may have gone to another page while the question was up)
+      const undoId = await Link.swap(() => applyImport(parsed, mode, { uid: replace ? S.board.uid : null, keepCreated: replace, photo: 'file', history: { reason: replace ? 'import' : 'add', label }, pins: replace ? 'take' : 'keep', added: pins.added, replaced: pins.replaced }));
       if (Link.supported) Link.changed([Keys.board(S.boardId)]);
       const added = opened() - before, undo = undoAction(undoId, replace ? 'import' : 'add', pins);
       // (its Undo puts back the theme, accent and default widget language the file replaced too, chosen again here, so
