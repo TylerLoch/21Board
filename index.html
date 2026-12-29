@@ -455,7 +455,7 @@
     .panel.has-pins.tight .pin-sec + .tile-grid { min-height: 104px; }
     .panel.has-pins.one .pin-sec, .panel.has-pins.one .pin-rows, .panel.has-pins.one .pin-sec + .tile-grid { flex: none; min-height: 0; }
     .panel.has-pins.one .pin-rows, .panel.has-pins.one .pin-sec + .tile-grid { overflow: visible; }
-    .panel.has-pins .tile-grid .widget-tile:focus-visible { outline-offset: -2px; }   /* (its ring inside it: nothing clips it at a list's edge) */
+    .panel .widget-tile:focus-visible { outline-offset: -2px; }   /* (its ring inside it: nothing clips it at a list's edge) */
     .panel.has-pins .pin-sec, .panel.has-pins .pin-rows, .panel.has-pins .pin-sec + .tile-grid { transition: none !important; }   /* (Reduce motion's .01ms transitions would hold their old sizes while fitSplit measures) */
     .pin-sec .widget-tile .badge { border-color: var(--titlebar); }
     @media (hover: hover) { .pin-sec .widget-tile:hover { background: color-mix(in srgb, var(--primary) 10%, transparent); } }
