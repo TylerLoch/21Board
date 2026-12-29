@@ -1112,8 +1112,13 @@
     daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max', forecast_days: 8, timezone: pl().tz, timeformat: 'unixtime', temperature_unit: 'fahrenheit', wind_speed_unit: 'mph' })
     + (withNow ? '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day' : '');
 
-  // The Weather Service's lookup, once per place: its grid, and its nearest station. Abroad it answers 404.
+  // The Weather Service covers the U.S. and its territories, which the search gives as countries of their own.
+  const TERRITORY = /^(America\/(Puerto_Rico|St_Thomas)|Pacific\/(Guam|Saipan|Pago_Pago))$/;
+  const covered = p => !p.country || p.country === 'United States' || TERRITORY.test(p.tz);
+  // The Weather Service's lookup, once per place: its grid, and its nearest station. A place abroad isn't asked about, and
+  // one saved with no country answers 404 there.
   function lookup() {
+    if (!nws && !covered(pl())) { nws = { abroad: true }; setMenu(); }
     if (nws) return Promise.resolve(nws);
     if (nwsAsk) return nwsAsk;
     const g = gen;
@@ -1170,7 +1175,7 @@
         if (!f.current && fc && fc.current && fc.from === 'om') { f.current = fc.current; f.currentAt = fc.currentAt; }
         fc = f; failed = false; fcFailAt = 0; keep();
         return needNow();   // (Now grew too old while it was on its way)
-      }, e => {
+      }).catch(e => {   // (no answer, or one with no forecast in it)
         nowAsked = false;
         if (e && e.status === 429) omBlockedUntil = Date.now() + (e.after > 0 ? e.after * 1000 : HOUR);
         return backup(g).catch(() => Promise.reject(e));
@@ -1360,8 +1365,10 @@
       const s1 = sun.set, day = isDay(now);
       d.now = { t: n.t, feels: n.feels, code: n.code, day, dusk: day && s1 && now >= s1 - 30 * MIN && now < s1, wind: n.wind, gust: n.gust, dir: n.dir,
         at: clock(n.at, tz), station: n.src === 'nws' && nws && nws.name ? nws.name : null };
-      const ft = Math.round(n.feels), tt = Math.round(n.t);
-      d.now.why = !fin(n.feels) ? '' : ft < tt ? 'why.colder' : ft > tt && tt >= 80 ? 'why.warmer' : 'why.same';
+      // (Why it feels different: the wind when it blows, past chill's 3 mph and short of the heat, the damp in the heat, the
+      // same within 2°, or no line, as in dry air.)
+      const tt = Math.round(n.t), by = Math.round(n.feels) - tt;
+      d.now.why = !fin(n.feels) ? '' : by < 0 && tt < 80 && n.wind > 3 ? 'why.colder' : by > 0 && tt >= 80 ? 'why.warmer' : Math.abs(by) <= 2 ? 'why.same' : '';
     }
     d.updated = clock(fc.at, tz);
     d.hours = hoursOf(d.now, now);
@@ -1892,7 +1899,7 @@
     const h = day, g = group(h.code), s = sunTimes(dt, pl().lat, pl().lon), tz = pl().tz;
     let cmp = '';
     if (today && fin(today.hi)) {
-      const diff = Math.round(o.c ? (h.hi - today.hi) * 5 / 9 : h.hi - today.hi);
+      const deg = f => Math.round(o.c ? (f - 32) * 5 / 9 : f), diff = deg(h.hi) - deg(today.hi);   // (as both are shown)
       cmp = `<b>${esc(diff === 0 ? t('cmp.same') : t(diff > 0 ? 'cmp.warmer' : 'cmp.colder', { n: Math.abs(diff) }))}</b><span>${esc(t('cmp.todayHigh', { t: T(today.hi, o) }))}</span>`;
     }
     const parts = `<div class="hero"><div class="place" lang="en" translate="no">${esc(pl().name)}</div><div class="cond">${use(icon(h.code, 1))}<span>${words(g, 1)}</span></div><div class="hilabel">${esc(t('hl.high'))}</div>

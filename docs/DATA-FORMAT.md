@@ -82,6 +82,9 @@ history.
 it's up. A reload keeps it, so the board stays covered. A lock removes it, and so does any other start. This browser tab
 only. Never synced or exported, and not in Board history.
 
+`sessionStorage["21board-rang"]` has the last 20 ends this browser tab rang for Timers on other pages, so a reload doesn't
+ring one twice. This browser tab only. Never synced or exported, and not in Board history.
+
 The Symbol Picker keeps its Recent tab in `localStorage` too, shared by every widget, window, and 21Board app on this
 device. `21board-emoji-recent` holds the last 56 picks, newest first, such as `["🌈","img:078e7b016699294cb70daee5"]`. It
 drops an image that's no longer in Mine. This device only. Never in a board, Board Sync, a file, or Board history. *Erase

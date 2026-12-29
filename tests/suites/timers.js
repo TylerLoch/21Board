@@ -3,7 +3,7 @@
 module.exports = T => {
   const {
     fs, path, ROOT, OUT, ok, freeBoard, openSettings, addWin, addNote, noteOf, hear, heard, eventually, release, boardUp, contrast, rgbOf, setLanguage,
-    wordsOf, pictureCards, leftovers, BASE, hexOf, mixOf, hslOf, hueGap, setTheme, setCornerClock, lockBoard, unlockBoard, frameNamed, contentOf, RING_SPY, ttIn, ttUp, TT_RWC, ttPlan, ttRun
+    wordsOf, pictureCards, leftovers, CLOCK, setClock, BASE, hexOf, mixOf, hslOf, hueGap, setTheme, setCornerClock, lockBoard, unlockBoard, frameNamed, contentOf, RING_SPY, ttIn, ttUp, TT_RWC, ttPlan, ttRun
   } = T;
   // The Task Timer's suites: its frame, its content as the board keeps it, content set as another tab would set it (no
   // check waits on the clock), and where things are on screen. Its schedules are in tests/lib.js (ttPlan, ttRun).
@@ -220,8 +220,28 @@ module.exports = T => {
     ok(woke && await eventually(async () => !(await rings()), 2000), 'and that tap doesn’t stop it, but the next one on the board does');
     au = await audio(C.frameLocator('.win[data-ikey="timer:1"] iframe'));
     ok(au.length === 1 && au[0].ahead.filter(a => a < 1).length === 3, `once (${au.length} alarm, first ${au[0] && au[0].ahead.filter(a => a < 1).length} notes)`);
-    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx3.close();
+    // Left unheard for more than a minute, it's over: a tap then makes no sound. (A page beside the board moves its clock,
+    // as a look into the board would count as a tap.)
+    const over = [];
+    for (const id of ['timer', 'task-timer']) {
+      const ctx4 = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+      await ctx4.addInitScript(SPY); await ctx4.addInitScript(CLOCK);
+      const D = await ctx4.newPage(), beside = await ctx4.newPage(), log = []; D.on('pageerror', e => errors.push(e.message)); D.on('console', m => log.push(m.text()));
+      await D.goto(BASE); await boardUp(D);
+      const ik = await addWin(D, id);
+      await ttIn(D, ik, d => Board21.save(d), id === 'timer' ? { duration: 60000, remaining: 60000, endsAt: Date.now() + 5000 } : ttRun(5000, 2));
+      await beside.goto(BASE + 'widgets/timer/words.js');
+      log.length = 0;
+      await D.reload();
+      const waits = await eventually(async () => log.includes('audio made suspended'), 15000);
+      await setClock(beside, 120000); await new Promise(r => setTimeout(r, 1000));   // (its next ticks see the time)
+      await D.mouse.click(900, 600); await new Promise(r => setTimeout(r, 1000));   // (it would ring in this time)
+      over.push(waits && !log.includes('audio running') && await ttIn(D, ik, () => !audio && document.body.innerText.length > 0));
+      await ctx4.close();
+    }
+    ok(over.every(Boolean), `two minutes after its end, a tap rings neither the Timer nor the Task Timer (${over.join()})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
   ['Task Timer: schedule, reload, two tabs, the alarm, a crafted file', async (browser) => {
     const errors = [];
@@ -4535,6 +4555,10 @@ module.exports = T => {
       if (await eventually(async () => await board() >= 2, 4000)) await page.waitForTimeout(1000);   // (a second ring would come in this time)
       const notes = await board(), btn = page.locator('#toasts .toast', { hasText: 'Timer 2 · Time’s up' }).locator('button', { hasText: 'Go to page' });
       ok(notes === 2 && await btn.count() === 1, `it plays the Timer’s sound once, and the notice has Go to page (${notes} notes)`);
+      await page.reload(); await boardUp(page);
+      const again = await eventually(() => btn.count().then(n => n === 1), 4000);
+      await page.waitForTimeout(1000);   // (a second ring would come in this time)
+      ok(again && await board() === 0, `the board loaded again within the minute: the notice comes back, and the sound doesn’t (${await board()} notes)`);
       await btn.click();
       ok(await eventually(() => page.evaluate(b => window.__board21.state.boardId === b, b2), 4000), 'Go to page goes to its page');
       await page.waitForTimeout(1500);   // (its window opens and catches up, and would ring in this time)

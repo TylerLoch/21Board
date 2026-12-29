@@ -166,6 +166,8 @@
   async function read(link, o) {
     const online = o.onLine !== undefined ? o.onLine : !(typeof navigator !== 'undefined' && navigator.onLine === false);
     if (!online) return { error: 'offline' };
+    const n = normalize(link.url);
+    if (n.error) return { error: n.error };   // (a saved link can come from a file: a secret Google address is refused here too)
     const id = link.googleId || googleId(link.url);
     const ctl = typeof AbortController === 'function' ? new AbortController() : null, signal = ctl ? ctl.signal : undefined;
     let timer;
