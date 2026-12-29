@@ -29,7 +29,7 @@ module.exports = T => {
   // A press on a window's title bar (or its bottom right corner), held: move() goes on, up() lets go. A window that's
   // still growing or settling is let finish first, or a slow computer's press misses it.
   const grab = async (d, ik, how = 'title') => {
-    await eventually(() => d.p.evaluate(ik => !window.__board21.state.wins.get(ik).el.getAnimations().length, ik), 1500);
+    if (!await eventually(() => d.p.evaluate(ik => !window.__board21.state.wins.get(ik).el.getAnimations().length, ik), 3000)) throw new Error('the window never settled');
     const at = await d.p.evaluate(([ik, how]) => { const r = window.__board21.state.wins.get(ik).el.getBoundingClientRect(); return how === 'title' ? [r.right - 60, r.y + 12] : [r.right - 2, r.bottom - 2]; }, [ik, how]);
     await d.p.mouse.move(...at); await d.p.mouse.down();
     return { move: async (dx, dy, steps = 8) => { await d.p.mouse.move(at[0] + dx, at[1] + dy, { steps }); }, up: () => d.p.mouse.up() };
