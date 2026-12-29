@@ -527,8 +527,10 @@ module.exports = T => {
     for (const [lang, dark] of [['en', false], ['es', true], ['ru', false], ['uk', true]]) {
       const { ctx, page, q, errors } = await alone(browser, 720, 530, { many: true, lang, dark, recent: ['moon', 'volcano', 'long-cat', 'elevator', 'decrypt'] });
       const bad = [], W = wordsOf('carrots', lang), check = async (what, w, h) => { for (const b of await fits(page)) bad.push(`${w} × ${h} ${what}: ${b}`); };
+      // (A slow computer takes a while to show a new size.)
+      const size = async (w, h) => { await page.setViewportSize({ width: w, height: h }); await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [w, h]); await page.waitForTimeout(120); };
       for (const [w, h] of SIZES) {
-        await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(120);
+        await size(w, h);
         if (await q('.h.look').isVisible()) await q('.h.look .ib').click();
         if (await q('h1').textContent() !== W.t('choose') || !await q('h1').isVisible() || !await q('.mark svg').isVisible()) bad.push(`${w} × ${h}: no title, or no icon beside it`);
         await check('the list', w, h);
@@ -540,7 +542,7 @@ module.exports = T => {
         await page.setViewportSize({ width: 1000, height: 700 });
         await q(`.li[data-mode="${k}"]`).last().click(); await q('.pvb .go').click();
         for (const [w, h] of SIZES) {
-          await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(120);
+          await size(w, h);
           await check(`${k}’s settings`, w, h);
           if (!await q('.start').isVisible()) bad.push(`${w} × ${h} ${k}: no Start`);
         }

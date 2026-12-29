@@ -10,7 +10,8 @@ module.exports = T => {
   const closeSettings = async (...ds) => { for (const d of ds) { await d.p.keyboard.press('Escape'); await d.p.waitForTimeout(250); } };
   const done = async (errors, ...ds) => { ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : '')); for (const d of ds) await d.c.close(); };
   const twins = d => d.p.waitForFunction(() => window.__board21.twins.on, null, { timeout: 8000 });
-  const step = (d, dir) => d.p.evaluate(dir => window.__board21.pages.step(dir), dir);
+  // (The arrows do nothing while a page turns, so a step waits for the turn before it.)
+  const step = (d, dir) => d.p.evaluate(async dir => { const P = window.__board21.pages; for (let i = 0; P.busy && i < 250; i++) await new Promise(r => setTimeout(r, 20)); P.step(dir); }, dir);
 
   // ---- Stand-ins for the two video sites' players: the messages they take and send are the ones their own scripts use
   // (www-widgetapi.js and Vimeo's player.js, December 2026). In the frame, window.person does what someone's taps do.
@@ -126,6 +127,8 @@ module.exports = T => {
     await must(eventually(async () => A.p.evaluate(() => window.__board21.live.state !== 'live'), 4000), 'the drop');
     await step(B, -1); await must(eventually(async () => await pageNo(B) === '1 of 2', 3000), 'the laptop’s turn');
     ok(await pageNo(A) === '2 of 2', 'while the connection is down, each turns its own page');
+    // Back again, the smartboard's page can come before the laptop hears it's back. The laptop turned meanwhile, so it stays.
+    ok(await B.p.evaluate(p => { const T = window.__board21.twins, was = [T.endedAt, T.turnedAt]; T.endedAt -= 4000; T.turnedAt -= 2000; T.turn({ op: 'page', p, k: 0, v: 1e7 }); const stays = !T.want; [T.endedAt, T.turnedAt] = was; T.want = null; return !T.on && stays; }, await uid(A)), 'a page that comes before the laptop hears it’s back never undoes its turn');
     await twins(A); await twins(B);
     ok(await eventually(async () => await pageNo(A) === '1 of 2' && await pageNo(B) === '1 of 2', 5000), `back together, the page turned to last shows on both (${await pageNo(A)}, ${await pageNo(B)})`);
     // two tabs of one device: the one in front turns, and the other follows it

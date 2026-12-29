@@ -39,7 +39,7 @@
   // (<html data-build>), and so do the offline copy (sw.js), the board's words (board-words.js), and Board Sync's
   // merge (board-merge.js): section 15 keeps them from being mixed.
   const BOARD_VERSION = '2026.12.29-4';
-  const BOARD_BUILD = '8134254c';
+  const BOARD_BUILD = '85fd19de';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -4334,7 +4334,7 @@
       this.sig = sig; this.on = !!i;
       for (const w of S.wins.values()) if (w.connected) w.post('live', { live: i });
       if (began) { this.said = Object.assign({ op: 'page', p: S.board.uid }, this.place()); this.send(this.said); }
-      else if (!i) { this.want = null; clearTimeout(this.wantT); if (this.front) this.endedAt = Date.now(); }
+      else if (!i) { this.want = this.said = null; clearTimeout(this.wantT); if (this.front) this.endedAt = Date.now(); }   // (said goes with its connection: the other device's page can come before this one hears it's back)
     },
     // fast: on the lossy channel. The rest arrives, in order.
     send(m, fast) { if (this.on) Live.act(m, fast); },
