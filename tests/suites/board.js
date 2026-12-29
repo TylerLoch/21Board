@@ -310,6 +310,44 @@ module.exports = T => {
     ok(await b.locator('.picker-btn.right').isHidden(), 'picker corner setting hides right button');
     await b.keyboard.press('Escape');
     await b.screenshot({ path: OUT + '24-chalkboard.png' });
+
+    // ---------- What a file can and can't do to the board it opens on
+    const made = (name, x) => { fs.writeFileSync(OUT + name, JSON.stringify(Object.assign({ format: '21board', formatVersion: 1, kind: 'full', viewport: { width: 2400, height: 1350 }, board: { name: 'From a file' }, instances: [] }, x))); return OUT + name; };
+    const imp = async (file, choice, says) => { await b.setInputFiles('#import-input', file); await b.click(`#modal.open .btn:has-text("${choice}")`); if (says) await b.locator('#toasts .toast', { hasText: says }).last().waitFor(); };
+    const stored = () => b.evaluate(async () => Object.fromEntries((await window.__board21.store.getAll()).filter(r => /^(board|data|pdata):/.test(r.key)).map(r => [r.key, r.key.startsWith('board:') ? r.value.uid : r.value])));
+    // Ids that aren't text: the window and the pin are left out, and the ones here keep their content.
+    const [pin] = await b.evaluate(() => window.__board21.pins.make([{ widgetId: 'notes', name: 'Class list', data: { text: 'Ana, Bo' } }]));
+    await b.waitForFunction(() => window.__board21.writer.settled(1000));
+    const here = await stored();
+    await imp(made('ids.21board', { instances: [{ widgetId: ['notes'], instance: 1, open: true, data: { text: 'Other' } }],
+      pinned: { instances: [{ widgetId: ['notes'], instance: 1, wid: 'notes@5', name: 'Other', data: { text: 'Other' } }] } }), 'Add to this page', /^Added 0 windows/);
+    const kept = await stored();
+    ok(JSON.stringify(kept) === JSON.stringify(here) && kept['data:1:notes:1'].text === 'Secret student info' && await b.evaluate(w => window.__board21.pins.byWid(w).data.text, pin) === 'Ana, Bo',
+      `a file whose ids aren’t text: Add to this page adds nothing, and the note and the pin here stay (${JSON.stringify(kept['data:1:notes:1'])}, ${JSON.stringify(kept['pdata:notes:1'])})`);
+    // Another tab goes to another page while Import asks: the page shown then is replaced, and each page keeps its id.
+    await b.evaluate(() => window.__board21.pages.create({ name: 'Second' }));
+    const b2 = await ctxB.newPage(); await b2.goto(BASE); await boardUp(b2);
+    await b.setInputFiles('#import-input', made('one.21board', { instances: [{ widgetId: 'notes', instance: 1, open: true, rect: { x: 40, y: 40, w: 400, h: 300 }, data: { text: 'From the file' } }] }));
+    await b.waitForSelector('#modal.open');
+    const two = await stored();
+    await b2.evaluate(() => window.__board21.pages.go(1)); await b.waitForFunction(() => window.__board21.state.boardId === 1 && !window.__board21.pages.busy);
+    await b.click('#modal.open .btn:has-text("Replace this page")'); await b.locator('#toasts .toast', { hasText: 'Board imported.' }).last().waitFor();
+    const now = await stored();
+    ok(two['board:1'] !== two['board:2'] && now['board:1'] === two['board:1'] && now['board:2'] === two['board:2'] && now['data:1:notes:1'].text === 'From the file',
+      `Replace this page replaces the page shown, though another tab turned to it meanwhile, and both pages keep their ids (${[two, now].map(x => `${x['board:1'].slice(0, 8)} ${x['board:2'].slice(0, 8)}`).join(', then ')})`);
+    await b2.close();
+    // A page of more open windows than a board could show: the 100 in front open. The rest come in closed, with their content.
+    await b.setInputFiles('#import-input', made('many.21board', { instances: Array.from({ length: 120 }, (_, i) => ({ widgetId: 'timer', instance: i + 1, open: true, z: 120 - i, rect: { x: 10 * i, y: 5 * i, w: 300, h: 260 }, data: { duration: 60000 + i, remaining: 60000 + i, endsAt: null } })) }));
+    const says = (await b.locator('#modal.open p').first().innerText()).trim();
+    await b.click('#modal.open .btn:has-text("Open as a new page")'); await b.locator('#toasts .toast', { hasText: 'as a new page' }).last().waitFor();
+    const many = await b.evaluate(() => { const S = window.__board21.state, all = Array.from(S.insts.values()); return { all: all.length, open: all.filter(i => i.open).length, shown: S.wins.size, back: all.filter(i => !i.open).map(i => i.n).sort((x, y) => x - y).join(), data: S.data.size }; });
+    ok(says.includes('100 windows') && many.all === 120 && many.open === 100 && many.shown === 100 && many.data === 120 && many.back === Array.from({ length: 20 }, (_, i) => 101 + i).join(),
+      `a file with 120 open windows on a page: the 100 in front open, and the other 20 come in closed, with their content (“${says}” ${JSON.stringify(many)})`);
+    // More pages than anyone turns through: all of them.
+    const page1 = { viewport: { width: 2400, height: 1350 }, board: { name: 'One of many' }, instances: [] };
+    await b.setInputFiles('#import-input', made('pages.21board', { pages: [{ main: true }].concat(Array.from({ length: 300 }, () => page1)) }));
+    const howMany = (await b.locator('#modal.open p').first().innerText()).trim(); await b.click('#modal.open .btn:has-text("Cancel")');
+    ok(/\b301 pages\b/.test(howMany), `a backup of 301 pages has them all (“${howMany}”)`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
   ['Touch and multi-touch', async (browser) => {

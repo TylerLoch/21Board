@@ -2,7 +2,7 @@
 'use strict';
 module.exports = T => {
   const {
-    path, OUT, ok, freeBoard, openSettings, settingsStill, setTheme, fillNote, driveDevice, readFolder, seedFolder, linkFolder, syncNow,
+    path, OUT, ok, freeBoard, openSettings, settingsStill, setTheme, fillNote, driveDevice, readFolder, seedFolder, linkFolder, syncNow, syncWaits,
     eventually, readHistory, writeHistory, STORAGE_FAULTS, storedRecords, marked, parts, boardUp, endWelcome, D1, stubVideos,
     ytShow, TESTS_DIR, BASE, addWin, CH_AUDIO, CH_WATCH, contrast
   } = T;
@@ -585,6 +585,17 @@ module.exports = T => {
     const same = await H(exp => { const h = window.__board21.history, w = h.winsOf(exp); return JSON.stringify([h.sigOf(exp), Object.keys(w).map(k => [k, w[k].filter((x, j) => j !== 5)])]); }, FIXED);
     ok(same === BASE_SAME, `a version’s sig and each window’s entries 0 to 4 and 6 are as on 84edbe5 (${same})`);
 
+    // ---- 7. The small picture of a background photo: the photo opened to make it is closed again.
+    const thumb = await H(async src => {
+      const h = window.__board21.history, make = window.createImageBitmap; let open = 0;
+      window.createImageBitmap = async (...a) => { const i = await make.apply(window, a), close = i.close.bind(i); open++; i.close = () => { open--; close(); }; return i; };
+      await h.tx(['photo'], 'readwrite', o => { o.photo.put({ key: 'thumb-test', data: src, w: 1, h: 1, bytes: 70, name: 'photo.png', addedAt: 1, thumb: null, lastUsed: Date.now() }); });
+      await h.makeThumb('thumb-test');
+      window.createImageBitmap = make;
+      return { made: /^data:image\/jpeg/.test((await h.getPhoto('thumb-test') || {}).thumb || ''), open };
+    }, PNG);
+    ok(thumb.made && thumb.open === 0, `a background photo’s small picture is made, and the photo opened for it is closed (${JSON.stringify(thumb)})`);
+
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
@@ -649,6 +660,12 @@ module.exports = T => {
     let usedText = null;
     ok(used && await eventually(async () => (usedText = await textNow(C.p, 'notes:1')) === 'Lesson plan'), `“Use” brings that board back on this device (${usedText})`);
     // (Versions of work merged from another device aren't copied to the folder: see BoardHistory.maybeFolder.)
+    // A copy of one page of several isn't a backup of the board, so the reminders go on. (This device's own file, which is
+    // one, is too big to write meanwhile.)
+    await syncWaits(A.p, { maxFile: 10 });
+    await L(A.p, async () => { const B = window.__board21; await B.pages.create({ name: 'Second' }); await B.link.round('full'); B.state.settings.lastBackupAt = null; await B.history.save('Tuesday'); });
+    const second = await eventually(async () => Object.keys(await readHistory(A.p)).some(n => n.startsWith('Second ')) && await L(A.p, () => !!window.__board21.history.metas[0].folder));
+    ok(second && await L(A.p, () => window.__board21.state.settings.lastBackupAt) === null, 'a copy of one of two pages in the folder doesn’t count as a backup of the board');
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await A.c.close(); await C.c.close();
   }],

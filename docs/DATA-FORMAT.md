@@ -512,7 +512,7 @@ A device file is merged only if:
   nothing it can't read: no tidying of `Photos/`, no tombstone collected, no file deleted. So nothing is lost, and it
   takes everything once it updates. A device file is no backup of pins or images for an older release: it can't read a 3,
   a 4, or a 5 file at all;
-- its parts have the expected shapes (a malformed page or window is skipped, never taken for a deletion);
+- its parts have the expected shapes, ids too (a malformed page or window is skipped, never taken for a deletion);
 - its checksum matches (a file cut short, or mixing old and new bytes, can still parse);
 - its `seq` isn't older than the one merged from that device.
 
@@ -617,8 +617,9 @@ language never brings back a deleted window or page.
 `.2`, `.3`… if that is taken on the page. Reopening a closed window, going back in Board history, *Put back*, and
 Import › *Replace* keep it; Import › *Add* gives each window a new one (and a `createdAt` of its own). A window
 without one (from before) gets its default the first time Board Sync looks at the board; of two windows with the
-same `wid`, the higher instance number gets a new one. `z` is this device's own: Board Sync never takes another
-device's.
+same `wid`, the higher instance number gets a new one. A `wid` is never the name of something every JavaScript object
+has, such as `constructor`, and neither is a page's `uid`, since both are keys of the ledger's objects. A window or page
+with one gets a new id the same way. `z` is this device's own: Board Sync never takes another device's.
 
 `copyOf` marks a copy that Board Sync kept when the same window's content was changed on two devices at once: `wid`
 is the original window's, `from` the device whose version this is (its Board Sync id), `name` that device's name,
@@ -1557,6 +1558,9 @@ Importing an all-pages file offers two choices:
 
 Either way it is all or nothing. If a page can't be added, those that were go again and this device's pages stay.
 The theme, accent color, and default widget language stay as they are.
+
+A file brings up to 1,000 pages. On each, the 100 open windows in front stay open. Any more come in closed, with their
+content.
 
 *Replace this page* keeps this page's background photo unless the file brings one. It takes the file's `scale` and
 `shape`, so the board looks exactly as it did, zoomed to fit this screen. A file from before board sizes existed is

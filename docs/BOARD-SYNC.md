@@ -162,6 +162,7 @@ the sync channel.
 A round runs 3 seconds after the last change here, and at least every 15 seconds while changes keep coming. It also
 runs when a look at the folder finds a changed file, every 5 seconds while 21Board is in front. When 21Board is hidden,
 a send round stamps and writes, and reads nothing. A round's reading gives up after a minute, and then it only sends.
+A round that doesn't finish, for an error in 21Board, is tried again after a minute (§8.2).
 
 Nothing moves under a finger, a menu, or a dialog. A window saved in the last 12 seconds keeps its own version this
 round, or for a minute while it has the keyboard. An open window menu or Pages menu holds a merge for a minute at most,
@@ -199,6 +200,8 @@ on the page shown flash.
 - A file that is cut short, mixes old and new bytes, fails its checksum, or is older than one already merged is never
   merged.
 - A unit that isn't well formed is skipped. A missing unit is never a deletion.
+- An id is text, and never the name of something every JavaScript object has, such as `constructor`. A unit with one is
+  skipped. A page or window here with one, from an earlier release, gets a new id at the next round.
 - A file from a newer 21Board, with `sync.v` above this release's, isn't merged. The board shows *Update 21Board*.
 - A file with a First/Then photo the board moved is `sync.v` 5. 2026.12.25-2 would take the move for a clash.
 - A read gives up after 20 seconds. A file that failed is read again after 30 seconds.
@@ -209,10 +212,11 @@ on the page shown flash.
 
 The status says how things stand, who else is there, and anything waiting, such as "Up to date. This device’s latest
 changes went to your folder at 9:42 AM. Shared with the smartboard." It says "Not synced. …" while changes made here
-can't be written. *Syncing…* goes beside the folder's name, so the status changes only when how things stand does.
+can't be written, or while rounds don't finish. *Syncing…* goes beside the folder's name, so the status changes only
+when how things stand does.
 
 While the folder can't be used, a note stays above ▦: *Reconnect folder*, *Folder unavailable*, *Not synced*, or
-*Update 21Board*.
+*Update 21Board*. *Not synced* also shows once two rounds in a row didn't finish. It goes by itself once one does.
 
 ### 8.3 What a round did
 

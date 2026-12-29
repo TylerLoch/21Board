@@ -495,7 +495,8 @@
   const num = (v, d) => (typeof v === 'number' && isFinite(v)) ? v : d;
   const ikeyOf = (widgetId, n) => `${widgetId}:${n}`;
   const newId = () => (self.crypto && typeof crypto.randomUUID === 'function') ? crypto.randomUUID() : 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
-  const UID_RE = /^[A-Za-z0-9-]{8,64}$/;
+  // (never the name of something every object has, such as constructor: ids are keys of plain objects, see Merge's WID_RE)
+  const UID_RE = /^(?!(?:constructor|hasOwnProperty|isPrototypeOf|propertyIsEnumerable|toLocaleString|toString)$)[A-Za-z0-9-]{8,64}$/;
   const sameJSON = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
   // A short fingerprint of a string (cyrb53; not for security).
   function hash53(text) {
@@ -5976,7 +5977,7 @@
         await Store.tx('readwrite', s => {
           for (const b of list) {
             s.delete(Keys.board(b));
-            for (const kind of ['inst', 'data', 'conf', 'media']) s.delete(IDBKeyRange.bound(`${kind}:${b}:`, `${kind}:${b}:￿`));
+            for (const kind of ['inst', 'data', 'conf', 'media']) s.delete(IDBKeyRange.bound(`${kind}:${b}:`, `${kind}:${b}:\uffff`));
           }
         });
       } catch (err) { console.warn('21Board: a deleted page couldn’t be cleared yet', err); return; }
@@ -8814,7 +8815,7 @@
     let most = 500;   // (the teacher's own images aside, however many there are)
     for (const e of list) {
       if (e && e.widgetId !== Merge.IMAGES && most-- <= 0) continue;
-      if (!e || !ID_RE.test(e.widgetId || '') || typeof e.wid !== 'string' || !Merge.WID_RE.test(e.wid) || out.has(e.wid) || noPin(e.widgetId)) continue;
+      if (!e || !Merge.isId(ID_RE, e.widgetId) || !Merge.isId(Merge.WID_RE, e.wid) || out.has(e.wid) || noPin(e.widgetId)) continue;
       const name = typeof e.name === 'string' ? e.name.trim().slice(0, 40) : '';
       if (!name) continue;
       const r = e.rect || {}, rect = { x: 0, y: 0, w: num(r.w, 0) > 0 ? +r.w : 400, h: num(r.h, 0) > 0 ? +r.h : 340 };
@@ -8876,7 +8877,7 @@
     if (j.pinned && Array.isArray(j.pinned.instances)) j.pinned = Object.assign({}, j.pinned, { instances: j.pinned.instances.map(movedPin) });
     const seen = new Set();
     const instances = (Array.isArray(j.instances) ? j.instances : []).filter(i => {
-      if (!i || !ID_RE.test(i.widgetId || '') || !Number.isInteger(i.instance) || i.instance < 1) return false;
+      if (!i || !Merge.isId(ID_RE, i.widgetId) || !Number.isInteger(i.instance) || i.instance < 1) return false;
       const k = ikeyOf(i.widgetId, i.instance);
       if (seen.has(k)) return false;
       seen.add(k);
@@ -8922,7 +8923,7 @@
         background: { color: bgColor(bg.color), pattern: PATTERN_IDS.includes(bg.pattern) ? bg.pattern : 'none' },
         scale: j.board && j.board.scale !== undefined ? (validScale(j.board.scale) || null) : undefined,   // undefined: file from before board scale
         shape: j.board && j.board.shape === 'free' ? 'free' : '16:9',
-        uid: j.board && UID_RE.test(j.board.uid || '') && j.board.uid !== Merge.PIN_UID ? j.board.uid : null,   // (never the pins' own)
+        uid: j.board && Merge.isId(UID_RE, j.board.uid) && j.board.uid !== Merge.PIN_UID ? j.board.uid : null,   // (never the pins' own)
         pos: j.board ? num(j.board.pos, null) : null
       },
       viewport: j.viewport && j.viewport.width > 0 && j.viewport.height > 0 ? { w: j.viewport.width, h: j.viewport.height } : null,
@@ -8934,7 +8935,7 @@
       // reads it). Only a plain fingerprint name (PHOTO_FILE_RE) counts; any other says nothing about a photo.
       photoRef: (() => {
         const m = j.kind !== 'template' && j.media && j.media.background;
-        return m && typeof m === 'object' && !m.data && PHOTO_FILE_RE.test(m.file || '') ? { file: m.file, w: +m.w || 0, h: +m.h || 0, bytes: +m.bytes || 0, name: String(m.name || DATA_NAMES.photo).slice(0, 80), addedAt: +m.addedAt || 0 } : null;
+        return m && typeof m === 'object' && !m.data && Merge.isId(PHOTO_FILE_RE, m.file) ? { file: m.file, w: +m.w || 0, h: +m.h || 0, bytes: +m.bytes || 0, name: String(m.name || DATA_NAMES.photo).slice(0, 80), addedAt: +m.addedAt || 0 } : null;
       })(),
       photoLook: j.media && j.media.background ? normalizePhotoSettings(j.media.look || {}) : null,
       instances,
@@ -8945,7 +8946,7 @@
     // Every page (an all-pages backup, see buildAllExport): each one read as a file of its own; the board above
     // is the one marked main. (A page that can't be read is left out, never the others.)
     if (Array.isArray(j.pages) && j.pages.length > 1 && j.kind !== 'template') {
-      out.pages = j.pages.slice(0, 200).map(e => {
+      out.pages = j.pages.slice(0, 1000).map(e => {
         if (e && e.main) return out;
         try { return parseBoardFile(JSON.stringify({ format: '21board', formatVersion: 1, kind: 'full', viewport: e.viewport, board: e.board, media: e.media, instances: e.instances }), { pinned }); } catch (err) { return null; }
       }).filter(Boolean);
@@ -8954,6 +8955,7 @@
     return out;
   }
 
+  const IMPORT_OPEN = 100;   // windows a page from a file opens with, at most
   async function importFile(file) {
     if (!await Lock.letIn(file)) return;   // locked: refused, or unlock first (section 12b)
     let parsed;
@@ -8961,6 +8963,9 @@
       await dialog({ title: ui(Welcome.on ? 'import.cantOpenTitle' : 'import.cantImportTitle'), message: err.message, actions: [{ label: ui('common.ok'), value: true, kind: 'primary' }] });
       return;
     }
+    // Of a page's open windows, the 100 in front stay open. The rest come in closed, with their content: each one open is
+    // a page to load, and thousands would stop the board at every start.
+    for (const p of parsed.pages || [parsed]) p.instances.filter(i => i.open).sort((a, b) => b.z - a.z).slice(IMPORT_OPEN).forEach(i => { i.open = false; });
     // (a device file names its photo and its windows' pictures: this device's own, or the ones in Photos)
     const lost = await Link.picsIn(parsed);
     if (Welcome.on) return Welcome.openFile(file, parsed, lost);   // (a brand-new board: straight in, no question)
@@ -8969,10 +8974,10 @@
     const openCount = parsed.instances.filter(i => i.open).length;
     const missing = new Set(parsed.instances.filter(i => !getWidget(i.widgetId)).map(i => i.widgetId));
     const template = parsed.kind === 'template';
-    // Replace keeps this page (its uid): with Board Sync, its windows and content change on the other devices too, and
+    // Replace keeps this page (its uid, below): with Board Sync, its windows and content change on the other devices too, and
     // so do the file's theme, accent color and default widget language, which are the whole board's (said, when they
     // differ from this board's).
-    const uid = S.board.uid, look0 = Object.fromEntries(lookParts().map(k => [k, S.settings[k]]));
+    const look0 = Object.fromEntries(lookParts().map(k => [k, S.settings[k]]));
     const looks = [parsed.theme && parsed.theme !== look0.theme && 'theme', parsed.accent && parsed.accent !== accentNow() && 'accent',
       parsed.widgetLanguage && parsed.widgetLanguage !== look0.widgetLanguage && 'language'].filter(Boolean);
     const alsoKey = { theme: 'import.also.theme', accent: 'import.also.accent', language: 'import.also.language', 'theme accent': 'import.also.themeAccent',
@@ -8995,7 +9000,8 @@
       const opened = () => Array.from(S.insts.values()).filter(i => i.open).length, before = opened();   // (Add: a district app's window isn't added twice)
       // (Board Sync: no round runs while it is put on the board, see Link.swap; then one syncs it.)
       const pins = { added: [], replaced: [] };
-      const undoId = await Link.swap(() => applyImport(parsed, mode, { uid: replace ? uid : null, keepCreated: replace, photo: 'file', history: { reason: replace ? 'import' : 'add', label }, pins: replace ? 'take' : 'keep', added: pins.added, replaced: pins.replaced }));
+      // (this page is the one shown now: another tab may have gone to another page while the question was up)
+      const undoId = await Link.swap(() => applyImport(parsed, mode, { uid: replace ? S.board.uid : null, keepCreated: replace, photo: 'file', history: { reason: replace ? 'import' : 'add', label }, pins: replace ? 'take' : 'keep', added: pins.added, replaced: pins.replaced }));
       if (Link.supported) Link.changed([Keys.board(S.boardId)]);
       const added = opened() - before, undo = undoAction(undoId, replace ? 'import' : 'add', pins);
       // (its Undo puts back the theme, accent and default widget language the file replaced too, chosen again here, so
@@ -9213,7 +9219,7 @@
     try {
       await Store.tx('readwrite', s => {
         if (mode === 'replace') {
-          for (const kind of ['inst', 'data', 'conf'].concat(clearPhoto ? ['media'] : [])) s.delete(IDBKeyRange.bound(`${kind}:${b}:`, `${kind}:${b}:￿`));
+          for (const kind of ['inst', 'data', 'conf'].concat(clearPhoto ? ['media'] : [])) s.delete(IDBKeyRange.bound(`${kind}:${b}:`, `${kind}:${b}:\uffff`));
         }
         for (const r of out) { if (r.del) s.delete(r.del); else s.put(r); }
       });
@@ -9405,6 +9411,7 @@
     beatAt: 0, freshAt: 0,   // when 21Board was last seen running here; when it opened, or the device woke up or came back online (see awake)
     trouble: null,      // why the folder can't be used right now: {kind: 'missing' | 'send', code, since, at, said}
     failed: null,       // the last write that didn't work: {at, code}
+    broken: null,       // rounds that didn't finish since one merged: {n, at} (see broke)
     unsent: false,      // changes made here aren't in the folder (a write failed or can't be made)
     newer: null,        // a device whose file is from a newer 21Board: its name
     big: 0,             // this device's file is over LINK_BIG: its size
@@ -9435,7 +9442,7 @@
       if (name === 'folder') {
         this.dir = value && typeof value === 'object' && value.kind === 'directory' ? value : null;
         this.files.clear(); this.listed = new Set(); this.peers = {}; this.badPhotos.clear(); this.waiting.clear(); this.histWait.clear(); this.histPics.clear(); this.histFailAt = 0; this.notedAt = 0;
-        this.trouble = this.failed = this.newer = null; this.checkedAt = 0; this.unsent = false;
+        this.trouble = this.failed = this.broken = this.newer = null; this.checkedAt = 0; this.unsent = false;
         if (this.started) this.refresh(); else FolderNote.update();
       } else if (name === 'state') {
         const v = value && typeof value === 'object' ? value : {};
@@ -9612,14 +9619,31 @@
       t.code = code; t.at = Date.now();
       if (t.said || code === 'readonly') return;
       t.said = true;
-      toast(ui({ full: 'sync.stuck.full', big: 'sync.stuck.big' }[code] || 'sync.stuck.cantSave'), { action: ui('common.details'), timeout: 10000, onAction: () => FolderNote.explain() });
+      t.toast = toast(ui({ full: 'sync.stuck.full', big: 'sync.stuck.big' }[code] || 'sync.stuck.cantSave'), { action: ui('common.details'), timeout: 10000, onAction: () => FolderNote.explain() });
     },
-    // This device's file is written again: "Not synced" goes.
+    // This device's file is written again: "Not synced" goes. (Not while rounds don't finish: a send round may still
+    // write it, with nothing from the other devices coming in.)
     unstuck() {
       const was = this.failed || (this.trouble && this.trouble.kind === 'send');
       this.failed = null; this.unsent = false;
-      if (this.trouble && this.trouble.kind === 'send') this.trouble = null;
+      if (this.trouble && this.trouble.kind === 'send' && !this.broken) this.trouble = null;
       if (was) this.redraw();
+    },
+    // A round didn't finish: an error in 21Board, not in the folder. Settings says "Not synced" at once, never "Up to
+    // date", and the round is tried again after LINK_RETRY_MS (check). One may pass, so the note on the board and the
+    // message wait for a second. All three go once a round merges (mended).
+    broke() {
+      const n = (this.broken ? this.broken.n : 0) + 1;
+      this.broken = { n, at: Date.now() };
+      if (n > 1) this.stuck('other');
+    },
+    mended() {
+      if (!this.broken) return;
+      this.broken = null;
+      if (this.failed) return;
+      const t = this.trouble && this.trouble.toast;
+      if (t && t.isConnected) t.remove2();
+      this.unstuck();
     },
 
     // ---- linking (from a tap)
@@ -9994,8 +10018,8 @@
       if (!force && Date.now() - this.lastCheck < 4000) return;
       this.lastCheck = Date.now();
       const dir = this.dir;
-      const failedAgo = Date.now() - ((this.failed || {}).at || 0);
-      let due = !!(this.sync && this.sync.mode) || !this.sync || this.owed || Date.now() - this.dailyAt >= 20 * 36e5 || this.unsent && (failedAgo < 0 || failedAgo >= this.waits.retry);
+      const failedAgo = Date.now() - ((this.failed || {}).at || 0), brokeAgo = this.broken ? Date.now() - this.broken.at : 0;
+      let due = !!(this.sync && this.sync.mode) || !this.sync || this.owed || Date.now() - this.dailyAt >= 20 * 36e5 || this.unsent && (failedAgo < 0 || failedAgo >= this.waits.retry) || !!this.broken && (brokeAgo < 0 || brokeAgo >= this.waits.retry);
       try {
         for await (const [name, h] of dir.entries()) {
           if (h.kind !== 'file' || !/\.21board$/i.test(name)) continue;
@@ -10064,14 +10088,17 @@
       // (a round that takes changes made here out: "Syncing…" until it has, also while it reads the folder or is put off)
       this.carrying = this.carrying || kind === 'send' || !!this.firstChange;
       if (kind === 'full') { clearTimeout(this.timers.full); this.timers.full = 0; this.firstChange = 0; }
-      const run = this.running = (async () => {
+      const gen = this.gen, run = this.running = (async () => {
         try {
           await this.locked(async lock => {
             if (!lock) { this.want(kind, this.waits.quiet); return; }
             let later = false;
             try { later = await this.roundLocked(kind) === 'later'; } finally { if (!later) this.carrying = false; }
           }, true);
-        } catch (err) { console.warn('21Board: a Board Sync round didn’t finish', err); }
+        } catch (err) {
+          console.warn('21Board: a Board Sync round didn’t finish', err);
+          if (gen === this.gen && this.dir) this.broke();   // (not one Unlink or Erase ended)
+        }
       })();
       this.redraw(true);
       try { await run; } finally {
@@ -10314,6 +10341,7 @@
       }
       if (clone) await this.fork();
       const after = await this.afterRound(this.afterOf(r, done), { urgent: !!mode || !!clone || this.urgent, mode });
+      this.mended();
       // The page shown was deleted (or was a placeholder the board replaces): another page is shown first, then a
       // round deletes it. (Not from inside the round: going to a page waits for rounds, and its widgets save.)
       if (heldShown && gen === this.gen) {
@@ -11075,7 +11103,7 @@
       this.stopTimers();
       this.dir = null; this.perm = 'none'; this.files.clear(); this.listed = new Set(); this.peers = {}; this.badPhotos.clear(); this.got.clear(); this.media.clear(); this.hcache = new Map(); this.owed = false;
       this.picNames.clear(); this.histPics.clear(); this.notedAt = 0;
-      this.trouble = this.failed = this.newer = this.sync = this.linked = this.afterDecide = null; this.unsent = this.welcoming = false; this.checkedAt = 0; this.quiet = {}; this.waiting.clear(); this.histWait.clear(); this.slowPhotos.clear(); this.fresh = true;
+      this.trouble = this.failed = this.broken = this.newer = this.sync = this.linked = this.afterDecide = null; this.unsent = this.welcoming = false; this.checkedAt = 0; this.quiet = {}; this.waiting.clear(); this.histWait.clear(); this.slowPhotos.clear(); this.fresh = true;
       this.st = { device: null, tidy: {}, shown: {} };
       FolderNote.update();
     },
@@ -11093,7 +11121,7 @@
         out.push(f.devName || (p && p.name) ? ui('sync.status.waitingDevice', { name: f.devName || p.name }) : ui('sync.status.waitingAnother'));
       }
       // (a write that fails: not "Up to date" under the warning that changes aren't reaching the other devices)
-      else if (this.unsent || this.problem() === 'send') out.push(sync.wroteAt ? ui('sync.status.notSyncedLast', { when: when(sync.wroteAt) }) : ui('sync.status.notSynced'));
+      else if (this.unsent || this.broken || this.problem() === 'send') out.push(sync.wroteAt ? ui('sync.status.notSyncedLast', { when: when(sync.wroteAt) }) : ui('sync.status.notSynced'));
       else if (sync.wroteAt) out.push(ui('sync.status.upToDateWhen', { when: when(sync.wroteAt) }));
       else out.push(ui('sync.status.upToDate'));
       const me = this.dev(), seen = new Set(Array.from(this.files.values(), f => f.dev).filter(Boolean));
@@ -11682,7 +11710,7 @@
         t.onabort = () => reject(t.error || reqErr || new Error(ui('error.transactionAborted')));
       });
     },
-    range(b) { return IDBKeyRange.bound(`${b}:`, `${b}:￿`); },
+    range(b) { return IDBKeyRange.bound(`${b}:`, `${b}:\uffff`); },
     async reload() {
       if (!this.enabled()) { this.metas = []; return; }
       try { this.metas = (await this.tx(['meta'], 'readonly', (o, set) => { const q = o.meta.getAll(this.range(S.boardId)); q.onsuccess = () => set(q.result); })) || []; }
@@ -12466,6 +12494,7 @@
         const k = Math.min(160 / bmp.width, 90 / bmp.height, 1);
         const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
         c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+        if (bmp.close) bmp.close();
         const thumb = c.toDataURL('image/jpeg', 0.6);
         await this.tx(['photo'], 'readwrite', o => { const g = o.photo.get(key); g.onsuccess = () => { if (g.result) { g.result.thumb = thumb; o.photo.put(g.result); } }; });
         HistorySheet.refresh();
@@ -12669,7 +12698,7 @@
           await this.writeFolderReadme(dir);
         }
         await this.tx(['meta'], 'readwrite', o => { const g = o.meta.get(meta.id); g.onsuccess = () => { if (g.result) { g.result.folder = name; o.meta.put(g.result); } }; });
-        updateSettings({ lastBackupAt: Date.now() });   // a copy off this device counts as a backup
+        if (Pages.ids().length < 2) updateSettings({ lastBackupAt: Date.now() });   // a copy off this device counts as a backup, if this page is all there is (as in doExport)
         this.folderStatus = '';
         await this.folderPrune(dir);
         await this.reload();
@@ -13137,7 +13166,14 @@
     const STYLE_DEF = { theme: 'system', accent: 'blue', letters: 'standard', accentColor: '', widgetLanguage: 'en', motion: 'auto' }, QUIET_STYLE = ['motion'];
     const styleOk = (k, v, H) => (k === 'theme' ? THEMES.includes(v) : k === 'accent' ? H.accentOk(v) : k === 'accentColor' ? v === '' || H.accentColorOk(v)
       : k === 'letters' ? LETTER_KEYS.includes(v) : k === 'widgetLanguage' ? LANGS.includes(v) : k === 'motion' ? v === 'auto' || v === 'less' : false);
-    const WID_RE = /^[\w.@~-]{1,120}$/, DEV_RE = /^[0-9a-z]{12}$/, KEY_RE = /^[0-9a-z]{1,40}$/, WIDGET_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+    // Ids: a window's or pin's (wid), a device's, a version's key, and a widget's. The ledger and a deletion's cover are
+    // plain objects keyed by them, and storage gives them back as plain ones. So the name of something every object has,
+    // such as constructor, is never one, nor a page's (UID_RE). A window or page with one gets a new id at the next
+    // round (stamp). In a file, it's left out, and nothing is deleted (decode).
+    const WID_RE = /^(?!(?:__\w+__|constructor|hasOwnProperty|isPrototypeOf|propertyIsEnumerable|toLocaleString|toString|valueOf)$)[\w.@~-]{1,120}$/;
+    const DEV_RE = /^[0-9a-z]{12}$/, KEY_RE = /^(?!constructor$)[0-9a-z]{1,40}$/, WIDGET_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+    // An id in a file is text, never anything else that only reads as one.
+    const isId = (re, v) => typeof v === 'string' && re.test(v);
     const DAY = 864e5;
     // (remadeMs: a record a merge deleted, made again this long after it, is a change made after seeing that, see stamp)
     const DEF = { goneMs: 30 * DAY, peerGoneMs: 365 * DAY, aheadMs: DAY, undoMs: 20000, scale: 0.8, remadeMs: 10000 };
@@ -13197,7 +13233,7 @@
         scale: o.defaultScale || DEF.scale,
         accentOk: o.accentOk || (k => typeof k === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(k)),   // (the board passes its own: a key of ACCENTS, 'pink' or 'teal')
         accentColorOk: o.accentColorOk || (k => typeof k === 'string' && /^(?:[a-z][a-z0-9-]{0,23}|#[0-9a-f]{6})$/.test(k)),   // (the board's: a key of ACCENTS or '#rrggbb')
-        UID_RE: o.UID_RE || /^[A-Za-z0-9-]{8,64}$/, PHOTO_FILE_RE: o.PHOTO_FILE_RE || /^[0-9a-f]{32}\.(jpg|png|webp)$/,
+        UID_RE: o.UID_RE || /^(?!(?:constructor|hasOwnProperty|isPrototypeOf|propertyIsEnumerable|toLocaleString|toString)$)[A-Za-z0-9-]{8,64}$/, PHOTO_FILE_RE: o.PHOTO_FILE_RE || /^[0-9a-f]{32}\.(jpg|png|webp)$/,
         noPin: o.noPin || (() => false)   // (the board passes its own: a widget it never pins, a district app)
       };
     }
@@ -14757,7 +14793,7 @@
       // (pictures named in Photos from 2 on; the pins, and a window's pin and a pin's name, only from 3: a file that says 2
       // is read exactly as 2026.11.29-4 reads it. 4 and 5 are read as 3 is: see encode)
       const v2 = s.v >= 2, v3 = s.v >= 3, HASH_RE = /^[0-9a-z]{1,16}$/;
-      if (!DEV_RE.test(s.dev || '')) return null;
+      if (!isId(DEV_RE, s.dev)) return null;
       const skipped = [];
       let newer = false;
       const peer = { dev: s.dev, folder: typeof s.folder === 'string' ? s.folder.slice(0, 40) : null, name: typeof s.name === 'string' ? s.name.slice(0, 60) : '',
@@ -14766,11 +14802,11 @@
       if (s.merged && typeof s.merged === 'object') for (const [k, v] of Object.entries(s.merged)) if (DEV_RE.test(k) && typeof v === 'number') peer.merged[k] = v;
       const V = (a, x) => { const ok = okV(a); if (ok === 2) newer = true; return ok === 1 ? ver(a, Object.assign({ src: s.dev, has: true }, x)) : null; };
       const vvOk = v => !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length <= 500 && Object.entries(v).every(([k, n]) => KEY_RE.test(k) && typeof n === 'number' && isFinite(n) && n >= 0);
-      const cover = c => { const out = {}; if (c && typeof c === 'object') for (const [k, v] of Object.entries(c)) if (/^[\w.@~/-]{1,140}$/.test(k) && vvOk(v)) out[k] = v; return out; };
+      const cover = c => { const out = {}; if (c && typeof c === 'object') for (const [k, v] of Object.entries(c)) if (k !== '__proto__' && /^[\w.@~/-]{1,140}$/.test(k) && vvOk(v)) out[k] = v; return out; };
       // A window (or a pin) in the file → its versions, into wins.
       const winIn = (i, sc, pins, wins) => {
         const iv = i && i.v;
-        if (!i || !WIDGET_RE.test(i.widgetId || '') || !Number.isInteger(i.instance) || i.instance < 1 || !WID_RE.test(i.wid || '') || !iv || typeof iv !== 'object' || wins.has(i.wid)) throw new Error('window');
+        if (!i || !isId(WIDGET_RE, i.widgetId) || !Number.isInteger(i.instance) || i.instance < 1 || !isId(WID_RE, i.wid) || !iv || typeof iv !== 'object' || wins.has(i.wid)) throw new Error('window');
         const ex = V(iv.exists, { h: '1', val: true });
         if (!ex) throw new Error('window');
         const pw = { wid: i.wid, ident: { widgetId: i.widgetId, n: i.instance, createdAt: fin(i.createdAt, null), z: fin(i.z, 1) }, exists: ex, parts: {}, pending: [] };
@@ -14779,18 +14815,18 @@
           pin: pins ? null : normPin(i.pin), name: pins ? normName(i.name) : null };
         if (pins && v3 && iv.name && !vals.name) throw new Error('window');   // (a pin's name it can't read: the pin is left out)
         // (content naming its pictures: only from sync.v 2 on, and only with its fingerprint beside it)
-        const refs = iv.data && v2 ? refsIn(vals.data) : [], dh = refs && refs.length && i.vh && HASH_RE.test(i.vh.data || '') ? i.vh.data : null;
+        const refs = iv.data && v2 ? refsIn(vals.data) : [], dh = refs && refs.length && i.vh && isId(HASH_RE, i.vh.data) ? i.vh.data : null;
         if (!refs || (refs.length && !dh)) throw new Error('window');
         for (const k of WIN_PARTS) {
           if (!iv[k] || ((k === 'pin' || k === 'name') && (!v3 || (k === 'pin') === pins))) continue;
-          const fh = k === 'rect' && i.vh && typeof i.vh.rect === 'string' && HASH_RE.test(i.vh.rect) ? i.vh.rect : k === 'data' ? dh : null;
+          const fh = k === 'rect' && i.vh && isId(HASH_RE, i.vh.rect) ? i.vh.rect : k === 'data' ? dh : null;
           const x = V(iv[k], { h: fh || partH(k, vals[k], sc, H), val: vals[k], scale: sc });
           if (x) pw.parts[k] = x;
         }
         const pend = i.pending && Array.isArray(i.pending.data) ? i.pending.data : [];
         for (const q of pend.slice(0, 50)) {
           const qv = q && q.val !== undefined ? q.val : null, qr = v2 ? refsIn(qv) : [];
-          const qh = qr && qr.length ? (HASH_RE.test(q.h || '') ? q.h : null) : qr ? hj(qv) : null;
+          const qh = qr && qr.length ? (isId(HASH_RE, q.h) ? q.h : null) : qr ? hj(qv) : null;
           const x = q && qh && V(q.v, { h: qh, val: qv });
           if (x) pw.pending.push(x);
         }
@@ -14799,7 +14835,7 @@
       const pageOf = e => {
         const bd = e && e.board, v = bd && bd.v;
         if (bd && bd.uid === PIN_UID) return null;   // (no page has the pins' uid)
-        if (!bd || typeof bd !== 'object' || !H.UID_RE.test(bd.uid || '') || !v || typeof v !== 'object') throw new Error('page');
+        if (!bd || typeof bd !== 'object' || !isId(H.UID_RE, bd.uid) || !v || typeof v !== 'object') throw new Error('page');
         const exists = V(v.exists, { h: '1', val: true });
         if (!exists) throw new Error('page');
         const pv = pageVals(bd, H), sc = pv.size.scale, pp = { uid: bd.uid, scale: sc, exists, parts: {}, wins: new Map() };
@@ -14812,7 +14848,7 @@
         if (v.photo) {
           let key = null, ref = null;
           if (bg && typeof bg === 'object') {
-            if (!H.PHOTO_FILE_RE.test(bg.file || '') || !(bg.w > 0) || !(bg.h > 0)) key = undefined;
+            if (!isId(H.PHOTO_FILE_RE, bg.file) || !(bg.w > 0) || !(bg.h > 0)) key = undefined;
             else { ref = { file: bg.file, w: +bg.w, h: +bg.h, bytes: fin(bg.bytes, 0), name: String(bg.name || MERGE_NAMES.photo).slice(0, 80), addedAt: fin(bg.addedAt, 0) }; key = H.photoKeyOf(ref); }
           }
           const x = key === undefined ? null : V(v.photo, { h: key || '-', val: key, ref });
@@ -14842,19 +14878,19 @@
           peer.pages.set(PIN_UID, pp);
         } else if (pn.v) skipped.push('pins');
         for (const t of Array.isArray(pn.gone) ? pn.gone : []) {
-          const x = t && WID_RE.test(t.wid || '') ? V(t.exists, { h: '0', val: false, cover: cover(t.cover) }) : null;
+          const x = t && isId(WID_RE, t.wid) ? V(t.exists, { h: '0', val: false, cover: cover(t.cover) }) : null;
           if (x && !(peer.pages.get(PIN_UID) && peer.pages.get(PIN_UID).wins.has(t.wid))) peer.gone.wins.set(`${PIN_UID} ${t.wid}`, { page: PIN_UID, wid: t.wid, exists: x }); else skipped.push('unpinned');
         }
       }
       const g = s.gone && typeof s.gone === 'object' ? s.gone : {};
       for (const t of Array.isArray(g.pages) ? g.pages : []) {
         if (t && t.uid === PIN_UID) continue;   // (never a page)
-        const x = t && H.UID_RE.test(t.uid || '') && !peer.pages.has(t.uid) ? V(t.exists, { h: '0', val: false, cover: cover(t.cover) }) : null;
+        const x = t && isId(H.UID_RE, t.uid) && !peer.pages.has(t.uid) ? V(t.exists, { h: '0', val: false, cover: cover(t.cover) }) : null;
         if (x) peer.gone.pages.set(t.uid, x); else skipped.push(LEFT_OUT.deletedPage);
       }
       for (const t of Array.isArray(g.windows) ? g.windows : []) {
         if (t && t.page === PIN_UID) continue;   // (a pin's tombstone is in the pinned block only)
-        const x = t && H.UID_RE.test(t.page || '') && WID_RE.test(t.wid || '') ? V(t.exists, { h: '0', val: false, cover: cover(t.cover) }) : null;
+        const x = t && isId(H.UID_RE, t.page) && isId(WID_RE, t.wid) ? V(t.exists, { h: '0', val: false, cover: cover(t.cover) }) : null;
         if (x && !(peer.pages.get(t.page) && peer.pages.get(t.page).wins.has(t.wid))) peer.gone.wins.set(`${t.page} ${t.wid}`, { page: t.page, wid: t.wid, exists: x }); else skipped.push(LEFT_OUT.deletedWindow);
       }
       // the theme, accent and text style: a version in sync.style, with a value this release knows (a file from before
@@ -14985,7 +15021,7 @@
 
     return { read, stamp, decode, sumText, join, shown, plan, encode, gc, includes, rebuild, photosWanted, picsWanted, ledger, records, patchSettings, joinPatches, newWid, copyWid, timerWid, ringer, ringsHere,
       MOVED, isMoved, movedWid, movedData, movedConf, changedAt, movedOnto,
-      partH, okV, leq, vjoin, picType, sniff, refsIn, fill, slim, PAGE_PARTS, WIN_PARTS, STYLE_PARTS, WID_RE, DEV_RE, PIC_MIN, PIC_FILE_RE, PIC_EXT, LANGS, normLang,
+      partH, okV, leq, vjoin, picType, sniff, refsIn, fill, slim, PAGE_PARTS, WIN_PARTS, STYLE_PARTS, WID_RE, DEV_RE, isId, PIC_MIN, PIC_FILE_RE, PIC_EXT, LANGS, normLang,
       PIN_UID, PIN_B, PIN_N, SYNC_V, IMAGES, isImage, normPin, normName, mineKey, keyOf };
   })();
   // #endregion Board Sync merge
@@ -16455,7 +16491,7 @@
           // The catch at the end of tidy only logs it.
           t.onabort = () => reject(t.error || new Error('Transaction aborted'));
           // #endregion
-          const range = p => IDBKeyRange.bound(p, p + '￿');
+          const range = p => IDBKeyRange.bound(p, p + '\uffff');
           const qi = s.getAll(range('inst:')), qp = s.getAll(range('pin:')), ql = s.get('link:pinned'), qs = s.get('settings');
           let left = 4;
           // (the moved windows' and pins' records first, where they keep their content, with the records of a window one
