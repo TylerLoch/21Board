@@ -205,7 +205,7 @@ const dayNumbered = (ix, n) => { for (let d = D('2026-08-01'); d <= D('2027-07-3
     eq(R('DTSTART;VALUE=DATE:20151215', 'RRULE:FREQ=YEARLY'), ['2026-12-15', '2027-12-15'], 'YEARLY');
     eq(R('DTSTART;VALUE=DATE:20261228', 'RRULE:FREQ=DAILY;COUNT=3'), ['2026-12-28', '2026-12-29', '2026-12-30'], 'DAILY');
     yes(R('DTSTART;VALUE=DATE:20130107', 'RRULE:FREQ=DAILY').includes('2027-05-28'), 'a DAILY rule from 2013 with no end reaches May 28, 2027');
-    eq(R('DTSTART;VALUE=DATE:20261204', 'RRULE:FREQ=MONTHLY;BYSETPOS=-1;BYDAY=FR'), ['2026-12-04'], 'an unknown part keeps only the first date');
+    eq(R('DTSTART;VALUE=DATE:20261204', 'RRULE:FREQ=YEARLY;BYWEEKNO=49'), ['2026-12-04'], 'an unknown part keeps only the first date');
     eq(R('DTSTART;VALUE=DATE:20260625', 'RRULE:FREQ=DAILY;COUNT=10'), ['2026-07-01', '2026-07-02', '2026-07-03', '2026-07-04'], 'COUNT counts from DTSTART, before the window');
     eq(R('DTSTART;VALUE=DATE:20261207', 'RRULE:FREQ=DAILY;COUNT=5', 'EXDATE;VALUE=DATE:20261208').length, 4, 'COUNT=5 with one EXDATE');
     eq(R('DTSTART;VALUE=DATE:20261207', 'RRULE:FREQ=DAILY;COUNT=10', 'EXDATE;VALUE=DATE:20261208,20261210', 'EXDATE;VALUE=DATE:20261214'),
@@ -217,6 +217,77 @@ const dayNumbered = (ix, n) => { for (let d = D('2026-08-01'); d <= D('2027-07-3
     const lone = ev('UID:nobody', 'RECURRENCE-ID:20261218T200000Z', 'DTSTART:20261218T200000Z', 'SUMMARY:Lone');
     eq(P(cal(club, moved, gone, lone)).events.map(e => `${e.d} ${e.t} ${e.label}`), ['2026-12-03 14:00 Club', '2026-12-11 14:00 Club moved', '2026-12-18 14:00 Lone'],
       'a RECURRENCE-ID moves one, another cancels one, and one with no event is kept');
+  });
+  // The start (all day, or a time in Chicago), the rule, the dates it gives, worked out by hand from RFC 5545, and any
+  // lines more. "…, 24 in all" lists only the first ones.
+  await test('.ics: repeat rules: BYSETPOS, COUNT, WKST, YEARLY, and RDATE', () => {
+    need();
+    const wrong = [];
+    for (const [what, start, rule, want, ...more] of [
+      ['the second Tuesday', '20261208', 'FREQ=MONTHLY;BYDAY=TU;BYSETPOS=2;COUNT=4', '2026-12-08, 2027-01-12, 2027-02-09, 2027-03-09'],
+      ['the same with an ordinal', '20261208', 'FREQ=MONTHLY;BYDAY=2TU;COUNT=4', '2026-12-08, 2027-01-12, 2027-02-09, 2027-03-09'],
+      ['the last Friday', '20261225', 'FREQ=MONTHLY;BYDAY=FR;BYSETPOS=-1;COUNT=4', '2026-12-25, 2027-01-29, 2027-02-26, 2027-03-26'],
+      ['the last weekday', '20261231', 'FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1;COUNT=4', '2026-12-31, 2027-01-29, 2027-02-26, 2027-03-31'],
+      ['the first weekday', '20270101', 'FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=1;COUNT=4', '2027-01-01, 2027-02-01, 2027-03-01, 2027-04-01'],
+      ['the first and the last', '20270104', 'FREQ=MONTHLY;BYDAY=MO,WE;BYSETPOS=1,-1;COUNT=4', '2027-01-04, 2027-01-27, 2027-02-01, 2027-02-24'],
+      ['the fifth Tuesday, in months that have one', '20261229', 'FREQ=MONTHLY;BYDAY=TU;BYSETPOS=5;COUNT=3', '2026-12-29, 2027-03-30, 2027-06-29'],
+      ['the fourth Thursday of November', '20261126', 'FREQ=YEARLY;BYMONTH=11;BYDAY=TH;BYSETPOS=4', '2026-11-26, 2027-11-25'],
+      ['the second Tuesday since 2020', '20200114', 'FREQ=MONTHLY;BYDAY=TU;BYSETPOS=2', '2026-07-14, 2026-08-11, 2026-09-08, 24 in all'],
+      ['the second Tuesday every other month, to April 13', '20261208', 'FREQ=MONTHLY;INTERVAL=2;BYDAY=TU;BYSETPOS=2;UNTIL=20270413', '2026-12-08, 2027-02-09, 2027-04-13'],
+      ['the second Tuesday at 7 PM, across November 1', '20261013T190000', 'FREQ=MONTHLY;BYDAY=TU;BYSETPOS=2;COUNT=3', '2026-10-13 19:00, 2026-11-10 19:00, 2026-12-08 19:00'],
+      ['the 15th, or the weekday before', '20270115', 'FREQ=MONTHLY;BYMONTHDAY=13,14,15;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1;COUNT=5', '2027-01-15, 2027-02-15, 2027-03-15, 2027-04-15, 2027-05-14'],
+      ['the last of a week’s three', '20261204', 'FREQ=WEEKLY;BYDAY=MO,WE,FR;BYSETPOS=-1;COUNT=3', '2026-12-04, 2026-12-11, 2026-12-18'],
+      ['BYSETPOS with an EXDATE', '20261208', 'FREQ=MONTHLY;BYDAY=TU;BYSETPOS=2;COUNT=4', '2026-12-08, 2027-02-09, 2027-03-09', 'EXDATE;VALUE=DATE:20270112'],
+      ['a start off its rule still counts', '20261204', 'FREQ=MONTHLY;BYSETPOS=-1;BYDAY=FR;COUNT=3', '2026-12-04, 2026-12-25, 2027-01-29'],
+      ['no such place: the first date', '20261208', 'FREQ=MONTHLY;BYDAY=TU;BYSETPOS=0', '2026-12-08'],
+      ['COUNT=1, weekly', '20261207', 'FREQ=WEEKLY;COUNT=1', '2026-12-07'],
+      ['COUNT=1, daily', '20261207', 'FREQ=DAILY;COUNT=1', '2026-12-07'],
+      ['COUNT=1, monthly', '20261208', 'FREQ=MONTHLY;BYDAY=2TU;COUNT=1', '2026-12-08'],
+      ['COUNT=2', '20261207', 'FREQ=WEEKLY;COUNT=2', '2026-12-07, 2026-12-14'],
+      ['6,000 days from 2012, to June 5, 2028', '20120102', 'FREQ=DAILY;COUNT=6000', '2026-07-01, 2026-07-02, 706 in all'],
+      ['5,000 days from 2012, over by 2026', '20120102', 'FREQ=DAILY;COUNT=5000', ''],
+      ['every other week from Monday', '20270105', 'FREQ=WEEKLY;INTERVAL=2;COUNT=4;BYDAY=TU,SU;WKST=MO', '2027-01-05, 2027-01-10, 2027-01-19, 2027-01-24'],
+      ['every other week from Sunday', '20270105', 'FREQ=WEEKLY;INTERVAL=2;COUNT=4;BYDAY=TU,SU;WKST=SU', '2027-01-05, 2027-01-17, 2027-01-19, 2027-01-31'],
+      ['no WKST: from Monday', '20270105', 'FREQ=WEEKLY;INTERVAL=2;COUNT=4;BYDAY=TU,SU', '2027-01-05, 2027-01-10, 2027-01-19, 2027-01-24'],
+      ['every other week from Sunday, since 2025', '20250901', 'FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,MO;WKST=SU', '2026-07-05, 2026-07-06, 2026-07-19, 2026-07-20, 104 in all'],
+      ['weekdays: WKST changes nothing', '20261207', 'FREQ=WEEKLY;INTERVAL=2;COUNT=4;BYDAY=MO,WE;WKST=SU', '2026-12-07, 2026-12-09, 2026-12-21, 2026-12-23'],
+      ['every week: WKST changes nothing', '20270105', 'FREQ=WEEKLY;COUNT=4;BYDAY=TU,SU;WKST=SU', '2027-01-05, 2027-01-10, 2027-01-12, 2027-01-17'],
+      ['the 20th Monday of the year', '20270517', 'FREQ=YEARLY;BYDAY=20MO', '2027-05-17, 2028-05-15'],
+      ['the last Friday of the year', '20261225', 'FREQ=YEARLY;BYDAY=-1FR', '2026-12-25, 2027-12-31'],
+      ['every Tuesday of the year', '20261222', 'FREQ=YEARLY;BYDAY=TU;COUNT=4', '2026-12-22, 2026-12-29, 2027-01-05, 2027-01-12'],
+      ['the first Tuesday of the year', '20270105', 'FREQ=YEARLY;BYDAY=TU;BYSETPOS=1', '2027-01-05, 2028-01-04'],
+      ['months out of order', '20270309', 'FREQ=YEARLY;BYMONTH=12,3;BYDAY=2TU', '2027-03-09, 2027-12-14, 2028-03-14'],
+      ['months out of order, twice', '20270309', 'FREQ=YEARLY;BYMONTH=12,3;BYDAY=2TU;COUNT=2', '2027-03-09, 2027-12-14'],
+      ['a school year’s months', '20270914', 'FREQ=YEARLY;BYMONTH=9,10,11,12,1,2,3,4,5;BYDAY=2TU', '2027-09-14, 2027-10-12, 2027-11-09, 2027-12-14, 2028-01-11, 2028-02-08, 2028-03-14, 2028-04-11, 2028-05-09'],
+      ['a day that never comes', '20261201', 'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30', '2026-12-01'],
+      ['a month and a day said twice', '20261215', 'FREQ=YEARLY;BYMONTH=12,12;BYMONTHDAY=15,15;COUNT=2', '2026-12-15, 2027-12-15'],
+      ['a weekday said twice', '20261207', 'FREQ=WEEKLY;BYDAY=MO,MO,WE;COUNT=4', '2026-12-07, 2026-12-09, 2026-12-14, 2026-12-16'],
+      ['February 29', '20240229', 'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29', '2028-02-29'],
+      ['an RDATE in UTC keeps its day', '20261209T190000', '', '2026-12-09 19:00, 2026-12-16 19:00', 'RDATE:20261217T010000Z'],
+      ['an RDATE keeps its time', '20261209T190000', '', '2026-12-09 19:00, 2026-12-16 09:00', 'RDATE;TZID=America/Chicago:20261216T090000'],
+      ['an RDATE’s days', '20261207', '', '2026-12-07, 2026-12-09, 2026-12-11', 'RDATE;VALUE=DATE:20261209,20261211'],
+      ['an RDATE the rule has: once', '20261209T190000', 'FREQ=WEEKLY;COUNT=2', '2026-12-09 19:00, 2026-12-16 19:00', 'RDATE:20261217T010000Z']
+    ]) {
+      const all = dates(P(cal(ev((start.length > 8 ? 'DTSTART;TZID=America/Chicago:' : 'DTSTART;VALUE=DATE:') + start, ...(rule ? ['RRULE:' + rule] : []), ...more, 'SUMMARY:R'))));
+      const n = want.split(', ').length - 1, got = /in all$/.test(want) ? [...all.slice(0, n), all.length + ' in all'] : all;
+      if (got.join(', ') !== want) wrong.push(`${what} (${rule}): ${got.slice(0, 20).join(', ') || 'none'}, not ${want || 'none'}`);
+    }
+    yes(!wrong.length, wrong.join('\n'));
+  });
+  // Counted, never timed, so every device reads a feed the same: the reader's date and time zone work, and the dates kept.
+  await test('.ics: a feed with long lists, old daily rules, or too many of them is little work', () => {
+    need();
+    const work = text => {
+      let n = 0; const utc = Date.UTC, proto = Intl.DateTimeFormat.prototype, parts = proto.formatToParts;
+      Date.UTC = (...a) => { n++; return utc(...a); }; proto.formatToParts = function (...a) { n++; return parts.apply(this, a); };
+      try { const r = P(text); return { r, n }; } finally { Date.UTC = utc; proto.formatToParts = parts; }
+    };
+    const lists = work(cal(ev('DTSTART;VALUE=DATE:20261201', `RRULE:FREQ=YEARLY;BYMONTH=${Array(300).fill(2)};BYMONTHDAY=${Array(300).fill(30)}`, 'SUMMARY:Lists')));
+    const old = work(cal(...Array.from({ length: 50 }, (_, i) => ev('DTSTART;TZID=America/Chicago:20000101T090000', 'RRULE:FREQ=DAILY;COUNT=9000;UNTIL=20991231T000000Z', 'SUMMARY:Old ' + i))));
+    yes(dates(lists.r).join() === '2026-12-01' && lists.n < 1000 && !old.r.events.length && old.n < 1000, `300 months and days that never land, and 50 daily events over since 2024 (${lists.n} and ${old.n} steps)`);
+    // Rules in one feed share 2,000,000 periods, 19,543 for each of these. Past that, a rule keeps its first date.
+    const many = P(cal(...Array.from({ length: 110 }, (_, i) => ev('DTSTART;VALUE=DATE:19750101', 'RRULE:FREQ=DAILY;COUNT=90000;BYMONTH=12;BYMONTHDAY=25', 'SUMMARY:Old ' + i)), ev('DTSTART;VALUE=DATE:20261207', 'RRULE:FREQ=WEEKLY', 'SUMMARY:Last')));
+    eq([many.events.filter(e => e.label === 'Last').map(e => e.d), many.events.filter(e => e.d === '2027-12-25').length], [['2026-12-07'], 102], '110 daily rules from 1975, then a weekly one');
   });
   await test('.ics: cancelled events, VALARM and VTODO, no notes or places, the cut at 1,000, the 5 MB limit, a web page, and the same text twice', () => {
     need();
