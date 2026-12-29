@@ -1896,6 +1896,11 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
       out.small = await doc.draw(1, c, { width: 300, dpr: 2 });
       out.huge = await doc.draw(1, c, { width: 20000, dpr: 2 });
       out.hugePx = c.width * c.height;
+      // Two pages asked for at once, on one canvas: the last one.
+      const two = document.createElement('canvas'), whole = document.createElement('canvas'), px = c => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.join();
+      out.two = (await Promise.all([1, 2].map(n => why(doc.draw(n, two, { width: 200, dpr: 1 }))))).join();
+      await doc.draw(2, whole, { width: 200, dpr: 1 });
+      out.last = px(two) === px(whole);
       doc.close();
       out.fromBytes = (await pdf.open(bytes(water))).pages;
       out.password = await why(pdf.open(bytes(locked)));
@@ -1909,6 +1914,7 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     ok(r.pages === 3 && r.fromBytes === 3 && r.size.w === 612 && r.size.h === 792, `open() reads 3 pages of 612 × 792 points, from a data: URL or bytes (${JSON.stringify([r.pages, r.fromBytes, r.size])})`);
     ok(r.small.w === 600 && Math.abs(r.small.h - 776) <= 1, `a page drawn 300 px wide at 2× is 600 px wide, in its shape (${JSON.stringify(r.small)})`);
     ok(r.hugePx <= 16777216 && r.hugePx > 16e6 && Math.abs(r.huge.w / r.huge.h - 612 / 792) < 0.01, `drawn 20,000 px wide at 2×, it stops at 16,777,216 pixels, in its shape (${r.huge.w} × ${r.huge.h})`);
+    ok(r.two === 'cancelled,none' && r.last, `two pages asked for at once on one canvas: only the last is drawn (${r.two}, ${r.last})`);
     ok(r.password === 'password' && r.broken === 'broken', `a PDF with a password and a broken one say so (${r.password}, ${r.broken})`);
     // The four stand-ins, in a page without the built-ins, and left alone where the browser has them.
     const s = await page.evaluate(async () => {

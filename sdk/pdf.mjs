@@ -79,7 +79,7 @@ async function open(src) {
     worker.terminate();
     throw no(e && e.name === 'PasswordException' ? 'password' : 'broken', e);
   }
-  const pages = new Map(), drawing = new WeakMap();
+  const pages = new Map(), drawing = new WeakMap(), latest = new WeakMap();
   const page = n => { if (!pages.has(n)) pages.set(n, doc.getPage(n)); return pages.get(n); };
   let closed = false;
   return {
@@ -92,10 +92,12 @@ async function open(src) {
     // region, the canvas holds only that part of the page, as sharp.
     async draw(n, canvas, o = {}) {
       if (closed) throw no('cancelled');
-      const before = drawing.get(canvas);
+      const before = drawing.get(canvas), mine = {};
+      latest.set(canvas, mine);
       if (before) { try { before.cancel(); } catch (e) { /* done */ } }
       let p;
       try { p = await page(n); } catch (e) { throw no('broken', e); }
+      if (latest.get(canvas) !== mine) throw no('cancelled');   // (another drawing was asked for here while this page loaded)
       const one = p.getViewport({ scale: 1 }), dpr = o.dpr || self.devicePixelRatio || 1, r = o.region;
       let k = (o.width || one.width) / one.width * dpr, x = 0, y = 0, w = one.width * k, h = one.height * k;
       if (r) { x = r.x * dpr; y = r.y * dpr; w = r.w * dpr; h = r.h * dpr; }
