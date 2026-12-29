@@ -327,6 +327,8 @@ const dayNumbered = (ix, n) => { for (let d = D('2026-08-01'); d <= D('2027-07-3
     const huge = fakeFetch(() => ({ status: 200, body, length: 6 * 1024 * 1024 }));
     eq([(await Links.read({ url: 'https://example.org/x.ics' }, Object.assign({ fetch: huge }, WIN))).error, huge.bodyRead], ['tooBig', false], 'a Content-Length of 6 MB, before the body is read');
     eq((await Links.read({ url: 'https://example.org/x.ics' }, Object.assign({ fetch: f }, WIN, { onLine: false }))).error, 'offline', 'offline');
+    const secret = fakeFetch(() => ({ status: 200, body }));
+    eq([(await Links.read({ url: 'https://calendar.google.com/calendar/ical/' + encodeURIComponent(GID) + '/private-0123456789abcdef0123456789abcdef/basic.ics' }, Object.assign({ fetch: secret }, WIN))).error, secret.calls.length], ['private', 0], 'a secret Google address in saved content: nothing asked');
   });
 
   for (const f of failures) console.log('FAIL ' + f);
