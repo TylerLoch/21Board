@@ -4,4 +4,4 @@
 for (const area of ['sync', 'local']) chrome.storage[area].setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(() => {});
 importScripts('origin.js', 'sites/rules.js', 'sites/page.js', 'sites/again.js', 'sites/background.js', 'chrome/format.js', 'chrome/store.js', 'chrome/background.js');
 self.sites = B21Sites(chrome, self.B21, B21SiteRules, B21SitePage, B21SiteAgain);
-self.board = B21Board(chrome, self.B21, B21Store, B21F);
+self.boards = self.B21.boards.map(b => B21Board(chrome, Object.assign({ test: self.B21.test }, b), B21Store, B21F));   // (one for each 21Board address)

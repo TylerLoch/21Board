@@ -200,7 +200,22 @@
     return { run, clearOnce, sweep, ops };
   }
 
-  const api = { make, policyOf, errOf, FILE_MAX, TEXT_MAX, PER_MIN, PER_HOUR, HEAD_F };
+  // Chrome Sync has one store for the whole Helper. A second 21Board (keep, from origin.js) has a copy of its own there,
+  // under that name, so a board for trying things never mixes with a real one. The first one's keys stay as they are.
+  function area(a, keep) {
+    if (!keep) return a;
+    const to = k => (typeof k === 'string' ? keep + k : Array.isArray(k) ? k.map(to) : k);
+    const own = all => Object.fromEntries(Object.entries(all).filter(([k]) => k.startsWith(keep)).map(([k, v]) => [k.slice(keep.length), v]));
+    return {
+      get QUOTA_BYTES() { return a.QUOTA_BYTES; },
+      get: async k => own(await a.get(to(k))),
+      set: items => a.set(Object.fromEntries(Object.entries(items).map(([k, v]) => [keep + k, v]))),
+      remove: k => a.remove(to(k)),
+      getBytesInUse: () => (typeof a.getBytesInUse === 'function' ? a.getBytesInUse(null) : 0)   // (all of it: they share the room)
+    };
+  }
+
+  const api = { make, area, policyOf, errOf, FILE_MAX, TEXT_MAX, PER_MIN, PER_HOUR, HEAD_F };
   root.B21Store = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);

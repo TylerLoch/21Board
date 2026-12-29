@@ -5,10 +5,11 @@
   'use strict';
   const OPS = new Set(['hello', 'list', 'get', 'put', 'drop', 'board', 'mine', 'off', 'on']);
   const SETTINGS_MS = 1500;
+  // one: a board from origin.js. Each has a B21Board of its own.
   root.B21Board = function (chrome, one, Store, F) {
-    const BOARD = one.origin + one.base, store = chrome.storage, quiet = p => Promise.resolve(p).catch(() => {});
+    const BOARD = one.origin + one.base, store = chrome.storage, local = Store.area(store.local, one.keep), quiet = p => Promise.resolve(p).catch(() => {});
     let policy = Store.policyOf({}), reads = 0;
-    const kept = Store.make({ sync: store.sync, local: store.local, policy: () => policy });
+    const kept = Store.make({ sync: Store.area(store.sync, one.keep), local, policy: () => policy });
 
     // ---- IT's settings (in a test build, test:policy in storage.local over them)
     async function settings() {
@@ -72,11 +73,11 @@
     // A change in Chrome Sync reaches the board at once. (Scripts in a page can't hear it: the storage is locked.)
     store.onChanged.addListener((c, area) => {
       if (area === 'managed' || (area === 'local' && one.test && c['test:policy'])) return void quiet(changed());
-      const keys = area === 'sync' ? Object.keys(c).filter(F.ours) : [];
+      const keys = area === 'sync' ? Object.keys(c).filter(k => k.startsWith(one.keep)).map(k => k.slice(one.keep.length)).filter(F.ours) : [];
       if (!keys.length) return;
       quiet(kept.sweep());   // (turned off: what arrives late goes)
       // When each change came, for the status page: the last 100 times, never what changed.
-      if (keys.some(k => /^b21\.h\./.test(k))) quiet(store.local.get('arrivals').then(v => store.local.set({ arrivals: (v.arrivals || []).concat(Date.now()).slice(-100) })));
+      if (keys.some(k => /^b21\.h\./.test(k))) quiet(local.get('arrivals').then(v => local.set({ arrivals: (v.arrivals || []).concat(Date.now()).slice(-100) })));
       quiet(tell({ b21ev: 'changed', keys }));
     });
     chrome.runtime.onInstalled.addListener(d => { if (d.reason === 'install' || d.reason === 'update') quiet(ready.then(enter)); });

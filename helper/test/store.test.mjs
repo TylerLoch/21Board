@@ -258,3 +258,23 @@ test('N5: IT’s settings, and their defaults', () => {
   assert.deepEqual(S.policyOf(undefined), S.policyOf({}));
   assert.deepEqual(S.policyOf({ boardInChrome: false, clearBoardInChrome: 'yes', on: false }), { boardInChrome: false, clearBoardInChrome: false });
 });
+
+test('two addresses keep two copies in one Chrome Sync, and neither sees, clears, or turns off the other’s', async () => {
+  const { sync, local, clock } = setup(), KEEP = 'try.example:';
+  const st = keep => S.make({ sync: S.area(sync, keep), local: S.area(local, keep), now: clock.now, policy: () => S.policyOf({}) });
+  const one = st(''), two = st(KEEP);
+  assert.equal((await one.run('put', await file('the real board'))).ok, true);
+  assert.equal((await two.run('put', await file('a board for trying things ' + noisy(12000)))).ok, true);
+  assert.equal((await one.run('get', { dev: A })).text, 'the real board');
+  assert.match((await two.run('get', { dev: A })).text, /^a board for trying/);
+  assert.equal((await one.run('list')).heads[A].b, 'board1abc');
+  await two.run('put', await file('another', { dev: B }));
+  assert.deepEqual([Object.keys((await one.run('list')).heads), Object.keys((await two.run('list')).heads).sort()], [[A], [A, B]]);
+  assert.equal((await two.run('off', { by: A })).ok, true);
+  assert.deepEqual([(await two.run('list')).off !== null, (await one.run('list')).off], [true, null]);
+  assert.equal((await one.run('get', { dev: A })).text, 'the real board');
+  assert.deepEqual(Object.keys(await sync.get(null)).filter(k => k.startsWith(KEEP)), [KEEP + 'b21.off'], 'every other item of the second one’s went');
+  await one.run('mine', { dev: A });
+  assert.deepEqual(Object.keys(await sync.get(null)), [KEEP + 'b21.off']);
+  assert.deepEqual(Object.keys(await local.get(null)).sort(), ['budget', KEEP + 'budget']);
+});

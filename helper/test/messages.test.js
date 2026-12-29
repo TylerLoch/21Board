@@ -4,7 +4,7 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path'), vm = require('vm');
 const Rules = require('../sites/rules.js'), Sites = require('../sites/background.js');
-const one = { origin: 'https://board.example', host: 'board.example', base: '/', test: false }, WIDGET = 'https://board.example/widgets/mini-browser/index.html';
+const one = { boards: [{ origin: 'https://board.example', host: 'board.example', base: '/', keep: '' }, { origin: 'https://try.example', host: 'try.example', base: '/21Board/', keep: 'try.example:' }], test: false }, WIDGET = 'https://board.example/widgets/mini-browser/index.html';
 const settle = (ms = 10) => new Promise(r => setTimeout(r, ms));
 
 // Chrome as the background page sees it: frames by tab (id, parent, url, doc), and what it was asked to do.
@@ -42,6 +42,9 @@ test('hello is taken only from the Mini Browser right under 21Board, by Chrome�
   assert.deepEqual(await met([[0, -1, 'https://evil.example/', 'x'], [5, 0, WIDGET, 'mini']], mini()), none, 'the widget inside another page');
   assert.deepEqual(await met([[0, -1, 'https://board.example/docs/', 'top'], [5, 0, WIDGET, 'mini']], mini()), none, 'another page of 21Board’s host on top');
   assert.deepEqual(await met([BOARD[0], [5, 0, 'https://board.example/widgets/notes/index.html', 'mini']], mini()), none, 'another widget');
+  const TRY = 'https://try.example/21Board/widgets/mini-browser/index.html', tried = mini({ url: TRY, origin: 'https://try.example' });
+  assert.deepEqual(await met([BOARD[0], [5, 0, TRY, 'mini']], tried), none, 'one 21Board’s window inside the other');
+  assert.equal((await met([[0, -1, 'https://try.example/21Board/', 'top'], [5, 0, TRY, 'mini']], tried))[1], 1, 'the second address, on its own');
   for (const [what, o] of Object.entries({ 'another extension': { id: 'other' }, 'no tab': { tab: undefined }, 'the top page': { frameId: 0 }, 'a website': { origin: 'https://kids.example', url: 'https://kids.example/' }, 'another document': { documentId: 'old' }, 'no document': { documentId: undefined }, 'another port': { origin: 'https://board.example:81', url: WIDGET.replace('.example', '.example:81') } })) assert.deepEqual(await met(BOARD, mini(o)), none, what);
   for (const m of [null, 'hello', { op: 'hello' }, { b21: 'other', op: 'hello' }, { b21: 'sites', op: 7 }]) assert.deepEqual(await met(BOARD, mini(), m), none, JSON.stringify(m));
 });
@@ -166,9 +169,9 @@ test('service workers are off before a website’s page comes, by its name, only
 });
 
 test('early.js turns register() off only in a website window, and leaves nothing behind', () => {
-  const code = ['origin.js', 'sites/early.js'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n'), us = 'https://boardapp.ccsd21.org';
+  const code = ['origin.js', 'sites/early.js'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n'), us = 'https://boardapp.ccsd21.org', lab = 'https://tylerloch.github.io';
   const off = up => { const register = () => {}, C = function () {}; C.prototype.register = register; const g = { ServiceWorkerContainer: C, location: { ancestorOrigins: up }, DOMException, Promise }; g.self = g; vm.runInNewContext(code, g); assert.ok(!('B21' in g)); return C.prototype.register !== register; };
-  assert.deepEqual([[us, us], [], [us], ['https://evil.example', us], [us, 'https://evil.example'], [us, us, us]].map(off), [true, false, false, false, false, false]);
+  assert.deepEqual([[us, us], [], [us], ['https://evil.example', us], [us, 'https://evil.example'], [us, us, us], [lab, lab], [lab, us]].map(off), [true, false, false, false, false, false, true, false]);
 });
 
 // ---- Live sync (follow.js): what a person does goes only from a followed website to its own window, and back.

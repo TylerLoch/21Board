@@ -12,8 +12,8 @@
 (function (root) {
   'use strict';
   const BLANK_MS = 10e3, SENT_MS = 30e3, OWN_MS = 60e3, OTHER_MS = 5 * 60e3, SETTINGS_MS = 1500;
-  root.B21Sites = function (chrome, one, Rules, PAGE, AGAIN) {
-    const R = Rules.make(one), nav = chrome.webNavigation, dnr = chrome.declarativeNetRequest;
+  root.B21Sites = function (chrome, b21, Rules, PAGE, AGAIN) {
+    const R = Rules.make(b21), nav = chrome.webNavigation, dnr = chrome.declarativeNetRequest;
     const pages = new Map(), wins = new Map(), checks = new Map();
     let set = { on: true, never: [] };
     const quiet = p => Promise.resolve(p).catch(() => null);
@@ -40,7 +40,7 @@
     // A page is one only while Chrome's own frame tree says so: the widget's address, right under 21Board in the top page.
     async function inBoard(tab, frame, doc) {
       const [f, top] = await Promise.all([quiet(nav.getFrame({ tabId: tab, frameId: frame })), quiet(nav.getFrame({ tabId: tab, frameId: 0 }))]);
-      return !!f && !!top && f.documentId === doc && f.parentFrameId === 0 && R.board(top.url) && (R.widget(f.url) ? 'mini' : R.player(f.url) ? 'player' : '');
+      return !!f && !!top && f.documentId === doc && f.parentFrameId === 0 && R.board(top.url) && new URL(top.url).origin === new URL(f.url).origin && (R.widget(f.url) ? 'mini' : R.player(f.url) ? 'player' : '');
     }
     async function meet(tab, frame, doc, said) {
       const kind = await inBoard(tab, frame, doc);
@@ -65,7 +65,7 @@
     }
     // At each start: every Mini Browser window open now. One with no script, or an old one's, gets this one's.
     async function find() {
-      for (const t of await quiet(chrome.tabs.query({ url: one.origin + '/*' })) || []) {
+      for (const t of await quiet(chrome.tabs.query({ url: b21.boards.map(b => b.origin + '/*') })) || []) {
         for (const f of await quiet(nav.getAllFrames({ tabId: t.id })) || []) {
           if (f.parentFrameId !== 0 || !(R.widget(f.url) || R.player(f.url))) continue;
           const said = await quiet(chrome.tabs.sendMessage(t.id, { b21: 'sites', op: 'who' }, { documentId: f.documentId }));
@@ -92,7 +92,7 @@
       const h = bare(hostOf(url));
       if (!h || EARLY.has(h) || !set.on || R.never(url, set.never)) return;
       EARLY.add(h);
-      const s = { id: 'early ' + h, matches: [(one.test ? '*' : 'https') + '://*.' + h + '/*'], js: ['origin.js', 'sites/early.js'], world: 'MAIN', runAt: 'document_start', allFrames: true, persistAcrossSessions: false };
+      const s = { id: 'early ' + h, matches: [(b21.test ? '*' : 'https') + '://*.' + h + '/*'], js: ['origin.js', 'sites/early.js'], world: 'MAIN', runAt: 'document_start', allFrames: true, persistAcrossSessions: false };
       turn = turn.then(() => chrome.scripting.registerContentScripts([s])).catch(() => {});   // (there already, from before the Helper slept: Chrome keeps that one)
     }
     // With no Mini Browser open, it loads nowhere.
@@ -295,7 +295,7 @@
     // The website itself, in a small window, to sign in. One for each Mini Browser window, and
     // only at an address a website can have.
     async function small(p, url) {
-      if (!popups(p) || !R.web(url) || !p.seen.has(bare(hostOf(url))) || Rules.under(hostOf(url), one.host)) return;
+      if (!popups(p) || !R.web(url) || !p.seen.has(bare(hostOf(url))) || b21.boards.some(b => Rules.under(hostOf(url), b.host))) return;
       const had = Array.from(wins.values()).find(w => w.kind === 'small' && w.page === p.doc), t = had && await quiet(chrome.tabs.get(had.tab));
       if (t) return quiet(chrome.windows.update(t.windowId, { focused: true, state: 'normal' }));
       const box = await quiet(chrome.windows.create({ url, type: 'popup', width: 960, height: 720, focused: true }));
@@ -309,7 +309,7 @@
     async function hear(m, from) {
       await ready;
       const tab = from.tab.id, doc = from.documentId;
-      if (from.origin === one.origin) {   // widget.js
+      if (R.ours(from.origin)) {   // widget.js
         if (!R.widget(from.url) && !R.player(from.url)) return null;
         const p = pages.get(doc);
         if (m.op === 'hello') return await meet(tab, from.frameId, doc, m) ? state() : null;

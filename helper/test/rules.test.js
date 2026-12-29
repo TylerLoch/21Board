@@ -3,7 +3,8 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), os = require('os'), path = require('path'), { execFileSync } = require('child_process');
 const Rules = require('../sites/rules.js'), ROOT = path.join(__dirname, '..', '..'), TOOL = path.join(ROOT, 'tools', 'helper.js');
-const one = { origin: 'https://board.example', host: 'board.example', base: '/', test: false }, R = Rules.make(one);
+const at = (origin, base, keep = '') => ({ origin, host: new URL(origin).hostname, base, keep });
+const one = { boards: [at('https://board.example', '/')], test: false }, R = Rules.make(one);
 
 test('a rule needs 21Board on top, 21Board asking, and a website off the never list. 21Board itself is https only', () => {
   const [xfo, csp, pay, safe] = R.built();
@@ -18,7 +19,7 @@ test('a rule needs 21Board on top, 21Board asking, and a website off the never l
   // 21Board's own name on http becomes https, over every other rule. A test build for an http address has no such rule.
   assert.deepEqual([safe.action.type, safe.condition.requestDomains, safe.condition.urlFilter, safe.condition.resourceTypes], ['upgradeScheme', ['board.example'], '|http://', ['main_frame', 'sub_frame']]);
   assert.ok(R.hold(5, ['a.example'], []).concat(R.added(R.readSettings({ on: false, neverSites: ['b.example'] }))).every(r => r.priority < safe.priority));
-  assert.equal(Rules.make(Object.assign({}, one, { origin: 'http://127.0.0.1:8000', host: '127.0.0.1', test: true })).built().length, 3);
+  assert.equal(Rules.make({ boards: [at('http://127.0.0.1:8000', '/')], test: true }).built().length, 3);
 });
 
 test('never helped: accounts, money, mail, the district, and 21Board. Never a sign-in page, Drive, or Docs', () => {
@@ -50,11 +51,23 @@ test('IT’s settings, read back from the rules they make', () => {
 });
 
 test('a page counts as 21Board, or as the Mini Browser, only at its own address', () => {
-  const B = Rules.make({ origin: 'https://board.example', host: 'board.example', base: '/21Board/', test: false });
+  const B = Rules.make({ boards: [at('https://board.example', '/21Board/')], test: false });
   for (const u of ['https://board.example/21Board/', 'https://board.example/21Board/index.html?kiosk=yes#x']) assert.ok(B.board(u), u);
   for (const u of ['https://board.example/', 'https://board.example/21Board/sdk/lab.html', 'https://board.example:8443/21Board/', 'http://board.example/21Board/', 'https://x.board.example/21Board/', 'https://board.example.evil.example/21Board/', undefined]) assert.ok(!B.board(u), String(u));
   assert.ok(B.widget('https://board.example/21Board/widgets/mini-browser/index.html'));
   for (const u of ['https://board.example/21Board/widgets/notes/index.html', 'https://board.example/widgets/mini-browser/index.html', 'https://evil.example/21Board/widgets/mini-browser/index.html']) assert.ok(!B.widget(u), u);
+});
+
+test('two addresses: each is 21Board at its own path, and neither is ever helped', () => {
+  const T = Rules.make({ boards: [at('https://board.example', '/'), at('https://try.example', '/21Board/', 'try.example:')], test: false });
+  for (const u of ['https://board.example/', 'https://try.example/21Board/', 'https://try.example/21Board/index.html']) assert.ok(T.board(u), u);
+  for (const u of ['https://board.example/21Board/', 'https://try.example/', 'https://try.example/other/', 'https://other.example/21Board/']) assert.ok(!T.board(u), u);
+  assert.ok(T.widget('https://try.example/21Board/widgets/mini-browser/index.html') && T.player('https://board.example/widgets/youtube-player/index.html') && !T.widget('https://try.example/widgets/mini-browser/index.html'));
+  assert.ok(T.never('https://try.example/x') && T.never('https://a.board.example/') && !T.never('https://kids.example/'));
+  assert.equal(T.ours('https://try.example').keep, 'try.example:'); assert.equal(T.ours('https://kids.example'), null);
+  const both = ['board.example', 'try.example'], [xfo, csp, pay, safe] = T.built();
+  for (const r of [xfo, csp]) assert.deepEqual([r.condition.topDomains, r.condition.initiatorDomains, r.condition.excludedRequestDomains.slice(0, 2)], [both, both, both]);
+  assert.deepEqual([pay.condition.topDomains, safe.condition.requestDomains, T.added({ on: false, never: [] })[0].condition.topDomains], [both, both, both]);
 });
 
 test('tools/helper.js: it builds a copy for one 21Board, gives the ID its key makes, and finds a stale file and a key', () => {
@@ -70,6 +83,17 @@ test('tools/helper.js: it builds a copy for one 21Board, gives the ID its key ma
     assert.deepEqual(m.permissions, ['declarativeNetRequestWithHostAccess', 'enterprise.deviceAttributes', 'scripting', 'storage', 'webNavigation']);
     assert.deepEqual(m.content_scripts.map(s => s.matches), [['https://board.example/21Board/widgets/mini-browser/*', 'https://board.example/21Board/widgets/youtube-player/*'], ['https://board.example/21Board/*']], 'no script runs in every website');
     assert.equal(m.content_scripts[1].all_frames, false, 'and Board in Chrome’s only on top');
+    // Another address beside the first, and the copy for the Chrome Web Store: nothing in it that the store refuses.
+    const shop = path.join(dir, 'shop'), had = f => fs.readFileSync(path.join(shop, f), 'utf8');
+    assert.equal(run('--store', '--out', shop, '--origin', 'https://board.example', '--also', 'https://try.example/21Board/', '--version', '1.3')[0], 0);
+    const s = JSON.parse(had('manifest.json'));
+    assert.deepEqual([s.name, 'update_url' in s, 'key' in s, s.permissions], ['21Board Helper', false, false, ['declarativeNetRequestWithHostAccess', 'scripting', 'storage', 'webNavigation']]);
+    assert.ok(s.description.length <= 132, 'the store takes 132 characters'); assert.deepEqual(Object.keys(s.icons), ['16', '32', '48', '128']);
+    for (const [n, f] of Object.entries(s.icons)) { const png = fs.readFileSync(path.join(shop, f)); assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [+n, +n], f); }
+    assert.deepEqual(s.host_permissions, ['https://*/*', 'http://*.board.example/*', 'http://*.try.example/*']);
+    assert.deepEqual(s.content_scripts[1].matches, ['https://board.example/*', 'https://try.example/21Board/*']);
+    const box = { self: {} }; require('vm').runInNewContext(had('origin.js'), box); assert.deepEqual(JSON.parse(JSON.stringify(box.self.B21.boards)), [at('https://board.example', '/'), at('https://try.example', '/21Board/', 'try.example:')]);
+    assert.match(run('--store')[1], /need --out/); assert.match(run('--out', shop, '--origin', 'https://board.example', '--also', 'https://board.example/two/')[1], /host of its own/); assert.match(run('--out', shop, '--origin', 'https://board.example', '--also', 'http://try.example/')[1], /https/);
     assert.match(read('update.xml'), /21Board\/helper\/21board-helper\.crx' version='1\.2'/);
     assert.equal(run('--check', '--out', out)[0], 0);
     fs.appendFileSync(path.join(out, 'sites', 'rules.json'), ' '); assert.match(run('--check', '--out', out)[1], /rules\.json is stale/);
@@ -79,6 +103,6 @@ test('tools/helper.js: it builds a copy for one 21Board, gives the ID its key ma
     const tm = JSON.parse(fs.readFileSync(path.join(t, 'manifest.json'), 'utf8')); assert.equal(tm.name, '21Board Helper (test build)'); assert.equal(tm.update_url, undefined);
     const u = path.join(dir, 'u'); assert.equal(run('--unpacked', '--out', u, '--origin', 'https://board.example')[0], 0);
     const um = JSON.parse(fs.readFileSync(path.join(u, 'manifest.json'), 'utf8')); assert.deepEqual([um.name, um.update_url, um.permissions.includes('enterprise.deviceAttributes'), typeof um.key], ['21Board Helper (unpacked)', undefined, false, 'string']);
-    assert.match(run('--unpacked')[1], /needs --out/);
+    assert.match(run('--unpacked')[1], /need --out/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

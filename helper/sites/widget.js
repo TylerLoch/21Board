@@ -4,8 +4,7 @@
 // A website in the window can post to this page too. So both sides take only what this same window sent itself.
 (() => {
   'use strict';
-  const B = self.B21;
-  if (window === top || parent !== top || location.origin !== B.origin) return;
+  if (window === top || parent !== top || !self.B21.boards.some(b => b.origin === location.origin)) return;
   if (self.b21widget && self.b21widget()) return;   // (here already, from this same Helper)
   const alive = () => !!(chrome.runtime && chrome.runtime.id);   // (false once the Helper updates or goes away)
   self.b21widget = alive;

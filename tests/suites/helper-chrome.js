@@ -87,7 +87,7 @@ module.exports = T => {
         await sib.close();
         // H6: the Helper's own script asks from a widget's frame, then from the board's: only the board gets an answer.
         const asked = await sw.evaluate(async () => {
-          const [t] = await chrome.tabs.query({ url: self.B21.origin + self.B21.base + '__helper/board.html*' });
+          const [t] = await chrome.tabs.query({ url: self.B21.boards[0].origin + self.B21.boards[0].base + '__helper/board.html*' });
           const r = await chrome.scripting.executeScript({ target: { tabId: t.id, allFrames: true }, func: () => Promise.race([chrome.runtime.sendMessage({ b21: 'chrome', op: 'list', m: {} }).then(r => (r && r.heads ? 'answer' : 'none'), () => 'none'), new Promise(x => setTimeout(() => x('none'), 1500))]) });
           return r.map(x => [x.frameId === 0, x.result]);
         });
@@ -99,7 +99,7 @@ module.exports = T => {
         ok(cs.heads && cs.heads.aaaaaaaaaaaa, 'H13: list through the worker still answers');
         const csRead = await sw.evaluate(async () => {
           // (a content script's view: chrome.scripting runs a function in the board tab's isolated world)
-          const [t] = await chrome.tabs.query({ url: self.B21.origin + self.B21.base + '__helper/board.html*' });
+          const [t] = await chrome.tabs.query({ url: self.B21.boards[0].origin + self.B21.boards[0].base + '__helper/board.html*' });
           const r = await chrome.scripting.executeScript({ target: { tabId: t.id, allFrames: true }, func: async () => { try { await chrome.storage.sync.get(null); return 'read'; } catch (e) { return e.message; } } });
           return r.map(x => x.result);
         });
@@ -125,7 +125,7 @@ module.exports = T => {
         await st.goto(`chrome-extension://${id}/chrome/status.html`);
         await sleep(700);
         const text = await st.evaluate(() => document.body.innerText);
-        ok(/Board in Chrome\s+Paused/.test(text), 'H1: the status page says it\'s paused while IT clears: ' + JSON.stringify(text.slice(0, 200)));
+        ok(/Board in Chrome, [\w.]+\s+Paused/.test(text), 'H1: the status page says it\'s paused while IT clears: ' + JSON.stringify(text.slice(0, 200)));
         ok(!/hello/.test(text) && /Device details: not available/.test(text), 'H1: status shows no board content');
         await st.close();
         ok(P.outside.length === 0, 'nothing left the tests\' sites: ' + P.outside.slice(0, 3).join(' '));

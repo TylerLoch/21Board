@@ -24,17 +24,33 @@ teacher turns that off. It works in Chrome 141 or newer and on ChromeOS, not on 
 
 ### Try it first
 
-This makes a copy for one computer, with the same ID every time. Leave out `--origin` and `--base` for
-`https://boardapp.ccsd21.org/`.
+This makes a copy for one computer, with the same ID every time. It works at both of our addresses,
+`https://boardapp.ccsd21.org/` and `https://tylerloch.github.io/21Board/`.
 
 ```bash
-node tools/helper.js --unpacked --out <folder> --origin https://tylerloch.github.io --base /21Board/
+node tools/helper.js --unpacked --out <folder>
 ```
 
 In `chrome://extensions`, turn on Developer mode, choose **Load unpacked**, and pick the folder. Your settings and the
 device's own name don't reach a copy loaded this way.
 
-### Install
+### Install from the Chrome Web Store
+
+1. Build the copy for the store. Zip what's inside the folder, so `manifest.json` is at the top.
+   ```bash
+   node tools/helper.js --store --out <folder>
+   ```
+2. In the Admin console, open Devices › Chrome › Apps & extensions › Users & browsers › Additional settings. Under
+   **Chrome Web Store permissions**, let your organization publish private items.
+3. Sign in to the Chrome Web Store Developer Dashboard with your school account. Add the ZIP as a new item, and choose
+   **Private** for who can see it. Google reviews private items too.
+4. Once it's approved, add the Helper in Apps & extensions, from the Chrome Web Store. Choose **Force install**.
+
+To update it, upload a new ZIP with a higher `--version`. Chrome does the rest.
+
+The store's copy leaves out `enterprise.deviceAttributes`, so Board Sync doesn't name a Chromebook by its location.
+
+### Install from your own website
 
 1. Build the folder.
    ```bash
@@ -52,13 +68,14 @@ device's own name don't reach a copy loaded this way.
 5. In the Admin console, open Devices › Chrome › Apps & extensions › Users & browsers. Add the Helper from a custom
    URL, with its ID and `https://boardapp.ccsd21.org/helper/update.xml`. Choose **Force install**.
 
-For another 21Board address, add `--origin https://board.example.org --base /21Board/` to both commands.
+For another 21Board address, add `--origin https://board.example.org --base /21Board/` to both commands. `--also
+https://try.example.org/21Board/` adds a second one, such as one for trying new versions.
 
 **Give 21Board a host of its own, on https only.** The Helper goes by the host's name, on any port, and by the names
 under it. It turns `http` into `https` for them before anything leaves the device, so a fake page on an unsafe network
 gets no help. A test copy of 21Board on `http` at that name won't open where the Helper is.
 
-### Update it
+### Update it on your own website
 
 A new 21Board can bring a new Helper. Its version is in `manifest.json`. Do steps 1 to 4 again, with the same key, and
 replace both files. If Chrome says a CRX file is there already, choose **Proceed anyway**. Chrome updates the Helper
@@ -87,12 +104,12 @@ Chrome sums these up as *Read and change all your data on all websites*. Here is
 | Permission | Why |
 | --- | --- |
 | `https://*/*` | A window can show any website. Chrome counts taking off a refusal as changing the website. |
-| `http://*.boardapp.ccsd21.org/*` | Turns 21Board's own `http` address into `https`. |
+| `http://*.boardapp.ccsd21.org/*`, `http://*.tylerloch.github.io/*` | Turns 21Board's own `http` addresses into `https`. |
 | `declarativeNetRequestWithHostAccess` | The rules that take the refusal off, and the ones that keep a website from steering its sign-in window. |
 | `webNavigation` | Says where a website window is, when a page refuses, and when a website opens a pop-up. Chrome tells it about every tab. It uses only 21Board's. |
 | `scripting` | Puts the Helper's scripts in a website window, and in a 21Board that was open before the Helper came. |
 | `storage` | Reads your settings, and keeps the board's copy in Chrome Sync. |
-| `enterprise.deviceAttributes` | Names the Chromebook by the location or asset ID you gave it. |
+| `enterprise.deviceAttributes` | Names the Chromebook by the location or asset ID you gave it. Not in the store's copy. |
 
 No script runs in every website. In a website window, the scripts keep new-tab links and pop-ups in the window, scroll
 for Zoom, and take service workers off. They tell the window the page's title, that someone tapped it, and whether a
@@ -118,7 +135,7 @@ A website can send itself to another one. If that one refuses, Mini Browser asks
 The rules go by 21Board's address, so they cover every window that shows a website, such as a Player. The other
 scripts run only in Mini Browser, except the ones for [Live sync](#live-sync).
 
-**The never list:** `ccsd21.org` and 21Board's own host, account and admin pages at Google and Microsoft, Google
+**The never list:** `ccsd21.org` and 21Board's own hosts, account and admin pages at Google and Microsoft, Google
 Password Manager, My Activity, Takeout, Google Pay, Gmail, Outlook, and the Chrome Web Store. Also any address with
 `checkout` or `payment` as a whole part of its path. `sites/rules.js` has every host. Sign-in pages, Drive, and Docs
 aren't on it.
@@ -184,6 +201,7 @@ with no taps. Pictures stay on each device. README.md's [Board in Chrome](../REA
 what teachers see.
 
 - **Only the Helper's background page reads the copy.** Its scripts in websites can't.
+- **Each 21Board address has a copy of its own,** so a board for trying things never mixes with a real one.
 - **Turn on Chrome Sync** in the Admin console, under **Devices › Chrome › Settings › Users & browsers**. Leave
   **Extensions** out of the sync types turned off (`SyncTypesListDisabled`).
 - **Chrome Sync is a Core Service** of Workspace for Education. Workspace data regions list Drive, not Chrome Sync.
@@ -211,7 +229,8 @@ it on a real Chromebook. Set `clearBoardInChrome` to `true`, wait a day, then re
 
 | File | What it is |
 | --- | --- |
-| `manifest.json`, `origin.js`, `schema.json`, `sites/rules.json` | Written by `tools/helper.js` for one 21Board address. Never edited by hand. |
+| `manifest.json`, `origin.js`, `schema.json`, `sites/rules.json` | Written by `tools/helper.js` for 21Board's addresses. Never edited by hand. |
+| `icons/` | 21Board's icon, for Chrome's list of extensions and the store. |
 | `sw.js` | The background page. It loads the parts. |
 | `sites/` | The part that opens websites. `rules.js` has the lists, and `background.js` the rest. `widget.js` runs in Mini Browser's and the Player's page, and `frame.js` and `page.js` in Mini Browser's website. `follow.js` and `again.js` run in a website on two live devices. |
 | `chrome/` | The part for Board in Chrome. `store.js` has the rules for what's kept, `format.js` its shapes, and `background.js` the rest. `bridge.js` runs in 21Board's own page, and `status.html` is the status page. |
