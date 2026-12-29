@@ -1105,6 +1105,8 @@
 
       Board21.on('menu', handleMenuAction);
       Board21.on('config', c => { config = readConfig(c); settled(); });
+      // (Locked with the schedule open: what's typed is kept, and it closes.)
+      Board21.on('lock', () => { if (state.view === 'edit') { saveEdits(); if (kept()) saveAndCloseEditor(); } updateMenu(); });
       Board21.on('ring', () => plan());   // (Board Sync's ring device changed: context.ring)
       Board21.on('theme', () => { inks(); render(true); });
       // Closing the window keeps a change still waiting to be saved.
@@ -1230,6 +1232,8 @@
     const SOUND_KEYS = ['chime', 'beep', 'bell', 'marimba', 'gentle', 'alarm'];
     const ICON_RESET = '<svg viewBox="0 0 24 24"><path d="M4.87 11.48A7.5 7.5 0 1 0 13.19 6.4"/><path d="M7.2 6.3L12 2.3L12 10.3Z" fill="currentColor" stroke-width="1.5"/></svg>';
     const ICON_PENCIL = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
+    // Locked, a schedule stays as it is: Edit schedule… is greyed. (An empty one can still get its first activity.)
+    const kept = () => !!(Board21.context && Board21.context.locked) && !!state.tasks.length;
     function updateMenu() {
       let items;
       if (state.view === 'edit') items = [{ id: 'done_edit', label: Board21.ui('b21.done') }];
@@ -1243,7 +1247,7 @@
           { id: 'start_over', label: Board21.ui('controls.startOver'), icon: ICON_RESET, disabled: atStart },
           // (At time's up the next activity, shown at its full time, is current.)
           { id: 'reset_task', label: Board21.ui('menu.reset'), disabled: !n || state.alarm || left === fullOf(cur()) },
-          { id: 'open_edit', label: Board21.ui('menu.edit'), icon: ICON_PENCIL },
+          { id: 'open_edit', label: Board21.ui('menu.edit'), icon: ICON_PENCIL, disabled: kept() },
           { separator: true },
           { id: 'autoNext', label: Board21.ui('autoNext'), checked: autoNext(), keepOpen: false },
           { separator: true },
@@ -1264,7 +1268,7 @@
       if (id === 'undo') undo();
       else if (id === 'start_over') startOver();
       else if (id === 'reset_task') resetCurrentTask();
-      else if (id === 'open_edit') showEditView();
+      else if (id === 'open_edit') { if (!kept()) showEditView(); }
       else if (id === 'done_edit') doneEditor();
       else if (id === 'autoNext') { config.autoNext = !autoNext(); keep(); }
       else if (/^sound:/.test(id) && (Object.prototype.hasOwnProperty.call(SOUNDS, id.slice(6)) || id === 'sound:off')) {

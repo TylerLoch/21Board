@@ -691,11 +691,14 @@ window.NamePicker = {
   const PENCIL = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
   const PERSON = '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2.5 20.5v-.5a6.5 6.5 0 0 1 10.6-5"/><path d="M15 17.5l2.5 2.5 4.5-4.5"/></svg>';
   const SPEAKER = '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18.2 6.4a7.6 7.6 0 0 1 0 11.2"/></svg>';
+  // Locked, a list with names in it stays as it is: Edit list… is greyed, and the main button doesn't open it either.
+  const kept = () => !!(Board21.context && Board21.context.locked) && !!state.names.length;
+  const openList = () => { if (!kept()) setView('edit', true); };
   function setMenu() {
     const row = (id, label, from, to, on) => [{ heading: true, label },
       { id, label, choices: Array.from({ length: to - from + 1 }, (_, i) => ({ id: id + ':' + (from + i), label: String(from + i), checked: on === from + i })) }];
     Board21.menu.set([
-      { id: 'edit', label: Board21.ui('editNames'), icon: PENCIL },
+      { id: 'edit', label: Board21.ui('editNames'), icon: PENCIL, disabled: kept() },
       { id: 'absent', label: Board21.ui('absent'), icon: PERSON, disabled: !state.names.length },
       { separator: true },
       { heading: true, label: Board21.ui('menu.pickWith') },
@@ -738,7 +741,7 @@ window.NamePicker = {
 
   // ---- Picking. The winners are drawn and saved first; the show only lands on them.
   function pick() {
-    if (state.names.length < (versus() ? 2 : 1)) { setView('edit', true); return; }   // (the button reads "Make a list", or "Edit list")
+    if (state.names.length < (versus() ? 2 : 1)) { openList(); return; }   // (the button reads "Make a list", or "Edit list")
     if (showing) { if (performance.now() - showing.at >= GUARD) skipShow(); return; }
     // A double tap with no show to skip (reduce motion is on): the second tap draws nothing.
     if (performance.now() - drewAt < GUARD) return;
@@ -785,7 +788,7 @@ window.NamePicker = {
   function makeBracket() {
     const names = here();
     if (state.names.length >= 2 && names.length < 2) { setView('absent', true); return; }
-    if (names.length < 2 || names.length > MOST_SEEDS) { setView('edit', true); return; }
+    if (names.length < 2 || names.length > MOST_SEEDS) { openList(); return; }
     const was = state.bracket;
     state.bracket = { seeds: draw(names.length, names.length).map(i => names[i]), picks: [], before: was ? bracketOf(was.seeds, was.picks, was.swaps, { id: state.bracketId }) : null };
     state.bracketId = newPickId();
@@ -939,6 +942,8 @@ window.NamePicker = {
   }
   $('list').oninput = readList;
   $('done').onclick = () => { const had = document.activeElement === $('done'); readList(); setView('pick'); if (had) $('go').focus(); };
+  // Locked with the list open: what's typed is kept, and it closes.
+  Board21.on('lock', () => { if ($('edit').classList.contains('on')) { readList(); if (kept()) setView('pick'); } setMenu(); });
 
   // ---- Absent…: a tile for each student. A tap marks one absent today, and a second tap brings them back. The tile
   // tapped is the one that shows it, so of two Emmas the right one greys. What's saved is how many of each name are
@@ -1245,7 +1250,7 @@ window.NamePicker = {
       if (config.noRepeats) state.left = state.names.slice();   // a new round
       saveConfig(); save(); render();
     } else if (id === 'round') startOver();
-    else if (id === 'edit') setView('edit', true);
+    else if (id === 'edit') openList();
     else if (id === 'absent') { if (state.names.length) setView('absent', true); }
     else if (id === 'sound') {
       config.sound = !config.sound; saveConfig(); setMenu();

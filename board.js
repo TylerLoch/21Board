@@ -38,8 +38,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
-  const BOARD_VERSION = '2026.12.29-1';
-  const BOARD_BUILD = '749f839e';
+  const BOARD_VERSION = '2026.12.29-2';
+  const BOARD_BUILD = 'dfabc4de';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -11901,6 +11901,7 @@
         if (!Number.isInteger(t) || t < 0 || t >= 1440) return '';
         const h = Math.floor(t / 60);
         const time = `${h % 12 || 12}:${String(t % 60).padStart(2, '0')}`;
+        // (Evening from 6 is English's. The SDK's format.dayPart has each language's.)
         return ui(h < 4 ? 'history.line.setNight' : h < 12 ? 'history.line.setMorning' : h < 18 ? 'history.line.setAfternoon' : 'history.line.setEvening', { time });
       },
       // The zones with check-ins, in order ("Blue 2, Green 9, Red 1"), as the window showed them: whole numbers, 9999 at

@@ -1191,6 +1191,64 @@ module.exports = T => {
     await ctx.close();
   }],
 
+  // The rows a pick in the review named: each erases or edits what a teacher made. The rest of each menu stays on.
+  ['Lock: rows that erase or edit a teacher’s work are greyed, and an open editor closes (Picker, Zones, Task Timer, Calculator, Stopwatch, and First/Then)', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 }, reducedMotion: 'reduce' });
+    const page = await ctx.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE); await boardUp(page); await freeBoard(page);
+    const TASKS = [{ emoji: '📚', name: 'Reading', minutes: 20, color: '#ff5e57' }, { emoji: '🎨', name: 'Writing', minutes: 15, color: '#ffc048' }];
+    // [its work, its settings, the rows greyed while locked, a row that stays]
+    const WORK = {
+      'name-picker': [{ names: ['Ava', 'Ben', 'Carlos'], left: ['Ava', 'Ben', 'Carlos'], picked: [] }, { style: 'big' }, ['edit'], 'absent'],
+      'zones-check-in': [{ day: null, counts: { blue: 2, green: 9, yellow: 4, red: 1 }, undo: [[2, 9, 4, 0]] }, { daily: false }, ['clear', 'edit'], 'undo'],
+      'task-timer': [{ totalMode: 'sum', totalMinutes: 35, tasks: TASKS, activeIndex: 0, secondsLeft: 1200, running: false, endsAt: null, alarm: false }, { autoNext: true }, ['open_edit'], 'sound'],
+      calculator: [{ v: 2, expr: [{ n: '3' }], mode: 'edit', history: [{ expr: [{ n: '1' }, '+', { n: '2' }], pct: 'of' }] }, { history: true }, ['clear-history'], 'history'],
+      stopwatch: [{ banked: 0, laps: [], records: { short: 48550, long: null } }, { record: true, goal: 'short' }, ['clear'], 'hundredths'],
+      'first-then-board': [{ first: { id: 'math' }, then: { id: 'playground' }, firstDone: false, thenDone: false, pairs: [['math', 'playground']] }, null, ['remove'], 'pair:1']
+    };
+    const ids = Object.keys(WORK), at = {};
+    for (const id of ids) at[id] = await addWin(page, id, { fonts: false });
+    await page.evaluate(async ([WORK, at]) => {
+      const B = window.__board21;
+      for (const [id, [data, conf]] of Object.entries(WORK)) { await B.writer.put(`data:${B.state.boardId}:${at[id]}`, 'data', data); if (conf) await B.writer.put(`conf:${B.state.boardId}:${at[id]}`, 'conf', conf); }
+    }, [WORK, at]);
+    await page.waitForTimeout(500); await page.reload(); await boardUp(page);
+    const rows = () => page.evaluate(([WORK, at]) => Object.fromEntries(Object.entries(WORK).map(([id, [, , gone, stays]]) => {
+      const m = (window.__board21.state.wins.get(at[id]) || {}).menuItems || [], is = r => { const i = m.find(x => x.id === r); return i ? (i.disabled ? 'greyed' : 'on') : 'none'; };
+      return [id, gone.map(is).join() + ' ' + is(stays)];
+    })), [WORK, at]);
+    const all = to => JSON.stringify(Object.fromEntries(ids.map(id => [id, WORK[id][2].map(() => to).join() + ' on'])));
+    const up = await eventually(async () => JSON.stringify(await rows()) === all('on'), 6000);
+    ok(up, `unlocked, each row works (${JSON.stringify(await rows())})`);
+    await lockBoard(page, 'widgets');
+    const greyed = await eventually(async () => JSON.stringify(await rows()) === all('greyed'), 3000);
+    ok(greyed, `locked, each is greyed, and the row beside it isn’t (${JSON.stringify(await rows())})`);
+    // A menu that was already on its way, or one from another copy, does nothing either.
+    const saved = () => page.evaluate(at => JSON.stringify(Object.values(at).map(k => window.__board21.state.data.get(k))), at), before = await saved();
+    await page.evaluate(([WORK, at]) => { for (const [id, [, , gone]] of Object.entries(WORK)) for (const r of gone) window.__board21.state.wins.get(at[id]).post('menu', { id: r }); }, [WORK, at]);
+    await page.waitForTimeout(900);
+    const editing = () => page.evaluate(at => ['name-picker', 'zones-check-in', 'task-timer'].map(id => { const d = document.querySelector(`.win[data-ikey="${at[id]}"] iframe`).contentDocument; const e = d.getElementById(id === 'task-timer' ? 'view-edit' : 'edit'); return id === 'task-timer' ? !e.classList.contains('hidden') : e.classList.contains('on'); }).join(), at);
+    ok(await saved() === before && await editing() === 'false,false,false', `and asked for anyway, each changes nothing and opens nothing (${await editing()})`);
+    await unlockBoard(page);
+    // An editor open when the lock comes: what's typed is kept, and it closes.
+    const f = id => page.frameLocator(`.win[data-ikey="${at[id]}"] iframe`);
+    await page.evaluate(at => { for (const [id, r] of [['name-picker', 'edit'], ['zones-check-in', 'edit'], ['task-timer', 'open_edit']]) window.__board21.state.wins.get(at[id]).post('menu', { id: r }); }, at);
+    const open = await eventually(async () => await editing() === 'true,true,true', 3000);
+    await f('name-picker').locator('#list').fill('Ava\nBen\nCarlos\nDana');
+    await f('task-timer').locator('.task-name').first().fill('Reading time');
+    await lockBoard(page, 'widgets');
+    const shut = await eventually(async () => await editing() === 'false,false,false', 3000);
+    const kept = await eventually(() => page.evaluate(at => { const D = window.__board21.state.data; return D.get(at['name-picker']).names.length === 4 && D.get(at['task-timer']).tasks[0].name.includes('Reading time'); }, at), 3000);
+    ok(open && shut && kept, `an editor open when the board locks closes, with what was typed (${open}, ${shut}, ${kept})`);
+    await unlockBoard(page);
+    // With no work to keep, a locked window still takes its first list.
+    await page.evaluate(async at => { const B = window.__board21; await B.writer.put(`data:${B.state.boardId}:${at['name-picker']}`, 'data', { names: [], left: [], picked: [] }); }, at);
+    await page.waitForTimeout(300); await page.reload(); await boardUp(page); await lockBoard(page, 'widgets');
+    ok(await eventually(async () => (await rows())['name-picker'].startsWith('on'), 4000), `an empty Picker’s Edit list… stays on (${(await rows())['name-picker']})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx.close();
+  }],
+
   ['Lock: Chance (Widgets still work flips, rolls, and takes a tap on the coin, with Start over greyed. Lock everything doesn’t flip)', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' });
     const page = await ctx.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message));

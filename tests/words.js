@@ -961,9 +961,11 @@ test('format: numbers in English form, the time of day in words, weekdays, lists
   const F = Words.format;
   for (const loc of Object.values(Words.LOCALES)) eq([F.number(1234.5), F.number(1234.5, { minimumFractionDigits: 2 })], ['1,234.5', '1,234.50'], `number in a ${loc} window`);
   const at = (h, m) => new Date(2026, 10, 27, h, m), T = { hour: 'numeric', minute: '2-digit' };
-  const WANT = { 'en-US': ['9:05 AM', '3:05 PM', '8:05 PM', '10:05 PM', '12:00 PM'], 'es-US': ['9:05 a.m.', '3:05 p.m.', '8:05 p.m.', '10:05 p.m.', '12:00 p.m.'], 'ru-RU': ['9:05 утра', '3:05 дня', '8:05 вечера', '10:05 вечера', '12:00 дня'], 'uk-UA': ['9:05 ранку', '3:05 дня', '8:05 вечора', '10:05 вечора', '12:00 дня'] };
-  for (const [loc, want] of Object.entries(WANT)) eq([at(9, 5), at(15, 5), at(20, 5), at(22, 5), at(12, 0)].map(d => sp(F.date(d, T, loc))), want, loc);
+  const WANT = { 'en-US': ['9:05 AM', '3:05 PM', '8:05 PM', '10:05 PM', '12:00 PM', '2:05 AM', '4:59 PM', '5:00 PM'], 'es-US': ['9:05 a.m.', '3:05 p.m.', '8:05 p.m.', '10:05 p.m.', '12:00 p.m.', '2:05 a.m.', '4:59 p.m.', '5:00 p.m.'], 'ru-RU': ['9:05 утра', '3:05 дня', '8:05 вечера', '10:05 вечера', '12:00 дня', '2:05 ночи', '4:59 дня', '5:00 вечера'], 'uk-UA': ['9:05 ранку', '3:05 дня', '8:05 вечора', '10:05 вечора', '12:00 дня', '2:05 ночі', '4:59 дня', '5:00 вечора'] };
+  for (const [loc, want] of Object.entries(WANT)) eq([at(9, 5), at(15, 5), at(20, 5), at(22, 5), at(12, 0), at(2, 5), at(16, 59), at(17, 0)].map(d => sp(F.date(d, T, loc))), want, loc);
   eq([sp(F.date(at(15, 5), Object.assign({ hourCycle: 'h23' }, T), 'en-US')), sp(F.date(at(15, 5), Object.assign({ hourCycle: 'h23' }, T), 'ru-RU'))], ['15:05', '15:05'], '24-hour');
+  eq(['en-US', 'es-US', 'ru-RU', 'uk-UA'].map(loc => Array.from({ length: 24 }, (_, h) => F.dayPart(h, loc)).reduce((l, x, h, all) => (x === all[h - 1] ? l : l.concat(x + ' ' + h)), []).join()),
+    [18, 19, 17, 17].map(h => `night 0,morning 4,afternoon 12,evening ${h}`), 'the part of the day, with evening at each language’s own hour');
   eq(F.date(at(9, 0), { weekday: 'long' }, 'uk-UA'), 'п’ятниця', 'uk weekday with ’');
   eq([F.list(['red', 'yellow', 'green'], 'and', 'en-US'), F.list(['rojo', 'amarillo', 'verde'], 'and', 'es-US'), F.list(['español', 'inglés'], 'and', 'es-US'), F.list(['siete', 'ocho'], 'or', 'es-US')],
     ['red, yellow, and green', 'rojo, amarillo y verde', 'español e inglés', 'siete u ocho'], 'lists');
@@ -1080,10 +1082,13 @@ test('the common words: b21.start, b21.pause, b21.reset, and b21.now in all four
 // edit to a number row changes its case in the same change. null: that language isn't checked at that time.
 const TIME_IN_WORDS = {
   '12-hour': {
-    '17:27': ['five twenty-seven p.m.', 'las cinco veintisiete de la tarde', 'пять двадцать семь дня', 'п’ята двадцять сім дня'],
-    '17:05': ['five oh five p.m.', 'las cinco y cinco de la tarde', 'пять ноль пять дня', 'п’ята нуль п’ять дня'],
+    '17:27': ['five twenty-seven p.m.', 'las cinco veintisiete de la tarde', 'пять двадцать семь вечера', 'п’ята двадцять сім вечора'],
+    '16:59': [null, null, 'четыре пятьдесят девять дня', 'четверта п’ятдесят дев’ять дня'],
+    '18:30': [null, 'las seis treinta de la tarde', null, null],
+    '19:00': ['seven o’clock p.m.', 'las siete en punto de la noche', null, null],
+    '17:05': ['five oh five p.m.', 'las cinco y cinco de la tarde', 'пять ноль пять вечера', 'п’ята нуль п’ять вечора'],
     '5:10': ['five ten a.m.', 'las cinco diez de la mañana', null, null],
-    '17:00': ['five o’clock p.m.', 'las cinco en punto de la tarde', 'пять часов дня', 'п’ята година дня'],
+    '17:00': ['five o’clock p.m.', 'las cinco en punto de la tarde', 'пять часов вечера', 'п’ята година вечора'],
     '12:00': ['noon', null, null, null],
     '0:00': ['midnight', null, null, null],
     '0:30': ['twelve thirty a.m.', null, null, null],
@@ -1110,10 +1115,12 @@ test('Time in words: the Clock’s builder in four languages, with 12-hour time,
   need();
   const page = read('widgets/clock/index.html'), a = page.indexOf('// #region Time in words'), b = page.indexOf('// #endregion Time in words', a);
   yes(a >= 0 && b > a, 'widgets/clock/index.html: the "Time in words" region is missing');
-  const inWords = vm.compileFunction(page.slice(a, b) + '\nreturn inWords;', [], { filename: 'clock#time-in-words' })();
+  let lang = 'en';
+  const inWords = vm.compileFunction(page.slice(a, b) + '\nreturn inWords;', ['dayPart'], { filename: 'clock#time-in-words' })(hh => Words.format.dayPart(hh, lang));
   const table = W.parse('widgets/clock/words.js', read('widgets/clock/words.js')), LANGS = ['en', 'es', 'ru', 'uk'];
   const off = [];
-  LANGS.forEach((lang, i) => {
+  LANGS.forEach((l, i) => {
+    lang = l;
     const w = engine(lang, table);
     for (const [clock, cases] of Object.entries(TIME_IN_WORDS)) {
       const h24 = clock === '24-hour', bare = clock === 'Set the clock', say = (hh, mm) => inWords(hh, mm, w.t, h24, bare);
@@ -1240,12 +1247,12 @@ test('the Calculator in four languages, case by case', () => {
   eq(off.slice(0, 12), [], 'the Calculator read aloud');
 });
 
-// ---- 15. Weather's sentences: its page's builders (the "// #region Sentences" region, which reads no outer name) with
+// ---- 15. Weather's sentences: its page's builders (the "// #region Sentences" region, which reads no outer name but apKey) with
 // its table, in each language. Weekdays and dates go in as Intl writes them. Typed here on purpose: they are the grammar
 // check. In the cases, · is a no-break space; " · " is the middle dot between two lines.
 const WX_SENT = {
-  clock: ['12·AM | 4·AM | 9:05·AM | 12·PM | 3·PM | 6·PM | 11·PM', '12·a.m. | 4·a.m. | 9:05·a.m. | 12·p.m. | 3·p.m. | 6·p.m. | 11·p.m.',
-    '12·ночи | 4·утра | 9:05·утра | 12·дня | 3·дня | 6·вечера | 11·вечера', '12·ночі | 4·ранку | 9:05·ранку | 12·дня | 3·дня | 6·вечора | 11·вечора'],
+  clock: ['12·AM | 4·AM | 9:05·AM | 12·PM | 3·PM | 5·PM | 11·PM', '12·a.m. | 4·a.m. | 9:05·a.m. | 12·p.m. | 3·p.m. | 5·p.m. | 11·p.m.',
+    '12·ночи | 4·утра | 9:05·утра | 12·дня | 3·дня | 5·вечера | 11·вечера', '12·ночі | 4·ранку | 9:05·ранку | 12·дня | 3·дня | 5·вечора | 11·вечора'],
   'summary 1': ['Mostly sunny all day. / Clear tonight.', 'Mayormente soleado todo el día. / Despejado esta noche.', 'Преимущественно солнечно весь день. / Этой ночью ясно.', 'Переважно сонячно весь день. / Цієї ночі ясно.'],
   'summary 2': ['Sunny until 1·PM, then cloudy.', 'Soleado hasta la 1·p.m., luego nublado.', 'Солнечно до 1·дня, затем облачно.', 'Сонячно до 1·дня, потім хмарно.'],
   'summary 3': ['Rain until 3·PM, then partly cloudy until 8·PM.', 'Lluvia hasta las 3·p.m., luego parcialmente nublado hasta las 8·p.m.', 'Дождь до 3·дня, затем переменная облачность до 8·вечера.', 'Дощ до 3·дня, потім мінлива хмарність до 8·вечора.'],
@@ -1277,16 +1284,18 @@ test('Weather’s sentences, case by case, and the English dates Intl gives', ()
   need();
   const page = read('widgets/weather/index.html'), a = page.indexOf('// #region Sentences'), b = page.indexOf('// #endregion Sentences', a);
   yes(a >= 0 && b > a, 'widgets/weather/index.html: the "Sentences" region is missing');
-  const S = vm.compileFunction(page.slice(a, b) + '\nreturn { ON, THRU, TIER_ROW, ADVICE, apKey, onePeriod, clockText, atText, summaryText, airText, phaseText, spanText, noteText, adviceParts, simpleText };', [], { filename: 'weather#sentences' })();
+  let lang = 'en';
+  const S = vm.compileFunction(page.slice(a, b) + '\nreturn { ON, THRU, TIER_ROW, ADVICE, onePeriod, clockText, atText, summaryText, airText, phaseText, spanText, noteText, adviceParts, simpleText };', ['apKey'], { filename: 'weather#sentences' })(h => 'ap.' + Words.format.dayPart(h, lang));
   const table = W.parse('widgets/weather/words.js', read('widgets/weather/words.js')), LANGS = ['en', 'es', 'ru', 'uk'], LOC = { en: 'en-US', es: 'es-US', ru: 'ru-RU', uk: 'uk-UA' };
   const NB = ' ', typed = s => s.replace(/(\S)·(?=\S)/g, '$1' + NB), off = [];
-  LANGS.forEach((lang, i) => {
+  LANGS.forEach((l, i) => {
+    lang = l;
     const w = engine(lang, table), t = w.t, loc = LOC[lang];
     const cap = s => Words.format.capital(s, loc), lc = s => s.slice(0, 1).toLocaleLowerCase(loc) + s.slice(1);
     const [wed, tue, dec23] = WX_INTL[lang], at = (h, m = 0) => ({ h, m });
     const p = S.adviceParts('Dress for cold weather. Bring a rain jacket. Wear boots.', t) || {};
     const got = {
-      clock: [0, 4, 9, 12, 15, 18, 23].map(h => S.clockText(h, h === 9 ? 5 : 0, t)).join(' | '),
+      clock: [0, 4, 9, 12, 15, 17, 23].map(h => S.clockText(h, h === 9 ? 5 : 0, t)).join(' | '),
       'summary 1': S.summaryText([{ sky: 'sky.mostlySunny', day: true, h: 12, m: 0 }], t, cap, lc) + ' / ' + S.summaryText([{ sky: 'sky.clear', day: false, h: 0, m: 0 }], t, cap, lc),
       'summary 2': S.summaryText([{ sky: 'sky.sunny', day: true, h: 12, m: 0 }, { sky: 'sky.cloudy', day: true, h: 13, m: 0 }], t, cap, lc),
       'summary 3': S.summaryText([{ sky: 'sky.rain', day: true, h: 12, m: 0 }, { sky: 'sky.partly', day: true, h: 15, m: 0 }, { sky: 'sky.cloudy', day: false, h: 20, m: 0 }], t, cap, lc),

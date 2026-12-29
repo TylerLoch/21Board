@@ -153,8 +153,8 @@ module.exports = T => {
       `with #b21-lang=ru the Timer is in Russian: its buttons, chips, and their names (${JSON.stringify(tw)})`);
     await rp.click('#go'); await rp.waitForTimeout(300);
     const ru = await rp.evaluate(() => ({ go: document.getElementById('go').getAttribute('aria-label'), n: Board21.format.number(1234.5),
-      times: [[9, 5], [15, 5], [20, 5], [12, 0]].map(([h, m]) => Board21.format.date(new Date(2026, 10, 27, h, m), { hour: 'numeric', minute: '2-digit' }).replace(/[  ]/g, ' ')).join(), words: Board21.__words() }));
-    ok(ru.go === RU.pause && ru.times === '9:05 утра,3:05 дня,8:05 вечера,12:00 дня' && ru.n === '1,234.5' && clean(ru.words), `a tap names it ${RU.pause}; times of day in words, and numbers in English form (${JSON.stringify(ru)})`);
+      times: [[9, 5], [15, 5], [17, 0], [20, 5], [12, 0]].map(([h, m]) => Board21.format.date(new Date(2026, 10, 27, h, m), { hour: 'numeric', minute: '2-digit' }).replace(/[  ]/g, ' ')).join(), words: Board21.__words() }));
+    ok(ru.go === RU.pause && ru.times === '9:05 утра,3:05 дня,5:00 вечера,8:05 вечера,12:00 дня' && ru.n === '1,234.5' && clean(ru.words), `a tap names it ${RU.pause}; times of day in words, and numbers in English form (${JSON.stringify(ru)})`);
     // The chip fallback, at 300 × 240: the words if they fit, else the bare numbers, all alike, names kept. Then
     // words three times as long, so they spill whatever the words file holds; then the real words again at 520 × 360.
     // (Reset first: the chips show only while it's set.)

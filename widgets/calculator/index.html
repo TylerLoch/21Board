@@ -797,6 +797,7 @@
 
   // ---- The window menu (the board adds its own items after these)
   let menuNow = '';
+  const locked = () => !!(Board21.context && Board21.context.locked);
   function setMenu(s) {
     s = s || calc.state();
     const off = !cfg.canvas;
@@ -819,13 +820,13 @@
       { id: 'hide', label: ui('hide'), icon: ICON.hidden, checked: cfg.hide },
       TEST_PRACTICE && { id: 'test', label: ui('menu.test'), checked: cfg.test },
       { separator: true },
-      { id: 'clear-history', label: ui('menu.clearHistory'), icon: ICON.trash, disabled: !s.history.length }
+      { id: 'clear-history', label: ui('menu.clearHistory'), icon: ICON.trash, disabled: locked() || !s.history.length }   // (locked, the class's work stays)
     ].filter(Boolean);
     const sig = JSON.stringify(items);
     if (sig !== menuNow) { menuNow = sig; Board21.menu.set(items); }
   }
   Board21.on('menu', id => {
-    if (id === 'clear-history') { calc.clearHistory(); render(); save(); return; }
+    if (id === 'clear-history') { if (locked()) return; calc.clearHistory(); render(); save(); return; }
     if (id === 'hide') { setHide(!cfg.hide); return; }
     const was = cfg, next = Object.assign({}, cfg), answers = /^answers-(\w+)$/.exec(id);
     if (answers) { if (!ANSWERS.includes(answers[1]) || answers[1] === cfg.answers) return; next.answers = answers[1]; }
@@ -1178,6 +1179,7 @@
   // ---- Changes from elsewhere: another tab, an import, Board history
   Board21.on('data', d => { calc.load(d); savedData = JSON.stringify(calc.serialize()); render(); });
   Board21.on('config', c => useConfig(readConfig(c), cfg));
+  Board21.on('lock', () => setMenu());
 
   Board21.ready().then(ctx => {
     cfg = readConfig(ctx.config);

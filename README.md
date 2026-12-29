@@ -42,19 +42,18 @@ A release is a complete set of files with one name and one fingerprint. Before e
    with the name and the *build*, a fingerprint of every file. It stops if an app's folder is stale. Run it again
    after any change.
 3. **Run the tests** with `node tests/run.js`. They fail if a file changed after the stamp.
-4. **Upload every file together** to the static host.
-   - **Leave out** `.git/`, `.claude/`, `.gitattributes`, `.gitignore`, `README.md`, `docs/`, `helper/`,
-     `tests/`, `tools/`, `widgets/_template/`, and anything git ignores, such as `node_modules/` and `.DS_Store`. Never
-     serve `.git/`: anyone could download the whole history.
+4. **Upload every file together** to the static host. One folder holds them all, and nothing else.
+   - **From GitHub:** open Actions, then the newest *Tests* run on `main`. Download **21Board-** and the version, at the
+     bottom, and unzip it.
+   - **Or make it here:** `node tools/pack.js <new folder>`.
+   - **Leave out everything else in the repo.** Never serve `.git/`: anyone could download the whole history.
    - **Keep `keys.json`.** It holds the Google Calendar key and is the one git-ignored file to keep. Upload it once,
      beside `index.html`, and keep it when you upload a release. If it's lost, only Google Calendar links stop updating.
      A release never needs it to start or update. See [Calendar](#calendar).
    - **Keep `helper/21board-helper.crx` and `helper/update.xml` on the host,** if IT installs the 21Board Helper. Chrome
      gets it there. See [its README](helper/README.md#install).
-   - **Upload everything else:** `index.html`, `board.js`, `board-words.js`, `sw.js`, `manifest.webmanifest`, `icons/`,
-     `LICENSE`, `LICENSE-DOCS`, `fonts/` with its `-OFL.txt` licenses, `sdk/` with the lab and the dev window,
-     `widgets/registry.js`, and every other folder in `widgets/`. These are the files `sw.js` lists. A device saves
-     its offline copy only when every one arrives, so one missing file keeps every device from working offline.
+   - **Leave none behind.** They're `sw.js` and the files it lists. A device saves its offline copy only when every one
+     arrives, so one missing file keeps every device from working offline.
 
 On the host, serve `manifest.webmanifest` as `application/manifest+json`. Most servers already do. Serve `sw.js`
 with `Cache-Control: no-cache` if you can. Serve every file exactly as it is in the repository, with no minifying or
@@ -127,7 +126,7 @@ widget.
 | **Paste** | Ctrl+V or ⌘V opens a copied picture, PDF, or link to a video or Google file in a new Player. Dropping one on the board does the same. Other text goes to the selected window. In To Do, each line becomes an item. An animation copied from a web page pastes as a still. Open or drop its file to keep it moving. |
 | **Different screens** | The board is 16:9 and scales like a picture to fit any screen, so your layout looks the same on a laptop and the smartboard. In Settings, *Fill* lets the board take any window's shape, and you can change the size of windows and menus. Opened from an iPad's or iPhone's Home Screen, the board stays clear of the top and bottom edges, so you can always grab a window. |
 | **Board history** | Undo a big change, or recover from a curious student. Settings → Classroom → **Board history…** lists earlier versions inside Settings, beside the list. Tap one to see it in a third column, with a small preview and what changed. *Go back* restores the whole board, and can be undone. *Put back* brings back one window. Undo also appears after Reset, Delete, Close all, and Import. An empty board offers *Go back to an earlier version*. Each window's menu has *Go back…*, for that window's earlier versions. |
-| **Lock** | Tap **Lock** in the Widget Picker, then choose. *Lock everything*: nothing on the board responds, but timers and videos keep going. *Widgets still work*: windows can't move, resize, or close, and widgets can still be used. A widget can hold back its own editing, as the Calendar does with marks and First/Then with its cards. Either way ▦ stays put and won't open. A tap says “The board is locked.” A 🔒 sits in each top corner above ▦, in place of the screen shade's pull tab. To unlock, hold 🔒 for 2 seconds. Right after you lock, a notice shows this for 3 seconds. Tap *Cancel* on it to undo the lock. A quick tap on 🔒 shows *Hold to unlock*. On a keyboard, press Enter on 🔒, then *Unlock*. Every tab on this device locks and unlocks together. Messages show without their buttons or links. Links in Notes and window menus don't open a tab either. A video's own player can still link out. Under *Widgets still work*, a file dropped on the board asks to unlock first. *Lock everything* refuses it. |
+| **Lock** | Tap **Lock** in the Widget Picker, then choose. *Lock everything*: nothing on the board responds, but timers and videos keep going. *Widgets still work*: windows can't move, resize, or close, and widgets can still be used. Rows that erase or edit a teacher's work are grey, such as Picker's *Edit list* and Zones' *Start over*. The Calendar's marks and First/Then's cards don't change either. Either way ▦ stays put and won't open. A tap says “The board is locked.” A 🔒 sits in each top corner above ▦, in place of the screen shade's pull tab. To unlock, hold 🔒 for 2 seconds. Right after you lock, a notice shows this for 3 seconds. Tap *Cancel* on it to undo the lock. A quick tap on 🔒 shows *Hold to unlock*. On a keyboard, press Enter on 🔒, then *Unlock*. Every tab on this device locks and unlocks together. Messages show without their buttons or links. Links in Notes and window menus don't open a tab either. A video's own player can still link out. Under *Widgets still work*, a file dropped on the board asks to unlock first. *Lock everything* refuses it. |
 | **Screen shade** | A pull tab in each top corner, above ▦, pulls a shade down over the whole board. It shows the page's background, or black, with nothing on it. It follows your hand and stops only all the way down or all the way up. Let go, and it goes the way you last moved it. A tap drops it or raises it. On a keyboard, press Tab to reach a pull tab. Down or End drops it, Up or Home raises it, and Enter or Space drops it or raises it. Timers and videos keep going behind it, with sound. Nothing on the board takes a tap while it's down, and paste and drops do nothing. The pull tabs follow the Widget Picker's corners and sit below an iPad's status bar. On a locked board the padlocks take their place, and the shade stays up. A lock from another browser tab raises it. A reload keeps it down. Any other start shows the board. Each browser tab has its own. |
 | **Kiosk mode** | For a ChromeOS kiosk with no sign-in, add `?kiosk=yes` to the address. Full screen and Board Sync go away, and a red ✕ Quit follows the Settings gear. See [Kiosk mode](#kiosk-mode). |
 | **Several tabs** | 21Board tabs and windows on one computer stay in sync. |
@@ -282,6 +281,7 @@ tools/test-halves.js    Runs tests/run.js as two halves at once. See Tests.
 tools/ci-wait.js        Waits for GitHub to test a push and prints the failures. See Tests.
 tools/ci-tested.js      Says how much of the tests a push needs. See Tests.
 tools/morning.js        Opens an issue when the morning test fails. See Tests.
+tools/pack.js           Puts the files to upload for a release in one folder. See Deploying.
 tools/changed.js        What a commit changed: which widgets, and which docs. See Tests.
 tools/flakes.js         Shows which suites fail on GitHub, and how often. See Tests.
 tools/release-workflow.js  Builds, reviews, and fixes a release with Claude Code. See docs/RELEASING.md.
@@ -802,7 +802,8 @@ from the start.
 **Import .ics file…** takes a file, pasted text, or a link. Imported dates stay apart from marks, in a lighter style.
 A second file replaces the first. A window holds up to 5 links and 1,000 imported dates. Each link is read 90 seconds
 after the window opens and every 6 hours while it shows, never on a timer from 8 PM to 6 AM. Times show on the Day view
-only. Notes, places, and guests are never read.
+only. An event of 24 hours or more shows on each of its days, with its time on the first. A private event says *Event*, and
+its title is never saved. Notes, places, and guests are never read.
 
 **For IT**
 
@@ -811,8 +812,8 @@ only. Notes, places, and guests are never read.
 - Public Google Calendar links are read through Google's Calendar API with the key in `keys.json`. The key works only
   from `https://boardapp.ccsd21.org` and only for the Calendar API. Anyone can see it in the live site, as with any key
   a web page uses, so those limits are what protect it. It's never in the repo: `keys.example.json` shows its shape,
-  `keys.json` is git-ignored, and `node tools/release.js` refuses a key in any tracked file. GitHub's secret scanning is
-  a second net. If it leaks, make a new key, upload a new `keys.json`, and delete the old key. No release is needed.
+  `keys.json` is git-ignored, and `node tools/release.js` refuses a key in any tracked file. If it leaks, make a new
+  key, upload a new `keys.json`, and delete the old key. No release is needed.
 - Without `keys.json` (GitHub Pages, a test copy), a Google link asks for its downloaded `.ics` file.
 - A link is saved with its window, so it travels with Board Sync, Board history, and exports. A link with a secret in
   its address travels too. 21Board refuses Google's secret addresses.
@@ -1172,8 +1173,8 @@ of it runs depends on what changed since a commit that passed (`tools/ci-tested.
 - **Anything they share,** such as `board.js`, the SDK, the rest of `widgets/registry.js`, or `tests/lib.js`: every
   suite, in 15 parts at once, in 15 to 20 minutes.
 
-Every suite also runs each morning at 5:20 Central, and in a run started by hand or run again. When a morning fails,
-GitHub opens an issue that names the checks, and closes it once a morning passes (`tools/morning.js`). `node
+Every suite also runs each night, to be done before school, and in a run started by hand or run again. The night run is
+set for 9:20 PM Central, and GitHub often starts it hours late. When a morning fails, GitHub opens an issue that names the checks, and closes it once a morning passes (`tools/morning.js`). `node
 tools/changed.js <commit>` says what changed since a commit, and which suites that needs. `tests/uses.json` has what
 each suite uses: the widgets it opens, and the files it reads. A suite that isn't in it always runs, and so does each
 suite in a file of suites that changed. GitHub installs the fonts the tests are written with, so text measures the

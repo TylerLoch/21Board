@@ -1,12 +1,13 @@
 // The Calendar's .ics reader: a file, pasted text, or a link's body, to { name, events, total, cut, bad }. Pure: no page,
 // no network. self.B21Ics in the page, module.exports in Node (tests/calendar-engine.js).
-// It keeps each event's date, title, and start time, and nothing else: notes, places, and guests are never read.
+// It keeps each event's days, title, and start time, and nothing else: notes, places, and guests are never read, and an
+// event marked private keeps no title.
 // Repeating events are filled in through the window of dates kept (July 1 of this school year to June 30 a year after
 // it ends). Every time shows in the device's time zone; an all-day event stays on its date.
 (function () {
   'use strict';
   const MAX_BYTES = 5 * 1024 * 1024, MAX_READ = 20000, MAX_STEPS = 20000, MAX_ALL = 2e6, MAX_OUT = 60000, MAX_RUN = 31;
-  const KEEP = { DTSTART: 1, DTEND: 1, DURATION: 1, SUMMARY: 1, RRULE: 1, RDATE: 1, EXDATE: 1, 'RECURRENCE-ID': 1, UID: 1, STATUS: 1 };
+  const KEEP = { DTSTART: 1, DTEND: 1, DURATION: 1, SUMMARY: 1, RRULE: 1, RDATE: 1, EXDATE: 1, 'RECURRENCE-ID': 1, UID: 1, STATUS: 1, CLASS: 1 };
   const WINDOWS = {
     'Eastern Standard Time': 'America/New_York', 'Central Standard Time': 'America/Chicago', 'Mountain Standard Time': 'America/Denver',
     'Pacific Standard Time': 'America/Los_Angeles', 'Alaskan Standard Time': 'America/Anchorage', 'Hawaiian Standard Time': 'Pacific/Honolulu',
@@ -53,6 +54,17 @@
     return guess + s * 1000;
   }
   const local = ms => { const t = new Date(ms); return { d: t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()), t: pad(t.getHours()) + ':' + pad(t.getMinutes()) }; };
+
+  // The last day of a timed event that starts at a and ends at b (instants), when it lasts 24 hours or more, else ''. By the
+  // device's clock, so a time change never counts as an hour. One that ends at midnight ends the day before.
+  function lastDay(a, b) {
+    if (!(b > a)) return '';
+    const A = local(a), B = local(b), from = strNum(A.d);
+    let n = strNum(B.d) - from;
+    if (n < 1 || (n === 1 && B.t < A.t)) return '';
+    if (B.t === '00:00') n--;
+    return n < 1 ? '' : dstr(from + Math.min(n, MAX_RUN - 1));
+  }
 
   // ---- Lines: unfolded (on bytes, before decoding, so a fold inside a letter reads whole), then split.
   function linesOf(input) {
@@ -280,6 +292,19 @@
       else if (du) { const m = /^P(?:(\d+)W)?(?:(\d+)D)?$/.exec(du.value.trim()); if (m && (m[1] || m[2])) n = (+m[1] || 0) * 7 + (+m[2] || 0); }
       return Math.max(1, Math.min(MAX_RUN, n));
     };
+    // When a timed event ends, for its start on day n: at its end's own time of day. null when it can't last 24 hours.
+    const endOf = (ev, start) => {
+      if (!start.timed) return null;
+      const e = one(ev, 'DTEND'), du = one(ev, 'DURATION');
+      if (e) {
+        const t = timeOf(e.value, e.params), days = t && t.timed ? t.day - start.day : 0;
+        return !t || !t.timed || (days < 1 && t.zone === start.zone) ? null : n => at(t, n + days);
+      }
+      const m = du && /^\+?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(du.value.trim());
+      if (!m) return null;
+      const days = (+m[1] || 0) * 7 + (+m[2] || 0), ms = (+m[3] || 0) * 36e5 + (+m[4] || 0) * 6e4 + (+m[5] || 0) * 1000;
+      return days < 1 && ms < 864e5 ? null : n => at(start, n + days) + ms;
+    };
     // A key for an occurrence: its instant (timed) or its day (all-day).
     const keyOf = (start, n) => (start.timed ? 't' + at(start, n) : 'd' + n);
     const recurIds = new Map();   // uid -> keys of the occurrences moved or cancelled
@@ -291,10 +316,17 @@
       if (!recurIds.has(uid(ev))) recurIds.set(uid(ev), new Set());
       recurIds.get(uid(ev)).add(t.timed ? 't' + at(t, t.day) : 'd' + t.day);
     }
+    // Marked private or confidential: no title, on every one of its dates.
+    const hush = ev => /^(PRIVATE|CONFIDENTIAL)$/.test(String((one(ev, 'CLASS') || {}).value || '').trim().toUpperCase());
+    const hushed = new Set(vevents.filter(ev => hush(ev) && uid(ev)).map(uid));
     const masters = new Set(vevents.filter(ev => !one(ev, 'RECURRENCE-ID')).map(uid));
     const out = [], room = { left: MAX_ALL };
-    const push = (start, n, span, label) => {
-      if (start.timed) { const x = local(at(start, n)); out.push({ d: x.d, t: x.t, label }); return; }
+    const push = (start, n, span, label, end) => {
+      if (start.timed) {
+        const a = at(start, n), x = local(a), to = end ? lastDay(a, end(n)) : '';
+        out.push(to ? { d: x.d, to, t: x.t, label } : { d: x.d, t: x.t, label });
+        return;
+      }
       const e = { d: dstr(n) };
       if (span > 1) e.to = dstr(n + span - 1);
       e.label = label;
@@ -303,9 +335,9 @@
     for (const ev of vevents) {
       const start = startOf(ev);
       if (!start) continue;
-      const label = textOf((one(ev, 'SUMMARY') || {}).value), span = spanOf(ev, start), rid = one(ev, 'RECURRENCE-ID');
+      const label = hush(ev) || hushed.has(uid(ev)) ? '' : textOf((one(ev, 'SUMMARY') || {}).value), span = spanOf(ev, start), end = endOf(ev, start), rid = one(ev, 'RECURRENCE-ID');
       if (status(ev) === 'CANCELLED') continue;
-      if (rid) { push(start, start.day, span, label); continue; }   // a moved occurrence, or one whose event isn't here
+      if (rid) { push(start, start.day, span, label, end); continue; }   // a moved occurrence, or one whose event isn't here
       const rule = one(ev, 'RRULE') ? ruleOf(one(ev, 'RRULE').value) : null;
       const days = (rule ? expand(start, rule, fromN, toN, room) : [start.day]).map(n => [start, n]);
       for (const t of valuesOf(ev.RDATE)) days.push([t.timed && start.timed ? t : start, t.day]);   // (one with a time keeps its own)
@@ -318,7 +350,7 @@
         const k = keyOf(st, n);
         if (seen.has(k) || ex.has(k) || exDays.has(n) || moved.has(k)) continue;
         seen.add(k);
-        push(st, n, span, label);
+        push(st, n, span, label, st === start ? end : null);
       }
       if (out.length > MAX_OUT) break;
     }
@@ -326,7 +358,7 @@
     return { name, events: f.events, total: f.total, cut: f.cut, bad: false };
   }
 
-  const Ics = { MAX_BYTES, parse, finish, windowOf, textOf };
+  const Ics = { MAX_BYTES, parse, finish, windowOf, textOf, lastDay };
   if (typeof module === 'object' && module.exports) module.exports = Ics;
   else self.B21Ics = Ics;
 })();

@@ -3,7 +3,8 @@ What’s New in 21Board?: what changed, for teachers, one issue at a time.
 It's published at https://claude.ai/artifact/1coqr6JRvdVVL1QtKLCnpr.
 
 Teachers open it from **What’s new?** on the update messages, in Settings › About, and on the Teacher Guide, at
-https://static.ccsd21.org/21board/whatsnew/. GitHub Pages serves a copy at
+https://static.ccsd21.org/21board/whatsnew/. IT copies it there by hand, so copy it again after each release that changes
+it. A link to boardapp.ccsd21.org opens the board's app, so it can't live there. GitHub Pages serves a copy at
 https://tylerloch.github.io/21Board/docs/whats-new/.
 
 ## Update it

@@ -536,11 +536,13 @@
   // Start over's picture: the board's Reset picture, the circle arrow. Edit…'s: the board's pencil.
   const START_OVER = '<svg viewBox="0 0 24 24"><path d="M4.87 11.48A7.5 7.5 0 1 0 13.19 6.4"/><path d="M7.2 6.3L12 2.3L12 10.3Z" fill="currentColor" stroke-width="1.5"/></svg>';
   const PENCIL = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
+  // (Locked, a student can check in and undo. Clearing the class's counts, or changing them, waits for the teacher.)
+  const locked = () => !!(Board21.context && Board21.context.locked);
   function setMenu(cur, n) {
     const items = [
       { id: 'undo', label: Board21.ui('menu.undo'), disabled: !cur.undo.length },
-      { id: 'clear', label: Board21.ui('menu.startOver'), icon: START_OVER, disabled: !n },
-      { id: 'edit', label: Board21.ui('menu.edit'), icon: PENCIL },
+      { id: 'clear', label: Board21.ui('menu.startOver'), icon: START_OVER, disabled: locked() || !n },
+      { id: 'edit', label: Board21.ui('menu.edit'), icon: PENCIL, disabled: locked() },
       { separator: true },
       { id: 'counts', label: Board21.ui('menu.counts'), checked: config.showCounts, keepOpen: false },
       { id: 'daily', label: Board21.ui('menu.daily'), checked: config.daily, keepOpen: false },
@@ -672,12 +674,15 @@
   Board21.on('menu', id => {
     id = String(id);
     if (id === 'undo') undo();
-    else if (id === 'clear') startOver();
-    else if (id === 'edit') openEdit();
+    else if (id === 'clear') { if (!locked()) startOver(); }
+    else if (id === 'edit') { if (!locked()) openEdit(); }
     else if (id === 'counts') { config.showCounts = !config.showCounts; saveConfig(); render(); }
     else if (id === 'daily') { config.daily = !config.daily; saveConfig(); render(); }
     else if (id === 'sound') { config.sound = !config.sound; saveConfig(); render(); if (config.sound) Sound.sample(); else Sound.stop(); }
   });
+
+  // Locked with Edit… open: what's typed is kept, and it closes.
+  Board21.on('lock', () => { if (locked() && view === 'edit') { fillInputs(true); back(); } else render(); });
 
   // ---- Changed in another copy of the board (the smartboard and a laptop), or by an import
   Board21.on('data', d => { state = readState(d); render(true); });

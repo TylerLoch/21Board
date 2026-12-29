@@ -1055,8 +1055,8 @@
           { id: 'change', label: Board21.ui('menu.change'), icon: PENCIL, disabled: locked() },   // (no picker on a locked board)
           { id: 'startOver', label: Board21.ui('startOver'), icon: START_OVER, disabled: !cur.firstDone && !cur.thenDone && !(many && cur.chosen) },
           // Save this pair keeps the cards as a pair. When they're one already, the row is Remove this pair, which takes
-          // them off. Neither has a check. Save this pair is greyed when 10 are saved, or while Then is a choice.
-          !many && pairAt(cur) >= 0 ? { id: 'remove', label: Board21.ui('pairs.remove') }
+          // them off, greyed while locked. Neither has a check. Save this pair is greyed when 10 are saved, or while Then is a choice.
+          !many && pairAt(cur) >= 0 ? { id: 'remove', label: Board21.ui('pairs.remove'), disabled: locked() }
             : { id: 'save', label: Board21.ui('pairs.save'), disabled: many || state.pairs.length >= PAIRS },
           { separator: true },
           // The saved pairs under their heading, each "Math ➔ Snack time" in English, only when there is one.
@@ -1618,7 +1618,7 @@
         else if (id === 'change') openPicker('first', $('first'));
         else if (id === 'startOver') change(s => { s.firstDone = false; s.thenDone = false; s.chosen = false; });
         else if (pair) usePair(+pair[1] - 1);
-        else if (id === 'save' || id === 'remove') savePair(id === 'remove');
+        else if (id === 'save' || id === 'remove') { if (id === 'save' || !locked()) savePair(id === 'remove'); }
         else if (id === 'daily' || id === 'pencils' || id === 'sound') { config[id] = !config[id]; saveConfig(); render(); }
       });
       // Changed in another copy of 21Board (or an import): show it. (The chime plays only where it was tapped.)
@@ -1635,7 +1635,7 @@
         }
         if (pinned() && hasMine(data)) save();
       });
-      // Locked: no pencils, Change cards… greyed, and the picker and a card's sheet close.
+      // Locked: no pencils, Change cards… and Remove this pair greyed, and the picker and a card's sheet close.
       Board21.on('lock', on => { if (on) closePicker(false); render(); });
       // The window's settings changed in another copy, by an import, or by Reset….
       Board21.on('config', c => { config = readConfig(c); render(); });

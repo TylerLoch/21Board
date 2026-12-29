@@ -837,6 +837,10 @@
     return esc(t(key, v)).replace(/\ue000(\d+)\ue001/g, (m, i) => html[+i]);
   }
 
+  // The part of the day after an hour, as the Clock has them. Evening starts at each language's own hour.
+  const AP_ROW = { night: 'ap.night', morning: 'ap.morning', afternoon: 'ap.afternoon', evening: 'ap.evening' };
+  const apKey = h => AP_ROW[Board21.format.dayPart(h)];
+
   // #region Sentences
   // Weather's sentences: whole rows of words.js with their parts filled in. Pure functions of what they're given (t, and
   // cap and lc in the window's language), reading no outer name, so tests/words.js loads this region alone and checks
@@ -848,8 +852,6 @@
     cool: ['advice.cool', 'simple.cool'], mild: ['advice.mild', 'simple.mild'], warm: ['advice.warm', 'simple.warm'] };
   // The advice as saved, in English, as older releases check it: its tier, a rain jacket, and boots.
   const ADVICE = /^Dress for (very cold|cold|chilly|cool|mild|warm) weather\.( Bring a rain jacket\.)?( Wear boots\.)?$/;
-  // The part of the day after an hour, as the Clock has them: night until 4, morning until noon, afternoon until 6.
-  const apKey = h => (h < 4 ? 'ap.night' : h < 12 ? 'ap.morning' : h < 18 ? 'ap.afternoon' : 'ap.evening');
   // (A sentence that ends "p.m." takes one period.)
   const onePeriod = s => s.replace(/\.\.$/, '.');
   const clockText = (h, m, t) => (h % 12 || 12) + (m ? ':' + String(m).padStart(2, '0') : '') + '\u00a0' + t(apKey(h));
