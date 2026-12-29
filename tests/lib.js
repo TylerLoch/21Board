@@ -373,7 +373,7 @@ const sameBoards = async (...ps) => { const all = (await Promise.all(ps.map(show
 // Every text typed (in Notes) is in some window of the board.
 const notesText = async p => Object.values(await shownBoard(p)).flatMap(pg => Object.values(pg.wins).map(w => (w.data && w.data.text) || '')).join('\n');
 // The ledger lost (the database thrown away under an open board; Erase does it on purpose).
-const loseLedger = p => p.evaluate(() => window.__board21.store.tx('readwrite', s => { s.delete(IDBKeyRange.bound('link:mine-', 'link:mine-￿')); s.delete('link:sync'); }));
+const loseLedger = p => p.evaluate(() => window.__board21.store.tx('readwrite', s => { s.delete(IDBKeyRange.bound('link:mine-', 'link:mine-\uffff')); s.delete('link:sync'); }));
 // Types in a Notes window (by its ikey), as a teacher does, then leaves it and waits until it is no longer busy (Link.waits.busy). (A
 // round landing between the tap and the typing can show the note's text again: tried again then.)
 const typeNote = async (p, ik, text) => {

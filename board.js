@@ -5957,7 +5957,7 @@
         await Store.tx('readwrite', s => {
           for (const b of list) {
             s.delete(Keys.board(b));
-            for (const kind of ['inst', 'data', 'conf', 'media']) s.delete(IDBKeyRange.bound(`${kind}:${b}:`, `${kind}:${b}:￿`));
+            for (const kind of ['inst', 'data', 'conf', 'media']) s.delete(IDBKeyRange.bound(`${kind}:${b}:`, `${kind}:${b}:\uffff`));
           }
         });
       } catch (err) { console.warn('21Board: a deleted page couldn’t be cleared yet', err); return; }
@@ -9194,7 +9194,7 @@
     try {
       await Store.tx('readwrite', s => {
         if (mode === 'replace') {
-          for (const kind of ['inst', 'data', 'conf'].concat(clearPhoto ? ['media'] : [])) s.delete(IDBKeyRange.bound(`${kind}:${b}:`, `${kind}:${b}:￿`));
+          for (const kind of ['inst', 'data', 'conf'].concat(clearPhoto ? ['media'] : [])) s.delete(IDBKeyRange.bound(`${kind}:${b}:`, `${kind}:${b}:\uffff`));
         }
         for (const r of out) { if (r.del) s.delete(r.del); else s.put(r); }
       });
@@ -11685,7 +11685,7 @@
         t.onabort = () => reject(t.error || reqErr || new Error(ui('error.transactionAborted')));
       });
     },
-    range(b) { return IDBKeyRange.bound(`${b}:`, `${b}:￿`); },
+    range(b) { return IDBKeyRange.bound(`${b}:`, `${b}:\uffff`); },
     async reload() {
       if (!this.enabled()) { this.metas = []; return; }
       try { this.metas = (await this.tx(['meta'], 'readonly', (o, set) => { const q = o.meta.getAll(this.range(S.boardId)); q.onsuccess = () => set(q.result); })) || []; }
@@ -12469,6 +12469,7 @@
         const k = Math.min(160 / bmp.width, 90 / bmp.height, 1);
         const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
         c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+        if (bmp.close) bmp.close();
         const thumb = c.toDataURL('image/jpeg', 0.6);
         await this.tx(['photo'], 'readwrite', o => { const g = o.photo.get(key); g.onsuccess = () => { if (g.result) { g.result.thumb = thumb; o.photo.put(g.result); } }; });
         HistorySheet.refresh();
@@ -12672,7 +12673,7 @@
           await this.writeFolderReadme(dir);
         }
         await this.tx(['meta'], 'readwrite', o => { const g = o.meta.get(meta.id); g.onsuccess = () => { if (g.result) { g.result.folder = name; o.meta.put(g.result); } }; });
-        updateSettings({ lastBackupAt: Date.now() });   // a copy off this device counts as a backup
+        if (Pages.ids().length < 2) updateSettings({ lastBackupAt: Date.now() });   // a copy off this device counts as a backup, if this page is all there is (as in doExport)
         this.folderStatus = '';
         await this.folderPrune(dir);
         await this.reload();
@@ -16462,7 +16463,7 @@
           // The catch at the end of tidy only logs it.
           t.onabort = () => reject(t.error || new Error('Transaction aborted'));
           // #endregion
-          const range = p => IDBKeyRange.bound(p, p + '￿');
+          const range = p => IDBKeyRange.bound(p, p + '\uffff');
           const qi = s.getAll(range('inst:')), qp = s.getAll(range('pin:')), ql = s.get('link:pinned'), qs = s.get('settings');
           let left = 4;
           // (the moved windows' and pins' records first, where they keep their content, with the records of a window one
