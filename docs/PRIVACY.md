@@ -15,7 +15,7 @@ Board Sync is on. 21Board has no servers to store data and does not store accoun
 
 ## What can hold student information
 
-- **Names.** Picker, To Do, Notes, Calendar marks such as birthdays, and the names of pins and pages.
+- **Names.** Picker, To Do, Notes, Calendar marks and imported dates, such as birthdays, and the names of pins and pages.
 - **How the class feels.** Zones keeps a count for each zone, with no names.
 - **Photos.** Pictures in a Player, a First/Then window's My cards, every picture added to the Symbol Picker, the board's
   background photo, and the Photos folder inside the Drive folder.
@@ -54,12 +54,12 @@ Each site sees the device's Internet address, but cannot see your board.
 | Any website a teacher opens in Mini Browser, such as `www.google.com`, `scratch.mit.edu`, and `www.youtube-nocookie.com` | A Mini Browser window shows it, or its icon | It sees the board's address, and what it would in any browser tab. Its icon comes from the website itself. |
 | `www.googleapis.com` | A Calendar window reads a public `calendar.google.com` link, every 6 hours while it shows | The calendar's ID, 21Board's key, and the board's address. |
 | `calendar.google.com` | A teacher taps *Download it* when a Calendar window can't read a Google calendar | It opens in a new tab. |
-| Any calendar site a teacher pastes | A Calendar window reads its `.ics` link, every 6 hours while it shows | The link and the board's address. |
+| Any calendar site added | A Calendar window reads its `.ics` link, every 6 hours while it shows | The link and the board's address. |
 | `api.open-meteo.com`, `air-quality-api.open-meteo.com`, `archive-api.open-meteo.com`, and `geocoding-api.open-meteo.com` | A Weather window shows, about once an hour | The board's address, and the place or the name typed to find one. |
 | `api.weather.gov` | While a Weather window shows a US place, every 30 minutes for the weather now and every 5 for watches and warnings. The forecast too, when Open-Meteo can't answer | The place and the board's address. |
 | `open-meteo.com` | A teacher taps *Forecast from Open-Meteo* | It opens in a new tab. |
 
-A link a teacher taps in Notes or To Do opens in a new tab, like any link.
+A link a teacher taps in Notes opens in a new tab, like any link.
 
 ## Never
 

@@ -415,7 +415,7 @@ A vector is written with its devices in sorted order, in files and in the ledger
 from the same devices in another order (two or more devices setting up one folder at once) is the same text and
 causes no write.
 
-Calendar links on several devices write equal values, which never clash. A link's update on one device and a mark on
+Calendar links on several devices with the same release write equal values, which never clash. A link's update on one device and a mark on
 another, before they exchange, make a labeled copy, as any content changed on both does.
 
 Comparing versions: one is older than another when the other's vector includes it, or when the other includes a
@@ -1028,8 +1028,9 @@ bad or duplicate id reads as one made from the mark and its place, the same on e
 second one replaces it. A link (`src` `"link"`) has its `https:` address in `url`, and its id is `"l"` and 8 hex digits
 of the address's FNV-1a hash, so every device names it the same. A Google Calendar link is always saved as the
 calendar's public address, whichever form was pasted. A secret Google address is never saved. `name` is the calendar's
-own, else the file's name, else the link's site. Each event is `{ d, to?, t?, label }`: the local day, the last day of a
-multi-day all-day event, a timed event's local start `"HH:MM"`, and its title. Events are sorted by day, time, and title,
+own, else the file's name, else the link's site. Each event is `{ d, to?, t?, label }`: the local day, the last day of an
+event on more than one, a timed event's local start `"HH:MM"`, and its title. A timed event has a last day only when it
+lasts 24 hours or more. A private event's title is never saved: its `label` is `""`, and the window says *Event*. Events are sorted by day, time, and title,
 each exact duplicate once, so the same feed always saves the same value. A window holds 500 marks and 1,000 imported
 dates at most. An import gets what the others leave when it's written, and never takes dates from another. No fetch
 time, status, or error is saved. Its config is `{ v: 2, view, weekdays, ccsd, countTo, countAll, dayOfSchool, dim,

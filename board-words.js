@@ -1654,7 +1654,7 @@ self.BOARD21_WORDS = {
       es: 'Hora elegida: {time} a.m.',
       ru: 'Выбранное время: {time} утра',
       uk: 'Вибраний час: {time} ранку' },
-    'history.line.setAfternoon': { note: 'A Clock set to a time from noon to 6 p.m. {time} is the time on a 12-hour clock. Use the Clock’s ap.afternoon.', fill: { time: '2:50' },
+    'history.line.setAfternoon': { note: 'A Clock set to a time from noon until evening. {time} is the time on a 12-hour clock. Use the Clock’s ap.afternoon.', fill: { time: '2:50' },
       en: 'Set to {time} p.m.',
       es: 'Hora elegida: {time} p.m.',
       ru: 'Выбранное время: {time} дня',
@@ -5631,4 +5631,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.', 'history.line.tot.']
 };
-self.BOARD21_WORDS_BUILD = '749f839e';
+self.BOARD21_WORDS_BUILD = 'e1c6a1c8';

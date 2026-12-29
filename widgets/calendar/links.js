@@ -79,12 +79,13 @@
   }
 
   // The Calendar API's answer to events: { name, events } (the text rules of ics.js). Cancelled ones are left out; an
-  // all-day span over 31 days keeps 31; a timed one shows at its time in this device's zone.
+  // all-day span over 31 days keeps 31; a timed one shows at its time in this device's zone, and on each of its days when it
+  // lasts 24 hours or more. A private one keeps no title.
   function apiToEvents(json) {
     const name = Ics.textOf(json && json.summary), events = [];
     for (const it of (json && Array.isArray(json.items) ? json.items : [])) {
       if (!it || it.status === 'cancelled' || !it.start) continue;
-      const label = Ics.textOf(it.summary);
+      const label = it.visibility === 'private' || it.visibility === 'confidential' ? '' : Ics.textOf(it.summary);
       if (typeof it.start.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(it.start.date)) {
         const a = new Date(+it.start.date.slice(0, 4), +it.start.date.slice(5, 7) - 1, +it.start.date.slice(8, 10));
         const e = { d: ymd(a) }, end = it.end && typeof it.end.date === 'string' ? it.end.date : null;
@@ -95,7 +96,11 @@
       } else if (typeof it.start.dateTime === 'string') {
         const t = new Date(it.start.dateTime);
         if (isNaN(t)) continue;
-        events.push({ d: ymd(t), t: pad(t.getHours()) + ':' + pad(t.getMinutes()), label });
+        const e = { d: ymd(t) }, to = it.end && typeof it.end.dateTime === 'string' ? Ics.lastDay(t.getTime(), new Date(it.end.dateTime).getTime()) : '';
+        if (to) e.to = to;
+        e.t = pad(t.getHours()) + ':' + pad(t.getMinutes());
+        e.label = label;
+        events.push(e);
       }
     }
     return { name, events };
@@ -109,7 +114,7 @@
     for (let page = 0; page < 20 && items.length < MAX_ITEMS; page++) {
       const api = 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent(id) + '/events?key=' + encodeURIComponent(k) +
         '&singleEvents=true&orderBy=startTime&timeMin=' + o.from + 'T00:00:00Z&timeMax=' + dayAfter(o.to) + 'T00:00:00Z&maxResults=2500' +
-        '&fields=summary,nextPageToken,items(status,summary,start,end)' + (token ? '&pageToken=' + encodeURIComponent(token) : '');
+        '&fields=summary,nextPageToken,items(status,summary,visibility,start,end)' + (token ? '&pageToken=' + encodeURIComponent(token) : '');
       // (strict-origin-when-cross-origin sends the board's address, which the key's website limit checks)
       const r = await o.fetch(api, { credentials: 'omit', referrerPolicy: 'strict-origin-when-cross-origin', cache: 'no-store', signal });
       if (r.status === 404) return { error: 'notPublic' };

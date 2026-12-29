@@ -854,6 +854,21 @@ module.exports = T => {
       return feed;
     };
     const saves = (p, ik) => F(p, ik, () => { if (!window.__saves) { window.__saves = { n: 0 }; const s = Board21.save; Board21.save = function (d) { window.__saves.n++; return s.apply(Board21, arguments); }; } return window.__saves.n; });
+    await part('a trip with times, and a private event', async () => {
+      const { ctx, page } = await newBoard();
+      const ik = await openCal(page), Z = 'TZID=America/Chicago';
+      ok(await paste(page, ik, ICS('Mine', ['BEGIN:VEVENT', `DTSTART;${Z}:20261129T090000`, `DTEND;${Z}:20261201T150000`, 'SUMMARY:Camp', 'END:VEVENT'],
+        ['BEGIN:VEVENT', `DTSTART;${Z}:20261130T140000`, 'CLASS:PRIVATE', 'SUMMARY:IEP meeting', 'END:VEVENT'])), '(a calendar pasted)');
+      await page.waitForTimeout(700);
+      const sheet = await pv(page, ik);
+      await frame(page, ik).locator('#ics-import').click(); await page.waitForTimeout(400);
+      const days = await F(page, ik, () => ['2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02'].map(d => { const c = document.querySelector(`[data-d="${d}"]`); return c ? (/Camp/.test(c.textContent) ? 'camp' : '-') : 'none'; }).join());
+      await choose(page, ik, 'view:day');
+      const day = await F(page, ik, () => document.querySelector('.page').textContent.replace(/\s+/g, ' ')), kept = JSON.stringify((await data(page, ik)).imports);
+      ok(/^(-|none),camp,camp,camp,-$/.test(days) && /Camp/.test(day) && !/9(:00)?\s?AM/.test(day), `a trip shows on each of its days, and its time on the first alone (${days}; ${day})`);
+      ok(/2:00\s?PM Event/.test(day) && !/IEP/.test(sheet + day + kept), `a private event says Event, and its title is never shown or saved (${sheet}; ${day})`);
+      await ctx.close();
+    });
     await part('pasted, chosen, dropped, and removed', async () => {
       const { ctx, page } = await newBoard();
       const ik = await openCal(page);

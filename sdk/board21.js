@@ -559,24 +559,31 @@
     return s.replace(/［[^］]*$/, ' ').match(/[A-Za-zÀ-ɏ]{2,}/g) || [];
   }
 
+  // ---- The part of the day an hour (0 to 23) is in: night, morning from 4, afternoon from noon, and evening from the hour
+  // each language says so. The Clock, the Weather, and every time of day in words go by it.
+  var EVENING = { es: 19, ru: 17, uk: 17 };
+  var DAY_WORDS = { ru: { night: 'ночи', morning: 'утра', afternoon: 'дня', evening: 'вечера' }, uk: { night: 'ночі', morning: 'ранку', afternoon: 'дня', evening: 'вечора' } };
+  function dayPart(hour, locale) {
+    var lang = String(locale || 'en-US').slice(0, 2).toLowerCase();
+    return hour < 4 ? 'night' : hour < 12 ? 'morning' : hour < (hasOwn(EVENING, lang) ? EVENING[lang] : 18) ? 'afternoon' : 'evening';
+  }
+
   // ---- Numbers and dates. Numbers always in English form; dates in the window's locale.
   var format = {
     number: function (n, options) { return new Intl.NumberFormat('en-US', options).format(n); },
     // 12-hour unless the options ask, with the time of day in words in Russian and Ukrainian ('3:05 дня').
     date: function (date, options, locale) {
-      var o = {}, lang = String(locale || 'en-US').slice(0, 2).toLowerCase();
+      var o = {}, lang = String(locale || 'en-US').slice(0, 2).toLowerCase(), words = null;
       for (var k in options) if (hasOwn(options, k)) o[k] = options[k];
       if (o.hour !== undefined && o.hour12 === undefined && o.hourCycle === undefined) {
         o.hourCycle = 'h12';
-        if (lang === 'ru' || lang === 'uk') o.dayPeriod = 'short';
+        if (hasOwn(DAY_WORDS, lang)) { words = DAY_WORDS[lang]; o.dayPeriod = 'short'; }
       }
-      var d = new Date(date), s = new Intl.DateTimeFormat(locale, o).format(d);
-      if (lang === 'ru') s = s.replace(/полд\./g, 'дня');   // (noon: a word a child can read)
-      // (ICU says ночи from 22:00. Russian says вечера until midnight, as the Clock and the Weather do.)
-      if (lang === 'ru' && o.dayPeriod && s.indexOf('ночи') >= 0) {
-        var h = new Intl.DateTimeFormat(locale, { hour: 'numeric', hourCycle: 'h23', timeZone: o.timeZone }).formatToParts(d).filter(function (p) { return p.type === 'hour'; })[0];
-        if (h && +h.value >= 18) s = s.replace(/ночи/g, 'вечера');
-      }
+      var d = new Date(date), f = new Intl.DateTimeFormat(locale, o), s;
+      if (words) {   // (our own hours and words: Intl has others)
+        var h = new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: o.timeZone }).formatToParts(d).filter(function (p) { return p.type === 'hour'; })[0];
+        s = f.formatToParts(d).map(function (p) { return p.type === 'dayPeriod' ? words[dayPart(+h.value, lang)] : p.value; }).join('');
+      } else s = f.format(d);
       if (lang === 'uk') s = s.replace(/ʼ/g, '’');   // (the apostrophe the tables use)
       return s;
     },
@@ -586,6 +593,7 @@
       return new Intl.ListFormat(locale, { type: type === 'or' ? 'disjunction' : 'conjunction', style: 'long' }).format(items);
     },
     plural: function (n, locale) { return pluralOf(n, locale); },
+    dayPart: dayPart,
     capital: function (text, locale) {
       var s = String(text == null ? '' : text), n = /^[\uD800-\uDBFF][\uDC00-\uDFFF]/.test(s) ? 2 : 1;
       return s.slice(0, n).toLocaleUpperCase(locale) + s.slice(n);
@@ -1621,6 +1629,7 @@
       number: function (n, options) { return Words.format.number(n, options); },
       list: function (items, type) { return Words.format.list(items, type, currentLocale()); },
       plural: function (n, locale) { return Words.format.plural(n, locale || currentLocale()); },
+      dayPart: function (hour, locale) { return Words.format.dayPart(hour, locale || currentLocale()); },
       capital: function (text, locale) { return Words.format.capital(text, locale || currentLocale()); }
     },
     /** The window's language: 'en', 'es', 'ru', or 'uk' ('qps', the pseudo language, for developers). */

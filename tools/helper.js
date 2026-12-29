@@ -67,7 +67,8 @@ function settle(o) {
   return { origin: u.origin, host: u.hostname, base, test: !!o.test, version: o.version };
 }
 function build(c) {
-  const all = c.test ? ['https://*/*', 'http://*/*'] : ['https://*/*'];
+  // (21Board's own name on http, for the rule that turns it into https.)
+  const all = c.test ? ['https://*/*', 'http://*/*'] : ['https://*/*', `http://*.${c.host}/*`];
   const m = { manifest_version: 3, name: c.test ? `${NAME} (test build)` : NAME, version: c.version, description: PARTS.map(p => p.about).join(' '), minimum_chrome_version: '141' };
   if (!c.test) m.update_url = `${c.origin}${c.base}helper/update.xml`;
   return Object.assign({

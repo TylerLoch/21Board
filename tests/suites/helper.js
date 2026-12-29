@@ -349,6 +349,10 @@ module.exports = T => {
     await set({ neverSites: ['https://refuse.example/'] }); await type(p, 'refuse.example/b'); ok(await wont('refuse.example'), 'a website IT adds to the never list isn’t helped');
     await type(p, 'csp.example/b'); ok(await shows(p, 'CSP /b'), 'and the others still are');
     await set({ on: false }); await must(eventually(async () => (await look(p)).gray === false && !(await inner(p).locator('#site').evaluate(e => /popups/.test(e.getAttribute('sandbox'))))), 'the Helper turned off'); await type(p, 'csp.example/c'); await p.waitForTimeout(500); ok(await heading(await web(p)) === '', 'turned off, it helps nothing');
+    // 21Board's own name is https only, with IT's switch off too. (Nothing here answers on http.)
+    const went = async u => { const o = await d.c.newPage(); await o.goto(u).catch(() => {}); const at = o.url(); await o.close(); return at; };
+    const safe = [await went('http://board.example/sdk/lab.html'), await went('http://test.board.example/a'), await went('http://plain.example/a')];
+    ok(safe[0] === 'https://board.example/sdk/lab.html' && safe[1] === 'https://test.board.example/a' && !/^https/.test(safe[2]), `on http, 21Board’s name and the names under it open on https, and no other website does (${safe.join(', ')})`);
     await set({}); await type(p, 'csp.example/d'); ok(await shows(p, 'CSP /d'), 'and on again');
     // Its background page stops when it's idle, and goes on where it was.
     const cdp = await d.c.browser().newBrowserCDPSession(), { targetInfos } = await cdp.send('Target.getTargets'), sw = targetInfos.find(t => t.type === 'service_worker' && /^chrome-extension/.test(t.url));
