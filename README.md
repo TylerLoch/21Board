@@ -38,9 +38,9 @@ You don't need a server to try 21Board:
 A release is a complete set of files with one name and one fingerprint. Before each upload:
 
 1. **Change `VERSION` in `sw.js`.** It names the release with the date and a counter, such as `2026.11.12-1`.
-2. **Run `node tools/release.js`.** It stamps `sw.js`, `board.js`, `board-words.js`, `index.html`, and `sdk/app.js`
-   with the name and the *build*, a fingerprint of every file. It stops if an app's folder is stale. Run it again
-   after any change.
+2. **Run `node tools/release.js`.** It stamps `sw.js`, `board.js`, `board-words.js`, `board-merge.js`, `index.html`, and
+   `sdk/app.js` with the name and the *build*, a fingerprint of every file. It stops if an app's folder is stale. Run it
+   again after any change.
 3. **Run the tests** with `node tests/run.js`. They fail if a file changed after the stamp.
 4. **Upload every file together** to the static host. One folder holds them all, and nothing else.
    - **From GitHub:** open Actions, then the newest *Tests* run on `main`. Download **21Board-** and the version, at the
@@ -95,8 +95,9 @@ What devices do with a release:
   file from the server as it needs it. If a release goes up while that tab is open, widgets opened afterwards are
   the new ones. The tab offers *Update* once the device has saved the new release.
 - **A cache that keeps old files.** If a proxy or web filter keeps handing out an older `board-words.js`, even at its
-  `?build=` address, the board still starts. Some labels show their keys instead, such as `lock.title`. Clear that
-  cache, or have it skip 21Board's files.
+  `?build=` address, the board still starts. Some labels show their keys instead, such as `lock.title`. With
+  an older `board-merge.js`, the board says it couldn't start, since it never merges with another release's code. Clear
+  that cache, or have it skip 21Board's files.
 
 On a local server, the offline copy keeps serving the release it saved. To see a change, run `node
 tools/release.js`, reload, then reload again a few seconds later. Ctrl+Shift+R loads the page from
@@ -234,6 +235,7 @@ uncomment the parts marked "Patterns" in `board.js` and `index.html`.
 index.html              Board shell: markup + all CSS
 board.js                Board shell logic (storage, sync, windows, picker, settings, export/import)
 board-words.js          The board's own words
+board-merge.js          Board Sync's merge
 sw.js                   Service worker (offline copy, updates)  ← bump VERSION, run tools/release.js
 manifest.webmanifest    PWA manifest; lets the installed app open .21board files in Chrome
 icons/                  App icons (192 and 512 px), the 21 gear, and the goat (Settings → About)

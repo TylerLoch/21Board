@@ -933,10 +933,10 @@ module.exports = T => {
     // starts, and its Widget Picker has no blank button: the page keeps hidden Paste and Dark mode buttons for it, and
     // Lock stays hidden.
     let earlier = fs.readFileSync(path.join(ROOT, 'board.js'), 'utf8');
-    // (Each line must be there, but the last two: this release's own safeguards for the mix, taken out.)
+    // (Each line must be there, but the last two. They and the one before are this release's own safeguards for the mix, taken out.)
     for (const [from, to, must = true] of [[/const BOARD_VERSION = '[^']*';/, "const BOARD_VERSION = '2026.11.18-17';"], [/const BOARD_BUILD = '[^']*';/, "const BOARD_BUILD = '6dd5cd15';"],
       [/set\('lock', 'lock', ui\('picker\.lock'\)\)\.hidden = !!LAB;/, "set('theme', 'gear', 'Dark mode');"],
-      [/set\('export', 'export', ui\('common\.exportBoard'\)\);/, "set('paste', 'paste', 'Paste').hidden = !!LAB || !(navigator.clipboard && navigator.clipboard.read); set('export', 'export', 'Export board');"], [/set\('help', 'help', ui\('picker\.help'\)\)[^;\n]*;/, ''], [/ if \(!b\) return \{\};/, '', false], [/\n[^\n]*th\.dataset\.ctl = 'lock'[^\n]*/, '', false]]) {
+      [/set\('export', 'export', ui\('common\.exportBoard'\)\);/, "set('paste', 'paste', 'Paste').hidden = !!LAB || !(navigator.clipboard && navigator.clipboard.read); set('export', 'export', 'Export board');"], [/set\('help', 'help', ui\('picker\.help'\)\)[^;\n]*;/, ''], [/ \|\| \(!LAB && mergeBuild\(\) !== BOARD_BUILD\)\) return Startup/, ') return Startup'], [/ if \(!b\) return \{\};/, '', false], [/\n[^\n]*th\.dataset\.ctl = 'lock'[^\n]*/, '', false]]) {
       if (must && !from.test(earlier)) throw new Error('board.js has changed: put back 2026.11.18-17’s lines by hand (' + from + ')');
       earlier = earlier.replace(from, to);
     }

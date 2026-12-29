@@ -3,7 +3,7 @@
  *
  * Checks:
  *   1. docs/PRIVACY.md, "Sites 21Board contacts": every https site the shipped code names is in its table, and every
- *      site in its table is still in the code. The shipped code is what a release uploads: board.js, board-words.js,
+ *      site in its table is still in the code. The shipped code is what a release uploads: board.js, board-words.js, board-merge.js,
  *      index.html, sw.js, the manifest, sdk/ but its vendored PDF.js, and widgets/.
  *   2. The rule bites, on small copies in memory: a new site in the code, and a site the code dropped.
  *   3. Each guide's index.html, the copy GitHub Pages serves, is what its build.js makes from the files as they are
@@ -34,7 +34,7 @@ function walk(dir, out) {
   return out;
 }
 function shipped() {
-  const files = ['board.js', 'board-words.js', 'index.html', 'sw.js', 'manifest.webmanifest'].concat(walk('sdk', []), walk('widgets', []));
+  const files = ['board.js', 'board-words.js', 'board-merge.js', 'index.html', 'sw.js', 'manifest.webmanifest'].concat(walk('sdk', []), walk('widgets', []));
   return Object.fromEntries(files.map(f => [f, read(f)]));
 }
 

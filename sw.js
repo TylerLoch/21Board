@@ -12,21 +12,22 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.29-2';
+const VERSION = '2026.12.29-3';
 // Written by tools/release.js --urgent, never by hand: a device on a release older than this one installs this copy at
 // the first quiet moment (board.js, section 15). '' for none. A normal stamp keeps it.
 const URGENT_BELOW = '';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'dfabc4de';
+const BUILD = '158e9688';
 const FILES = {
-  './': 'cdf5d87c6f4bd6bd',
-  'index.html': 'cdf5d87c6f4bd6bd',
-  'board.js': '47300bf3348727eb',
-  'board-words.js': 'f0b485a6d1daed68',
+  './': '04f8377cbc16cb1c',
+  'index.html': '04f8377cbc16cb1c',
+  'board.js': '7e63e0f84fe20060',
+  'board-words.js': 'e7502446f17bd467',
+  'board-merge.js': '40d3771aea4fd617',
   'sdk/board21.js': '27786db901a0beac',
   'sdk/board21-dev.js': '03ac02ba960d6a90',
-  'sdk/dev/board-shell.js': '903c3601825146ce',
+  'sdk/dev/board-shell.js': '2dc1e2aca7914c30',
   'sdk/lab.html': '0f64e592aad54c02',
   'widgets/registry.js': '2285bbae4b30d03d',
   'widgets/cards.js': 'a066798208563b2b',
@@ -42,7 +43,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': 'b8607210ce4cf861',
+  'sdk/app.js': 'e121c2d561e90267',
   'sdk/app-words.js': 'a686b76ad83ef2dd',
   'sdk/emoji/picker.js': 'b361ccf6931a8840',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -328,6 +329,7 @@ const SHELL_FILES = [
   'index.html',
   'board.js',
   'board-words.js',            // the board’s own words (board.js waits for them)
+  'board-merge.js',            // Board Sync’s merge (and for it)
   'sdk/board21.js',
   'sdk/board21-dev.js',        // the widget dev window and lab (for widget developers; small)
   'sdk/dev/board-shell.js',

@@ -1332,10 +1332,10 @@ module.exports = T => {
     {
       // (Without the icons that release had and the site no longer does: icon.svg, icon-maskable-512.png and
       // apple-touch-icon.png, removed in 2026.11.16-7. Its worker saves its copy only if every file arrives. And with
-      // board-words.js, as a worker lists every file of its own release: this one's page loads it.)
+      // board-words.js and board-merge.js, as a worker lists every file of its own release: this one's page loads them.)
       const oldSw = fs.readFileSync(path.join(TESTS_DIR, 'fixtures', 'sw-2026.11.10-30.js'), 'utf8').replace("'2026.11.10-30'", "'OLD-1'")
-        .replace(/\n  'icons\/(icon\.svg|icon-maskable-512\.png|apple-touch-icon\.png)',?/g, '').replace("\n  'board.js',\n", "\n  'board.js',\n  'board-words.js',\n");
-      ok(oldSw.includes("'OLD-1'") && oldSw.includes('refresh in the background') && !/icon\.svg|maskable|apple-touch/.test(oldSw) && oldSw.includes("'board-words.js'"),
+        .replace(/\n  'icons\/(icon\.svg|icon-maskable-512\.png|apple-touch-icon\.png)',?/g, '').replace("\n  'board.js',\n", "\n  'board.js',\n  'board-words.js',\n  'board-merge.js',\n");
+      ok(oldSw.includes("'OLD-1'") && oldSw.includes('refresh in the background') && !/icon\.svg|maskable|apple-touch/.test(oldSw) && oldSw.includes("'board-words.js',\n  'board-merge.js'"),
         '(the fixture is the service worker of release 2026.11.10-30)');
       // (That release had no district apps: its worker would try to save their pages, on another site, with its own
       // files, and never install. A device that has it keeps the list it installed with.)
@@ -1445,6 +1445,33 @@ module.exports = T => {
         ok(html !== old && !old.includes('board-words.js') && seen.loads === 1 && await same(page), 'a page with no script tag for board-words.js still starts once, with the words board.js loads itself');
         await ctx.close();
       }
+    }
+    // ---- Board Sync's merge (board-merge.js), the same, except that 21Board never starts with another build's.
+    {
+      deploy('merge', { version: 'TEST-1', change: marked('v1') });
+      const url = BASE + '__site/merge/', mergeUrl = url + 'board-merge.js', code = String(SITES.merge.files['board-merge.js']), html = String(SITES.merge.files['index.html']);
+      const stale = code.replace(/BOARD21_MERGE_BUILD = '[^']*'/, "BOARD21_MERGE_BUILD = '00000000'"), js = body => r => r.fulfill({ contentType: 'text/javascript', body });
+      const open = async (route, wait = boardUp) => {
+        const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, serviceWorkers: 'block' }), page = watch(await ctx.newPage()), seen = { ctx, page, loads: 0 };
+        page.on('framenavigated', fr => { if (fr === page.mainFrame()) seen.loads++; });
+        await route(page); await page.goto(url); await wait(page);
+        return seen;
+      };
+      const same = p => p.evaluate(() => self.BOARD21_MERGE_BUILD === window.__board21.build && window.__board21.merge.LANGS.join() === 'en,es,ru,uk');
+      ok(code.includes(`self.BOARD21_MERGE_BUILD = '${SITES.merge.build}';`) && stale !== code, '(the release’s board-merge.js carries its build)');
+      let n = 1;
+      const once = await open(p => p.route(mergeUrl, r => (n-- > 0 ? js(stale)(r) : r.continue())));
+      ok(once.loads === 2 && await same(once.page), `board-merge.js from another build isn’t started on: 21Board starts again, once, with its own (${once.loads})`); await once.ctx.close();
+      const kept = await open(p => p.route(u => u.href === mergeUrl, js(stale)));
+      ok(kept.loads === 2 && await same(kept.page), 'if a cache keeps the old one, it comes from an address only this build asks for'); await kept.ctx.close();
+      const failed = p => p.waitForSelector('#startup [data-go="retry"]', { timeout: 20000 }).catch(() => {}), card = p => p.locator('#startup').innerText().catch(() => '');
+      for (const [what, route] of [['still another build’s there', p => p.route(u => u.pathname.endsWith('/board-merge.js'), js(stale))], ['missing', p => p.route(u => u.pathname.endsWith('/board-merge.js'), r => r.fulfill({ status: 404, contentType: 'text/plain', body: 'Not found' }))]]) {
+        const s = await open(route, failed), says = await card(s.page);
+        ok(says.includes('21Board couldn’t start') && says.includes('board-merge.js didn’t load'), `${what}: it says it couldn’t start, and never runs without its own (${says.replace(/\s+/g, ' ').slice(0, 120)})`); await s.ctx.close();
+      }
+      const old = html.replace(/\n?\s*<script src="board-merge\.js"><\/script>/, '');
+      const bare = await open(p => p.route(url, r => r.fulfill({ contentType: 'text/html', body: old })));
+      ok(html !== old && !old.includes('board-merge.js') && bare.loads === 1 && await same(bare.page), 'a page with no script tag for it still starts once, with the merge board.js loads itself'); await bare.ctx.close();
     }
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
