@@ -10,6 +10,8 @@
  *   --version 1.0.0                  the Helper's own version
  *   --key <file.pem>                 the key that packs it: says the extension's ID, and writes update.xml. Never copied
  *   --out <folder>                   writes a whole copy there, and leaves helper/ alone
+ *   --unpacked                       a copy to try with Load unpacked: always the same ID, and nothing that only an
+ *                                    install by IT gets. Needs --out
  *   --test                           a test build: http addresses work too, and its name says so. Needs --out
  *
  * Never put a .pem in the folder. The key that packs the Helper stays in the district's password vault.
@@ -23,8 +25,13 @@ const crypto = require('crypto');
 const ROOT = path.resolve(__dirname, '..'), SRC = path.join(ROOT, 'helper'), NAME = '21Board Helper';
 const Rules = require('../helper/sites/rules.js');
 
+// Chrome gives this one only to an extension IT installs.
+const MANAGED = 'enterprise.deviceAttributes';
+// The public half of a key made for this, never used to pack. It gives every --unpacked copy the same ID, so two devices
+// share Chrome Sync.
+const UNPACKED = 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA4AJoRVtckWnWRaFQL5DKYjIH/GcVN2kFWgIZS2teKLOwyNbHqOcS5XE2HXKXUiazIiHIe4CJaXlIjoVCjg6lRpoksN6p+LuHhnabuQfvN6w4RhqWw3mWqc+TakGULdIDVdEBUQRY12iod/hkryASJppOKT42SFK43gkAALC4A0N8xstTWGttVV+4yMLcp42K72rvt2lFN5d7SGGtMG+hkSoiXv5BkRRx+WIzMpFBXQDXpuBoPPLIorVOcL+m/MffH8zkWrH06vHmpL4D5hZWw6KKWM7/5SIH9dHCDd6ySafxV3F7KHDXo7JCLHDBwnTULOyTsZYq7tfPtmt77NZNDQIDAQAB';
 // The parts, one row each, in files of its own. helper/sw.js loads each one's background script. scripts: into 21Board's
-// own pages. rules: a file for Chrome's declarativeNetRequest. settings: IT's, for schema.json.
+// own pages. rules: a file for Chrome's declarativeNetRequest. settings: IT's, for schema.json. page: its status page.
 const PARTS = [{
   name: 'sites',
   about: 'Websites that refuse a window open in 21Board.',
@@ -36,6 +43,17 @@ const PARTS = [{
     on: { title: 'Open websites that refuse a window', description: 'Mini Browser opens websites that refuse to show in a window, and knows where each one is. Off, it works as it does without the Helper. Default: on.', type: 'boolean' },
     neverSites: { title: 'Websites never helped', description: 'Hosts, such as example.org. Each covers its subdomains. They open only if they allow it themselves. Default: none.', type: 'array', items: { type: 'string' } }
   }
+}, {
+  name: 'chrome',
+  about: 'Your board opens on any school Chromebook.',
+  files: ['chrome/format.js', 'chrome/store.js', 'chrome/background.js', 'chrome/bridge.js', 'chrome/status.html', 'chrome/status.js'],
+  permissions: ['storage', 'scripting', MANAGED],
+  scripts: c => [{ matches: [`${c.origin}${c.base}*`], js: ['origin.js', 'chrome/bridge.js'], run_at: 'document_start', all_frames: false }],
+  page: 'chrome/status.html',
+  settings: {
+    boardInChrome: { title: 'Board in Chrome', description: 'Keeps each teacher\'s board in Chrome Sync, without pictures, so it opens on any school Chromebook they sign in to. Off pauses it and deletes nothing. Default: on.', type: 'boolean' },
+    clearBoardInChrome: { title: 'Delete the copies in Chrome', description: 'Deletes every board copy the Helper keeps in Chrome Sync, and pauses Board in Chrome while it is on. Set it a day before you remove the Helper. Default: off.', type: 'boolean' }
+  }
 }];
 
 const fail = msg => { console.error(msg); process.exit(1); };
@@ -46,7 +64,7 @@ function args(argv) {
   const o = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--check' || a === '--test') o[a.slice(2)] = true;
+    if (a === '--check' || a === '--test' || a === '--unpacked') o[a.slice(2)] = true;
     else if (/^--(origin|base|version|key|out)$/.test(a) && argv[i + 1] !== undefined) o[a.slice(2)] = argv[++i];
     else fail(`tools/helper.js has no ${a}, or it needs a value.`);
   }
@@ -64,21 +82,24 @@ function settle(o) {
   const base = ('/' + (o.base || '') + '/').replace(/\/+/g, '/');
   if (!/^\/[\w.~\-/]*$/.test(base)) fail('--base is a path, such as /21Board/');
   if (!/^\d+(\.\d+){0,3}$/.test(o.version || '')) fail('--version is up to four numbers, such as 1.0.0');
-  return { origin: u.origin, host: u.hostname, base, test: !!o.test, version: o.version };
+  return { origin: u.origin, host: u.hostname, base, test: !!o.test, unpacked: !!o.unpacked, version: o.version };
 }
 function build(c) {
   // (21Board's own name on http, for the rule that turns it into https.)
   const all = c.test ? ['https://*/*', 'http://*/*'] : ['https://*/*', `http://*.${c.host}/*`];
-  const m = { manifest_version: 3, name: c.test ? `${NAME} (test build)` : NAME, version: c.version, description: PARTS.map(p => p.about).join(' '), minimum_chrome_version: '141' };
-  if (!c.test) m.update_url = `${c.origin}${c.base}helper/update.xml`;
+  const by = c.test || c.unpacked, page = PARTS.map(p => p.page).find(Boolean);
+  const m = { manifest_version: 3, name: c.test ? `${NAME} (test build)` : c.unpacked ? `${NAME} (unpacked)` : NAME, version: c.version, description: PARTS.map(p => p.about).join(' '), minimum_chrome_version: '141' };
+  if (c.unpacked) m.key = UNPACKED;
+  if (!by) m.update_url = `${c.origin}${c.base}helper/update.xml`;
   return Object.assign({
     'manifest.json': json(Object.assign(m, {
-      permissions: Array.from(new Set(PARTS.flatMap(p => p.permissions))).sort(),
+      permissions: Array.from(new Set(PARTS.flatMap(p => p.permissions))).filter(p => !by || p !== MANAGED).sort(),
       host_permissions: all,
       background: { service_worker: 'sw.js' },
       content_scripts: PARTS.flatMap(p => p.scripts(c)),
       declarative_net_request: { rule_resources: PARTS.filter(p => p.rules).map(p => ({ id: p.name, enabled: true, path: `${p.name}/rules.json` })) },
       storage: { managed_schema: 'schema.json' },
+      options_page: page,
       content_security_policy: { extension_pages: "script-src 'self'; object-src 'none'; connect-src 'none'" }
     })),
     'origin.js': `// Written by tools/helper.js. Never edited by hand.\nself.B21 = ${JSON.stringify({ origin: c.origin, host: c.host, base: c.base, test: c.test })};\n`,
@@ -107,6 +128,7 @@ function problems(dir, c) {
 
 const o = args(process.argv.slice(2)), dir = o.out ? path.resolve(o.out) : SRC, was = had(o.check ? dir : SRC);
 if (o.test && !o.out && !o.check) fail('A test build needs --out, so helper/ stays the real one.');
+if (o.unpacked && !o.out) fail('--unpacked needs --out, so helper/ stays the real one.');
 if (o.key && !o.out) fail('--key needs --out, so update.xml stays out of helper/.');
 const c = settle(Object.assign({}, was, o)), id = o.key && idOf(o.key);
 if (!o.check) {

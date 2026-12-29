@@ -31,7 +31,7 @@ const CHECKS = [
   ['tests/mini-browser-engine.js'],
   ['tests/release-tool.js'],
   ['tools/helper.js', '--check'],
-  ['--test', 'helper/test/rules.test.js', 'helper/test/messages.test.js'],
+  ['--test', 'helper/test/rules.test.js', 'helper/test/messages.test.js', 'helper/test/format.test.mjs', 'helper/test/store.test.mjs'],
 ];
 const ENV = { 'tests/calendar-engine.js': { TZ: 'America/Chicago' } };
 const LIMIT = 2 * 60e3;

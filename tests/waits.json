@@ -10,7 +10,6 @@
     "tests/suites/board.js": { "waits": 47, "eventually": 6 },
     "tests/suites/calculator.js": { "waits": 12, "eventually": 5 },
     "tests/suites/clock-and-calendar.js": { "waits": 31, "eventually": 3 },
-    "tests/suites/labs-helper.js": { "waits": 1 },
     "tests/suites/languages.js": { "waits": 13, "eventually": 1 },
     "tests/suites/live-auto.js": { "waits": 57, "eventually": 6 },
     "tests/suites/live-sync-review.js": { "waits": 12 },

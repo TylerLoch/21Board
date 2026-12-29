@@ -1,5 +1,5 @@
 // Board in Chrome (the labs-chrome experiment): the board kept in Chrome Sync through the 21Board Helper, so it opens
-// on any school Chromebook the teacher signs in to. These run the Helper's real cs.js and store.js against a fake
+// on any school Chromebook the teacher signs in to. These run the Helper's real bridge.js and store.js against a fake
 // Chrome Sync (tests/lib.js chromeSync and helperDevice). Checks of r-chrome/design.md 5.3 and 5.4, step 1a.
 'use strict';
 module.exports = T => {
@@ -82,7 +82,7 @@ module.exports = T => {
         await until(async () => d.asks.includes('hello'));
         ok(d.asks.includes('hello'), 'H2: the board says hello');
         const a = await about(d.p);
-        ok(/21Board Helper 0\.2\.0/.test(a), 'H2: About shows "21Board Helper 0.2.0": ' + JSON.stringify(a));
+        ok(/21Board Helper 1\.2\.0/.test(a), 'H2: About shows "21Board Helper 1.2.0": ' + JSON.stringify(a));
         ok(hub.keys().length === 0, 'R3: a blank board writes nothing to Chrome: ' + JSON.stringify(hub.keys()));
         // 31. A Chromebook says Chromebook.
         const t = await chanText(d.p);

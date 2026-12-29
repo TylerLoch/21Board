@@ -1,5 +1,5 @@
-// 21Board Helper: Board in Chrome's bridge. Runs only in the board's top frame, at its address. It holds no storage
-// call: it relays the page's requests to the worker and the replies back, says "ready", and passes on events.
+// 21Board Helper, Board in Chrome: the bridge. Runs only in the board's top frame, at its address. It can't read what's
+// kept. It passes the board's requests to the background page and the answers back, says ready, and passes on changes.
 // The page and this script share the window, so they find each other with window.postMessage and no extension ID.
 //   page → here   { b21x: 1, id, op, … }
 //   here → page   { b21x: 1, re: id, … }   and events { b21x: 1, ev: 'ready' | 'changed', … }
@@ -16,9 +16,9 @@
     if (e.source !== window || e.origin !== ORIGIN || !m || typeof m !== 'object' || m.b21x !== 1) return;
     if ('re' in m || 'ev' in m || !OPS.has(m.op) || typeof m.id !== 'number') return;
     if (!alive()) return;
-    const msg = Object.assign({}, m, { b21: m.op });
-    delete msg.b21x; delete msg.op; delete msg.id;
-    chrome.runtime.sendMessage(msg).then(r => {
+    const rest = Object.assign({}, m);
+    delete rest.b21x; delete rest.op; delete rest.id;
+    chrome.runtime.sendMessage({ b21: 'chrome', op: m.op, m: rest }).then(r => {
       if (alive() && r && typeof r === 'object') say(Object.assign({}, r, { re: m.id }));
     }, () => {});
   });

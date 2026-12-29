@@ -2054,18 +2054,11 @@ const counts = () => ({ passes, fails, skips });
 // These flags keep it off the Internet: every name but the tests' own maps to nowhere.
 const HELPER_NET = ['--disable-sync', '--disable-background-networking', '--no-pings', '--disable-component-update', '--no-proxy-server',
   '--host-resolver-rules=MAP *.test 127.0.0.1, MAP *.ccsd21.org 127.0.0.1, MAP accounts.google.com 127.0.0.1, MAP * ~NOTFOUND'];
-// A test build of the Helper for this origin and base, in a folder of its own (tools/labs-helper.js --test). opts.parts,
-// opts.version.
-// Each build's folder is deleted when the tests end.
-const labsDirs = [];
-process.on('exit', () => { for (const d of labsDirs) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* left */ } });
+// A test build of the Helper for this origin and base, in a folder of its own, deleted when the tests end.
 function labsBuild(origin, base, opts = {}) {
-  const os = require('os'), { execFileSync } = require('child_process');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'b21helper-'));
-  labsDirs.push(dir);
-  execFileSync(process.execPath, [path.join(ROOT, 'tools', 'labs-helper.js'), '--test', '--origin', origin, '--base', base, '--out', dir, '--version', opts.version || '0.2.0']
-    .concat(opts.parts ? ['--parts', opts.parts] : []), { stdio: 'pipe' });
-  return dir;
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'b21helper-'));
+  helperDirs.push(dir);
+  return helperBuild(dir, ['--test', '--origin', origin, '--base', base, '--version', opts.version || '1.2.0']);
 }
 // A Chrome profile of its own with the Helper in ext (or none). opts.late: CDP may load and remove extensions
 // (Extensions.loadUnpacked, Extensions.uninstall). Returns { ctx, outside (requests that left the tests' sites), sw(),
@@ -2096,14 +2089,14 @@ async function labsMissing() {
 }
 // ---- Board in Chrome, the fake (labs-chrome). One Chrome Sync shared by several devices, as Google's side would hold
 // it, with every change heard by every device at once. Each device is a plain board context whose top page runs the
-// Helper's real cs.js with a stand-in chrome.runtime; its messages reach the real store.js in Node, against this
+// Helper's real bridge.js with a stand-in chrome.runtime; its messages reach the real store.js in Node, against this
 // shared area and the device's own local storage. Only Chrome is faked, never the Helper. IT's policy is hub.policy.
-const HELPER_SRC = path.join(ROOT, 'extension');
+const HELPER_SRC = path.join(ROOT, 'helper');
 function chromeSync(opts = {}) {
   const { FakeArea } = require(path.join(HELPER_SRC, 'test', 'fake-storage.js'));
   const area = new FakeArea({ name: 'sync', throttle: false });
   const hub = {
-    area, devs: new Set(), policy: Object.assign({ boardInChrome: true, clearBoardInChrome: false, frameSites: [], keepLinks: true }, opts.policy),
+    area, devs: new Set(), policy: Object.assign({ boardInChrome: true, clearBoardInChrome: false }, opts.policy),
     held: false, heldKeys: new Set(),   // held: changes aren't heard (Chrome Sync slow); heard all at once by release()
     tell(m) { for (const d of hub.devs) d.tell(m); },
     release() { const keys = Array.from(hub.heldKeys); hub.held = false; hub.heldKeys.clear(); if (keys.length) hub.tell({ b21ev: 'changed', keys }); },
@@ -2113,7 +2106,7 @@ function chromeSync(opts = {}) {
     // A device's file as the Helper gives it back (null: none, or not whole).
     text: async dev => { const r = await hub.reader.run('get', { dev }); return r.text || null; }
   };
-  hub.reader = require(path.join(HELPER_SRC, 'store.js')).make({ sync: area, local: new FakeArea({ name: 'local', throttle: false, quota: false }) });
+  hub.reader = require(path.join(HELPER_SRC, 'chrome', 'store.js')).make({ sync: area, local: new FakeArea({ name: 'local', throttle: false, quota: false }) });
   area.onChanged.addListener(ch => {
     const keys = Object.keys(ch).filter(k => k.startsWith('b21.'));
     if (!keys.length) return;
@@ -2128,9 +2121,9 @@ function chromeSync(opts = {}) {
 // Helper), late: true (the Helper arrives on dev.arrive()).
 async function helperDevice(browser, hub, opts = {}) {
   const { FakeArea } = require(path.join(HELPER_SRC, 'test', 'fake-storage.js'));
-  const B21Store = require(path.join(HELPER_SRC, 'store.js'));
+  const B21Store = require(path.join(HELPER_SRC, 'chrome', 'store.js'));
   const local = new FakeArea({ name: 'local', throttle: false, quota: false });
-  const store = B21Store.make({ sync: hub.area, local, policy: () => B21Store.policyOf(hub.policy, null, false), limits: opts.limits || { min: 1000, hour: 100000 } });
+  const store = B21Store.make({ sync: hub.area, local, policy: () => B21Store.policyOf(hub.policy), limits: opts.limits || { min: 1000, hour: 100000 } });
   const c = await browser.newContext(Object.assign({ viewport: opts.viewport || { width: 1280, height: 720 } }, opts.ua ? { userAgent: opts.ua } : {}));
   if (opts.drive) await c.addInitScript(DRIVE_PICK);
   const pages = new Set();
@@ -2141,21 +2134,18 @@ async function helperDevice(browser, hub, opts = {}) {
   };
   if (opts.helper !== false) {
     await c.exposeBinding('__b21send', async (src, m) => {
-      if (!m || typeof m.b21 !== 'string' || src.frame !== src.page.mainFrame()) return undefined;
-      dev.asks.push(m.b21);
-      if (m.b21 === 'hello') {
-        const pol = B21Store.policyOf(hub.policy, null, false);
-        return Object.assign({ ext: '0.2.0', v: 1, parts: { chrome: pol.boardInChrome ? 'on' : 'paused', frames: 0, links: pol.keepLinks } }, await store.run('hello', {}), { pid: dev.pid, loc: dev.loc, asset: '' });
-      }
-      return store.run(m.b21, m);
+      if (!m || m.b21 !== 'chrome' || typeof m.op !== 'string' || src.frame !== src.page.mainFrame()) return undefined;
+      dev.asks.push(m.op);
+      if (m.op === 'hello') return Object.assign({ ext: '1.2.0', v: 1 }, await store.run('hello', {}), { pid: dev.pid, loc: dev.loc, asset: '' });
+      return store.run(m.op, m.m);
     });
-    const cs = fs.readFileSync(path.join(HELPER_SRC, 'cs.js'), 'utf8');
+    const cs = fs.readFileSync(path.join(HELPER_SRC, 'chrome', 'bridge.js'), 'utf8');
     const script = `(() => { if (window !== top || !/^https?:$/.test(location.protocol)) return;
-      const rt = { id: 'helper', getManifest: () => ({ version: '0.2.0' }), sendMessage: m => window.__b21send(m), onMessage: { addListener: f => { window.__b21on = f; } } };
+      const rt = { id: 'helper', getManifest: () => ({ version: '1.2.0' }), sendMessage: m => window.__b21send(m), onMessage: { addListener: f => { window.__b21on = f; } } };
       try { window.chrome = Object.assign(window.chrome || {}, { runtime: rt }); } catch (e) { window.chrome = { runtime: rt }; }
       ${cs}
     })();`;
-    // late: the Helper arrives after the board is open, as a force-install does (its worker injects cs.js; arrive()).
+    // late: the Helper arrives after the board is open, as a force-install does (its background page puts the bridge in; arrive()).
     if (opts.late) dev.arrive = () => Promise.all(Array.from(pages).map(p => p.evaluate(script).catch(() => {})));
     else await c.addInitScript({ content: script });
   }

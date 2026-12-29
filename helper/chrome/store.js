@@ -1,5 +1,5 @@
-// 21Board Helper: Board in Chrome's store rules. Takes a storage area (chrome.storage.sync in the worker, a fake in the
-// tests), so the same file runs in the worker and in Node. Every op checks its own arguments: the bridge refuses keys
+// 21Board Helper, Board in Chrome: the rules for what's kept. Takes a storage area (chrome.storage.sync, or the tests'
+// stand-in), so the same file runs in the background page and in Node. Every op checks its own arguments: the bridge refuses keys
 // outside "b21.", wrong shapes, and text over 400 KB.
 //
 // Ops (run(op, msg)):
@@ -32,23 +32,16 @@
     return 'other';
   }
 
-  // IT's policy, with its defaults. A test build (origin.js test: true) reads test:policy over it, since an unpacked
-  // Helper can't be given managed policy any other way.
-  function policyOf(managed, testPolicy, isTest) {
-    const src = isTest && testPolicy && typeof testPolicy === 'object' ? testPolicy : (managed || {});
-    const bool = (v, d) => (typeof v === 'boolean' ? v : d);
-    return {
-      boardInChrome: bool(src.boardInChrome, true),
-      clearBoardInChrome: bool(src.clearBoardInChrome, false),
-      frameSites: Array.isArray(src.frameSites) ? src.frameSites.filter(s => typeof s === 'string') : [],
-      keepLinks: bool(src.keepLinks, true)
-    };
+  // IT's settings, with their defaults.
+  function policyOf(got) {
+    const src = got && typeof got === 'object' ? got : {}, bool = (v, d) => (typeof v === 'boolean' ? v : d);
+    return { boardInChrome: bool(src.boardInChrome, true), clearBoardInChrome: bool(src.clearBoardInChrome, false) };
   }
 
   const str = (v, n) => typeof v === 'string' && v.length <= n;
   const num = v => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
-  function make({ sync, local, now = () => Date.now(), policy = () => policyOf({}, null, false), limits = {} }) {
+  function make({ sync, local, now = () => Date.now(), policy = () => policyOf({}), limits = {} }) {
     const perMin = limits.min || PER_MIN, perHour = limits.hour || PER_HOUR;   // (the board's tests use more)
     const queue = new Map();   // per device key: puts never interleave
     const allOurs = async () => Object.keys(await sync.get(null)).filter(F.ours);
@@ -196,7 +189,7 @@
       return true;
     }
     // Turned off: a device that hadn't heard it yet may still write. Whatever arrives while b21.off is here goes, so
-    // nothing waits in Chrome for its own device to open 21Board. (The worker runs this at each change and at start.)
+    // nothing waits in Chrome for its own device to open 21Board. (background.js runs this at each change and at start.)
     async function sweep() {
       const all = await sync.get(null);
       if (!all[F.key.off]) return false;

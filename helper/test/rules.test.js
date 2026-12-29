@@ -67,8 +67,9 @@ test('tools/helper.js: it builds a copy for one 21Board, gives the ID its key ma
     assert.equal(code, 0); assert.ok(says.includes(id) && read('update.xml').includes(`appid='${id}'`), says); assert.ok(!fs.readdirSync(out).some(f => /\.pem$/.test(f)), 'and the key stays where it was');
     const m = JSON.parse(read('manifest.json'));
     assert.deepEqual([m.name, m.version, m.update_url, m.host_permissions], ['21Board Helper', '1.2', 'https://board.example/21Board/helper/update.xml', ['https://*/*', 'http://*.board.example/*']]);
-    assert.deepEqual(m.permissions, ['declarativeNetRequestWithHostAccess', 'scripting', 'storage', 'webNavigation']);
-    assert.deepEqual(m.content_scripts.map(s => s.matches), [['https://board.example/21Board/widgets/mini-browser/*', 'https://board.example/21Board/widgets/youtube-player/*']], 'no script runs in every website');
+    assert.deepEqual(m.permissions, ['declarativeNetRequestWithHostAccess', 'enterprise.deviceAttributes', 'scripting', 'storage', 'webNavigation']);
+    assert.deepEqual(m.content_scripts.map(s => s.matches), [['https://board.example/21Board/widgets/mini-browser/*', 'https://board.example/21Board/widgets/youtube-player/*'], ['https://board.example/21Board/*']], 'no script runs in every website');
+    assert.equal(m.content_scripts[1].all_frames, false, 'and Board in Chrome’s only on top');
     assert.match(read('update.xml'), /21Board\/helper\/21board-helper\.crx' version='1\.2'/);
     assert.equal(run('--check', '--out', out)[0], 0);
     fs.appendFileSync(path.join(out, 'sites', 'rules.json'), ' '); assert.match(run('--check', '--out', out)[1], /rules\.json is stale/);
@@ -76,5 +77,8 @@ test('tools/helper.js: it builds a copy for one 21Board, gives the ID its key ma
     assert.match(run('--out', out, '--origin', 'http://board.example')[1], /https/);
     const t = path.join(dir, 't'); assert.equal(run('--test', '--out', t, '--origin', 'http://board.example:81')[0], 0);
     const tm = JSON.parse(fs.readFileSync(path.join(t, 'manifest.json'), 'utf8')); assert.equal(tm.name, '21Board Helper (test build)'); assert.equal(tm.update_url, undefined);
+    const u = path.join(dir, 'u'); assert.equal(run('--unpacked', '--out', u, '--origin', 'https://board.example')[0], 0);
+    const um = JSON.parse(fs.readFileSync(path.join(u, 'manifest.json'), 'utf8')); assert.deepEqual([um.name, um.update_url, um.permissions.includes('enterprise.deviceAttributes'), typeof um.key], ['21Board Helper (unpacked)', undefined, false, 'string']);
+    assert.match(run('--unpacked')[1], /needs --out/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

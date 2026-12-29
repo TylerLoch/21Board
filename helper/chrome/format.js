@@ -1,5 +1,5 @@
-// 21Board Helper: the shapes of what Board in Chrome keeps in Chrome Sync. Shared by the worker (sw.js, store.js),
-// status.html, and the tests in Node. No chrome.* calls here.
+// 21Board Helper, Board in Chrome: the shapes of what it keeps in Chrome Sync. Shared by store.js, background.js, the
+// status page, and the tests in Node. No chrome.* calls here.
 //
 // Keys, all under "b21.":
 //   b21.b              the board in Chrome: { v: 1, id, name, at, by }

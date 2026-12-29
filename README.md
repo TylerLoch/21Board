@@ -261,9 +261,8 @@ widgets/<id>/words.js   A widget's words in English, Spanish, Russian, and Ukrai
 widgets/<id>/app/       An app's page, manifest, and icons, written by tools/apps.js, never by hand
 widgets/_template/      Starter for new widgets, not registered
 widgets/ccsd21.js       CCSD21's school years, shared by the Calendar and Weather
-helper/                 The 21Board Helper, a Chrome extension for Mini Browser. See helper/README.md.
+helper/                 The 21Board Helper, a Chrome extension for Mini Browser and Board in Chrome. See helper/README.md.
 keys.example.json       The shape of keys.json, the Google Calendar key (never in the repo). See Calendar.
-extension/              The labs Helper, a Chrome extension for Board in Chrome (labs only). See its README.
 docs/WIDGET-SDK.md      How to build a widget; SDK reference; submission checklist
 docs/TRANSLATING.md     How to translate and review a widget's words
 docs/GLOSSARY.md        The words CCSD21 uses in Spanish, Russian, and Ukrainian
@@ -283,7 +282,6 @@ tools/wordy.js          Finds the words still written in board.js, for tools/wor
 tools/words-left.json   Words in board.js with no row. It stays empty.
 tools/ccsd21.js         Checks CCSD21's school years. See Calendar.
 tools/helper.js         Writes the 21Board Helper's manifest and rules for one 21Board address. --check finds a stale file.
-tools/labs-helper.js    Writes the labs Helper's manifest for one 21Board address (labs only). --check finds a stale one.
 tools/emoji.js          Builds sdk/emoji/ from emojibase-data and tools/emoji-school.js, the School tab's pictures and words
 tools/vendor.js         Lists the third-party files and their hashes. See Third-party files.
 tools/make-glossary.py  Builds docs/GLOSSARY.md and tools/glossary.json from one list
@@ -673,7 +671,7 @@ board in Drive's trash.
 
 An experiment on the `labs` branch. It never reaches 21Board's production site.
 
-With the labs **21Board Helper**, a Chrome extension IT installs, the board is kept in Chrome Sync. It opens on any
+With the **[21Board Helper](helper/README.md)**, a Chrome extension IT installs, the board is kept in Chrome Sync. It opens on any
 school Chromebook the teacher signs in to, with no set-up. The first device with a board puts it in Chrome. A new
 device takes it with no taps, and the welcome says *Looking for your board…* meanwhile. A device that has pages of its
 own gets *Your board from the laptop is ready* instead, and nothing changes until the teacher taps *Use the laptop’s
@@ -688,36 +686,8 @@ alone. *Erase everything* keeps the copy in Chrome, and Settings offers it back 
 A Chromebook that syncs only through Chrome names itself after the location IT set for it, its asset ID, or *the
 Chromebook*. A name the teacher typed stays.
 
-**For IT:**
-
-- **Install:** force-install the Helper from a custom URL, with its ID and `https://<test host>/<base>/extension/update.xml`.
-  `node tools/labs-helper.js` writes the Helper for one 21Board address. `extension/README.md` has the steps. The folder
-  as committed is built for `board.example.org`, which is no real site, so build it for the test host first.
-- **Install or pin 21Board too,** so the Chromebook opens it at sign-in.
-- **The narrow Helper:** `--parts chrome` gives Board in Chrome alone, with access to the board's address only.
-- **Policy for extensions:**
-  ```json
-  { "boardInChrome": { "Value": true }, "keepLinks": { "Value": true }, "frameSites": { "Value": [] } }
-  ```
-  | Key | What it does | Default |
-  | --- | --- | --- |
-  | `boardInChrome` | Board in Chrome. False pauses it: nothing is read or written, and boards stay on every device. | On |
-  | `clearBoardInChrome` | True deletes every copy in Chrome, and pauses Board in Chrome while it stays true. | Off |
-  | `frameSites` | Sites that may open in 21Board's windows even when they refuse to be shown inside other sites. | None |
-  | `keepLinks` | A link in a website window that would open a new tab opens in the same window. | On |
-- **Pause it, never remove it.** Removing the Helper should delete every copy in Chrome. Try that on a real Chromebook
-  before you count on it. To retire it, set `clearBoardInChrome` true, wait a day, then remove it.
-- **Permissions:** `storage` and `enterprise.deviceAttributes` for Board in Chrome, `scripting` to reach a board open
-  before the Helper arrived, `webNavigation` for the frame checks, `declarativeNetRequestWithHostAccess` for school
-  sites, and every https site, since a window can show any site. No network of its own, no sign-in, and no Drive.
-- **Only the Helper's background page reads the board.** Its scripts in websites can't.
-- **School sites** act only in 21Board's own tabs. A listed site loses its frame and script protections there, also
-  inside other sites a window shows. Sign-in pages, Drive, Docs, Clever, ClassLink, and `ccsd21.org` are never helped.
-  Which sites get help is still open.
-- **Chrome Sync** is a Core Service of Workspace for Education. Workspace data regions list Drive, not Chrome Sync.
-  In the Admin console, under **Devices › Chrome › Settings › Users & browsers**, turn on **Chrome Sync**, and leave
-  **Extensions** out of the sync types turned off (`SyncTypesListDisabled`).
-- **Leave shared accounts out:** substitute, room, and test accounts stay out of the group.
+**For IT:** it's part of the 21Board Helper. [Its README](helper/README.md#board-in-chrome) has the settings, how to try it,
+and how to remove it.
 
 ## Live sync
 
@@ -1338,8 +1308,8 @@ For a deeper run, `MERGE_LANG` and `MERGE_OLD` make language changes and devices
 the results. It takes a filter too. It won't start while 15 or more test runs are going.
 
 The *Board in Chrome* suites run the Helper's real bridge and store against a stand-in Chrome Sync that every device
-shares. The *Labs Helper, real* suites load the labs Helper itself in Chromium, with stand-in sites. They say *skipped*
-when that Chromium can't load an extension. `node --test extension/test/*.test.mjs` tests the Helper's store in Node.
+shares. The *21Board Helper* suites load the Helper itself in full Chromium, with stand-in websites. They say *skipped*
+when that Chromium isn't here. `node tests/quick.js` runs the Helper's Node tests.
 
 The *Live sync* suites answer every socket to 21Cast's matching service with a stand-in, `matchServer` in
 `tests/lib.js`. `tests/run.js` closes any other socket to it. `node tests/live-math.js` tests the pairing math in

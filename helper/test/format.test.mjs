@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const F = require('../format.js');
+const F = require('../chrome/format.js');
 
 test('chunks are at most 8,100 characters, and a chunk with its key fits in one item', () => {
   const s = 'A'.repeat(8100 * 3 + 17);

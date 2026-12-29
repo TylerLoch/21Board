@@ -1,7 +1,6 @@
 # 21Board Helper
 
-A Chrome extension that IT installs. With it, [Mini Browser](../README.md#mini-browser) opens websites that refuse a
-window, and knows where each one is. Without it, nothing changes.
+One Chrome extension that IT installs, for everything 21Board can't do alone. Without it, nothing changes.
 
 - **Websites that refuse a window open,** from an address, a bookmark, or a link.
 - **The address, title, and star follow the website.** Back and Forward do too.
@@ -9,9 +8,10 @@ window, and knows where each one is. Without it, nothing changes.
 - **A drag in Zoom scrolls the website.**
 - **Signing in works where the website lets it.** See [Signing in](#signing-in).
 - **A website follows on two devices** with Live sync. See [Live sync](#live-sync).
+- **The board opens on any school Chromebook** the teacher signs in to. See [Board in Chrome](#board-in-chrome).
 
-It keeps nothing about teachers or websites, sends nothing, and contacts no one. It works in Chrome 141 or newer and on
-ChromeOS, not on an iPad.
+It keeps nothing about websites, and contacts no one. It keeps a copy of the board in Chrome Sync, unless you or the
+teacher turns that off. It works in Chrome 141 or newer and on ChromeOS, not on an iPad.
 
 ## For IT
 
@@ -21,6 +21,18 @@ ChromeOS, not on an iPad.
   website the filter allows can open in 21Board.
 - **Install it for teachers and smartboards, not students.**
 - **Try it on one organizational unit first.**
+
+### Try it first
+
+This makes a copy for one computer, with the same ID every time. Leave out `--origin` and `--base` for
+`https://boardapp.ccsd21.org/`.
+
+```bash
+node tools/helper.js --unpacked --out <folder> --origin https://tylerloch.github.io --base /21Board/
+```
+
+In `chrome://extensions`, turn on Developer mode, choose **Load unpacked**, and pick the folder. Your settings and the
+device's own name don't reach a copy loaded this way.
 
 ### Install
 
@@ -58,13 +70,15 @@ Set them as the extension's policy. They take effect within seconds. A website t
 page.
 
 ```json
-{ "on": { "Value": true }, "neverSites": { "Value": ["example.org"] } }
+{ "on": { "Value": true }, "neverSites": { "Value": ["example.org"] }, "boardInChrome": { "Value": true } }
 ```
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `on` | `true` | `false` turns the Helper off. Mini Browser then works as it does without it. |
+| `on` | `true` | `false` turns off the help for websites. Mini Browser then works as it does without the Helper. |
 | `neverSites` | None | More hosts the Helper never helps. Each covers the names under it. |
+| `boardInChrome` | `true` | `false` pauses Board in Chrome. Nothing is read or written, and boards stay on every device. |
+| `clearBoardInChrome` | `false` | `true` deletes every copy in Chrome, and pauses Board in Chrome while it stays `true`. |
 
 ### Permissions
 
@@ -76,8 +90,9 @@ Chrome sums these up as *Read and change all your data on all websites*. Here is
 | `http://*.boardapp.ccsd21.org/*` | Turns 21Board's own `http` address into `https`. |
 | `declarativeNetRequestWithHostAccess` | The rules that take the refusal off, and the ones that keep a website from steering its sign-in window. |
 | `webNavigation` | Says where a website window is, when a page refuses, and when a website opens a pop-up. Chrome tells it about every tab. It uses only 21Board's. |
-| `scripting` | Puts the Helper's scripts in a website window, and in a Mini Browser that was open before the Helper came. |
-| `storage` | Reads your settings. Chrome keeps those on the device. The Helper saves nothing else. |
+| `scripting` | Puts the Helper's scripts in a website window, and in a 21Board that was open before the Helper came. |
+| `storage` | Reads your settings, and keeps the board's copy in Chrome Sync. |
+| `enterprise.deviceAttributes` | Names the Chromebook by the location or asset ID you gave it. |
 
 No script runs in every website. In a website window, the scripts keep new-tab links and pop-ups in the window, scroll
 for Zoom, and take service workers off. They tell the window the page's title, that someone tapped it, and whether a
@@ -162,6 +177,21 @@ nothing is kept.
 
 Both devices need Helper 1.1.0 or newer.
 
+### Board in Chrome
+
+The Helper keeps a copy of the board in Chrome Sync, in the teacher's school Google account. A new Chromebook opens it
+with no taps. Pictures stay on each device. README.md's [Board in Chrome](../README.md#board-in-chrome-experiment) says
+what teachers see.
+
+- **Only the Helper's background page reads the copy.** Its scripts in websites can't.
+- **Turn on Chrome Sync** in the Admin console, under **Devices › Chrome › Settings › Users & browsers**. Leave
+  **Extensions** out of the sync types turned off (`SyncTypesListDisabled`).
+- **Chrome Sync is a Core Service** of Workspace for Education. Workspace data regions list Drive, not Chrome Sync.
+- **Install or pin 21Board too,** so the Chromebook opens it at sign-in.
+- **Leave shared accounts out:** substitute, room, and test accounts.
+- **Its status page** has sizes and times, never what's on a board. In `chrome://extensions`, open the Helper's
+  **Details**, then **Extension options**.
+
 ### What it can't do
 
 - Open a website that hides itself inside other pages with a script of its own.
@@ -171,8 +201,11 @@ Both devices need Helper 1.1.0 or newer.
 ### Remove it
 
 Take it off the install list. Chrome removes it, and Mini Browser goes on without it. A website that's open stays as it
-is, and its new-tab links can open tabs until it loads again. There's nothing to clean up. To pause the Helper, set `on`
-to `false`.
+is, and its new-tab links can open tabs until it loads again.
+
+**Clear the boards first.** Removing the Helper should delete every copy in Chrome. Don't count on it until you've tried
+it on a real Chromebook. Set `clearBoardInChrome` to `true`, wait a day, then remove it. To pause the Helper, set `on` and
+`boardInChrome` to `false`.
 
 ## Files
 
@@ -181,6 +214,7 @@ to `false`.
 | `manifest.json`, `origin.js`, `schema.json`, `sites/rules.json` | Written by `tools/helper.js` for one 21Board address. Never edited by hand. |
 | `sw.js` | The background page. It loads the parts. |
 | `sites/` | The part that opens websites. `rules.js` has the lists, and `background.js` the rest. `widget.js` runs in Mini Browser's and the Player's page, and `frame.js` and `page.js` in Mini Browser's website. `follow.js` and `again.js` run in a website on two live devices. |
+| `chrome/` | The part for Board in Chrome. `store.js` has the rules for what's kept, `format.js` its shapes, and `background.js` the rest. `bridge.js` runs in 21Board's own page, and `status.html` is the status page. |
 | `test/` | The Node tests. |
 
 Mini Browser's side is `widgets/mini-browser/helper.js`. For Live sync, it's `widgets/site-live.js`.

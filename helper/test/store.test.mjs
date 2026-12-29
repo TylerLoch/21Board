@@ -4,8 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const F = require('../format.js');
-const S = require('../store.js');
+const F = require('../chrome/format.js');
+const S = require('../chrome/store.js');
 const { FakeArea } = require('./fake-storage.js');
 
 const A = 'aaaaaaaaaaaa', B = 'bbbbbbbbbbbb';
@@ -14,7 +14,7 @@ function setup(opts = {}) {
   const clock = { now: () => t, add: ms => { t += ms; } };
   const sync = new FakeArea({ now: clock.now }), local = new FakeArea({ name: 'local', now: clock.now, quota: false, throttle: false });
   let pol = Object.assign({}, opts.policy);
-  const st = S.make({ sync, local, now: clock.now, policy: () => S.policyOf(pol, null, false) });
+  const st = S.make({ sync, local, now: clock.now, policy: () => S.policyOf(pol) });
   return { st, sync, local, clock, setPolicy: p => { pol = p; } };
 }
 // A device file as 21Board would send it: gzipped in the page, base64.
@@ -227,7 +227,7 @@ test('review 4: Turn off on a full Chrome Sync still leaves its mark, or says it
   let t = 1_800_000_000_000;
   const now = () => t;
   const sync = new FakeArea({ now }), local = new FakeArea({ name: 'local', now, quota: false, throttle: false });
-  const st = S.make({ sync, local, now, policy: () => S.policyOf({}, null, false), limits: { min: 1000, hour: 100000 } });
+  const st = S.make({ sync, local, now, policy: () => S.policyOf({}), limits: { min: 1000, hour: 100000 } });
   const C = 'cccccccccccc', D = 'dddddddddddd';
   for (const [i, d] of [A, B, C, D].entries()) await st.run('put', await file(noisy(15500, i + 1), { dev: d, n: `21Board (laptop) [${d.slice(0, 4)}].21board` }));
   const k = 'b21.ping.padpadpad';
@@ -237,7 +237,7 @@ test('review 4: Turn off on a full Chrome Sync still leaves its mark, or says it
   assert.ok((await sync.get(F.key.off))[F.key.off], 'the mark is there');
   assert.deepEqual(await st.run('put', await file('hello', { dev: B, n: '21Board (laptop) [bbbb].21board', seq: 5 })), { off: true });
   // Past Chrome's write limit even after the room is made: not ok, so the board says to try again.
-  const s2 = new FakeArea({ now }), st2 = S.make({ sync: s2, local: new FakeArea({ name: 'local', now, quota: false, throttle: false }), now, policy: () => S.policyOf({}, null, false) });
+  const s2 = new FakeArea({ now }), st2 = S.make({ sync: s2, local: new FakeArea({ name: 'local', now, quota: false, throttle: false }), now, policy: () => S.policyOf({}) });
   await st2.run('put', await file('x'));
   for (let i = 0; i < 119; i++) await s2.set({ ['z' + i]: i });
   const r2 = await st2.run('off', { by: A });
@@ -248,17 +248,13 @@ test('review 8: a refused write gives its place in the budget back', async () =>
   let t = 1_800_000_000_000;
   const now = () => t;
   const sync = new FakeArea({ now, limits: { QUOTA_BYTES: 3000 } }), local = new FakeArea({ name: 'local', now, quota: false, throttle: false });
-  const st = S.make({ sync, local, now, policy: () => S.policyOf({}, null, false) });
+  const st = S.make({ sync, local, now, policy: () => S.policyOf({}) });
   for (let i = 0; i < 6; i++) assert.equal((await st.run('put', await file(noisy(4000, i + 1)))).full, true, 'full ' + i);
   assert.equal((await st.run('put', await file('tiny'))).ok, true);
 });
 
-test('N5: the policy, and a test policy only in a test build', () => {
-  assert.deepEqual(S.policyOf({}, null, false), { boardInChrome: true, clearBoardInChrome: false, frameSites: [], keepLinks: true });
-  assert.deepEqual(S.policyOf({ boardInChrome: false, frameSites: ['pbskids.org', 7], keepLinks: 'no' }, null, false), { boardInChrome: false, clearBoardInChrome: false, frameSites: ['pbskids.org'], keepLinks: true });
-  const t = { keepLinks: false, frameSites: ['site.test'] };
-  assert.equal(S.policyOf({}, t, false).keepLinks, true, 'a production build ignores test:policy');
-  assert.deepEqual(S.policyOf({}, t, false).frameSites, []);
-  assert.equal(S.policyOf({}, t, true).keepLinks, false, 'a test build reads it');
-  assert.deepEqual(S.policyOf({ frameSites: ['a.org'] }, t, true).frameSites, ['site.test']);
+test('N5: IT’s settings, and their defaults', () => {
+  assert.deepEqual(S.policyOf({}), { boardInChrome: true, clearBoardInChrome: false });
+  assert.deepEqual(S.policyOf(undefined), S.policyOf({}));
+  assert.deepEqual(S.policyOf({ boardInChrome: false, clearBoardInChrome: 'yes', on: false }), { boardInChrome: false, clearBoardInChrome: false });
 });

@@ -128,11 +128,6 @@ jobs:
           CHANGED: ${{ needs.quick.outputs.changed }}
           WORDS_RECORD: ${{ inputs.words_record && '1' || '' }}
 
-      # The 21Board Helper's own tests, in Node (labs only). Part 1 runs them, after its browser tests, pass or fail.
-      - name: Test the Helper
-        if: ${{ matrix.part == 1 && !cancelled() }}
-        run: node --test 'extension/test/*.test.mjs'
-
       - name: Keep screenshots
         if: failure()
         uses: actions/upload-artifact@v4

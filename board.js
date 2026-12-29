@@ -39,7 +39,7 @@
   // (<html data-build>), and so do the offline copy (sw.js), the board's words (board-words.js), and Board Sync's
   // merge (board-merge.js): section 15 keeps them from being mixed.
   const BOARD_VERSION = '2026.12.29-4';
-  const BOARD_BUILD = '26daf4b5';
+  const BOARD_BUILD = '8134254c';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -13809,8 +13809,8 @@
   // =====================================================================
   // 13e. Board in Chrome (the labs experiment, never on main)
   // =====================================================================
-  // With the 21Board Helper (extension/), a Chrome extension IT installs, the board is kept in Chrome Sync, so it opens
-  // on any school Chromebook the teacher signs in to. The Helper's bridge (extension/cs.js) shares this window:
+  // With the 21Board Helper (helper/chrome/), a Chrome extension IT installs, the board is kept in Chrome Sync, so it opens
+  // on any school Chromebook the teacher signs in to. The Helper's bridge (chrome/bridge.js) shares this window:
   //   here → Helper   { b21x: 1, id, op, … }      Helper → here   { b21x: 1, re: id, … }, and { b21x: 1, ev: 'ready' | 'changed' }
   // Chrome Sync is one more door for Link's rounds (Link.alt): ChannelDir looks like a folder whose files are the
   // devices' files in Chrome. Chan holds the rules (r-chrome/design.md 4.5, the spec's R1 to R13): which board this
