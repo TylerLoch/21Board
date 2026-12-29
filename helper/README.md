@@ -41,9 +41,9 @@ ChromeOS, not on an iPad.
 
 For another 21Board address, add `--origin https://board.example.org --base /21Board/` to both commands.
 
-**Give 21Board a host of its own, on https only.** The Helper goes by the host's name. A page on that host counts as
-21Board on any port, on `http`, or on a name under it. So on an unsafe network, a fake page at that name would get the
-Helper's help too. It couldn't reach the saved boards.
+**Give 21Board a host of its own, on https only.** The Helper goes by the host's name, on any port, and by the names
+under it. It turns `http` into `https` for them before anything leaves the device, so a fake page on an unsafe network
+gets no help. A test copy of 21Board on `http` at that name won't open where the Helper is.
 
 ### Update it
 
@@ -72,6 +72,7 @@ Chrome sums these up as *Read and change all your data on all websites*. Here is
 | Permission | Why |
 | --- | --- |
 | `https://*/*` | A window can show any website. Chrome counts taking off a refusal as changing the website. |
+| `http://*.boardapp.ccsd21.org/*` | Turns 21Board's own `http` address into `https`. |
 | `declarativeNetRequestWithHostAccess` | The rules that take the refusal off, and the ones that keep a website from steering its sign-in window. |
 | `webNavigation` | Says where a website window is, when a page refuses, and when a website opens a pop-up. Chrome tells it about every tab. It uses only 21Board's. |
 | `scripting` | Puts the Helper's scripts in a website window, and in a Mini Browser that was open before the Helper came. |

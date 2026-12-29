@@ -121,5 +121,22 @@
       ],
       "regexFilter": "^[a-z]+://[^/?#]+(/[^/?#]*)*/(checkout|payment)([/?#]|$)"
     }
+  },
+  {
+    "id": 4,
+    "priority": 10,
+    "action": {
+      "type": "upgradeScheme"
+    },
+    "condition": {
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ],
+      "requestDomains": [
+        "boardapp.ccsd21.org"
+      ],
+      "urlFilter": "|http://"
+    }
   }
 ]
