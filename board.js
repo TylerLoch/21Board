@@ -39,7 +39,7 @@
   // (<html data-build>), and so do the offline copy (sw.js) and the board's words (board-words.js): section 15 keeps
   // them from being mixed.
   const BOARD_VERSION = '2026.12.29-1';
-  const BOARD_BUILD = 'c394dbc5';
+  const BOARD_BUILD = '749f839e';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -587,8 +587,9 @@
       entry: a.entry,
       srcdoc: typeof a.srcdoc === 'string' ? a.srcdoc : null,   // test mode: the widget's HTML itself
       files: Array.isArray(a.files) ? a.files : [a.entry],
-      // (The registry's as it is. In test mode it's from the widget's own file: shapes only, as a menu's icon.)
-      icon: (typeof a.icon === 'string' && /^\s*<svg/i.test(a.icon) && (LAB ? safeSVG(a.icon) : a.icon)) || `<svg viewBox="0 0 24 24">${ICONS.widget}</svg>`,
+      // (The registry's as it is. In test mode it's from the widget's own file: shapes only, as a menu's icon, or the plain
+      // one when none is left.)
+      icon: (typeof a.icon === 'string' && /^\s*<svg/i.test(a.icon) && (LAB ? (/^.*?<(path|circle|ellipse|line|poly|rect)/is.exec(safeSVG(a.icon)) || {}).input : a.icon)) || `<svg viewBox="0 0 24 24">${ICONS.widget}</svg>`,
       color: /^#[0-9a-f]{3,8}$/i.test(a.color || '') ? a.color : '#64748b',
       permissions: Array.isArray(a.permissions) ? a.permissions.filter(p => /^[a-z-]+$/.test(p)) : [],
       languages: normLangs(a.languages),   // the languages its words table has: two or more give its windows the Language row
@@ -9614,9 +9615,10 @@
     },
     // Writing this device's file didn't work: said the first time (not for a folder that can only be viewed: the
     // status says so, and the note only once something here is waiting). The note on the board stays until one works.
-    stuck(code) {
+    stuck(code, told) {
       const t = this.trouble && this.trouble.kind === 'send' ? this.trouble : (this.trouble = { kind: 'send', since: Date.now(), said: false });
       t.code = code; t.at = Date.now();
+      if (told) t.said = true;
       if (t.said || code === 'readonly') return;
       t.said = true;
       t.toast = toast(ui({ full: 'sync.stuck.full', big: 'sync.stuck.big' }[code] || 'sync.stuck.cantSave'), { action: ui('common.details'), timeout: 10000, onAction: () => FolderNote.explain() });
@@ -9633,15 +9635,16 @@
     // date", and the round is tried again after LINK_RETRY_MS (check). One may pass, so the note on the board and the
     // message wait for a second. All three go once a round merges (mended).
     broke() {
-      const n = (this.broken ? this.broken.n : 0) + 1;
-      this.broken = { n, at: Date.now() };
-      if (n > 1) this.stuck('other');
+      const was = this.broken || { n: 0 }, b = this.broken = { n: was.n + 1, at: Date.now(), toast: was.toast };
+      if (b.n < 2) return;
+      this.stuck('other', !!was.toast);   // (said once, also when the folder went missing in between)
+      b.toast = was.toast || this.trouble.toast;
     },
     mended() {
       if (!this.broken) return;
+      const t = this.broken.toast;
       this.broken = null;
       if (this.failed) return;
-      const t = this.trouble && this.trouble.toast;
       if (t && t.isConnected) t.remove2();
       this.unstuck();
     },
@@ -10120,7 +10123,9 @@
       if (!settled && kind === 'full') { this.want('full', this.waits.quiet); return 'later'; }   // (a change still being saved: the round follows it)
       for (let tries = 0; tries < 3; tries++) {
         if (gen !== this.gen || !this.ready()) return;
-        if (await this.attempt(kind, gen) !== 'again') return;
+        const did = await this.attempt(kind, gen);
+        if (did === null && gen === this.gen && this.dir) this.broke();   // (merged, but this device couldn't store it: a full disk)
+        if (did !== 'again') return;
       }
     },
     // Every record a round needs (board, windows, content, settings, the ledger), in one read. Photo records only
@@ -15576,16 +15581,20 @@
       ch.port1.onmessage = e => { clearTimeout(t); resolve(!!e.data && olderRelease(BOARD_VERSION, e.data.urgent)); };
       try { sw.postMessage({ type: 'GET_VERSION' }, [ch.port2]); } catch (e) { clearTimeout(t); resolve(false); }
     });
-    // A copy's {version, build, copy}. (null: it didn't answer. No build: a copy saved by a version from before
+    // A copy's {version, build, copy}. (null: it couldn't be asked. No build: a copy saved by a version from before
     // builds.) copy false: its files aren't all saved any more. It saves them again and then answers once more;
-    // until that says it worked, Settings doesn't say "Ready to work offline". Nor does it with no answer at all.
+    // until that says it worked, Settings doesn't say "Ready to work offline". Nor does it with no answer yet: a late
+    // one is taken when it comes, and each beat asks again.
     const ask = sw => new Promise(resolve => {
       const ch = new MessageChannel();
       let answers = 0;
-      const say = v => { if (v) S.sw.state = v.copy !== false ? 'ready' : answers > 1 ? 'error' : 'checking'; status(); resolve(v); };
-      const t = setTimeout(() => say(null), 3000);
-      ch.port1.onmessage = e => { clearTimeout(t); answers++; say(e.data || null); };
-      try { sw.postMessage({ type: 'GET_VERSION' }, [ch.port2]); } catch (e) { clearTimeout(t); say(null); }
+      ch.port1.onmessage = e => {
+        const v = e.data;
+        if (!v) return;
+        S.sw.state = v.copy !== false ? 'ready' : ++answers > 1 ? 'error' : 'checking';
+        status(); resolve(v);
+      };
+      try { sw.postMessage({ type: 'GET_VERSION' }, [ch.port2]); } catch (e) { resolve(null); }
     });
     const same = v => !!v && v.build === BOARD_BUILD && pageBuild() === BOARD_BUILD;
     // The copy this tab is answered from. If the tab isn't that build (another tab had it take over), starting

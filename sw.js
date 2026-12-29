@@ -18,14 +18,14 @@ const VERSION = '2026.12.29-1';
 const URGENT_BELOW = '';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'c394dbc5';
+const BUILD = '749f839e';
 const FILES = {
-  './': '877c361374a138ff',
-  'index.html': '877c361374a138ff',
-  'board.js': '472cb1855571fdda',
-  'board-words.js': '1b555d34c6d2636e',
+  './': '56f484651989e86b',
+  'index.html': '56f484651989e86b',
+  'board.js': 'e4a5221984aad8c5',
+  'board-words.js': '041c50fffd34befc',
   'sdk/board21.js': '90c0707be30d69bd',
-  'sdk/board21-dev.js': 'f4dbf971058a89c8',
+  'sdk/board21-dev.js': '03ac02ba960d6a90',
   'sdk/dev/board-shell.js': '903c3601825146ce',
   'sdk/lab.html': '0f64e592aad54c02',
   'widgets/registry.js': '2285bbae4b30d03d',
@@ -42,7 +42,7 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': '37e4f62511b5a761',
+  'sdk/app.js': 'ddc7228dfec13663',
   'sdk/app-words.js': 'a686b76ad83ef2dd',
   'sdk/emoji/picker.js': 'b361ccf6931a8840',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
@@ -73,12 +73,12 @@ const FILES = {
   'widgets/timer/words.js': 'eac14aa24ea7e82e',
   'widgets/stopwatch/index.html': '5b45def743b46bb1',
   'widgets/stopwatch/words.js': '74b621582fffb52e',
-  'widgets/task-timer/index.html': 'e70792d0c9cc2136',
+  'widgets/task-timer/index.html': '76c9eb0c433ef4be',
   'widgets/task-timer/words.js': '72ffd03e052b8958',
   'widgets/calendar/index.html': '7731b0406882ddb4',
   'widgets/calendar/words.js': '219e0864ff0f892e',
   'widgets/calendar/cal-core.js': 'a4294a005c7669ae',
-  'widgets/calendar/ics.js': 'f863677ead38608c',
+  'widgets/calendar/ics.js': '064bee981014f80b',
   'widgets/calendar/links.js': '87cc2ac3861acab3',
   'widgets/clock/index.html': 'd57b4c19cdff4fb5',
   'widgets/clock/words.js': '727d25bfe9be2303',
@@ -274,7 +274,7 @@ const FILES = {
   'widgets/calculator/calc-engine.js': 'af78e9ef35bb08ea',
   'widgets/calculator/fonts/InterItalic-21Board.woff2': '010ed49308b8e8d4',
   'widgets/calculator/fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'widgets/weather/index.html': '87d7265df0673da8',
+  'widgets/weather/index.html': 'fc95aaf1bd0e21fb',
   'widgets/weather/words.js': '083dfd2d7cbfd299',
   'widgets/sdk-playground/index.html': 'b2b75637343021e9',
   'widgets/timer/app/': 'e1874cd3098aa1bf',

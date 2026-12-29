@@ -1803,6 +1803,14 @@ module.exports = T => {
     ok(await eventually(async () => { await look(); return await note(A.p) === '' && await oops.count() === 0 && /^Up to date\./.test(await status(A.p)); }) && Object.values(await shownBoard(A.p))[0].color === '#dcfce7' && Object.values(await shownBoard(A.p))[0].name === 'Several broke',
       `once a round works, the note and the message go by themselves, the status says “Up to date.”, and the other device’s change is here (“${await status(A.p)}”)`);
 
+    // ---- A round that merges, on a device with no room to store what came: never "Up to date" either.
+    await A.p.evaluate(() => { const S = window.__board21.store, was = S.tx; window.__works = () => { S.tx = was; }; S.tx = function (mode, ...a) { return mode === 'readwrite' && window.__board21.link.writing ? Promise.reject(new DOMException('(a test’s)', 'QuotaExceededError')) : was.call(S, mode, ...a); }; });
+    await B.p.evaluate(() => window.__board21.updateBoard({ background: { color: '#fee2e2', pattern: 'none' } })); await syncNow(B.p); await deliver(B.p, A.p); await syncNow(A.p);
+    const roomless = [await status(A.p), Object.values(await shownBoard(A.p))[0].color];
+    await A.p.evaluate(() => window.__works());
+    ok(/^Not synced\./.test(roomless[0]) && roomless[1] === '#dcfce7' && await eventually(async () => { await look(); return Object.values(await shownBoard(A.p))[0].color === '#fee2e2' && /^Up to date\./.test(await status(A.p)); }) && await note(A.p) === '',
+      `no room to store what came: the status says so (“${roomless[0]}”), and it comes by itself once there is`);
+
     // ---- When the folder can't be used: missing, and Chrome wanting to be asked again.
     await A.p.evaluate(() => { window.__drive = { gone: true }; }); await A.p.evaluate(() => window.__board21.link.check(true));
     ok(await note(A.p) === 'Folder unavailable', 'a folder that can’t be found: “Folder unavailable”');

@@ -542,7 +542,12 @@
     }
     root.addEventListener('click', function (e) {
       var row = e.target.closest && e.target.closest('.ev > div');   // (an event: its details open and close)
-      if (row) { pop.hidden = true; row.classList.toggle('open'); return; }
+      if (row) {
+        var sel = (root.getSelection ? root : window).getSelection();
+        pop.hidden = true;
+        if (!sel || sel.isCollapsed) row.classList.toggle('open');   // (not when its words have just been selected)
+        return;
+      }
       var t = e.target.closest ? e.target.closest('button') : null;
       if (!t) { if (!pop.hidden && !e.target.closest('.pop')) pop.hidden = true; return; }
       if (t.hasAttribute('data-view')) { setView(t.getAttribute('data-view')); return; }
