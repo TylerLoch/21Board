@@ -125,32 +125,67 @@
   const body = document.body, lookEl = $('#look'), card = $('#card'), pauseBtn = $('#pause'), psign = $('#psign'), meter = $('#meter');
 
   // ---- What it measures. Sound becomes one loudness number 20 times a second (RMS in dBFS), and the sound is gone.
-  // The room's quiet until Set to room… runs, in dBFS: a starting value for a laptop's own microphone in a quiet
-  // classroom. Tune it in a real room.
-  const QUIET_DBFS = -60;
   const STEP = 50;        // ms between readings
   const SCALE = 30;       // the meter runs from the room's quiet to 30 dB above it
+  const QUIET_MIN = -95;  // the lowest room's quiet Set to room… saves, in dBFS
   // Voice levels: dB above the room's quiet. Getting loud starts 6 dB under the goal (3 dB with Silent).
   const GOALS = { silent: 6, whisper: 12, partner: 20, group: 26 }, GOAL_KEYS = Object.keys(GOALS);
   const LOOKS = ['level', 'face', 'dial'], SOUND_KEYS = ['chime', 'gentle'], LV = ['ok', 'warn', 'loud'];
 
-  // ---- Settings (config), keys only: { look, goal (a voice level's key or dB), floor (dBFS, after Set to room…), sound }
+  // ---- Settings (config), keys only: { look, goal (a voice level's key or dB), quiet (dBFS, after Set to room…), sound }.
+  // An older 21Board saved floor, measured without the voice filter. It isn't read, and the next save drops it.
   let conf = read(null), locked = false;
   function read(c) {
     c = c && typeof c === 'object' ? c : {};
     const goal = hasOwn(GOALS, c.goal) ? c.goal : typeof c.goal === 'number' && isFinite(c.goal) ? clamp(r1(c.goal), 3, 28) : 'whisper';
-    return { look: LOOKS.includes(c.look) ? c.look : 'level', goal, floor: typeof c.floor === 'number' && isFinite(c.floor) ? clamp(r1(c.floor), -100, 0) : null, sound: SOUND_KEYS.includes(c.sound) ? c.sound : 'off' };
+    return { look: LOOKS.includes(c.look) ? c.look : 'level', goal, quiet: typeof c.quiet === 'number' && c.quiet >= QUIET_MIN && c.quiet <= 0 ? r1(c.quiet) : null, sound: SOUND_KEYS.includes(c.sound) ? c.sound : 'off' };
   }
   function saveConf() {
     const c = { look: conf.look, goal: conf.goal, sound: conf.sound };
-    if (conf.floor != null) c.floor = conf.floor;
+    if (conf.quiet != null) c.quiet = conf.quiet;
     Board21.saveConfig(c);
   }
   const goalKey = () => (typeof conf.goal === 'string' ? conf.goal : null);
   const goalDb = () => (goalKey() ? GOALS[conf.goal] : conf.goal);
   const warnEdge = () => goalDb() - (conf.goal === 'silent' ? 3 : 6);
-  const floorDb = () => (conf.floor == null ? QUIET_DBFS : conf.floor);
   const goalName = () => (goalKey() ? t('goal.' + conf.goal) : t('goal.custom'));
+
+  // #region The room's quiet
+  // How loud the room is with no one talking, in dBFS. The window learns it while it listens, and never saves it. saved:
+  // the quiet from Set to room…, or null. add(t, db) hears each reading, t in ms. quiet is null until it knows. Averages
+  // are of power. This region reads no outer name, so tests/suites/noise-meter.js can load it.
+  const SILENT = -120;   // dBFS: a microphone that's off or muted. It counts for nothing here.
+  const mean = dbs => 10 * Math.log10(dbs.reduce((s, db) => s + 10 ** (db / 10), 0) / dbs.length);
+  // smooth: readings, [t, db] each, averaged over 250 ms, the quietest first. pct: the one a share of the way up.
+  const smooth = reads => reads.map(([t], i) => { let a = i; while (a > 0 && reads[a - 1][0] > t - 250) a--; return mean(reads.slice(a, i + 1).map(r => r[1])); }).sort((a, b) => a - b);
+  const pct = (sorted, share) => sorted[Math.floor(share * (sorted.length - 1))];
+  function roomQuiet(saved) {
+    let quiet = saved, reads = [], since = 0, tried = 0;
+    return {
+      get quiet() { return quiet; },
+      add(t, db) {
+        if (db <= SILENT) return;
+        // A second or more with no sound starts the 2 and the 15 seconds over.
+        if (!reads.length || t - reads[reads.length - 1][0] >= 1000) { reads = []; since = t; }
+        reads.push([t, db]);
+        while (reads[0][0] <= t - 15000) reads.shift();
+        if (t - since < 2000) return;
+        // Down at once: a room can't be quieter than what's in it.
+        const now = mean(reads.filter(r => r[0] > t - 2000).map(r => r[1]));
+        if (quiet == null || now < quiet - 1) quiet = now;
+        // Up only for a steady sound, such as a fan. Voices never hold that still. The loudest and the quietest tenth
+        // don't count, so a cough or a first word doesn't move it.
+        if (t - since < 15000 || t - tried < 250) return;
+        tried = t;
+        const all = smooth(reads), low = pct(all, .1), high = pct(all, .9);
+        if (high - low <= .9) quiet = mean(all.filter(x => x >= low && x <= high));
+      }
+    };
+  }
+  // #endregion The room's quiet
+  let Q = roomQuiet(null);
+  // dB above the room's quiet, 0 to 30. 0 until it knows the quiet.
+  const above = db => (Q.quiet == null ? 0 : clamp(db - Q.quiet, 0, SCALE));
 
   // ---- Icons (21Board's style: a 24 grid, round lines)
   const I = (d, extra = '') => `<svg viewBox="0 0 24 24" aria-hidden="true"${extra}>${d}</svg>`;
@@ -606,7 +641,7 @@
   function paint() {
     const st = state, listening = st === 'listening', chip = W.form() === 'chip', ps = st === 'paused';
     body.dataset.state = st;
-    Board21.window.setTitle(ui('title.' + st));
+    showTitle();
     pauseBtn.hidden = !listening || locked || chip;
     pauseBtn.setAttribute('aria-label', t('b21.pause'));
     keepBar();
@@ -651,6 +686,20 @@
     }
   }
 
+  // The title bar: the state, or with Show numbers on, the numbers the level comes from, twice a second at most.
+  // Show numbers is for tuning the goals in real rooms. It goes away when the widget leaves Developer mode.
+  let numbers = false, told = '', toldAt = -1e9;
+  function showTitle() {
+    let s = ui('title.' + state);
+    if (numbers && state === 'listening' && Q.quiet != null) {
+      const now = performance.now();
+      if (now - toldAt < 500) return;
+      toldAt = now;
+      s = ui('title.numbers', { n: Math.round(D.avg), quiet: String(Math.round(Q.quiet)).replace('-', '−') });
+    }
+    if (s !== told) { told = s; Board21.window.setTitle(s); }
+  }
+
   function setLevel(k) {
     body.dataset.level = k; D.lvl = k;
     meter.setAttribute('aria-valuenow', String(LV.indexOf(k))); meter.setAttribute('aria-valuetext', word(k));
@@ -677,7 +726,8 @@
       { id: 'look', label: ui('menu.look'), value: ui('look.' + conf.look), icon: MENU_IC('look'), disabled: L,
         sub: LOOKS.map(k => ({ id: 'look:' + k, label: ui('look.' + k), checked: conf.look === k, disabled: L })) },
       { id: 'sound', label: ui('sound'), value: ui('sound.' + conf.sound), icon: MENU_IC('sound'), disabled: L,
-        sub: SOUND_KEYS.concat('off').map(k => ({ id: 'sound:' + k, label: ui('sound.' + k), checked: conf.sound === k, disabled: L })) }
+        sub: SOUND_KEYS.concat('off').map(k => ({ id: 'sound:' + k, label: ui('sound.' + k), checked: conf.sound === k, disabled: L })) },
+      { id: 'numbers', label: ui('menu.numbers'), checked: numbers, disabled: L }
     ]);
   }
   Board21.on('menu', id => {
@@ -685,6 +735,7 @@
     if (id === 'pause') pause();
     else if (id === 'start') { if (state !== 'nomic') start(); }
     else if (id === 'room') startCheck();
+    else if (id === 'numbers') { numbers = !numbers; toldAt = -1e9; showTitle(); menu(); }
     else if (/^goal:/.test(id) && hasOwn(GOALS, id.slice(5))) setGoal(id.slice(5));
     else if (/^look:/.test(id) && LOOKS.includes(id.slice(5))) { conf.look = id.slice(5); saveConf(); layout(); }
     else if (/^sound:/.test(id) && (SOUND_KEYS.includes(id.slice(6)) || id === 'sound:off')) {
@@ -709,9 +760,9 @@
   }
 
   // ======================================================================= Listening
-  // Measuring (research 1.1 to 1.3): RMS in dBFS every 50 ms. The display layer eases the graphic (rise τ 0.25 s, fall
-  // τ 1 s). The decision layer averages 3 s, needs 2 dB past an edge, and holds 2 s to get louder and 3 s to get quieter,
-  // with at most one change every 2 s.
+  // Measuring (research 1.1 to 1.3): RMS in dBFS every 50 ms, after the voice filter. The display layer eases the
+  // graphic (rise τ 0.25 s, fall τ 1 s). The decision layer averages 3 s, needs 2 dB past an edge, and holds 2 s to get
+  // louder and 3 s to get quieter, with at most one change every 2 s.
   const A = { gen: 0, ctx: null, stream: null, track: null, an: null, buf: null, iv: 0, raf: 0, resume: false, zero: 0, muted: false };
   const D = { hist: [], recent: [], avg: 0, raw: 0, v: 0, lvl: 'ok', over: [0, 0], below: [0, 0], last: -1e9, lastT: 0, lastF: 0, step: 0, under: 0, armed: true, played: -1e9 };
 
@@ -768,14 +819,24 @@
       if (ctx.state !== 'running') { stopAll(); setState('paused'); return; }   // (it needs a tap: Start)
     }
     const src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser();
-    an.fftSize = 2048; src.connect(an);
+    an.fftSize = 2048;
+    [src, ...voiceFilter(ctx), an].reduce((a, b) => { a.connect(b); return b; });
     A.an = an; A.buf = new Float32Array(an.fftSize);
     resetDecision();
     A.iv = setInterval(sample, STEP);
     setState('listening');
   }
 
+  // The voice filter, close to how ears weigh sound: an air vent loses about 10 dB, mains hum 20, and talking 2. A
+  // projector's fan sits where voices do, so it stays, and the room's quiet takes it in. Web Audio reads a highpass's Q
+  // in dB. Where it can't make a filter, the meter hears everything.
+  function voiceFilter(ctx) {
+    const make = (type, hz, q, gain) => { const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = hz; f.Q.value = q; f.gain.value = gain; return f; };
+    try { return [make('highpass', 110, 20 * Math.log10(.6), 0), make('highpass', 300, 20 * Math.log10(.55), 0), make('peaking', 2700, .6, 1.2)]; } catch (e) { return []; }
+  }
+
   function resetDecision() {
+    Q = roomQuiet(conf.quiet);
     Object.assign(D, { hist: [], recent: [], avg: 0, raw: 0, v: 0, over: [0, 0], below: [0, 0], last: -1e9, lastT: 0, under: 0 });
     setLevel('ok');
   }
@@ -786,28 +847,33 @@
     an.getFloatTimeDomainData(b);
     let s = 0;
     for (let i = 0; i < b.length; i++) s += b[i] * b[i];
-    const now = performance.now();
+    // (A filter never settles on 0, so silence is anything under -120 dBFS. No room is that quiet.)
+    const now = performance.now(), p = s / b.length, db = A.muted || !(p > 1e-12) ? SILENT : 10 * Math.log10(p);
     // 10 s of pure digital silence, or a muted track: a microphone switched off, or one the device took away
-    if (s === 0 || A.muted) {
+    if (db === SILENT) {
       if (!A.zero) A.zero = now;
       else if (now - A.zero >= 10000) { stopAll(); setState('silent'); return; }
     } else A.zero = 0;
-    const db = s > 0 ? 10 * Math.log10(s / b.length) : -120;
     if (state === 'check') { checkSample(db, now); return; }
     if (state !== 'listening') return;
-    const rel = clamp(db - floorDb(), 0, SCALE);
-    D.raw = rel;
-    D.recent.push([now, rel]);
+    // When the room's quiet falls, the hold for louder starts over. So the fall alone never turns the level Too loud, or
+    // plays the sound.
+    const was = Q.quiet;
+    Q.add(now, db);
+    if (Q.quiet < was - 1) D.over = [0, 0];
+    D.raw = above(db);
+    D.recent.push([now, db]);
     while (D.recent.length && D.recent[0][0] < now - 250) D.recent.shift();
-    decide(rel, now);
+    decide(db, now);
+    if (numbers) showTitle();
   }
 
-  function decide(rel, now) {
-    const H = D.hist;
-    H.push([now, rel]);
+  function decide(db, now) {
+    const H = D.hist;   // (in dBFS, so a new room's quiet counts for all 3 seconds at once)
+    H.push([now, db]);
     while (H.length && H[0][0] < now - 3000) H.shift();
     let a = 0;
-    for (const h of H) a += h[1];
+    for (const h of H) a += above(h[1]);
     D.avg = a / H.length;
     const dt = D.lastT ? Math.min(250, now - D.lastT) : 0;
     D.lastT = now;
@@ -848,7 +914,7 @@
     if (Board21.lessMotion) {
       if (now - D.step < 250) return;
       D.step = now;
-      if (D.recent.length) D.v = D.recent.reduce((s, r) => s + r[1], 0) / D.recent.length;
+      if (D.recent.length) D.v = D.recent.reduce((s, r) => s + above(r[1]), 0) / D.recent.length;
     } else D.v += (D.raw - D.v) * (1 - Math.exp(-dt / (D.raw > D.v ? .25 : 1)));
     if (parts) parts.update(D.v);
   }
@@ -869,12 +935,17 @@
   }
   function checkSample(db, now) {
     if (phase !== 'count') return;
-    check.xs.push(db);
+    check.xs.push([now, db]);
     ring();
     if (now - check.t0 < 5000) return;
-    const xs = check.xs.slice().sort((a, b) => a - b), mid = xs[Math.floor(xs.length / 2)];
-    if (mid - floorDb() >= goalDb()) { phase = 'loud'; paint(); return; }   // (it never got under the goal: the room's quiet stays)
-    conf.floor = r1(clamp(mid, -100, 0)); saveConf();
+    // A microphone that's off or muted has no quiet to save.
+    const heard = check.xs.filter(x => x[1] > SILENT);
+    if (A.muted || heard.length < check.xs.length / 2) { stopAll(); setState('silent'); return; }
+    const xs = heard.map(x => x[1]).sort((a, b) => a - b), mid = xs[Math.floor(xs.length / 2)], all = smooth(heard);
+    // Over the goal and moving, as voices do: the old quiet stays. Over it and steady is a quiet room on a more sensitive
+    // microphone, or one with a fan on.
+    if (above(mid) >= goalDb() && pct(all, .5) - pct(all, .1) > 1.2) { phase = 'loud'; paint(); return; }
+    conf.quiet = r1(clamp(mid, QUIET_MIN, 0)); saveConf();
     phase = 'done'; paint();
     check.tmr = setTimeout(() => { if (state === 'check' && phase === 'done') { resetDecision(); setState('listening'); } }, 1500);
   }
@@ -963,9 +1034,10 @@
     e.preventDefault(); e.stopPropagation();
     try { g.setPointerCapture(e.pointerId); } catch (err) { /* the window keeps it */ }
     const svg = lookEl.firstElementChild;
-    const at = ev => { const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
+    // (null where the look isn't on the screen: the drag does nothing)
+    const at = ev => { const m = svg.getScreenCTM(), p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; return m && p.matrixTransform(m.inverse()); };
     let moved = false;
-    const move = ev => { moved = true; const p = at(ev); setGoal(clamp(parts.at(p.x, p.y), 3, 28), true); };
+    const move = ev => { const p = at(ev); if (!p) return; moved = true; setGoal(clamp(parts.at(p.x, p.y), 3, 28), true); };
     const up = () => {
       removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
       if (moved) setGoal(conf.goal);
@@ -994,7 +1066,7 @@
     if (parts) parts.goal();
     paint();
   });
-  Board21.on('config', c => {
+  Board21.on('config', c => {   // (a room's quiet from another device waits for the next Start: its microphone differs)
     const n = read(c), relook = n.look !== conf.look;
     conf = n;
     if (relook) layout(); else { if (parts) parts.goal(); ariaGoal(); menu(); }

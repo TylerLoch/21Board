@@ -32,14 +32,18 @@ Next:
 
 ## Noise Meter
 
-Paused for now. In Developer mode only until it's ready for teachers.
+In Developer mode only until it's ready for teachers.
 
 Done:
 - How loud the room is, as a Level, a Face, or a Dial, against a goal set by voice level or by hand.
+- It hears voices more than fans, and learns the room's quiet by itself.
 - Set to room…, a soft sound when the room turns too loud, and a tile only on devices with a microphone.
 - Records nothing. Only its settings save and sync.
 
-Next, as later ideas:
+Next:
+- Try it in real classrooms with Show numbers, and tune the goals.
+
+Later ideas:
 - Stars, a night sky that earns a star for every quiet minute.
 - Calm sea, water that rises over a band as the room gets loud.
 - Sensitivity, Low, Medium, or High.
