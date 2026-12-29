@@ -315,6 +315,11 @@ const FILES = {
 };
 const CACHE_PREFIX = '21board-';
 const CACHE = CACHE_PREFIX + VERSION + '-' + BUILD;
+// This version's files wait here as they download, until its copy is saved whole. The browser stops an install after 5
+// minutes, which a slow connection can take: the next try goes on from what came. Nothing is ever answered from here, and
+// it never counts as a copy. (Each version has its own, so no two versions' files are ever in one.)
+const PART_PREFIX = CACHE_PREFIX + 'part-';
+const PART = PART_PREFIX + BUILD;
 
 importScripts('widgets/registry.js');
 
@@ -408,15 +413,24 @@ const saveCopy = () => saving || (saving = (async () => {
   const wrong = why => { why = `21Board ${VERSION} (${BUILD}) wasn’t saved for offline use: ${why}`; console.error(why); throw new Error(why); };
   // (The list itself comes from widgets/registry.js as the server has it now.)
   if (PRECACHE.length !== Object.keys(FILES).length) wrong('the list of files on the server is not the one this version was released with');
-  // A file this version shares with a copy already on this device comes from that copy, checked against its
-  // fingerprint as a download is. Only the files that changed are downloaded. (The newest copy is tried first.)
-  const copies = await Promise.all((await caches.keys()).filter(n => n.startsWith(CACHE_PREFIX)).reverse().map(n => caches.open(n)));
+  // A file as a copy has it, checked against its fingerprint. (null: it isn't there, isn't this version's, or can't be read.)
+  const from = async (copy, url) => {
+    const res = await copy.match(url), body = res && await res.arrayBuffer().catch(() => null);
+    return body && await fingerprint(body) === FILES[url] ? new Response(body, { headers: res.headers }) : null;
+  };
+  const names = async start => (await caches.keys()).filter(n => n.startsWith(start));
+  // Files another version left waiting: the ones this version shares move to its own, and the rest go.
+  const part = await caches.open(PART), wait = (url, res) => part.put(url, res).catch(() => {});   // (no room: it isn't kept, that's all)
+  for (const n of (await names(PART_PREFIX)).filter(n => n !== PART)) {
+    const left = await caches.open(n);
+    await Promise.all(PRECACHE.map(async url => { const res = await from(left, url); if (res) await wait(url, res); }));
+    await caches.delete(n);
+  }
+  // A file this version shares with a copy already on this device, or that waits from an earlier try, comes from there,
+  // checked as a download is. Only the rest are downloaded. (The newest copy is tried first.)
+  const copies = await Promise.all((await names(CACHE_PREFIX)).reverse().map(n => caches.open(n)));
   const kept = async url => {
-    for (const copy of copies) {
-      const res = await copy.match(url);
-      const body = res && await res.arrayBuffer();
-      if (body && await fingerprint(body) === FILES[url]) return new Response(body, { headers: res.headers });
-    }
+    for (const copy of copies) { const res = await from(copy, url); if (res) return res; }
     return null;
   };
   const files = await Promise.all(PRECACHE.map(async url => {
@@ -429,10 +443,13 @@ const saveCopy = () => saving || (saving = (async () => {
     // described the download: the body is saved unpacked, and this copy answers whatever the request says.
     const headers = new Headers(res.headers);
     ['Content-Encoding', 'Content-Length', 'Vary'].forEach(h => headers.delete(h));
+    await wait(url, new Response(body, { headers }));
     return [url, new Response(body, { headers })];
   }));
+  // (Each file stops waiting as it goes in, so the two never take up twice the room.)
   const cache = await caches.open(CACHE);
-  await Promise.all(files.map(([url, res]) => cache.put(url, res)));
+  await Promise.all(files.map(async ([url, res]) => { await part.delete(url).catch(() => {}); await cache.put(url, res); }));
+  await caches.delete(PART).catch(() => {});
 })().finally(() => { saving = null; }));
 
 // Is every file of the copy there? A copy can go missing after it was saved: release 2026.11.10-30 deletes

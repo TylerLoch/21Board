@@ -65,7 +65,8 @@ What devices do with a release:
 - A device keeps **one complete release** for offline use and runs only that. The page, `board.js`, the SDK, and the
   widgets always match. The device saves a release only when every file matches the stamp, so a half-finished
   upload, a dropped connection, or a Wi-Fi sign-in page can't leave it with part of one. Until then it keeps the
-  release it has, and tries again every hour and each time 21Board starts.
+  release it has, and tries again every hour and each time 21Board starts. The files that came wait on the device, and
+  the next try asks only for the rest.
 - An update downloads only the files that changed. The device copies the rest from the release it has, and checks
   each one against the stamp.
 - Once a new release is saved, it installs itself when 21Board next starts, or when the board is seen again after an

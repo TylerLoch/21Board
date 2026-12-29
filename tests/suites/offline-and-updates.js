@@ -1157,7 +1157,7 @@ module.exports = T => {
       await f.goto(BASE + '__site/kiosk/'); await boardUp(f); await withDice(f);
       await f.waitForFunction(() => window.__board21.state.sw.state === 'error', null, { timeout: 15000 }).catch(() => {});
       await f.click('.picker-btn.left'); await f.click('[data-ctl="settings"]');
-      ok(await parts(f) === 'v3 v3 v3 v3' && await f.evaluate(async () => !navigator.serviceWorker.controller && !(await caches.keys()).length) && (await f.locator('#st-offline').innerText()).includes('Offline copy unavailable'),
+      ok(await parts(f) === 'v3 v3 v3 v3' && await f.evaluate(async () => !navigator.serviceWorker.controller && (await caches.keys()).every(k => k.startsWith('21board-part-'))) && (await f.locator('#st-offline').innerText()).includes('Offline copy unavailable'),
         'a device new to that deploy runs it from the network, saves no offline copy of it, and says so in Settings');
       await fresh.close();
 
@@ -1172,7 +1172,7 @@ module.exports = T => {
       await page.reload(); await boardUp(page);
       await page.evaluate(() => window.__board21.openWidget('notes'));
       await page.waitForFunction(() => { const w = window.__board21.state.wins.get('notes:1'); return w && w.connected; });
-      const held = await parts(page), kept = await page.evaluate(() => caches.keys());
+      const held = await parts(page), kept = await page.evaluate(() => caches.keys().then(k => k.filter(n => !n.startsWith('21board-part-'))));   // (not what waits for the next try)
       ok(portal === 'not offered' && dropped === 'not offered' && held === 'v2 v2 v2 v2' && kept.length === 1,
         `a release with one file that doesn’t arrive right (a sign-in page in its place, then a dropped connection) is not taken: no prompt, and offline the device still runs the whole old release (sign-in page: ${portal}; dropped: ${dropped}; ${held}; ${kept.join(', ')})`);
       await ctx.setOffline(false);
@@ -1483,13 +1483,56 @@ module.exports = T => {
     ok(on3 && notes === fs.readFileSync(path.join(ROOT, 'widgets', 'notes', 'index.html'), 'utf8') && await connected(page, 'notes:1') && await connected(page, 'dice:1') && await copies(page) === String(n),
       'and offline the new release runs whole, the files it copied included');
     await ctx.setOffline(false);
+
+    // ---- a download that stops halfway: its files wait in a copy of their own, and the next try asks only for the rest
+    // The files that wait: { the copy's name: { file: its fingerprint } }.
+    const waiting = p => p.evaluate(async () => {
+      const out = {};
+      for (const k of (await caches.keys()).filter(n => n.startsWith('21board-part-'))) {
+        const c = await caches.open(k), one = out[k] = {};
+        for (const req of await c.keys()) one[req.url.slice(new URL('./', location.href).href.length) || './'] =
+          Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await (await c.match(req)).arrayBuffer())), b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
+      }
+      return out;
+    });
+    const listed = site => Object.fromEntries((String(site.files['sw.js']).match(/^  '[^']+': '[0-9a-f]{16}',?$/gm) || []).map(l => /'([^']+)': '([0-9a-f]{16})'/.exec(l).slice(1)));
+    // Tries a release whose Chance widget arrives last, as a Wi-Fi sign-in page. The files that wait then, by name.
+    const stopped = async (site, was) => {
+      const a = listed(was), b = listed(site), due = Object.keys(b).filter(f => a[f] !== b[f] && f !== 'widgets/dice/index.html').sort();
+      const there = async () => Object.keys((await waiting(page))[`21board-part-${site.build}`] || {}).sort().join() === due.join();
+      let came = false, over = false;
+      site.fault['widgets/dice/index.html'] = async res => { came = await eventually(there, 10000); res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<html>Sign in to this network</html>'); return true; };
+      site.asked.length = 0;
+      await updateCheck(page);
+      for (const t0 = Date.now(); !site.asked.includes('widgets/dice/index.html') && Date.now() - t0 < 10000;) await page.waitForTimeout(50);
+      over = await eventually(() => page.evaluate(() => navigator.serviceWorker.getRegistration().then(r => !r.installing)), 20000);
+      const left = await waiting(page), one = left[`21board-part-${site.build}`] || {};
+      return { due, ok: came && over && Object.keys(left).length === 1 && Object.keys(one).sort().join() === due.join() && due.every(f => one[f] === b[f]) && !await page.evaluate(() => window.__board21.state.sw.updateReady), names: Object.keys(left).join() };
+    };
+    const s4 = deploy('lean', { version: 'TEST-4', change: marked('v4') }), half4 = await stopped(s4, s3);
+    await ctx.setOffline(true);
+    await page.reload(); await boardUp(page); await connected(page, 'dice:1');
+    const now4 = await parts(page);
+    ok(half4.ok && half4.due.length > 4 && now4 === 'v1 v1 v3 v1', `a release that stops downloading halfway isn’t offered. The ${half4.due.length} files that came wait in ${half4.names}, and nothing the board opens comes from there (${now4})`);
+    await ctx.setOffline(false);
+    // The next release stops halfway too. It takes over the files it shares with the one before, and the rest go.
+    const s5 = deploy('lean', { version: 'TEST-5', change: Object.assign(marked('v4'), dice('v5')) }), half5 = await stopped(s5, s3);
+    ok(half5.ok && half5.due.includes('sdk/board21.js') && !s5.asked.includes('sdk/board21.js'),
+      `the release after it, stopped halfway too, has only its own files waiting, the ones it shares with the release before among them (${half5.names})`);
+    delete s5.fault['widgets/dice/index.html'];
+    const got5 = await fetched(page, s5);
+    ok(got5 === 'widgets/dice/index.html', `the next try asks only for what’s missing (${got5})`);
+    await page.locator('.toast button', { hasText: 'Update' }).click();
+    ok(await reached(page, 'v4 v4 v5 v4') && await copies(page) === String(n), `Update moves the device to it whole, and nothing is left waiting (${await copies(page)})`);
     await ctx.close();
 
     // ---- first visits: what Settings says of the offline copy once one try is over
     {
       const site = deploy('first', { version: 'TEST-1' }), at = BASE + '__site/first/';
-      const visit = async () => {
-        const c = await browser.newContext({ viewport: { width: 1366, height: 768 } }), p = watch(await c.newPage());
+      const size = Object.keys(listed(site)).reduce((a, f) => a + (site.files[f] || fs.readFileSync(path.join(ROOT, served(f)))).length, 0);
+      const visit = async room => {
+        const c = await browser.newContext({ viewport: { width: 1366, height: 768 } }), p = watch(await c.newPage()), cdp = await c.newCDPSession(p);
+        if (room) await cdp.send('Storage.overrideQuotaForOrigin', { origin: new URL(BASE).origin, quotaSize: Math.round(size * room) });
         await p.goto(at); await boardUp(p);
         await p.waitForFunction(() => ['ready', 'error'].includes(window.__board21.state.sw.state), null, { timeout: 30000 }).catch(() => {});
         await openSettings(p, ['advanced']);
@@ -1503,6 +1546,9 @@ module.exports = T => {
       once('widgets/notes/index.html', res => { res.writeHead(200, { 'Content-Type': 'text/html', 'Content-Length': 9999 }); res.write('<!DOCTYPE'); setTimeout(() => res.destroy(), 50); });
       const again = await visit();
       ok(again.includes('Ready to work offline'), `two files that each fail to arrive once don’t cost the offline copy (${again})`);
+      // Little room on the device. A copy never takes twice its size on the way in.
+      const said = [await visit(1.3), await visit(0.6)];
+      ok(said[0].includes('Ready to work offline') && said[1].includes('Offline copy unavailable'), `with room for a copy and a third, the device saves it. With room for half, it says so and the board still opens (${said.join('; ')})`);
     }
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
