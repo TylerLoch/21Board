@@ -170,6 +170,9 @@ module.exports = T => {
     ok(/couldn’t open your board/.test(await page.locator('#startup h3').innerText()) && await page.locator('#startup [data-go="retry"]').count() === 1,
       'when the board can’t be read, 21Board says so, with Try again');
     ok(await B(() => document.getElementById('empty-hint').hidden && window.__board21.state.wins.size === 0), 'and never shows an empty page');
+    const seen = [];
+    for (let i = 0; i < 6; i++) { await page.keyboard.press('Tab'); seen.push(await B(() => { const a = document.activeElement; return a.closest('#startup') ? a.dataset.go : a === document.body ? '' : a.className; })); }
+    ok(seen.every(x => ['', 'retry', 'on'].includes(x)) && await page.locator('#startup').getAttribute('aria-modal') === 'true', `Tab stays on that card, with nothing behind it in reach (${seen.join()})`);
     await B(() => { window.__board21.openWidget('notes'); window.__board21.setBoardShape('16:9'); window.__board21.setBoardScale(0.8); });
     await page.waitForTimeout(400);
     ok(await stored() === before, 'nothing is saved over the stored board (not a default board record, not a new board id)');
@@ -180,6 +183,7 @@ module.exports = T => {
     await faults({ read: 'all' }); await page.reload(); await failed();
     await page.click('#startup [data-go="on"]'); await started();
     ok(await B(() => window.__board21.store.failed === 'unopened' && window.__board21.state.wins.size === 0) && await noteShown() === 1, '“Use 21Board without saving” gives an empty board with a lasting “Not saved” note');
+    ok(await B(() => [...document.body.children].every(e => !e.inert)), 'and the whole board is in reach again');
     await B(() => { window.__board21.openWidget('notes'); });
     await fillNote(note, 'typed without saving');
     await until(() => B(() => JSON.stringify([...window.__board21.state.data.values()]).includes('typed without saving')));
