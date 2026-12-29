@@ -415,7 +415,7 @@ A vector is written with its devices in sorted order, in files and in the ledger
 from the same devices in another order (two or more devices setting up one folder at once) is the same text and
 causes no write.
 
-Calendar links on several devices write equal values, which never clash. A link's update on one device and a mark on
+Calendar links on several devices with the same release write equal values, which never clash. A link's update on one device and a mark on
 another, before they exchange, make a labeled copy, as any content changed on both does.
 
 Comparing versions: one is older than another when the other's vector includes it, or when the other includes a
