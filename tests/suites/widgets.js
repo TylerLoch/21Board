@@ -1069,6 +1069,7 @@ module.exports = T => {
       await chPick(page, k, 'count:4');
       const heard = await eventually(async () => (await chLook(page2, k)).dice.join() === '1,2,3,4', 4000), four = [await chLook(page, k), await chLook(page2, k)];
       await page2.reload(); await boardUp(page2); await chMust(chUp(page2, k), 'the window after a reload');
+      await chMust(eventually(() => chIn(page2, k, () => !!document.querySelector('.die'))), 'its dice');   // (it connects before its page has loaded)
       four.push(await chLook(page2, k));
       ok(heard && four.every(x => x.dice.join() === '1,2,3,4'), `four dice after a roll of two show 1, 2, 3, 4 here, in the other tab, and after a reload (${four.map(x => x.dice.join()).join(' / ')})`);
       await ctx.close();
