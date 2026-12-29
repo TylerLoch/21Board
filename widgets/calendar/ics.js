@@ -316,8 +316,8 @@
       if (!recurIds.has(uid(ev))) recurIds.set(uid(ev), new Set());
       recurIds.get(uid(ev)).add(t.timed ? 't' + at(t, t.day) : 'd' + t.day);
     }
-    // Marked private or confidential: no title, on every one of its dates.
-    const hush = ev => /^(PRIVATE|CONFIDENTIAL)$/.test(String((one(ev, 'CLASS') || {}).value || '').trim().toUpperCase());
+    // Marked private, confidential, or anything but public: no title, on every one of its dates.
+    const hush = ev => !/^(PUBLIC)?$/.test(String((one(ev, 'CLASS') || {}).value || '').trim().toUpperCase());
     const hushed = new Set(vevents.filter(ev => hush(ev) && uid(ev)).map(uid));
     const masters = new Set(vevents.filter(ev => !one(ev, 'RECURRENCE-ID')).map(uid));
     const out = [], room = { left: MAX_ALL };
@@ -350,7 +350,7 @@
         const k = keyOf(st, n);
         if (seen.has(k) || ex.has(k) || exDays.has(n) || moved.has(k)) continue;
         seen.add(k);
-        push(st, n, span, label, st === start ? end : null);
+        push(st, n, span, label, end && (st === start ? end : m => at(st, m) + end(start.day) - at(start, start.day)));   // (a date of its own lasts as long)
       }
       if (out.length > MAX_OUT) break;
     }

@@ -1105,8 +1105,11 @@
 
       Board21.on('menu', handleMenuAction);
       Board21.on('config', c => { config = readConfig(c); settled(); });
-      // (Locked with the schedule open: what's typed is kept, and it closes.)
-      Board21.on('lock', () => { if (state.view === 'edit') { saveEdits(); if (kept()) saveAndCloseEditor(); } updateMenu(); });
+      // (Locked with the schedule open: what's typed, or picked in Add activity, is kept, and it closes.)
+      Board21.on('lock', () => {
+        if (state.view === 'edit') { if (chosen.length) doneSheet(false); saveEdits(); if (kept()) saveAndCloseEditor(); }
+        updateMenu();
+      });
       Board21.on('ring', () => plan());   // (Board Sync's ring device changed: context.ring)
       Board21.on('theme', () => { inks(); render(true); });
       // Closing the window keeps a change still waiting to be saved.
@@ -1232,8 +1235,10 @@
     const SOUND_KEYS = ['chime', 'beep', 'bell', 'marimba', 'gentle', 'alarm'];
     const ICON_RESET = '<svg viewBox="0 0 24 24"><path d="M4.87 11.48A7.5 7.5 0 1 0 13.19 6.4"/><path d="M7.2 6.3L12 2.3L12 10.3Z" fill="currentColor" stroke-width="1.5"/></svg>';
     const ICON_PENCIL = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
-    // Locked, a schedule stays as it is: Edit schedule… is greyed. (An empty one can still get its first activity.)
-    const kept = () => !!(Board21.context && Board21.context.locked) && !!state.tasks.length;
+    // Locked, a schedule stays as it is: Edit schedule… is greyed, and so is Undo while it would take back an edit. (An empty
+    // one can still get its first activity.)
+    const locked = () => !!(Board21.context && Board21.context.locked), kept = () => locked() && !!state.tasks.length;
+    const heldBack = () => locked() && !!state.undo.length && !!state.undo[state.undo.length - 1].tasks;
     function updateMenu() {
       let items;
       if (state.view === 'edit') items = [{ id: 'done_edit', label: Board21.ui('b21.done') }];
@@ -1243,7 +1248,7 @@
         const sounds = SOUND_KEYS.concat('off').map(k => ({ id: 'sound:' + k, label: Board21.ui('sound.' + k), checked: snd === k }))
           .concat({ separator: true }, { heading: true, label: Board21.ui('ring') }, RINGS.map(n => ({ id: 'ring:' + n, label: Board21.ui(RING_WORDS[n]), checked: ringS() === n, disabled: snd === 'off' })));
         items = [
-          { id: 'undo', label: Board21.ui('menu.undo'), disabled: !state.undo.length },
+          { id: 'undo', label: Board21.ui('menu.undo'), disabled: !state.undo.length || heldBack() },
           { id: 'start_over', label: Board21.ui('controls.startOver'), icon: ICON_RESET, disabled: atStart },
           // (At time's up the next activity, shown at its full time, is current.)
           { id: 'reset_task', label: Board21.ui('menu.reset'), disabled: !n || state.alarm || left === fullOf(cur()) },
@@ -1414,7 +1419,7 @@
       const now = Date.now();
       if (now - undoneAt < 350) return;   // (a second tap at once is the same tap)
       undoneAt = now;
-      if (state.view === 'edit' || !state.undo.length) return;
+      if (state.view === 'edit' || !state.undo.length || heldBack()) return;
       const step = state.undo.pop(), was = state.running;
       hush();
       state = readState(Object.assign(content(), { endedAt: null }, step, { undo: state.undo }));

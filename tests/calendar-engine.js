@@ -196,14 +196,15 @@ const dayNumbered = (ix, n) => { for (let d = D('2026-08-01'); d <= D('2027-07-3
     eq([T('20270313T120000', '20270314T120000'), T('20261031T120000', '20261101T113000')], [['2027-03-13 12:00→2027-03-14'], ['2026-10-31 12:00']], 'over a time change, by the clock');
     eq(T('20261201T090000', '20270110T090000'), ['2026-12-01 09:00→2026-12-31'], 'one of 40 days keeps 31');
     eq(T('20261020T190000', '20261022T100000', 'RRULE:FREQ=WEEKLY;COUNT=3'), ['2026-10-20 19:00→2026-10-22', '2026-10-27 19:00→2026-10-29', '2026-11-03 19:00→2026-11-05'], 'each one of a repeating trip, before and after November 1');
+    eq(T('20261207T090000', '20261209T170000', `RDATE;${Z}:20261214T130000`), ['2026-12-07 09:00→2026-12-09', '2026-12-14 13:00→2026-12-16'], 'one more date of its own');
     eq(dates(P(cal(ev('DTSTART:20261207T150000Z', 'DTEND:20261209T210000Z', 'SUMMARY:Camp')))), ['2026-12-07 09:00→2026-12-09'], 'in UTC');
   });
   await test('.ics: a private event keeps its date and time, and no title', () => {
     need();
     const r = P(cal(ev('DTSTART;TZID=America/Chicago:20261204T140000', 'CLASS:PRIVATE', 'SUMMARY:IEP meeting'), ev('CLASS:confidential', 'DTSTART;VALUE=DATE:20261205', 'SUMMARY:Doctor'),
-      ev('DTSTART;VALUE=DATE:20261206', 'CLASS:PUBLIC', 'SUMMARY:Book fair'),
+      ev('DTSTART;VALUE=DATE:20261206', 'CLASS:PUBLIC', 'SUMMARY:Book fair'), ev('DTSTART;VALUE=DATE:20261212', 'CLASS:X-SECRET', 'SUMMARY:IEP again'),
       ev('UID:x', 'DTSTART;VALUE=DATE:20261207', 'RRULE:FREQ=DAILY;COUNT=3', 'CLASS:PRIVATE', 'SUMMARY:Counseling'), ev('UID:x', 'RECURRENCE-ID;VALUE=DATE:20261208', 'DTSTART;VALUE=DATE:20261211', 'SUMMARY:Counseling moved')));
-    eq(r.events.map(e => e.d + '|' + (e.t || '') + '|' + e.label), ['2026-12-04|14:00|', '2026-12-05||', '2026-12-06||Book fair', '2026-12-07||', '2026-12-09||', '2026-12-11||'], 'private, confidential, and one of a private set moved');
+    eq(r.events.map(e => e.d + '|' + (e.t || '') + '|' + e.label), ['2026-12-04|14:00|', '2026-12-05||', '2026-12-06||Book fair', '2026-12-07||', '2026-12-09||', '2026-12-11||', '2026-12-12||'], 'private, confidential, a class of its own, and one of a private set moved');
     yes(!/IEP|Doctor|Counseling/.test(JSON.stringify(r)), 'their titles are never in the result');
   });
   await test('.ics: time zones across November 1, and a weekly 7 PM meeting', () => {

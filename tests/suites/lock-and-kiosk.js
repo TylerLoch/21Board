@@ -1236,10 +1236,32 @@ module.exports = T => {
     const open = await eventually(async () => await editing() === 'true,true,true', 3000);
     await f('name-picker').locator('#list').fill('Ava\nBen\nCarlos\nDana');
     await f('task-timer').locator('.task-name').first().fill('Reading time');
+    await f('zones-check-in').locator('#n-blue').fill('7');
     await lockBoard(page, 'widgets');
     const shut = await eventually(async () => await editing() === 'false,false,false', 3000);
     const kept = await eventually(() => page.evaluate(at => { const D = window.__board21.state.data; return D.get(at['name-picker']).names.length === 4 && D.get(at['task-timer']).tasks[0].name.includes('Reading time'); }, at), 3000);
     ok(open && shut && kept, `an editor open when the board locks closes, with what was typed (${open}, ${shut}, ${kept})`);
+    // Undo would take that edit back, so it waits too. (Undo of one check-in worked above.)
+    const undo = () => page.evaluate(at => ['zones-check-in', 'task-timer'].map(id => { const B = window.__board21, i = B.state.wins.get(at[id]).menuItems.find(x => x.id === 'undo'); return i && i.disabled ? 'greyed' : 'on'; }).join(), at);
+    const waits = await eventually(async () => await undo() === 'greyed,greyed', 3000), was = await saved();
+    await page.evaluate(at => { for (const id of ['zones-check-in', 'task-timer']) window.__board21.state.wins.get(at[id]).post('menu', { id: 'undo' }); }, at);
+    await page.waitForTimeout(900);
+    ok(waits && await saved() === was, `and Undo can’t take the edit back while locked (${await undo()})`);
+    await unlockBoard(page);
+    ok(await eventually(async () => await undo() === 'on,on', 3000), 'unlocked, it can');
+    // Cards picked in Add activity, but not added yet, are kept too.
+    await page.evaluate(at => window.__board21.state.wins.get(at['task-timer']).post('menu', { id: 'open_edit' }), at);
+    await f('task-timer').locator('#view-edit:not(.hidden) [onclick="addNewTask()"]').evaluate(b => b.click());   // (another window may cover it)
+    await f('task-timer').locator('#sheet:not(.hidden) [data-card]').first().evaluate(b => b.click());
+    await lockBoard(page, 'widgets');
+    ok(await eventually(() => page.evaluate(at => window.__board21.state.data.get(at['task-timer']).tasks.length === 3, at), 3000), 'a card picked in Add activity is added when the board locks');
+    await unlockBoard(page);
+    // One name in Versus: the main button says Edit list, and is grey while locked.
+    await page.evaluate(async at => { const B = window.__board21; await B.writer.put(`data:${B.state.boardId}:${at['name-picker']}`, 'data', { names: ['Ava'], left: ['Ava'], picked: [] }); await B.writer.put(`conf:${B.state.boardId}:${at['name-picker']}`, 'conf', { style: 'versus' }); }, at);
+    await page.waitForTimeout(300); await page.reload(); await boardUp(page);
+    const go = () => f('name-picker').locator('#go').evaluate(b => b.textContent + (b.disabled ? ', grey' : ', on')), free = await go();
+    await lockBoard(page, 'widgets');
+    ok(free === 'Edit list, on' && await eventually(async () => await go() === 'Edit list, grey', 3000), `with one name in Versus, the main button says Edit list, grey while locked (${free}; ${await go()})`);
     await unlockBoard(page);
     // With no work to keep, a locked window still takes its first list.
     await page.evaluate(async at => { const B = window.__board21; await B.writer.put(`data:${B.state.boardId}:${at['name-picker']}`, 'data', { names: [], left: [], picked: [] }); }, at);

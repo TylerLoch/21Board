@@ -635,6 +635,7 @@ window.NamePicker = {
         $('round').hidden = few || n < min || !canStartOver() || !p.length;   // (with everyone picked the main button says Start over: never two side by side)
       }
     }
+    $('go').disabled = kept() && $('go').textContent === Board21.t('editNames');
     $('undo').hidden = !!showing || !canUndo();
     setMenu();
     fitFoot();
@@ -691,7 +692,7 @@ window.NamePicker = {
   const PENCIL = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
   const PERSON = '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2.5 20.5v-.5a6.5 6.5 0 0 1 10.6-5"/><path d="M15 17.5l2.5 2.5 4.5-4.5"/></svg>';
   const SPEAKER = '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18.2 6.4a7.6 7.6 0 0 1 0 11.2"/></svg>';
-  // Locked, a list with names in it stays as it is: Edit list… is greyed, and the main button doesn't open it either.
+  // Locked, a list with names in it stays as it is: Edit list is greyed, in the menu and on the main button.
   const kept = () => !!(Board21.context && Board21.context.locked) && !!state.names.length;
   const openList = () => { if (!kept()) setView('edit', true); };
   function setMenu() {
@@ -943,7 +944,7 @@ window.NamePicker = {
   $('list').oninput = readList;
   $('done').onclick = () => { const had = document.activeElement === $('done'); readList(); setView('pick'); if (had) $('go').focus(); };
   // Locked with the list open: what's typed is kept, and it closes.
-  Board21.on('lock', () => { if ($('edit').classList.contains('on')) { readList(); if (kept()) setView('pick'); } setMenu(); });
+  Board21.on('lock', () => { if ($('edit').classList.contains('on')) { readList(); if (kept()) setView('pick'); } renderChrome(); });
 
   // ---- Absent…: a tile for each student. A tap marks one absent today, and a second tap brings them back. The tile
   // tapped is the one that shows it, so of two Emmas the right one greys. What's saved is how many of each name are

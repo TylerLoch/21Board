@@ -36,10 +36,10 @@
   // =====================================================================
   // The release this file belongs to. Both are written by tools/release.js: the release's name (VERSION in
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
-  // (<html data-build>), and so do the offline copy (sw.js) the board's words (board-words.js), and Board Sync's
+  // (<html data-build>), and so do the offline copy (sw.js), the board's words (board-words.js), and Board Sync's
   // merge (board-merge.js): section 15 keeps them from being mixed.
   const BOARD_VERSION = '2026.12.29-3';
-  const BOARD_BUILD = '158e9688';
+  const BOARD_BUILD = '3c9348cb';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
