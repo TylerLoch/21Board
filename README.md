@@ -38,9 +38,9 @@ You don't need a server to try 21Board:
 A release is a complete set of files with one name and one fingerprint. Before each upload:
 
 1. **Change `VERSION` in `sw.js`.** It names the release with the date and a counter, such as `2026.11.12-1`.
-2. **Run `node tools/release.js`.** It stamps `sw.js`, `board.js`, `board-words.js`, `index.html`, and `sdk/app.js`
-   with the name and the *build*, a fingerprint of every file. It stops if an app's folder is stale. Run it again
-   after any change.
+2. **Run `node tools/release.js`.** It stamps `sw.js`, `board.js`, `board-words.js`, `board-merge.js`, `index.html`, and
+   `sdk/app.js` with the name and the *build*, a fingerprint of every file. It stops if an app's folder is stale. Run it
+   again after any change.
 3. **Run the tests** with `node tests/run.js`. They fail if a file changed after the stamp.
 4. **Upload every file together** to the static host. One folder holds them all, and nothing else.
    - **From GitHub:** open Actions, then the newest *Tests* run on `main`. Download **21Board-** and the version, at the
@@ -95,8 +95,9 @@ What devices do with a release:
   file from the server as it needs it. If a release goes up while that tab is open, widgets opened afterwards are
   the new ones. The tab offers *Update* once the device has saved the new release.
 - **A cache that keeps old files.** If a proxy or web filter keeps handing out an older `board-words.js`, even at its
-  `?build=` address, the board still starts. Some labels show their keys instead, such as `lock.title`. Clear that
-  cache, or have it skip 21Board's files.
+  `?build=` address, the board still starts. Some labels show their keys instead, such as `lock.title`. With
+  an older `board-merge.js`, the board says it couldn't start, since it never merges with another release's code. Clear
+  that cache, or have it skip 21Board's files.
 
 On a local server, the offline copy keeps serving the release it saved. To see a change, run `node
 tools/release.js`, reload, then reload again a few seconds later. Ctrl+Shift+R loads the page from
@@ -234,6 +235,7 @@ uncomment the parts marked "Patterns" in `board.js` and `index.html`.
 index.html              Board shell: markup + all CSS
 board.js                Board shell logic (storage, sync, windows, picker, settings, export/import)
 board-words.js          The board's own words
+board-merge.js          Board Sync's merge
 sw.js                   Service worker (offline copy, updates)  ← bump VERSION, run tools/release.js
 manifest.webmanifest    PWA manifest; lets the installed app open .21board files in Chrome
 icons/                  App icons (192 and 512 px), the 21 gear, and the goat (Settings → About)
@@ -292,6 +294,7 @@ tests/words.js          The Node test of the words tables and the SDK's words en
 tests/calendar-engine.js  The Node test of the Calendar's dates, .ics reader, and links
 tests/mini-browser-engine.js  The Node test of Mini Browser's addresses, bookmarks, and the math of Zoom and Crop
 tests/suites/<area>.js  The browser tests, one file per area, such as calculator.js or board-sync.js
+tests/safari/           A few checks in Safari's engine, each night. See Tests.
 tests/lib.js            What the suites share: ok(), page helpers, fixtures, and stand-in sites
 tests/titles.js         How typed words match a suite's title, for tests/run.js and tools/flakes.js
 tests/timings.json      How long each suite takes, to split the tests evenly
@@ -1173,17 +1176,18 @@ of it runs depends on what changed since a commit that passed (`tools/ci-tested.
 - **Anything they share,** such as `board.js`, the SDK, the rest of `widgets/registry.js`, or `tests/lib.js`: every
   suite, in 15 parts at once, in 15 to 20 minutes.
 
-Every suite also runs each night, to be done before school, and in a run started by hand or run again. The night run is
-set for 9:20 PM Central, and GitHub often starts it hours late. When a morning fails, GitHub opens an issue that names the checks, and closes it once a morning passes (`tools/morning.js`). `node
-tools/changed.js <commit>` says what changed since a commit, and which suites that needs. `tests/uses.json` has what
-each suite uses: the widgets it opens, and the files it reads. A suite that isn't in it always runs, and so does each
-suite in a file of suites that changed. GitHub installs the fonts the tests are written with, so text measures the
-same. `.github/fonts/` makes Inter the system font too, for text the board's own font doesn't draw. `node
-tools/ci-wait.js` waits for the pushed commit's run, then prints each part and every failure, or the quick checks'
-failures, or the run that already tested the files. It prints nothing while it waits. It needs the GitHub CLI, `gh`.
-After a run of every suite, add `--save-timings` to save how long each one took to `tests/timings.json`, and what it
-used to `tests/uses.json`. It says when they're out of date. `PART=k/n` uses those times to give each part about the
-same work.
+Every suite also runs each night, to be done before school, and in a run started by hand or run again. The night run
+is set for 9:20 PM Central, and GitHub often starts it hours late. A few checks run in Safari's engine then too
+(`tests/safari/`). It isn't a real iPad, so try one before a big release. When a morning fails, GitHub opens an issue
+that names the checks, and closes it once a morning passes (`tools/morning.js`). `node tools/changed.js <commit>` says
+what changed since a commit, and which suites that needs. `tests/uses.json` has what each suite uses: the widgets it
+opens, and the files it reads. A suite that isn't in it always runs, and so does each suite in a file of suites that
+changed. GitHub installs the fonts the tests are written with, so text measures the same. `.github/fonts/` makes Inter
+the system font too, for text the board's own font doesn't draw. `node tools/ci-wait.js` waits for the pushed commit's
+run, then prints each part and every failure, or the quick checks' failures, or the run that already tested the files.
+It prints nothing while it waits. It needs the GitHub CLI, `gh`. After a run of every suite, add `--save-timings` to
+save how long each one took to `tests/timings.json`, and what it used to `tests/uses.json`. It says when they're out
+of date. `PART=k/n` uses those times to give each part about the same work.
 
 `node tests/quick.js` runs the checks that need no browser, all at once, in about 10 seconds. They cover the release
 stamp, the built files, the words, the docs that follow the code, the third-party files, the tests' waits, and the

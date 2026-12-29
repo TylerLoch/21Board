@@ -1407,7 +1407,7 @@ test('Board Sync’s times: the hour picks the words, so Spanish says a la 1 and
 // each other run of codes, and each map and count below. Adding a language changes the SDK first. Then this names
 // every other place (docs/TRANSLATING.md, "Adding a language").
 const LANG_FILES = (() => {
-  const out = ['board.js', 'index.html', 'sw.js', 'README.md'];
+  const out = ['board.js', 'board-merge.js', 'index.html', 'sw.js', 'README.md'];
   const walk = dir => { for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
     const rel = dir + '/' + e.name;
     if (e.isDirectory()) { if (rel !== 'sdk/pdfjs') walk(rel); } else if (/\.(js|mjs|html|json)$/.test(e.name)) out.push(rel);
@@ -1494,10 +1494,10 @@ function langProblems(readText) {
   const colsWant = L.map(l => S.NAMES[l]).concat(L.filter(l => l !== 'en').map(l => 'OK ' + l));
   if (!same(colsGot, colsWant)) out.push(`tools/words.js${cols ? ' line ' + at(words, cols.index) : ''}: COLUMNS must have ${show(colsWant)}.`);
   // The board's merge reads a saved language with normLang: every code but English, and nothing else.
-  const board = readText('board.js'), nl = /const normLang = (v => \(.*\));/.exec(board);
+  const board = readText('board-merge.js'), nl = /const normLang = (v => \(.*\));/.exec(board);
   const fn = nl ? vm.runInNewContext('(' + nl[1] + ')') : null;
   const takes = fn ? L.concat(['en', 'xx', '', undefined]).filter(c => fn(c) === c && c !== undefined) : null;
-  if (!same(takes, L.filter(l => l !== 'en'))) out.push(`board.js${nl ? ' line ' + at(board, nl.index) : ''}: normLang must take ${show(L.filter(l => l !== 'en'))}, and nothing else.`);
+  if (!same(takes, L.filter(l => l !== 'en'))) out.push(`board-merge.js${nl ? ' line ' + at(board, nl.index) : ''}: normLang must take ${show(L.filter(l => l !== 'en'))}, and nothing else.`);
   return out;
 }
 test('one list of languages: every copy agrees with the SDK’s', () => {
@@ -1515,7 +1515,7 @@ test('one list of languages: a fifth language in the SDK names every other place
   const problems = langProblems(f => (f === 'sdk/board21.js' ? five : read(f)));
   const named = new Set(problems.map(p => p.split(/[: ]/)[0])), namedLines = new Set(problems.map(p => (/^(\S+ line \d+):/.exec(p) || [])[1]));
   const lists = LANG_FILES.filter(f => f !== 'sdk/board21.js' && [...read(f).matchAll(CODE_LIST)].length);
-  const missing = lists.concat(LANG_MAPS.map(m => m[0]), ['board.js', 'tools/words.js']).filter(f => !named.has(f));
+  const missing = lists.concat(LANG_MAPS.map(m => m[0]), ['board.js', 'board-merge.js', 'tools/words.js']).filter(f => !named.has(f));
   eq([...new Set(missing)], [], 'places not named');
   // A net apart from the check's own patterns: every line where es, ru, and uk stand side by side, in any quotes,
   // with commas or bars, is named by its file and line. (The SDK's own LANGS line holds the fifth.)

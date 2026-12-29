@@ -1,8 +1,8 @@
 /*
- * 21Board — Node test of Board Sync's merge (board.js section 13d), no browser:  node tests/merge.js
+ * 21Board — Node test of Board Sync's merge (board-merge.js), no browser:  node tests/merge.js
  * Its § numbers are the sections of docs/BOARD-SYNC.md.
  *
- * Loads the "// #region Board Sync merge" region of board.js (and hash53, clone and sameJSON, by name) into a vm,
+ * Loads the "// #region Board Sync merge" region of board-merge.js (and board.js's hash53, clone, and sameJSON, by name) into a vm,
  * then checks:
  *   - the rules table (spec §4.1), case by case, with two or three simulated devices;
  *   - the theme, accent color and text style, the board's on every device: the later change wins, a device that never
@@ -71,9 +71,9 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), crypto = require('crypto'), os = require('os');
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 
-const SRC = fs.readFileSync(path.join(__dirname, '..', 'board.js'), 'utf8');
-const start = SRC.indexOf('// #region Board Sync merge'), end = SRC.indexOf('// #endregion Board Sync merge', start);
-if (start < 0 || end < 0) throw new Error('board.js: the "Board Sync merge" region is missing');
+const SRC = fs.readFileSync(path.join(__dirname, '..', 'board.js'), 'utf8'), MERGE = fs.readFileSync(path.join(__dirname, '..', 'board-merge.js'), 'utf8');
+const start = MERGE.indexOf('// #region Board Sync merge'), end = MERGE.indexOf('// #endregion Board Sync merge', start);
+if (start < 0 || end < 0) throw new Error('board-merge.js: the "Board Sync merge" region is missing');
 const named = (re, what) => { const m = re.exec(SRC); if (!m) throw new Error(`board.js: ${what} not found`); return m[0]; };
 const fnText = name => {   // a function declaration, up to its closing brace at the same indent
   const i = SRC.indexOf(`function ${name}(`), indent = SRC.slice(SRC.lastIndexOf('\n', i) + 1, i);
@@ -83,8 +83,8 @@ const fnText = name => {   // a function declaration, up to its closing brace at
 };
 // (vm.compileFunction, in this context: code run in a context of its own reaches Math, JSON... through the
 // context's interceptors, many times slower)
-const region = text => vm.compileFunction([named(/const clone = .*;/, 'clone'), named(/const sameJSON = .*;/, 'sameJSON'), fnText('hash53'), text, 'return Merge;'].join('\n'), [], { filename: 'board.js#merge' })();
-let Merge = region(SRC.slice(start, end));   // (let: a device on an older release runs with its region in place, see asRel)
+const region = text => vm.compileFunction([named(/const clone = .*;/, 'clone'), named(/const sameJSON = .*;/, 'sameJSON'), fnText('hash53'), text, 'return Merge;'].join('\n'), [], { filename: 'board-merge.js' })();
+let Merge = region(MERGE.slice(start, end));   // (let: a device on an older release runs with its region in place, see asRel)
 // 2026.11.27-1: its region as it shipped (tests/fixtures), unchanged since 2026.11.26-11. It has no window language and
 // no default widget language.
 const R27 = fs.readFileSync(path.join(__dirname, 'fixtures', 'merge-2026.11.27-1.js'), 'utf8');

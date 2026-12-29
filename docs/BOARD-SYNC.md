@@ -4,13 +4,13 @@ For developers. How one board stays the same on every device through a Google Dr
 
 - What teachers see: README.md, [Board Sync](../README.md#board-sync).
 - The records: [DATA-FORMAT.md](DATA-FORMAT.md), the `link:` records and the .21board file.
-- The code: `board.js` section 13b, `Link` (the folder, rounds, set-up, and Settings), and section 13d, `Merge` (the
-  merge, pure, with no DOM, storage, or clock) and `MergeUI` (what a merge did, and its Undo).
+- The code: `board.js` section 13b, `Link` (the folder, rounds, set-up, and Settings), and section 13d,
+  `MergeUI` (what a merge did, and its Undo). `board-merge.js` has the merge itself, pure, with no DOM, storage, or clock.
 - The tests: `tests/merge.js` runs the merge in Node. The Board Sync suites play two or three devices in a browser.
 
 **About this page.** The first spec, from November 2026, was lost. This page was rebuilt from the code in December
-2026, so it says what the code does. It keeps the section numbers that comments in `board.js` and
-`tests/merge.js` cite. Sections nothing cites are folded into the ones around them. Where the code and this page
+2026, so it says what the code does. It keeps the section numbers that comments in `board.js`,
+`board-merge.js`, and `tests/merge.js` cite. Sections nothing cites are folded into the ones around them. Where the code and this page
 disagree, the tests decide.
 
 ## The idea

@@ -733,8 +733,9 @@ module.exports = T => {
 
     // A device whose Board Sync doesn't know PDFs, as on 2026.12.07-3 and before (this release's board.js, its PDF parts
     // taken out): it skips the PDF's window, merges the rest, and deletes nothing.
-    const old = deploy('no-pdf', { change: { 'board.js': t => t.replace(/\|pdf\)\$\//g, ')$/').replace('|application\\/(pdf)', '').replace(", pdf: 'pdf'", '') } });
-    ok(!/\|pdf\)\$\//.test(String(old.files['board.js'])), 'the stand-in board knows no .pdf in Photos');
+    const noPdf = t => t.replace(/\|pdf\)\$\//g, ')$/').replace('|application\\/(pdf)', '').replace(", pdf: 'pdf'", '');
+    const old = deploy('no-pdf', { change: { 'board.js': noPdf, 'board-merge.js': noPdf } });
+    ok(!/\|pdf\)\$\//.test(String(old.files['board.js']) + String(old.files['board-merge.js'])), 'the stand-in board knows no .pdf in Photos');
     const C = await driveDevice(browser); C.p.on('pageerror', e => errors.push('the old desktop: ' + e.message));
     await C.p.goto(BASE + '__site/no-pdf/'); await boardUp(C.p); await nameDevice(C.p, 'the old desktop'); await syncWaits(C.p);
     const kn = await addNote(A.p, 'Spelling'); await A.p.waitForTimeout(700); await syncNow(A.p);

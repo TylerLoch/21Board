@@ -146,10 +146,35 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # Safari's engine, each night and by hand: what teachers do first, on an iPad's screen (tests/safari/).
+  safari:
+    name: Safari
+    needs: quick
+    if: needs.quick.outputs.other == '' && github.event_name != 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Install Playwright and WebKit
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps webkit
+
+      - name: Test
+        run: node tests/run.js
+        env:
+          ENGINE: webkit
+          TEST_SUITES: tests/safari
+
   # After the morning's run, and no other: a failure opens an issue, so GitHub emails the owner, and a pass closes it.
   morning:
     name: Morning report
-    needs: [quick, test]
+    needs: [quick, test, safari]
     if: always() && github.event_name == 'schedule' && needs.quick.outputs.other == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
