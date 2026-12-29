@@ -145,12 +145,11 @@ NamePicker.register('spotlight', {
       if (fits(name)) return name;
       const parts = name.split(/([\s\-‐–]+)/), initial = parts.length >= 3 ? letters(parts[2])[0] || '' : '';
       if (/^\p{L}/u.test(initial)) { const s = parts[0] + parts[1] + initial + '.'; if (fits(s)) return s; }   // (only a letter: never "José 🇲.")
-      const ch = letters(name);
-      for (let n = ch.length - 1; n >= 2; n--) {
-        const s = ch.slice(0, n).join('').replace(/[\s\-‐–.]+$/, '') + '…';
-        if (fits(s)) return s;
-      }
-      return ch[0] + '.';
+      // (Each try halves the letters left, so a page of text on one line takes a few tries.)
+      const ch = letters(name), upTo = n => ch.slice(0, n).join('').replace(/[\s\-‐–.]+$/, '') + '…';
+      let lo = 1, hi = ch.length - 1;
+      while (lo < hi) { const n = Math.ceil((lo + hi) / 2); if (fits(upTo(n))) lo = n; else hi = n - 1; }
+      return lo > 1 ? upTo(lo) : ch[0] + '.';
     }
 
     // ---- The tiles

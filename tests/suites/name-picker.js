@@ -3420,6 +3420,17 @@ module.exports = T => {
     }
     ok(!cuts.length, `names with emoji are shortened on the slices a whole letter at a time${cuts.length ? ': ' + cuts.join(', ') : ''}`);
     await setSize(page, null);
+    // A page of text on one line is shortened as a long name is, in a few tries, not one a letter: the board waits for it
+    // at every start.
+    await inFrame(page, () => { const c = CanvasRenderingContext2D.prototype, measure = c.measureText; window.__tries = 0; c.measureText = function () { window.__tries++; return measure.apply(this, arguments); }; });
+    const slice = async text => {
+      await inFrame(page, () => { window.__cut = []; window.__tries = 0; });
+      await showList(page, ['Ava', 'Leo', 'Noah', 'Zoe', 'Kai', text], 0); await page.waitForTimeout(350);
+      return inFrame(page, () => ({ cut: [...new Set(window.__cut)].join('|'), tries: window.__tries }));
+    };
+    const name60 = await slice('Read'.repeat(15)), page3000 = await slice('Read'.repeat(750));
+    ok(name60.cut.length > 5 && page3000.cut === name60.cut && page3000.tries < 200,
+      `3,000 letters on one line show on the slice as 60 do, in a few tries (${name60.cut}, ${page3000.cut}, ${page3000.tries} tries)`);
 
     // ---- Dark theme: the wheel is drawn in the dark colours (the slices, the middle, the banner).
     const pixels = p => inFrame(p, () => {
@@ -3844,6 +3855,17 @@ module.exports = T => {
     ok(cut.some(t => t.name === 'José 🇲🇽') && cut.some(t => t.name === 'Kai 🇺🇸🇯🇵') && !split.length,
       `names shortened in the smallest window never cut a flag or an emoji in two (${cut.map(t => t.name + ' → ' + t.text).join(', ')})`);
     await size(page, 420, 320);
+    // A page of text on one line is shortened as a long name is, in a few tries, not one a letter.
+    await inFrame(page, () => { const c = CanvasRenderingContext2D.prototype, measure = c.measureText; window.__tries = 0; c.measureText = function () { window.__tries++; return measure.apply(this, arguments); }; });
+    const tile = async text => {
+      await inFrame(page, () => { window.__tries = 0; });
+      await page.evaluate(([ik, d]) => window.__board21.state.wins.get(ik).post('data', { data: d, reason: 'remote' }), [IK, { names: CLASS.concat(text), left: null, picked: [], pickId: null, current: null }]);
+      const shown = await eventually(async () => (await stage(page)).tiles.some(t => t.name === text), 20000);
+      return { text: shown ? (await stage(page)).tiles.pop().text : '', tries: await inFrame(page, () => window.__tries) };
+    };
+    const name60 = await tile('Read'.repeat(15)), page3000 = await tile('Read'.repeat(750));
+    ok(/^Read.*…$/.test(name60.text) && page3000.text === name60.text && page3000.tries < 300,
+      `3,000 letters on one line show on the tile as 60 do, in a few tries (${name60.text}, ${page3000.text}, ${page3000.tries} tries)`);
 
     // ---- Dark theme reaches the stage.
     await page.evaluate(([ik, d]) => window.__board21.state.wins.get(ik).post('data', { data: d, reason: 'remote' }), [IK, { names: CLASS, left: CLASS.slice(3), picked: ['Liam'], pickId: '1-dark', current: 'Liam' }]);
