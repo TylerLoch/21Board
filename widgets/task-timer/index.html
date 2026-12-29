@@ -989,6 +989,7 @@
         const now = audio.currentTime, name = soundName(), mine = name !== 'off' && ringsHere(), left = leftMs() / 1000;
         if (audio.state === 'suspended' && tapped()) audio.resume().catch(() => {});
         if (ring && now > ring.end) ring = null;   // (it has rung)
+        if (ring && ringEnd !== null && !audible() && Date.now() - ringEnd > LATE_MS) ring = cut(ring);   // (unheard for a minute: too late)
         if (state.running && left > 0) {
           if (!mine) alarm = cut(alarm);
           else if (!alarm || alarm.name !== name || alarm.secs !== ringS() || Math.abs(alarm.at - now - left) > 0.5) setAlarm(name, now + left);
