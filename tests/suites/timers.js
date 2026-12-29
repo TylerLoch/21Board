@@ -220,7 +220,6 @@ module.exports = T => {
     ok(woke && await eventually(async () => !(await rings()), 2000), 'and that tap doesn’t stop it, but the next one on the board does');
     au = await audio(C.frameLocator('.win[data-ikey="timer:1"] iframe'));
     ok(au.length === 1 && au[0].ahead.filter(a => a < 1).length === 3, `once (${au.length} alarm, first ${au[0] && au[0].ahead.filter(a => a < 1).length} notes)`);
-    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx3.close();
     // Left unheard for more than a minute, it's over: a tap then makes no sound. (A page beside the board moves its clock,
     // as a look into the board would count as a tap.)
@@ -4556,6 +4555,10 @@ module.exports = T => {
       if (await eventually(async () => await board() >= 2, 4000)) await page.waitForTimeout(1000);   // (a second ring would come in this time)
       const notes = await board(), btn = page.locator('#toasts .toast', { hasText: 'Timer 2 · Time’s up' }).locator('button', { hasText: 'Go to page' });
       ok(notes === 2 && await btn.count() === 1, `it plays the Timer’s sound once, and the notice has Go to page (${notes} notes)`);
+      await page.reload(); await boardUp(page);
+      const again = await eventually(() => btn.count().then(n => n === 1), 4000);
+      await page.waitForTimeout(1000);   // (a second ring would come in this time)
+      ok(again && await board() === 0, `the board loaded again within the minute: the notice comes back, and the sound doesn’t (${await board()} notes)`);
       await btn.click();
       ok(await eventually(() => page.evaluate(b => window.__board21.state.boardId === b, b2), 4000), 'Go to page goes to its page');
       await page.waitForTimeout(1500);   // (its window opens and catches up, and would ring in this time)

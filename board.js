@@ -3220,8 +3220,17 @@
     ended(a, e) {
       const snd = this.soundOf(a.c, a.task);
       if (snd && Merge.ringsHere(this.ringInfo(), a.d.startedOn) && navigator.locks) {
-        // (once on this device: a tab that plays it holds the lock for the minute after)
-        navigator.locks.request(`21Board timer away ${a.key}@${e.at}`, { ifAvailable: true }, lock => lock ? (this.play(snd), sleep(TIMER_LATE_MS)) : null).catch(() => {});
+        // (once on this device: a tab that plays it holds the lock for the minute after. Loaded again in that minute, the tab
+        // says it again and doesn't ring again: it keeps the ends it rang in sessionStorage.)
+        const key = `${a.key}@${e.at}`;
+        navigator.locks.request(`21Board timer away ${key}`, { ifAvailable: true }, lock => {
+          let rang = [];
+          try { rang = (sessionStorage.getItem('21board-rang') || '').split(' '); } catch (err) { /* private mode */ }
+          if (!lock || rang.includes(key)) return null;
+          try { sessionStorage.setItem('21board-rang', [key, ...rang].slice(0, 20).join(' ')); } catch (err) { /* private mode */ }
+          this.play(snd);
+          return sleep(TIMER_LATE_MS);
+        }).catch(() => {});
       }
       toast(e.last && a.task ? ui('timers.allDone', { name: a.name }) : ui('timers.timesUp', { name: a.name }), Object.assign({ action: ui('timers.goToPage'), timeout: TIMER_LATE_MS, onAction: () => { if (S.boardId !== a.b) Pages.go(a.b); } }, a.pinned ? { noTranslate: true } : {}));
     },
