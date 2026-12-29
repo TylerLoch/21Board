@@ -199,6 +199,8 @@ on the page shown flash.
 - A file that is cut short, mixes old and new bytes, fails its checksum, or is older than one already merged is never
   merged.
 - A unit that isn't well formed is skipped. A missing unit is never a deletion.
+- An id is text, and never the name of something every JavaScript object has, such as `constructor`. A unit with one is
+  skipped. A page or window here with one, from an earlier release, gets a new id at the next round.
 - A file from a newer 21Board, with `sync.v` above this release's, isn't merged. The board shows *Update 21Board*.
 - A file with a First/Then photo the board moved is `sync.v` 5. 2026.12.25-2 would take the move for a clash.
 - A read gives up after 20 seconds. A file that failed is read again after 30 seconds.

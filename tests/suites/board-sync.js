@@ -1905,6 +1905,19 @@ module.exports = T => {
     ok(await A.p.evaluate(() => window.__board21.state.board.uid) === here && await uids(A.p) === before && await uids(B.p) === before && await sameBoards(A.p, B.p),
       'going back to a version of another page keeps this page’s id: no page is added or deleted on either device');
 
+    // ---- A page from a file whose ids no window, page, or pin can have, such as constructor: each gets one of its own, and
+    // the page reaches the other device like any other, as does what is typed after it.
+    const odd = { format: '21board', formatVersion: 1, kind: 'full', viewport: { width: 2400, height: 1350 }, board: { name: 'Odd ids', uid: 'toString' },
+      instances: [['__proto__', 'One'], ['constructor', 'Two'], ['notes@1790000000000', 'Three']].map(([wid, text], i) => ({ widgetId: 'notes', instance: i + 1, wid, open: true, rect: { x: 40 + 420 * i, y: 40, w: 400, h: 300 }, data: { text }, createdAt: 1790000000000 + i })) };
+    fs.writeFileSync(OUT + 'odd-ids.21board', JSON.stringify(odd));
+    await A.p.setInputFiles('#import-input', OUT + 'odd-ids.21board'); await A.p.locator('#modal.open .btn', { hasText: 'Open as a new page' }).click();
+    await A.p.locator('#toasts .toast', { hasText: 'as a new page' }).last().waitFor();
+    await exchange(A, B);
+    const oddOn = async p => { const pg = Object.entries(await shownBoard(p)).find(([, x]) => x.name === 'Odd ids'); return pg ? [pg[0] !== 'toString', Object.values(pg[1].wins).map(w => w.data.text).sort().join()].join() : 'no page'; };
+    ok(await oddOn(A.p) === 'true,One,Three,Two' && await oddOn(B.p) === 'true,One,Three,Two' && await sameBoards(A.p, B.p), `a page from a file with such ids reaches the other device, whole (${await oddOn(A.p)} / ${await oddOn(B.p)})`);
+    await addNote(A.p, 'Typed after it'); await exchange(A, B);
+    ok(/Typed after it/.test(await notesText(B.p)), 'and so does a note typed after it');
+
     // ---- 59, continued: Bring back on the smartboard brings Math back on both.
     const mathId = ((await B.p.evaluate(() => window.__board21.history.deletedPages())).find(x => x.name === 'Math') || {}).id;
     await B.p.evaluate(id => window.__board21.history.bringBack(id), mathId); await B.p.waitForTimeout(800);

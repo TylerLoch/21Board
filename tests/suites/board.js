@@ -310,6 +310,20 @@ module.exports = T => {
     ok(await b.locator('.picker-btn.right').isHidden(), 'picker corner setting hides right button');
     await b.keyboard.press('Escape');
     await b.screenshot({ path: OUT + '24-chalkboard.png' });
+
+    // ---------- What a file can and can't do to the board it opens on
+    const made = (name, x) => { fs.writeFileSync(OUT + name, JSON.stringify(Object.assign({ format: '21board', formatVersion: 1, kind: 'full', viewport: { width: 2400, height: 1350 }, board: { name: 'From a file' }, instances: [] }, x))); return OUT + name; };
+    const imp = async (file, choice, says) => { await b.setInputFiles('#import-input', file); await b.click(`#modal.open .btn:has-text("${choice}")`); if (says) await b.locator('#toasts .toast', { hasText: says }).last().waitFor(); };
+    const stored = () => b.evaluate(async () => Object.fromEntries((await window.__board21.store.getAll()).filter(r => /^(board|data|pdata):/.test(r.key)).map(r => [r.key, r.key.startsWith('board:') ? r.value.uid : r.value])));
+    // Ids that aren't text: the window and the pin are left out, and the ones here keep their content.
+    const [pin] = await b.evaluate(() => window.__board21.pins.make([{ widgetId: 'notes', name: 'Class list', data: { text: 'Ana, Bo' } }]));
+    await b.waitForFunction(() => window.__board21.writer.settled(1000));
+    const here = await stored();
+    await imp(made('ids.21board', { instances: [{ widgetId: ['notes'], instance: 1, open: true, data: { text: 'Other' } }],
+      pinned: { instances: [{ widgetId: ['notes'], instance: 1, wid: 'notes@5', name: 'Other', data: { text: 'Other' } }] } }), 'Add to this page', /^Added 0 windows/);
+    const kept = await stored();
+    ok(JSON.stringify(kept) === JSON.stringify(here) && kept['data:1:notes:1'].text === 'Secret student info' && await b.evaluate(w => window.__board21.pins.byWid(w).data.text, pin) === 'Ana, Bo',
+      `a file whose ids aren’t text: Add to this page adds nothing, and the note and the pin here stay (${JSON.stringify(kept['data:1:notes:1'])}, ${JSON.stringify(kept['pdata:notes:1'])})`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
   ['Touch and multi-touch', async (browser) => {

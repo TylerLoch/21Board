@@ -495,7 +495,8 @@
   const num = (v, d) => (typeof v === 'number' && isFinite(v)) ? v : d;
   const ikeyOf = (widgetId, n) => `${widgetId}:${n}`;
   const newId = () => (self.crypto && typeof crypto.randomUUID === 'function') ? crypto.randomUUID() : 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
-  const UID_RE = /^[A-Za-z0-9-]{8,64}$/;
+  // (never the name of something every object has, such as constructor: ids are keys of plain objects, see Merge's WID_RE)
+  const UID_RE = /^(?!(?:constructor|hasOwnProperty|isPrototypeOf|propertyIsEnumerable|toLocaleString|toString)$)[A-Za-z0-9-]{8,64}$/;
   const sameJSON = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
   // A short fingerprint of a string (cyrb53; not for security).
   function hash53(text) {
@@ -8789,7 +8790,7 @@
     let most = 500;   // (the teacher's own images aside, however many there are)
     for (const e of list) {
       if (e && e.widgetId !== Merge.IMAGES && most-- <= 0) continue;
-      if (!e || !ID_RE.test(e.widgetId || '') || typeof e.wid !== 'string' || !Merge.WID_RE.test(e.wid) || out.has(e.wid) || noPin(e.widgetId)) continue;
+      if (!e || !Merge.isId(ID_RE, e.widgetId) || !Merge.isId(Merge.WID_RE, e.wid) || out.has(e.wid) || noPin(e.widgetId)) continue;
       const name = typeof e.name === 'string' ? e.name.trim().slice(0, 40) : '';
       if (!name) continue;
       const r = e.rect || {}, rect = { x: 0, y: 0, w: num(r.w, 0) > 0 ? +r.w : 400, h: num(r.h, 0) > 0 ? +r.h : 340 };
@@ -8851,7 +8852,7 @@
     if (j.pinned && Array.isArray(j.pinned.instances)) j.pinned = Object.assign({}, j.pinned, { instances: j.pinned.instances.map(movedPin) });
     const seen = new Set();
     const instances = (Array.isArray(j.instances) ? j.instances : []).filter(i => {
-      if (!i || !ID_RE.test(i.widgetId || '') || !Number.isInteger(i.instance) || i.instance < 1) return false;
+      if (!i || !Merge.isId(ID_RE, i.widgetId) || !Number.isInteger(i.instance) || i.instance < 1) return false;
       const k = ikeyOf(i.widgetId, i.instance);
       if (seen.has(k)) return false;
       seen.add(k);
@@ -8897,7 +8898,7 @@
         background: { color: bgColor(bg.color), pattern: PATTERN_IDS.includes(bg.pattern) ? bg.pattern : 'none' },
         scale: j.board && j.board.scale !== undefined ? (validScale(j.board.scale) || null) : undefined,   // undefined: file from before board scale
         shape: j.board && j.board.shape === 'free' ? 'free' : '16:9',
-        uid: j.board && UID_RE.test(j.board.uid || '') && j.board.uid !== Merge.PIN_UID ? j.board.uid : null,   // (never the pins' own)
+        uid: j.board && Merge.isId(UID_RE, j.board.uid) && j.board.uid !== Merge.PIN_UID ? j.board.uid : null,   // (never the pins' own)
         pos: j.board ? num(j.board.pos, null) : null
       },
       viewport: j.viewport && j.viewport.width > 0 && j.viewport.height > 0 ? { w: j.viewport.width, h: j.viewport.height } : null,
@@ -8909,7 +8910,7 @@
       // reads it). Only a plain fingerprint name (PHOTO_FILE_RE) counts; any other says nothing about a photo.
       photoRef: (() => {
         const m = j.kind !== 'template' && j.media && j.media.background;
-        return m && typeof m === 'object' && !m.data && PHOTO_FILE_RE.test(m.file || '') ? { file: m.file, w: +m.w || 0, h: +m.h || 0, bytes: +m.bytes || 0, name: String(m.name || DATA_NAMES.photo).slice(0, 80), addedAt: +m.addedAt || 0 } : null;
+        return m && typeof m === 'object' && !m.data && Merge.isId(PHOTO_FILE_RE, m.file) ? { file: m.file, w: +m.w || 0, h: +m.h || 0, bytes: +m.bytes || 0, name: String(m.name || DATA_NAMES.photo).slice(0, 80), addedAt: +m.addedAt || 0 } : null;
       })(),
       photoLook: j.media && j.media.background ? normalizePhotoSettings(j.media.look || {}) : null,
       instances,
@@ -13112,7 +13113,14 @@
     const STYLE_DEF = { theme: 'system', accent: 'blue', letters: 'standard', accentColor: '', widgetLanguage: 'en', motion: 'auto' }, QUIET_STYLE = ['motion'];
     const styleOk = (k, v, H) => (k === 'theme' ? THEMES.includes(v) : k === 'accent' ? H.accentOk(v) : k === 'accentColor' ? v === '' || H.accentColorOk(v)
       : k === 'letters' ? LETTER_KEYS.includes(v) : k === 'widgetLanguage' ? LANGS.includes(v) : k === 'motion' ? v === 'auto' || v === 'less' : false);
-    const WID_RE = /^[\w.@~-]{1,120}$/, DEV_RE = /^[0-9a-z]{12}$/, KEY_RE = /^[0-9a-z]{1,40}$/, WIDGET_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+    // Ids: a window's or pin's (wid), a device's, a version's key, and a widget's. The ledger and a deletion's cover are
+    // plain objects keyed by them, and storage gives them back as plain ones. So the name of something every object has,
+    // such as constructor, is never one, nor a page's (UID_RE). A window or page with one gets a new id at the next
+    // round (stamp). In a file, it's left out, and nothing is deleted (decode).
+    const WID_RE = /^(?!(?:__\w+__|constructor|hasOwnProperty|isPrototypeOf|propertyIsEnumerable|toLocaleString|toString|valueOf)$)[\w.@~-]{1,120}$/;
+    const DEV_RE = /^[0-9a-z]{12}$/, KEY_RE = /^(?!constructor$)[0-9a-z]{1,40}$/, WIDGET_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+    // An id in a file is text, never anything else that only reads as one.
+    const isId = (re, v) => typeof v === 'string' && re.test(v);
     const DAY = 864e5;
     // (remadeMs: a record a merge deleted, made again this long after it, is a change made after seeing that, see stamp)
     const DEF = { goneMs: 30 * DAY, peerGoneMs: 365 * DAY, aheadMs: DAY, undoMs: 20000, scale: 0.8, remadeMs: 10000 };
@@ -13172,7 +13180,7 @@
         scale: o.defaultScale || DEF.scale,
         accentOk: o.accentOk || (k => typeof k === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(k)),   // (the board passes its own: a key of ACCENTS, 'pink' or 'teal')
         accentColorOk: o.accentColorOk || (k => typeof k === 'string' && /^(?:[a-z][a-z0-9-]{0,23}|#[0-9a-f]{6})$/.test(k)),   // (the board's: a key of ACCENTS or '#rrggbb')
-        UID_RE: o.UID_RE || /^[A-Za-z0-9-]{8,64}$/, PHOTO_FILE_RE: o.PHOTO_FILE_RE || /^[0-9a-f]{32}\.(jpg|png|webp)$/,
+        UID_RE: o.UID_RE || /^(?!(?:constructor|hasOwnProperty|isPrototypeOf|propertyIsEnumerable|toLocaleString|toString)$)[A-Za-z0-9-]{8,64}$/, PHOTO_FILE_RE: o.PHOTO_FILE_RE || /^[0-9a-f]{32}\.(jpg|png|webp)$/,
         noPin: o.noPin || (() => false)   // (the board passes its own: a widget it never pins, a district app)
       };
     }
@@ -14732,7 +14740,7 @@
       // (pictures named in Photos from 2 on; the pins, and a window's pin and a pin's name, only from 3: a file that says 2
       // is read exactly as 2026.11.29-4 reads it. 4 and 5 are read as 3 is: see encode)
       const v2 = s.v >= 2, v3 = s.v >= 3, HASH_RE = /^[0-9a-z]{1,16}$/;
-      if (!DEV_RE.test(s.dev || '')) return null;
+      if (!isId(DEV_RE, s.dev)) return null;
       const skipped = [];
       let newer = false;
       const peer = { dev: s.dev, folder: typeof s.folder === 'string' ? s.folder.slice(0, 40) : null, name: typeof s.name === 'string' ? s.name.slice(0, 60) : '',
@@ -14741,11 +14749,11 @@
       if (s.merged && typeof s.merged === 'object') for (const [k, v] of Object.entries(s.merged)) if (DEV_RE.test(k) && typeof v === 'number') peer.merged[k] = v;
       const V = (a, x) => { const ok = okV(a); if (ok === 2) newer = true; return ok === 1 ? ver(a, Object.assign({ src: s.dev, has: true }, x)) : null; };
       const vvOk = v => !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length <= 500 && Object.entries(v).every(([k, n]) => KEY_RE.test(k) && typeof n === 'number' && isFinite(n) && n >= 0);
-      const cover = c => { const out = {}; if (c && typeof c === 'object') for (const [k, v] of Object.entries(c)) if (/^[\w.@~/-]{1,140}$/.test(k) && vvOk(v)) out[k] = v; return out; };
+      const cover = c => { const out = {}; if (c && typeof c === 'object') for (const [k, v] of Object.entries(c)) if (k !== '__proto__' && /^[\w.@~/-]{1,140}$/.test(k) && vvOk(v)) out[k] = v; return out; };
       // A window (or a pin) in the file → its versions, into wins.
       const winIn = (i, sc, pins, wins) => {
         const iv = i && i.v;
-        if (!i || !WIDGET_RE.test(i.widgetId || '') || !Number.isInteger(i.instance) || i.instance < 1 || !WID_RE.test(i.wid || '') || !iv || typeof iv !== 'object' || wins.has(i.wid)) throw new Error('window');
+        if (!i || !isId(WIDGET_RE, i.widgetId) || !Number.isInteger(i.instance) || i.instance < 1 || !isId(WID_RE, i.wid) || !iv || typeof iv !== 'object' || wins.has(i.wid)) throw new Error('window');
         const ex = V(iv.exists, { h: '1', val: true });
         if (!ex) throw new Error('window');
         const pw = { wid: i.wid, ident: { widgetId: i.widgetId, n: i.instance, createdAt: fin(i.createdAt, null), z: fin(i.z, 1) }, exists: ex, parts: {}, pending: [] };
@@ -14754,18 +14762,18 @@
           pin: pins ? null : normPin(i.pin), name: pins ? normName(i.name) : null };
         if (pins && v3 && iv.name && !vals.name) throw new Error('window');   // (a pin's name it can't read: the pin is left out)
         // (content naming its pictures: only from sync.v 2 on, and only with its fingerprint beside it)
-        const refs = iv.data && v2 ? refsIn(vals.data) : [], dh = refs && refs.length && i.vh && HASH_RE.test(i.vh.data || '') ? i.vh.data : null;
+        const refs = iv.data && v2 ? refsIn(vals.data) : [], dh = refs && refs.length && i.vh && isId(HASH_RE, i.vh.data) ? i.vh.data : null;
         if (!refs || (refs.length && !dh)) throw new Error('window');
         for (const k of WIN_PARTS) {
           if (!iv[k] || ((k === 'pin' || k === 'name') && (!v3 || (k === 'pin') === pins))) continue;
-          const fh = k === 'rect' && i.vh && typeof i.vh.rect === 'string' && HASH_RE.test(i.vh.rect) ? i.vh.rect : k === 'data' ? dh : null;
+          const fh = k === 'rect' && i.vh && isId(HASH_RE, i.vh.rect) ? i.vh.rect : k === 'data' ? dh : null;
           const x = V(iv[k], { h: fh || partH(k, vals[k], sc, H), val: vals[k], scale: sc });
           if (x) pw.parts[k] = x;
         }
         const pend = i.pending && Array.isArray(i.pending.data) ? i.pending.data : [];
         for (const q of pend.slice(0, 50)) {
           const qv = q && q.val !== undefined ? q.val : null, qr = v2 ? refsIn(qv) : [];
-          const qh = qr && qr.length ? (HASH_RE.test(q.h || '') ? q.h : null) : qr ? hj(qv) : null;
+          const qh = qr && qr.length ? (isId(HASH_RE, q.h) ? q.h : null) : qr ? hj(qv) : null;
           const x = q && qh && V(q.v, { h: qh, val: qv });
           if (x) pw.pending.push(x);
         }
@@ -14774,7 +14782,7 @@
       const pageOf = e => {
         const bd = e && e.board, v = bd && bd.v;
         if (bd && bd.uid === PIN_UID) return null;   // (no page has the pins' uid)
-        if (!bd || typeof bd !== 'object' || !H.UID_RE.test(bd.uid || '') || !v || typeof v !== 'object') throw new Error('page');
+        if (!bd || typeof bd !== 'object' || !isId(H.UID_RE, bd.uid) || !v || typeof v !== 'object') throw new Error('page');
         const exists = V(v.exists, { h: '1', val: true });
         if (!exists) throw new Error('page');
         const pv = pageVals(bd, H), sc = pv.size.scale, pp = { uid: bd.uid, scale: sc, exists, parts: {}, wins: new Map() };
@@ -14787,7 +14795,7 @@
         if (v.photo) {
           let key = null, ref = null;
           if (bg && typeof bg === 'object') {
-            if (!H.PHOTO_FILE_RE.test(bg.file || '') || !(bg.w > 0) || !(bg.h > 0)) key = undefined;
+            if (!isId(H.PHOTO_FILE_RE, bg.file) || !(bg.w > 0) || !(bg.h > 0)) key = undefined;
             else { ref = { file: bg.file, w: +bg.w, h: +bg.h, bytes: fin(bg.bytes, 0), name: String(bg.name || MERGE_NAMES.photo).slice(0, 80), addedAt: fin(bg.addedAt, 0) }; key = H.photoKeyOf(ref); }
           }
           const x = key === undefined ? null : V(v.photo, { h: key || '-', val: key, ref });
@@ -14817,19 +14825,19 @@
           peer.pages.set(PIN_UID, pp);
         } else if (pn.v) skipped.push('pins');
         for (const t of Array.isArray(pn.gone) ? pn.gone : []) {
-          const x = t && WID_RE.test(t.wid || '') ? V(t.exists, { h: '0', val: false, cover: cover(t.cover) }) : null;
+          const x = t && isId(WID_RE, t.wid) ? V(t.exists, { h: '0', val: false, cover: cover(t.cover) }) : null;
           if (x && !(peer.pages.get(PIN_UID) && peer.pages.get(PIN_UID).wins.has(t.wid))) peer.gone.wins.set(`${PIN_UID} ${t.wid}`, { page: PIN_UID, wid: t.wid, exists: x }); else skipped.push('unpinned');
         }
       }
       const g = s.gone && typeof s.gone === 'object' ? s.gone : {};
       for (const t of Array.isArray(g.pages) ? g.pages : []) {
         if (t && t.uid === PIN_UID) continue;   // (never a page)
-        const x = t && H.UID_RE.test(t.uid || '') && !peer.pages.has(t.uid) ? V(t.exists, { h: '0', val: false, cover: cover(t.cover) }) : null;
+        const x = t && isId(H.UID_RE, t.uid) && !peer.pages.has(t.uid) ? V(t.exists, { h: '0', val: false, cover: cover(t.cover) }) : null;
         if (x) peer.gone.pages.set(t.uid, x); else skipped.push(LEFT_OUT.deletedPage);
       }
       for (const t of Array.isArray(g.windows) ? g.windows : []) {
         if (t && t.page === PIN_UID) continue;   // (a pin's tombstone is in the pinned block only)
-        const x = t && H.UID_RE.test(t.page || '') && WID_RE.test(t.wid || '') ? V(t.exists, { h: '0', val: false, cover: cover(t.cover) }) : null;
+        const x = t && isId(H.UID_RE, t.page) && isId(WID_RE, t.wid) ? V(t.exists, { h: '0', val: false, cover: cover(t.cover) }) : null;
         if (x && !(peer.pages.get(t.page) && peer.pages.get(t.page).wins.has(t.wid))) peer.gone.wins.set(`${t.page} ${t.wid}`, { page: t.page, wid: t.wid, exists: x }); else skipped.push(LEFT_OUT.deletedWindow);
       }
       // the theme, accent and text style: a version in sync.style, with a value this release knows (a file from before
@@ -14960,7 +14968,7 @@
 
     return { read, stamp, decode, sumText, join, shown, plan, encode, gc, includes, rebuild, photosWanted, picsWanted, ledger, records, patchSettings, joinPatches, newWid, copyWid, timerWid, ringer, ringsHere,
       MOVED, isMoved, movedWid, movedData, movedConf, changedAt, movedOnto,
-      partH, okV, leq, vjoin, picType, sniff, refsIn, fill, slim, PAGE_PARTS, WIN_PARTS, STYLE_PARTS, WID_RE, DEV_RE, PIC_MIN, PIC_FILE_RE, PIC_EXT, LANGS, normLang,
+      partH, okV, leq, vjoin, picType, sniff, refsIn, fill, slim, PAGE_PARTS, WIN_PARTS, STYLE_PARTS, WID_RE, DEV_RE, isId, PIC_MIN, PIC_FILE_RE, PIC_EXT, LANGS, normLang,
       PIN_UID, PIN_B, PIN_N, SYNC_V, IMAGES, isImage, normPin, normName, mineKey, keyOf };
   })();
   // #endregion Board Sync merge
