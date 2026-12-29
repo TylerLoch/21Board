@@ -162,6 +162,10 @@
     }));
     return IDX;
   }
+  // The names and class words alone, all that suggest() reads. The whole index takes three times as long, and the board
+  // waits for it as the first name is typed.
+  let NAMES = null;
+  const names = () => IDX || NAMES || (NAMES = E.map(e => LANGS.map((l, i) => [words(e.name[i]), null, null, e.kw ? words(e.kw[i]) : []])));
   // A word and its singular, for English and Spanish plurals: pencils, buses, lápices.
   const forms = q => { const f = [q]; if (q.length > 3 && /ces$/.test(q)) f.push(q.slice(0, -3) + 'z'); if (q.length > 3 && /es$/.test(q)) f.push(q.slice(0, -2)); if (q.length > 3 && /s$/.test(q)) f.push(q.slice(0, -1)); return f; };
   // One emoji against the query. Whole words count most: a School class word, a name, then CLDR's search words. A word
@@ -266,7 +270,7 @@
   // word; when that finds nothing either, none.
   function suggest(name, lang) {
     if (!E.length) return null;
-    index();
+    const N = names();
     const li = Math.max(0, LANGS.indexOf(lang));
     const qs = words(name);
     if (!qs.length || qs.join('').length < 3) return null;
@@ -276,7 +280,7 @@
       E.forEach((e, k) => {
         if (!shows(e)) return;
         for (let i = 0; i < 4; i++) {
-          const [nw, , , kw] = IDX[k][i];
+          const [nw, , , kw] = N[k][i];
           let s = 0;
           for (const f of fq) {
             const m = f.some(q => kw.includes(q)) ? 11 : i === li && f.some(q => nw.includes(q)) ? 10 : 0;

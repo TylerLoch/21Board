@@ -105,7 +105,7 @@ module.exports = T => {
     return ctx;
   }
   const errors = [];
-  const watch = p => { p.on('pageerror', e => { if (!/Not saved yet/.test(e.message)) errors.push(e.message); }); return p; };   // (the Timer doesn't catch a failed save())
+  const watch = p => { p.on('pageerror', e => errors.push(e.message)); return p; };   // (a failed save() a widget doesn't catch is no error)
   const appUrl = (id, q = '', base = BASE) => `${base}widgets/${id}/app/${q}`;
   // The widget's frame in a page (or the mini window), and whether its SDK is connected to the app.
   const wframe = p => p.frames().find(f => /^b21-board:app-/.test(f.name())) || null;

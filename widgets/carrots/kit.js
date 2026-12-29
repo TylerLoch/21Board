@@ -124,7 +124,8 @@
     K.textSVG = (text, cx, cy, bw, bh, o = {}) => {
       let f = K.fitText(text, bw, bh, o);
       if (o.lines) { const g = K.fitText(text, bw, bh, Object.assign({}, o, { lines: o.lines + 1 })); if (g.size > f.size * 1.25) f = g; }
-      if (text === K.reward()) { C.banner(f.size < 11); if (f.size < 11) return ''; }   // (too small to read here: the shell's banner has it)
+      // (A mode's own label can have the same words, such as Rocket's first station. Labels set their own weight.)
+      if (text === K.reward() && !o.weight) { C.banner(f.size < 11); if (f.size < 11) return ''; }   // (too small to read here: the shell's banner has it)
       const lh = o.lh || 1.12, n = f.lines.length, top = cy - (n - 1) * f.size * lh / 2;
       const fill = o.fill || '#3a2a1e', stroke = o.stroke ? ` stroke="${o.stroke}" stroke-width="${f.size * (o.sw || 0.16)}" paint-order="stroke" stroke-linejoin="round"` : '';
       const sp = f.lines.map((l, i) => `<tspan x="${cx}" y="${top + i * f.size * lh}">${K.esc(l)}</tspan>`).join('');

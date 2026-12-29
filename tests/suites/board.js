@@ -310,6 +310,44 @@ module.exports = T => {
     ok(await b.locator('.picker-btn.right').isHidden(), 'picker corner setting hides right button');
     await b.keyboard.press('Escape');
     await b.screenshot({ path: OUT + '24-chalkboard.png' });
+
+    // ---------- What a file can and can't do to the board it opens on
+    const made = (name, x) => { fs.writeFileSync(OUT + name, JSON.stringify(Object.assign({ format: '21board', formatVersion: 1, kind: 'full', viewport: { width: 2400, height: 1350 }, board: { name: 'From a file' }, instances: [] }, x))); return OUT + name; };
+    const imp = async (file, choice, says) => { await b.setInputFiles('#import-input', file); await b.click(`#modal.open .btn:has-text("${choice}")`); if (says) await b.locator('#toasts .toast', { hasText: says }).last().waitFor(); };
+    const stored = () => b.evaluate(async () => Object.fromEntries((await window.__board21.store.getAll()).filter(r => /^(board|data|pdata):/.test(r.key)).map(r => [r.key, r.key.startsWith('board:') ? r.value.uid : r.value])));
+    // Ids that aren't text: the window and the pin are left out, and the ones here keep their content.
+    const [pin] = await b.evaluate(() => window.__board21.pins.make([{ widgetId: 'notes', name: 'Class list', data: { text: 'Ana, Bo' } }]));
+    await b.waitForFunction(() => window.__board21.writer.settled(1000));
+    const here = await stored();
+    await imp(made('ids.21board', { instances: [{ widgetId: ['notes'], instance: 1, open: true, data: { text: 'Other' } }],
+      pinned: { instances: [{ widgetId: ['notes'], instance: 1, wid: 'notes@5', name: 'Other', data: { text: 'Other' } }] } }), 'Add to this page', /^Added 0 windows/);
+    const kept = await stored();
+    ok(JSON.stringify(kept) === JSON.stringify(here) && kept['data:1:notes:1'].text === 'Secret student info' && await b.evaluate(w => window.__board21.pins.byWid(w).data.text, pin) === 'Ana, Bo',
+      `a file whose ids aren’t text: Add to this page adds nothing, and the note and the pin here stay (${JSON.stringify(kept['data:1:notes:1'])}, ${JSON.stringify(kept['pdata:notes:1'])})`);
+    // Another tab goes to another page while Import asks: the page shown then is replaced, and each page keeps its id.
+    await b.evaluate(() => window.__board21.pages.create({ name: 'Second' }));
+    const b2 = await ctxB.newPage(); await b2.goto(BASE); await boardUp(b2);
+    await b.setInputFiles('#import-input', made('one.21board', { instances: [{ widgetId: 'notes', instance: 1, open: true, rect: { x: 40, y: 40, w: 400, h: 300 }, data: { text: 'From the file' } }] }));
+    await b.waitForSelector('#modal.open');
+    const two = await stored();
+    await b2.evaluate(() => window.__board21.pages.go(1)); await b.waitForFunction(() => window.__board21.state.boardId === 1 && !window.__board21.pages.busy);
+    await b.click('#modal.open .btn:has-text("Replace this page")'); await b.locator('#toasts .toast', { hasText: 'Board imported.' }).last().waitFor();
+    const now = await stored();
+    ok(two['board:1'] !== two['board:2'] && now['board:1'] === two['board:1'] && now['board:2'] === two['board:2'] && now['data:1:notes:1'].text === 'From the file',
+      `Replace this page replaces the page shown, though another tab turned to it meanwhile, and both pages keep their ids (${[two, now].map(x => `${x['board:1'].slice(0, 8)} ${x['board:2'].slice(0, 8)}`).join(', then ')})`);
+    await b2.close();
+    // A page of more open windows than a board could show: the 100 in front open. The rest come in closed, with their content.
+    await b.setInputFiles('#import-input', made('many.21board', { instances: Array.from({ length: 120 }, (_, i) => ({ widgetId: 'timer', instance: i + 1, open: true, z: 120 - i, rect: { x: 10 * i, y: 5 * i, w: 300, h: 260 }, data: { duration: 60000 + i, remaining: 60000 + i, endsAt: null } })) }));
+    const says = (await b.locator('#modal.open p').first().innerText()).trim();
+    await b.click('#modal.open .btn:has-text("Open as a new page")'); await b.locator('#toasts .toast', { hasText: 'as a new page' }).last().waitFor();
+    const many = await b.evaluate(() => { const S = window.__board21.state, all = Array.from(S.insts.values()); return { all: all.length, open: all.filter(i => i.open).length, shown: S.wins.size, back: all.filter(i => !i.open).map(i => i.n).sort((x, y) => x - y).join(), data: S.data.size }; });
+    ok(says.includes('100 windows') && many.all === 120 && many.open === 100 && many.shown === 100 && many.data === 120 && many.back === Array.from({ length: 20 }, (_, i) => 101 + i).join(),
+      `a file with 120 open windows on a page: the 100 in front open, and the other 20 come in closed, with their content (“${says}” ${JSON.stringify(many)})`);
+    // More pages than anyone turns through: all of them.
+    const page1 = { viewport: { width: 2400, height: 1350 }, board: { name: 'One of many' }, instances: [] };
+    await b.setInputFiles('#import-input', made('pages.21board', { pages: [{ main: true }].concat(Array.from({ length: 300 }, () => page1)) }));
+    const howMany = (await b.locator('#modal.open p').first().innerText()).trim(); await b.click('#modal.open .btn:has-text("Cancel")');
+    ok(/\b301 pages\b/.test(howMany), `a backup of 301 pages has them all (“${howMany}”)`);
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
   }],
   ['Touch and multi-touch', async (browser) => {
@@ -1667,8 +1705,49 @@ module.exports = T => {
     await mp.keyboard.press('Enter'); await mp.waitForTimeout(300);
     const inList = await mp.frameLocator('.win[data-ikey="name-picker:1"] iframe').locator('html').evaluate(() => document.hasFocus() && document.activeElement.id === 'list');
     ok(inList, 'choosing Edit list by keyboard puts the keyboard in the list, as a tap does');
-    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await mctx.close();
+
+    // The Widget Picker by keyboard: into its tiles, back to ▦, and on to the window it opens. Then the Pages menu. A
+    // mouse, a finger, and a pen leave the keyboard where they always have.
+    const kctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, hasTouch: true });
+    const kp = await kctx.newPage(); kp.on('pageerror', e => errors.push(e.message));
+    await kp.goto(BASE); await boardUp(kp);
+    const spot = () => kp.evaluate(() => { const a = document.activeElement;
+      return a.matches('.picker-btn') ? '▦' : a.matches('.widget-tile') ? 'tile ' + a.getAttribute('aria-label') : a.matches('.win-label') ? 'name of ' + a.closest('.win').dataset.ikey
+        : a.closest('#pages-menu') ? a.querySelector('.label').textContent : a.closest('#panel') ? a.dataset.ctl : a.tagName; });
+    const wins = () => kp.evaluate(() => [...window.__board21.state.wins.keys()].join());
+    const holdEnter = async () => { for (let i = 0; i < 4; i++) { await kp.keyboard.down('Enter'); await kp.waitForTimeout(40); } await kp.keyboard.up('Enter'); };   // (a key that is down already repeats)
+    const tile1 = 'tile ' + await kp.locator('#panel .widget-tile').first().getAttribute('aria-label');
+    await kp.focus('.picker-btn.right'); await holdEnter();
+    const into = [await spot(), await wins()];
+    await kp.keyboard.press('Tab'); await kp.keyboard.press('Escape');
+    into.push(await spot());
+    ok(into.join(' | ') === [tile1, '', '▦'].join(' | '), `Enter on ▦ goes to the Widget Picker’s first tile, held or not, and Escape back to ▦ (${into.join(' | ')})`);
+    await kp.keyboard.press('Enter'); await kp.focus('#panel [data-widget="notes"]');
+    const heard = await kp.locator('#panel').getByRole('button', { name: 'Notes', exact: true }).count();
+    await holdEnter(); await kp.waitForTimeout(300);
+    ok(await wins() === 'notes:1' && await spot() === 'name of notes:1' && !await kp.locator('#menu.open').count() && heard === 1, `Enter on a tile, which a screen reader calls a button, goes on to its window’s name (${await wins()}; ${await spot()}; ${heard})`);
+    await kp.focus('.picker-btn.right'); await kp.keyboard.press('Enter'); await kp.focus('[data-ctl="pages"]'); await kp.keyboard.press('Enter');
+    const pages = [await spot()];
+    for (const key of ['ArrowDown', 'ArrowDown', 'ArrowUp', 'Home', 'ArrowUp', 'ArrowDown', 'End']) { await kp.keyboard.press(key); pages.push(await spot()); }
+    ok(pages.join(', ') === 'Page 1, New page, Duplicate this page, New page, Page 1, Rename this page…, Page 1, Rename this page…', `in the Pages menu too, the arrow keys, Home, and End go from item to item (${pages.join(', ')})`);
+    await holdEnter(); await kp.waitForSelector('#modal.open');
+    const naming = await spot(); await kp.keyboard.press('Escape');
+    ok(naming === 'INPUT' && await spot() === '▦' && await kp.evaluate(() => window.__board21.pages.ids().length) === 1, `Rename this page… from there, then Escape: the keyboard is on ▦ (${naming}, ${await spot()})`);
+    const cdpk = await kctx.newCDPSession(kp), mid = async sel => { const b = await kp.locator(sel).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+    const pen = async sel => { const at = await mid(sel); for (const type of ['mousePressed', 'mouseReleased']) await cdpk.send('Input.dispatchMouseEvent', Object.assign({ type, button: 'left', clickCount: 1, pointerType: 'pen' }, at)); };
+    const by = { mouse: sel => kp.click(sel), finger: sel => kp.tap(sel), pen }, left = [];
+    for (const [name, press] of Object.entries(by)) {
+      await press('.picker-btn.left'); await kp.waitForTimeout(100); const opened = await spot();
+      await press('[data-ctl="pages"]'); await press('[data-ctl="pages"]'); await kp.keyboard.press('Escape'); await kp.waitForTimeout(100); const shut = await spot();
+      await press('.picker-btn.left'); await press('#panel [data-widget="timer"]'); await kp.waitForTimeout(400); const after = await spot();
+      await press('.picker-btn.left'); await press('[data-ctl="pages"]'); await press('#pages-menu [data-act="rename"]'); await kp.waitForSelector('#modal.open');
+      await press('#modal .btn:not(.primary)'); await kp.waitForTimeout(100);
+      left.push(`${name}: ${opened}, ${shut}, ${after}, ${await spot()}`);
+    }
+    ok(left.join('; ') === ['mouse', 'finger', 'pen'].map(x => x + ': ▦, BODY, BODY, BODY').join('; '), `opened by a mouse, a finger, or a pen, the keyboard goes nowhere new (${left.join('; ')})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await kctx.close();
   }],
   ['Pages (multiple boards)', async (browser) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true });

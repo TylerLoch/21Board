@@ -12,21 +12,21 @@
  * >>> Before you deploy: bump VERSION, then run `node tools/release.js`. <<<   (README, "Deploying")
  * If files change without that, the tests fail, and devices keep the version they have.
  */
-const VERSION = '2026.12.28-2';
+const VERSION = '2026.12.29-1';
 // Written by tools/release.js --urgent, never by hand: a device on a release older than this one installs this copy at
 // the first quiet moment (board.js, section 15). '' for none. A normal stamp keeps it.
 const URGENT_BELOW = '';
 // Written by tools/release.js, never by hand. BUILD: one fingerprint for this file and everything in FILES.
 // FILES: every file of the offline copy, with its own fingerprint.
-const BUILD = 'c620719d';
+const BUILD = '9d8ae8ad';
 const FILES = {
-  './': 'a08fac8d6f61835f',
-  'index.html': 'a08fac8d6f61835f',
-  'board.js': 'c5b104b9e0d11dc2',
-  'board-words.js': 'af556a610a35dcdf',
-  'sdk/board21.js': 'dcd45020a6eeacc5',
-  'sdk/board21-dev.js': '4f25dfe999f17d26',
-  'sdk/dev/board-shell.js': '6fc426205f718145',
+  './': 'ba8bcbe4ad4a12de',
+  'index.html': 'ba8bcbe4ad4a12de',
+  'board.js': 'a6f179b060d1ccf7',
+  'board-words.js': 'd388422b3e16b551',
+  'sdk/board21.js': '01d8dcdd278bd2e2',
+  'sdk/board21-dev.js': '03ac02ba960d6a90',
+  'sdk/dev/board-shell.js': 'cd55523cd83f728a',
   'sdk/lab.html': '0f64e592aad54c02',
   'widgets/registry.js': 'f716468db1d0fa42',
   'widgets/cards.js': 'a066798208563b2b',
@@ -42,9 +42,9 @@ const FILES = {
   'LICENSE-DOCS': '9ba9550ad48438d0',
   'fonts/Inter-21Board.woff2': '9e8c7e3909a2d295',
   'fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'sdk/app.js': 'ecf4002d3284e18a',
+  'sdk/app.js': 'f205d90b77a2bbba',
   'sdk/app-words.js': 'a686b76ad83ef2dd',
-  'sdk/emoji/picker.js': '2317dbad9f869deb',
+  'sdk/emoji/picker.js': 'b361ccf6931a8840',
   'sdk/emoji/emoji.json': '22c2fcf5c35db711',
   'sdk/emoji/school.json': 'e1a887d1897933bb',
   'sdk/emoji/words-en.json': '4522c2ed73e74b6b',
@@ -52,7 +52,7 @@ const FILES = {
   'sdk/emoji/words-ru.json': 'a86cc23cc80af3b5',
   'sdk/emoji/words-uk.json': 'd5f39503e36aa0ad',
   'sdk/emoji/LICENSE.txt': '87f7126cca39a083',
-  'sdk/pdf.mjs': 'aff05333e11116e8',
+  'sdk/pdf.mjs': '898bddca24592f53',
   'sdk/pdfjs/pdf.min.mjs': '3a88402882cfa3e7',
   'sdk/pdfjs/pdf.worker.min.mjs': '1e64c8240e54735e',
   'sdk/pdfjs/worker.mjs': '21f144522427f3a0',
@@ -69,20 +69,20 @@ const FILES = {
   'sdk/pdfjs/wasm/LICENSE_PDFJS_QCMS': '508a77d2e7b51d98',
   'sdk/pdfjs/iccs/CGATS001Compat-v2-micro.icc': '73e1ba37d2bad5ba',
   'sdk/pdfjs/iccs/LICENSE': '286e4fd7b447330b',
-  'widgets/timer/index.html': '85d198363ad1b0d4',
+  'widgets/timer/index.html': '7ad7b8f2e29a03f8',
   'widgets/timer/words.js': 'eac14aa24ea7e82e',
   'widgets/stopwatch/index.html': '5b45def743b46bb1',
   'widgets/stopwatch/words.js': '74b621582fffb52e',
-  'widgets/task-timer/index.html': '5dd7a5fcad4947e1',
+  'widgets/task-timer/index.html': '4d69c4f6a399b2c1',
   'widgets/task-timer/words.js': '72ffd03e052b8958',
-  'widgets/calendar/index.html': 'ed8a5b3ff3409b27',
+  'widgets/calendar/index.html': '4a7591537a41d556',
   'widgets/calendar/words.js': '219e0864ff0f892e',
   'widgets/calendar/cal-core.js': 'a4294a005c7669ae',
-  'widgets/calendar/ics.js': '975865f63b69a2da',
-  'widgets/calendar/links.js': '57fecf07cc94471c',
+  'widgets/calendar/ics.js': '064bee981014f80b',
+  'widgets/calendar/links.js': '87cc2ac3861acab3',
   'widgets/clock/index.html': 'd57b4c19cdff4fb5',
   'widgets/clock/words.js': '727d25bfe9be2303',
-  'widgets/notes/index.html': '7c56f4deabe929e4',
+  'widgets/notes/index.html': 'adeea8ab82dd752c',
   'widgets/notes/words.js': '15b55d7b295606f5',
   'widgets/notes/fonts/CrayonLibre-21Board.woff2': '7456bd198b414e6c',
   'widgets/notes/fonts/CrayonLibre-LICENSE.txt': 'f4e7f373b9b99695',
@@ -92,8 +92,8 @@ const FILES = {
   'widgets/todo/words.js': '5af45deb5e9f839a',
   'widgets/name-picker/index.html': '35b916af9a30b9a4',
   'widgets/name-picker/style-bigname.js': '5086b3551d76937d',
-  'widgets/name-picker/style-wheel.js': 'e28738b80f08c47e',
-  'widgets/name-picker/style-spotlight.js': '372834669a090973',
+  'widgets/name-picker/style-wheel.js': '65d3afe6a1f5cff3',
+  'widgets/name-picker/style-spotlight.js': '608e451fb912f7cb',
   'widgets/name-picker/style-lotto.js': 'a1d625b79ca31935',
   'widgets/name-picker/style-versus.js': 'e79c319f82f2f47d',
   'widgets/name-picker/vs-lightning.js': '6d34946be8338ab8',
@@ -116,7 +116,7 @@ const FILES = {
   'widgets/carrots/carrots.js': '8cf6838a3d2092f5',
   'widgets/carrots/screens.js': 'f3cf25dac1ca4acb',
   'widgets/carrots/preview.html': '14d8f53612c93a61',
-  'widgets/carrots/kit.js': '54395196ffe5f489',
+  'widgets/carrots/kit.js': '9578963ba06b5ec8',
   'widgets/carrots/modes/aquarium.js': 'd0ede0a5468649ab',
   'widgets/carrots/pics/aquarium.webp': '2d6487e4e81718dc',
   'widgets/carrots/modes/bedtime.js': '7c84b7e461c9ca7d',
@@ -251,7 +251,7 @@ const FILES = {
   'widgets/carrots/pics/wobbly-tower.webp': '9e6a62a5baeafd39',
   'widgets/carrots/modes/zoom-out.js': '6febfd8f46fa1865',
   'widgets/carrots/pics/zoom-out.webp': '960a127176bb3e0f',
-  'widgets/dice/index.html': 'b61510ae3fcc1fe1',
+  'widgets/dice/index.html': '25367c6da8012d5a',
   'widgets/dice/words.js': 'd44371762ad81fb0',
   'widgets/dice/penny.js': '4446a62602d10149',
   'widgets/dice/solid.js': 'aa543e783e2cdeb0',
@@ -276,7 +276,7 @@ const FILES = {
   'widgets/calculator/calc-engine.js': 'af78e9ef35bb08ea',
   'widgets/calculator/fonts/InterItalic-21Board.woff2': '010ed49308b8e8d4',
   'widgets/calculator/fonts/Inter-OFL.txt': '5b9321a4298cfeb6',
-  'widgets/weather/index.html': '996e8258b700e77d',
+  'widgets/weather/index.html': 'fc95aaf1bd0e21fb',
   'widgets/weather/words.js': '083dfd2d7cbfd299',
   'widgets/sdk-playground/index.html': 'eacc3204956cc65e',
   'widgets/timer/app/': 'e1874cd3098aa1bf',
@@ -317,6 +317,11 @@ const FILES = {
 };
 const CACHE_PREFIX = '21board-';
 const CACHE = CACHE_PREFIX + VERSION + '-' + BUILD;
+// This version's files wait here as they download, until its copy is saved whole. The browser stops an install after 5
+// minutes, which a slow connection can take: the next try goes on from what came. Nothing is ever answered from here, and
+// it never counts as a copy. (Each version has its own, so no two versions' files are ever in one.)
+const PART_PREFIX = CACHE_PREFIX + 'part-';
+const PART = PART_PREFIX + BUILD;
 
 importScripts('widgets/registry.js');
 
@@ -390,6 +395,17 @@ const PRECACHE = Array.from(new Set(SHELL_FILES.concat(WIDGET_FILES, APP_FILES))
 
 const fingerprint = async buf => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buf)), b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
 
+// A file from the server, and its bytes (null: the server has none to give). When the connection drops, or the server is
+// too busy to answer, it's asked for twice more, 1 and 2 seconds apart, so that one hiccup doesn't cost the whole copy.
+const download = async (url, tries = 3) => {
+  try {
+    const res = await fetch(new Request(url, { cache: 'reload' }));   // 'reload' skips the HTTP cache
+    if (tries === 1 || (res.status < 500 && res.status !== 429)) return [res, res.ok ? await res.arrayBuffer() : null];
+  } catch (e) { if (tries === 1) throw e; }
+  await new Promise(done => setTimeout(done, 1000 * (4 - tries)));
+  return download(url, tries - 1);
+};
+
 // Downloads this version's offline copy: every file, each one checked, and only then saved. (One download at a time.)
 let saving = null;
 const saveCopy = () => saving || (saving = (async () => {
@@ -399,32 +415,43 @@ const saveCopy = () => saving || (saving = (async () => {
   const wrong = why => { why = `21Board ${VERSION} (${BUILD}) wasn’t saved for offline use: ${why}`; console.error(why); throw new Error(why); };
   // (The list itself comes from widgets/registry.js as the server has it now.)
   if (PRECACHE.length !== Object.keys(FILES).length) wrong('the list of files on the server is not the one this version was released with');
-  // A file this version shares with a copy already on this device comes from that copy, checked against its
-  // fingerprint as a download is. Only the files that changed are downloaded. (The newest copy is tried first.)
-  const copies = await Promise.all((await caches.keys()).filter(n => n.startsWith(CACHE_PREFIX)).reverse().map(n => caches.open(n)));
+  // A file as a copy has it, checked against its fingerprint. (null: it isn't there, isn't this version's, or can't be read.)
+  const from = async (copy, url) => {
+    const res = await copy.match(url), body = res && await res.arrayBuffer().catch(() => null);
+    return body && await fingerprint(body) === FILES[url] ? new Response(body, { headers: res.headers }) : null;
+  };
+  const names = async start => (await caches.keys()).filter(n => n.startsWith(start));
+  // Files another version left waiting: the ones this version shares move to its own, and the rest go.
+  const part = await caches.open(PART), wait = (url, res) => part.put(url, res).catch(() => {});   // (no room: it isn't kept, that's all)
+  for (const n of (await names(PART_PREFIX)).filter(n => n !== PART)) {
+    const left = await caches.open(n);
+    await Promise.all(PRECACHE.map(async url => { const res = await from(left, url); if (res) await wait(url, res); }));
+    await caches.delete(n);
+  }
+  // A file this version shares with a copy already on this device, or that waits from an earlier try, comes from there,
+  // checked as a download is. Only the rest are downloaded. (The newest copy is tried first.)
+  const copies = await Promise.all((await names(CACHE_PREFIX)).reverse().map(n => caches.open(n)));
   const kept = async url => {
-    for (const copy of copies) {
-      const res = await copy.match(url);
-      const body = res && await res.arrayBuffer();
-      if (body && await fingerprint(body) === FILES[url]) return new Response(body, { headers: res.headers });
-    }
+    for (const copy of copies) { const res = await from(copy, url); if (res) return res; }
     return null;
   };
   const files = await Promise.all(PRECACHE.map(async url => {
     const have = await kept(url);
     if (have) return [url, have];
-    const res = await fetch(new Request(url, { cache: 'reload' }));   // 'reload' skips the HTTP cache
-    const body = res.ok ? await res.arrayBuffer() : null;
+    const [res, body] = await download(url);
     if (!body) wrong(`${url} on the server answered ${res.status}`);
     if (await fingerprint(body) !== FILES[url]) wrong(`${url} on the server is not the file this version was released with`);
     // A fresh Response (one that followed a redirect can't answer a page load), without the headers that
     // described the download: the body is saved unpacked, and this copy answers whatever the request says.
     const headers = new Headers(res.headers);
     ['Content-Encoding', 'Content-Length', 'Vary'].forEach(h => headers.delete(h));
+    await wait(url, new Response(body, { headers }));
     return [url, new Response(body, { headers })];
   }));
+  // (Each file stops waiting as it goes in, so the two never take up twice the room.)
   const cache = await caches.open(CACHE);
-  await Promise.all(files.map(([url, res]) => cache.put(url, res)));
+  await Promise.all(files.map(async ([url, res]) => { await part.delete(url).catch(() => {}); await cache.put(url, res); }));
+  await caches.delete(PART).catch(() => {});
 })().finally(() => { saving = null; }));
 
 // Is every file of the copy there? A copy can go missing after it was saved: release 2026.11.10-30 deletes

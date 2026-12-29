@@ -145,6 +145,12 @@ module.exports = T => {
       await start(page, m.key, { goal: 3 }, 'going', true);
       if ((await extra(page)).sill.length) wrong.push('a carrot is still there after Clear');
     }),
+    // The first station can have the finish line's own words, and shows them where the finish line's place is too small.
+    'rocket': async ({ page, check, m }) => check('names the first station as the finish line, in the smallest window', async wrong => {
+      await start(page, m.key, { goal: 3, reward: 'own', words: { reward: 'Pizza party', st1: 'Pizza party' }, opts: { look: 'go' } }); await sizeTo(page, 200, 160);
+      const panel = () => F(page).evaluate(() => [...document.querySelectorAll('#rkPanel text')].map(e => e.textContent.trim()).join());
+      if (!await eventually(async () => /^Pizza party,/.test(await panel()))) wrong.push(`the stations are ${await panel()}`);
+    }),
     // The pet and its name are the same in two tabs. A new egg puts it on the shelf, and the next one is another pet.
     'egg-hatch': async ({ ctx, page, check, m }) => check('the class names the pet, and it joins the shelf, in two tabs', async wrong => {
       await start(page, m.key, { goal: 3, opts: { pet: 'owl' } });

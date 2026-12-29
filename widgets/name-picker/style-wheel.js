@@ -313,13 +313,15 @@
           let text = sl.name, m = ms[i], f = Math.min(F, thick(m), len(m));
           if (f < floor) {
             f = floor;
-            // (A whole letter at a time, and never ending in a space or a joiner.)
-            const parts = letters(text);
+            // (To a whole letter, and never ending in a space or a joiner. Each try halves the letters left, so a page of
+            // text on one line takes a few tries.)
+            const parts = letters(text), over = w => f > thick(w) + 0.01 || f > len(w) + 0.01;
+            const upTo = n => { while (n > 1 && /^[\s\u200d\ufe0e\ufe0f]*$/.test(parts[n - 1])) n--; return parts.slice(0, n).join(''); };
             let cut = text;
-            while (parts.length > 2 && (f > thick(m) + 0.01 || f > len(m) + 0.01)) {
-              do parts.pop(); while (parts.length > 1 && /^[\s\u200d\ufe0e\ufe0f]*$/.test(parts[parts.length - 1]));
-              cut = parts.join('');
-              m = ctx.measureText(cut + '…').width / 100;
+            if (parts.length > 2 && over(m)) {
+              let lo = 2, hi = parts.length - 1;
+              while (lo < hi) { const n = Math.ceil((lo + hi) / 2); if (over(ctx.measureText(upTo(n) + '…').width / 100)) hi = n - 1; else lo = n; }
+              cut = upTo(lo);
             }
             text = cut + '…';
             labelInfo.cut++;

@@ -95,7 +95,8 @@ The template also has a words table, so its window comes in four languages. See 
 
 ## API reference
 
-All methods are safe to call before `ready()` resolves; they wait for it.
+All methods are safe to call before `ready()` resolves; they wait for it. A save made before then is kept only in a
+window with nothing saved. Otherwise what's saved stays, and `ready()` gives it to you.
 
 ### Lifecycle
 
@@ -149,7 +150,7 @@ language. So build your words once, as the page loads, and save anything you nee
 
 | Call | Description |
 | --- | --- |
-| `Board21.save(data)` | Save this instance's **content**. Returns a Promise that resolves once it's stored. Call it whenever the state changes. 21Board batches rapid writes. `save(null)` clears it. If the device can't store it, the Promise rejects ("Not saved yet"). 21Board keeps the data, shows the teacher *Not saved*, and tries again by itself, so the widget needn't retry or show an error. |
+| `Board21.save(data)` | Save this instance's **content**. Returns a Promise that resolves once it's stored. Call it whenever the state changes. 21Board batches rapid writes. `save(null)` clears it. Before `ready()`, it never replaces what's already saved. If the device can't store it, the Promise rejects ("Not saved yet"). 21Board keeps the data, shows the teacher *Not saved*, and tries again by itself, so the widget needn't retry or show an error. |
 | `Board21.load()` | Promise of the saved content (same as `context.data`). |
 | `Board21.saveConfig(config)` | Save this instance's **config** (preferences). |
 | `Board21.editing(on)` | `true` when an edit interface opens, before its first save, and `false` when it's done, after its last. With Live sync, the other device keeps the window as it was until then. Save as you go, as ever. Not for taps, or for typing that is the widget's point, such as a note. |
@@ -1011,6 +1012,7 @@ storage, so it can't read this site's real boards. *Edit code* goes back to the 
     itself, the board stops talking to it and the window says *This test widget left its page*. Upload the
     file again to start it. Like any page, it can still open a link in a new tab when tapped, and
     the link's address can carry anything the widget holds: what it shows and its window's saved content.
+    A test widget is code you trust with what you type into it.
   - **Kept on this device only.** The file's text is stored on this device, apart from boards, so the
     window comes back after a reload, offline, and in other tabs. It is never in an export, full or
     template, nor in Board history, the Google Drive folder, or the copy in Chrome. Those carry the window and its content only,

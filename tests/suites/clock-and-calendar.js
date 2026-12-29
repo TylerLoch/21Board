@@ -1000,10 +1000,12 @@ module.exports = T => {
         await frame(page, ik).locator('#ics-text').fill(GICS); await page.waitForTimeout(400);
         await frame(page, ik).locator('#ics-import').click(); await page.waitForTimeout(1500);
         ok(await msg(page, ik) === '21Board can’t read this link. Download the .ics file, then choose it here.' && g.hits.length === 0, `with keys.json missing, the blocked line, and nothing asked of Google (${await msg(page, ik)}; ${g.hits.length})`);
-        await frame(page, ik).locator('#ics-text').fill('https://calendar.google.com/calendar/ical/' + encodeURIComponent(GID) + '/private-0123456789abcdef0123456789abcdef/basic.ics'); await page.waitForTimeout(600);
+        await frame(page, ik).locator('#ics-text').fill('http://calendar.google.com/calendar/ical/' + encodeURIComponent(GID) + '/private-0123456789abcdef0123456789abcdef/basic.ics'); await page.waitForTimeout(600);
         if (await frame(page, ik).locator('#ics-import').isEnabled()) await frame(page, ik).locator('#ics-import').click();
         await page.waitForTimeout(600);
         ok(await msg(page, ik) === 'That’s a private link. Download the .ics file, then choose it here.' && (await imports(page, ik)).length === 0, `a secret address: the private line, and nothing saved (${await msg(page, ik)})`);
+        const opened = await F(page, ik, () => { const was = window.open, to = []; window.open = (...a) => { to.push(a); return null; }; document.getElementById('ics-download').click(); window.open = was; return to; });
+        ok(opened.length === 1 && opened[0][0].startsWith('https://calendar.google.com/') && opened[0][2] === 'noopener,noreferrer', `Download it opens it over https in a new tab, and sends no referrer (${JSON.stringify(opened)})`);
         // A slow link, and a calendar pasted over it while it loads: only the pasted one counts.
         await ctx.route('https://example.org/slow.ics', async r => { await new Promise(res => setTimeout(res, 2000)); await r.fulfill({ status: 200, contentType: 'text/calendar', headers: { 'Access-Control-Allow-Origin': '*' }, body: ICS('Slow', ev('2026-12-01', 'Slow day'), ev('2026-12-08', 'Slow day'), ev('2026-12-15', 'Slow day')) }).catch(() => {}); });
         await frame(page, ik).locator('#ics-text').fill('https://example.org/slow.ics'); await page.waitForTimeout(400);

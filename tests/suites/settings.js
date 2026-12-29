@@ -1317,6 +1317,12 @@ module.exports = T => {
     await page.focus(row('bg')); await page.keyboard.press('ArrowRight');
     await page.focus(row('saved')); await page.keyboard.press('ArrowLeft'); await settingsStill(page);
     ok(await keys() === 'saved', `→ on Background’s row opens nothing, and ← on Windows’ row closes nothing (${await keys()})`);
+    // In a row of choices, ← and → go from one to the next, and round. Nothing is picked until Enter.
+    await page.focus('#settings [data-act="theme"][data-val="light"]');
+    const theme = () => page.evaluate(() => window.__board21.state.settings.theme), was = await theme(), row3 = [];
+    for (const k of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowLeft']) { await page.keyboard.press(k); row3.push((await at()).replace('theme=', '')); }
+    const same = await theme() === was; await page.keyboard.press('Enter');
+    ok(row3.join() === 'dark,system,light,system' && same && await theme() === 'system', `← and → go along Theme’s choices, and Enter picks (${row3.join()}; ${same}; ${await theme()})`);
     // A license by keyboard: Enter on Code puts the keyboard on its column, where ↓ and Page Down scroll the text. Tab
     // goes from Code's row to its text, then to Docs' row, and Shift+Tab back.
     await openSettings(page, ['about']);

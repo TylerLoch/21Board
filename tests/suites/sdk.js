@@ -936,8 +936,32 @@ module.exports = T => {
       return r;
     });
     ok(labPaste.open && !labPaste.paste, `the test board’s Widget Picker has no Paste (${JSON.stringify(labPaste)})`);
+    const lab = await page.evaluateHandle(() => window.__board21DevWindow), cam = () => lab.evaluate(d => JSON.stringify(d.camera())), cam0 = await cam();
     await page.evaluate(() => document.getElementById('b21-dev').shadowRoot.querySelector('[data-act="edit"]').click()); await page.waitForTimeout(300);
     ok(await page.evaluate(() => !document.getElementById('editor').hidden && !document.getElementById('b21-dev')), '"Edit code" goes back to the code');
+    await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+    ok(await cam() === cam0, `and the dev window it closed no longer follows the page (${await cam()})`);
+    // An icon in the pasted file is a picture, as a menu's is: its shapes only. What the test board says about its windows
+    // shows as text, in the footer and in Data.
+    const code = await page.inputValue('#code'), ICON = '<svg viewBox=\\"0 0 24 24\\"><path d=\\"M5 5h14v14H5z\\"/><foreignObject><b>More</b></foreignObject></svg>';
+    await page.fill('#code', code.replace('"name": "Counter"', () => `"icon": "${ICON}", "name": "Counter"`)); await page.click('#run');
+    const tileOf = () => { const b = kids(page.mainFrame())[0]; return b.evaluate(() => Array.from(document.querySelectorAll('.widget-tile .widget-icon *'), n => n.localName).join()); };
+    ok(await eventually(async () => await tileOf() === 'svg,path'), `a pasted widget’s icon is its shapes, and nothing else (${await tileOf().catch(() => 'no test board')})`);
+    board = kids(page.mainFrame())[0];
+    await page.locator('#b21-dev [data-drawer="data"]').click(); await page.waitForTimeout(500);   // (the test board has answered by then)
+    await board.evaluate(() => {
+      const say = m => parent.postMessage(Object.assign({ b21lab: 1 }, m), '*'), size = { w: '<i>9</i>', h: '<i>9</i>', minW: '<i>9</i>', minH: '<i>9</i>', maxW: '<i>9</i>', maxH: '<i>9</i>', resizable: true };
+      say({ type: 'view', win: null, info: size });
+      say({ type: 'state', focused: 'counter:1', settings: {}, instances: [1, 2].map(n => ({ ikey: 'counter:' + n, n: `<i>${n}</i>`, open: true, data: null, config: null })) });
+    });
+    const texts = await page.evaluate(async () => {
+      await new Promise(r => setTimeout(r, 100));
+      const r = document.getElementById('b21-dev').shadowRoot;
+      return { foot: Array.from(r.querySelectorAll('.foot *'), n => n.localName).join(), list: Array.from(r.querySelectorAll('.dbody option'), o => o.textContent).join() };
+    });
+    ok(texts.foot === 'b,span' && texts.list === 'Counter <i>1</i>,Counter <i>2</i>', `the footer and the list of windows show text (${JSON.stringify(texts)})`);
+    await page.locator('#b21-dev [data-act="edit"]').click();
+    await page.fill('#code', code);
     // A words table row without Spanish and Russian: Checks says so, and Copy fix request names the row and what it lacks.
     await page.evaluate(() => { window.__copied = []; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: t => { window.__copied.push(t); return Promise.resolve(); } } }); });
     await page.fill('#code', (await page.inputValue('#code')).replace(/\s*es: 'Sumar uno',/, '').replace(/\s*ru: 'Прибавить один',/, ''));
@@ -1110,6 +1134,11 @@ module.exports = T => {
           const act = TAPS[name], it = its.find(i => i.act === act);
           if (!it) { ok(false, `${px}, ${HEAD[name]} open: the ⋯ menu has “${act}”`); continue; }
           let before = null, done = false, what = '';
+          if (name === 'events') {
+            await page.locator('#b21-dev .ev > div', { has: page.locator('.j') }).last().click();   // (an error's row has no details)
+            ok(await page.evaluate(() => { const r = document.getElementById('b21-dev').shadowRoot, d = Array.from(r.querySelectorAll('.ev .j')); return d.filter(j => getComputedStyle(j).display !== 'none').length === 1; }), `${px}: a tap on an event opens its details`);
+            await tap('[data-act="more"]', '⋯');
+          }
           if (act === 'open2') before = await B(() => window.__board21.state.wins.size);
           if (act === 'reload') await Promise.all(kids(board()).map(f => f.evaluate(() => { window.__mark = 1; })));
           if (act === 'shape') before = await page.evaluate(() => window.__board21DevWindow.state().lastView.shape);
@@ -1342,6 +1371,19 @@ module.exports = T => {
     if (sheetUp) await rainbow.click();
     ok(sheetUp && await eventually(async () => await frame(page, 'dev-pick:1').locator('#got').textContent() === '"🌈"'),
       `an uploaded file’s Board21.pickEmoji opens the board’s emoji sheet, and the pick reaches it (${await frame(page, 'dev-pick:1').locator('#got').textContent()})`);
+    // With the picker open, a picture pasted in the file's own page stays there.
+    await frame(page, 'dev-pick:1').locator('#b').click();
+    const again = await rainbow.waitFor({ timeout: 8000 }).then(() => true, () => false);
+    const dot = await pngOf(page, 64, 64);
+    await frame(page, 'dev-pick:1').locator('body').evaluate((body, src) => {
+      const t = new DataTransfer(), bytes = Uint8Array.from(atob(src.split(',')[1]), c => c.charCodeAt(0));
+      t.items.add(new File([bytes], 'Dot.png', { type: 'image/png' }));
+      body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: t, bubbles: true, cancelable: true }));
+    }, dot);
+    await page.waitForTimeout(600);
+    const step = await page.evaluate(() => { const h = document.getElementById('emoji-sheet'); return h ? ['.b21ep-cell[data-ch]', '.b21ep-name'].map(q => Array.from(h.shadowRoot.querySelectorAll(q)).some(e => e.getClientRects().length)).join() : 'closed'; });
+    ok(again && step === 'true,false', `a picture pasted in an uploaded file isn’t added to the teacher’s own images (${again}, ${step})`);
+    await page.keyboard.press('Escape');
     await B(ik => window.__board21.deleteInstance(ik), 'dev-pick:1');
 
     // ---- It can't take its window to another site (where its policy wouldn't follow), and a page that takes its
@@ -1685,6 +1727,69 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],
+  ['SDK: a slow start (a save before the board’s answer, and an answer after more than 4 seconds), and a page another site frames', async (browser) => {
+    const errors = [], watch = p => { p.on('pageerror', e => errors.push(e.message)); return p; };
+    const ctx = await browser.newContext({ viewport: { width: 1408, height: 860 } });
+    const page = watch(await ctx.newPage());
+    await page.goto(BASE); await boardUp(page); await freeBoard(page);
+    await openSettings(page, ['advanced']); await page.click('#settings [data-act="devmode"]'); await page.keyboard.press('Escape');
+    const full = await addWin(page, 'notes'), empty = await addWin(page, 'notes');
+    const NOTE = { text: 'Math at 9' }, LOOK = { theme: 'sticky', color: 'green', fit: false, px: 30 }, PINK = { theme: 'sticky', color: 'pink', fit: false, px: 40 };
+    await seedWin(page, full, NOTE, LOOK);
+    const dir = OUT + 'upload' + path.sep; fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(dir + 'slow.html', `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><script src="../../sdk/board21.js"></script>
+<script type="application/json" id="board21-widget">{"id":"slow","name":"Slow","version":"1.0.0","window":{"width":320,"height":240}}</script><title>Slow</title></head><body></body></html>`);
+    await page.setInputFiles('#widget-input', dir + 'slow.html');
+    const up = 'dev-slow:1', all = [full, empty, up];
+    ok(await eventually(() => page.evaluate(iks => iks.every(ik => { const w = window.__board21.state.wins.get(ik); return !!w && w.connected; }), all)), '(two notes, one with something saved, and an uploaded widget)');
+    // From here the board's answer waits in each window, until answer().
+    await ctx.addInitScript(() => {
+      if (!/^b21-board:/.test(window.name)) return;
+      window.addEventListener('message', e => {
+        if (!e.isTrusted || !e.data || e.data.type !== 'init') return;
+        e.stopImmediatePropagation();
+        window.__answer = () => window.dispatchEvent(new MessageEvent('message', { data: e.data, origin: e.origin, source: e.source }));
+      });
+    });
+    const each = fn => Promise.all(all.map(ik => frameNamed(page, ik).evaluate(fn)));
+    const start = async () => { await page.reload(); await boardUp(page); return eventually(async () => (await each(() => !!window.__answer)).every(Boolean)); };
+    const answer = async () => { await each(() => window.__answer()); await page.waitForTimeout(500); };
+    const shows = ik => frameNamed(page, ik).evaluate(() => document.getElementById('t').value);
+    const saved = ik => page.evaluate(async ik => { const r = Object.fromEntries((await window.__board21.store.getAll()).map(x => [x.key, x.value])), b = window.__board21.state.boardId; return JSON.stringify([r[`data:${b}:${ik}`], r[`conf:${b}:${ik}`]]); }, ik);
+
+    // Typed in, and set, before the answer.
+    const held = await start();
+    for (const [ik, text] of [[full, 'x'], [empty, 'Quiz Friday']]) {
+      await page.locator(`.win[data-ikey="${ik}"] iframe`).click(); await page.keyboard.type(text);
+      await frameNamed(page, ik).evaluate(c => { window.__kept = Board21.saveConfig(c).then(() => 'answered', e => e.message); }, PINK);
+    }
+    const early = (await each(() => Board21.context === null)).every(Boolean);
+    await answer();
+    const f = await shows(full), e = await shows(empty), done = await Promise.all([full, empty].map(ik => frameNamed(page, ik).evaluate(() => window.__kept)));
+    ok(held && early && f === NOTE.text && await saved(full) === JSON.stringify([NOTE, LOOK]), `typed in before the board answers, a note keeps what was saved, and its settings, on screen and in storage (${f}, ${await saved(full)})`);
+    ok(e === 'Quiz Friday' && await saved(empty) === JSON.stringify([{ text: 'Quiz Friday' }, PINK]), `an empty note keeps what was typed, and its settings (${e}, ${await saved(empty)})`);
+    ok(done.join() === 'answered,answered', `each early save’s promise resolves (${done})`);
+
+    // An answer that takes longer than the SDK waits for one on a page another site frames.
+    await start();
+    await page.waitForTimeout(4500);   // (that wait is 4 s)
+    const waits = await each(() => Board21.context === null);
+    await answer();
+    const on = await each(() => Board21.embedded), late = await shows(full);
+    const alone = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('21board:standalone:')));
+    ok(waits.every(Boolean) && on.every(Boolean) && late === NOTE.text && !alone.length, `every window waits for the board, then shows what is saved (${JSON.stringify([waits, on, late, alone])})`);
+    await ctx.close();
+
+    // Another site frames a widget's page: only 21Board's own site is heard as the board.
+    const ctx2 = await browser.newContext({ viewport: { width: 800, height: 600 } }), other = watch(await ctx2.newPage());
+    await other.goto(BASE.replace('127.0.0.1', 'localhost') + '__dev/framed.html');
+    const framed = () => frameNamed(other, 'notes:1').evaluate(() => JSON.stringify([Board21.context && Board21.context.standalone, document.getElementById('t').value]));
+    const loaded = await eventually(async () => await framed() === '[null,""]', 3000);
+    await other.evaluate(() => window.frames[0].postMessage({ b21: 1, type: 'init', context: { data: { text: 'From elsewhere' }, theme: 'light', window: {} } }, '*'));
+    ok(loaded && await eventually(async () => await framed() === '[true,""]'), `a page another site frames takes nothing from it, and runs on its own (${await framed()})`);
+    if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
+    await ctx2.close();
+  }],
   ['SDK: Reduce motion reaches widgets (context.lessMotion, data-b21-motion on <html>, Board21.lessMotion, the motion event, at load and live, the device’s own setting too, and a widget made by others calms down)', async (browser) => {
     const errors = [];
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
@@ -1806,6 +1911,11 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
       out.small = await doc.draw(1, c, { width: 300, dpr: 2 });
       out.huge = await doc.draw(1, c, { width: 20000, dpr: 2 });
       out.hugePx = c.width * c.height;
+      // Two pages asked for at once, on one canvas: the last one.
+      const two = document.createElement('canvas'), whole = document.createElement('canvas'), px = c => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.join();
+      out.two = (await Promise.all([1, 2].map(n => why(doc.draw(n, two, { width: 200, dpr: 1 }))))).join();
+      await doc.draw(2, whole, { width: 200, dpr: 1 });
+      out.last = px(two) === px(whole);
       doc.close();
       out.fromBytes = (await pdf.open(bytes(water))).pages;
       out.password = await why(pdf.open(bytes(locked)));
@@ -1819,6 +1929,7 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     ok(r.pages === 3 && r.fromBytes === 3 && r.size.w === 612 && r.size.h === 792, `open() reads 3 pages of 612 × 792 points, from a data: URL or bytes (${JSON.stringify([r.pages, r.fromBytes, r.size])})`);
     ok(r.small.w === 600 && Math.abs(r.small.h - 776) <= 1, `a page drawn 300 px wide at 2× is 600 px wide, in its shape (${JSON.stringify(r.small)})`);
     ok(r.hugePx <= 16777216 && r.hugePx > 16e6 && Math.abs(r.huge.w / r.huge.h - 612 / 792) < 0.01, `drawn 20,000 px wide at 2×, it stops at 16,777,216 pixels, in its shape (${r.huge.w} × ${r.huge.h})`);
+    ok(r.two === 'cancelled,none' && r.last, `two pages asked for at once on one canvas: only the last is drawn (${r.two}, ${r.last})`);
     ok(r.password === 'password' && r.broken === 'broken', `a PDF with a password and a broken one say so (${r.password}, ${r.broken})`);
     // The four stand-ins, in a page without the built-ins, and left alone where the browser has them.
     const s = await page.evaluate(async () => {
@@ -2762,9 +2873,11 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
     await page.evaluate(id => window.__board21.history.restore(id, {}), at);
     ok(await eventually(async () => await imgs(page, todo) === 1) && saved.length >= 1 && !emptied, `Go back brings the image back. Board history keeps each image once, and an image taken off isn’t “emptied” (${saved.length} kept, ${emptied})`);
     // ---- Erase everything takes Mine and Recent.
+    await page.evaluate(() => { localStorage.setItem('21board:standalone:notes', '{"data":{"text":"On its own"}}'); });
     await openSettings(page, ['advanced']); await page.click('#settings [data-act="erase"]'); await page.locator('#modal.open .btn', { hasText: /^Erase everything$/ }).click();
     await page.waitForFunction(() => window.__board21.state.insts.size === 0, null, { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(500);
     ok(await page.evaluate(() => window.__board21.images.list().length === 0 && !localStorage.getItem('21board-emoji-recent')), 'Erase everything erases Mine and Recent');
+    ok(await page.evaluate(() => localStorage.getItem('21board:standalone:notes') === null && localStorage.getItem('21board-last-release') !== null), 'and what a widget shown on its own kept');
     if (errors.length) ok(false, 'no page errors: ' + errors.join(' | '));
     await ctx.close();
   }],

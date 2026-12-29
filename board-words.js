@@ -4335,6 +4335,11 @@ self.BOARD21_WORDS = {
       es: 'No se pudo sincronizar este pizarrón con tu carpeta: no se pudo guardar el archivo en ella. 21Board lo sigue intentando.',
       ru: 'Не удалось синхронизировать доску с папкой: файл не сохранился. 21Board продолжает попытки.',
       uk: 'Не вдалося синхронізувати дошку з папкою: файл не зберігся. 21Board продовжує спроби.' },
+    'sync.stuck.chrome': { note: 'Board in Chrome’s status in Settings, also said as a message. A round that puts the board together with its copy in Chrome didn’t finish. “Chrome” is the browser.',
+      en: 'Not synced with Chrome. 21Board keeps trying.',
+      es: 'Sin sincronizar con Chrome. 21Board lo sigue intentando.',
+      ru: 'Не синхронизировано с Chrome. 21Board продолжает попытки.',
+      uk: 'Не синхронізовано з Chrome. 21Board продовжує спроби.' },
     'sync.chooseFailed': { note: 'Message when Chrome’s folder window fails. In set-up and as a message.',
       en: 'That folder couldn’t be opened. Try again, or choose another folder.',
       es: 'No se pudo abrir esa carpeta. Inténtalo de nuevo o elige otra carpeta.',
@@ -5768,4 +5773,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.', 'history.line.tot.']
 };
-self.BOARD21_WORDS_BUILD = 'c620719d';
+self.BOARD21_WORDS_BUILD = '9d8ae8ad';

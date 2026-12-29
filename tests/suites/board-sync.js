@@ -1167,6 +1167,8 @@ module.exports = T => {
     ok(await eventually(async () => { const j = await ownJSON(B.p); return j && !j.sync.left; }), 'the smartboard’s next write says it is back');
     await deliver(B.p, A.p); await syncNow(A.p);
     ok(await A.p.evaluate(() => { const p = Object.values(window.__board21.link.sync.peers)[0]; return !!p && !p.left; }) && await sameBoards(A.p, B.p), 'and the laptop merges it at once');
+    const asks = await B.p.evaluate(() => { const L = window.__board21.link; try { L.changed(['settings']); return !!L.firstChange && !!L.timers.full; } catch (e) { return e.message; } });
+    ok(asks === true, `after Unlink and linking again, a change on the smartboard still goes by itself (${asks})`);
 
     // ---- 6. Unlink the smartboard, delete two pages and edit a note on it, link it again: the pages come back.
     for (const n of ['Math', 'Art']) { await A.p.evaluate(n => window.__board21.pages.create({ end: true, name: n }), n); await A.p.waitForTimeout(700); }
@@ -1783,7 +1785,35 @@ module.exports = T => {
     const big = (await A.p.locator('#modal.open .modal-card').innerText()).replace(/\s+/g, ' ');
     ok(await A.p.evaluate(() => window.__board21.link.trouble.code) === 'big' && /\. The board is too big to sync\. Remove some long notes, then try again\./.test(big), `a board too big to sync: “Not synced”, and why (“${big}”)`);
     await A.p.keyboard.press('Escape');
-    await syncWaits(A.p);
+    await syncWaits(A.p, { maxFile: 20e6 });
+    ok(await eventually(async () => { await syncNow(A.p); return await note(A.p) === ''; }), 'small enough again, it goes, and so does the note');
+
+    // ---- A round that doesn't finish, for an error in 21Board: never "Up to date". Once: Settings alone says so. Twice in
+    // a row: the note and one message too. All of it goes by itself once a round merges, with nothing lost.
+    const breaks = (step, n) => A.p.evaluate(([step, n]) => { const M = window.__board21.merge, was = M[step]; let left = n; window.__works = () => { M[step] = was; }; M[step] = (...a) => { if (left-- > 0) throw new Error('(a test’s)'); return was(...a); }; }, [step, n]);
+    const look = () => A.p.evaluate(() => window.__board21.link.check(true)), nameThere = async () => (await ownJSON(A.p)).board.name;
+    const oops = A.p.locator('.toast', { hasText: 'Couldn’t sync this board with your folder: the file couldn’t be saved in the folder. 21Board keeps trying.' });
+    await breaks('stamp', 1); await renamePage(A.p, 'One that broke'); await syncNow(A.p);
+    const once = [await status(A.p), await note(A.p), await oops.count(), await nameThere()];
+    ok(/^Not synced\. Changes made here aren’t in your folder yet\./.test(once[0]) && once[1] === '' && once[2] === 0 && once[3] !== 'One that broke', `a round that doesn’t finish: the status says “Not synced. …”, with no note and no message yet (${once.join(' / ')})`);
+    ok(await eventually(async () => { await look(); return await nameThere() === 'One that broke' && /^Up to date\./.test(await status(A.p)); }) && await oops.count() === 0, 'it is tried again by itself: the change goes, and the status says “Up to date.”, with nothing said');
+    await A.p.evaluate(() => window.__works()); await breaks('join', 1e9); await renamePage(A.p, 'Several broke'); for (let i = 0; i < 3; i++) await syncNow(A.p);
+    ok(await note(A.p) === 'Not synced' && await oops.count() === 1 && /^Not synced\./.test(await status(A.p)), `rounds that keep failing: the note, the status, and one message (${await note(A.p)}, ${await oops.count()})`);
+    // (A send round still takes this device's changes out. Nothing comes in, so it isn't up to date.)
+    await A.p.evaluate(() => window.__board21.link.round('send'));
+    ok(await nameThere() === 'Several broke' && await note(A.p) === 'Not synced' && /^Not synced\./.test(await status(A.p)), 'what goes out meanwhile doesn’t say all is well while nothing comes in');
+    await B.p.evaluate(() => window.__board21.updateBoard({ background: { color: '#dcfce7', pattern: 'none' } })); await syncNow(B.p); await deliver(B.p, A.p);
+    await A.p.evaluate(() => window.__works());
+    ok(await eventually(async () => { await look(); return await note(A.p) === '' && await oops.count() === 0 && /^Up to date\./.test(await status(A.p)); }) && Object.values(await shownBoard(A.p))[0].color === '#dcfce7' && Object.values(await shownBoard(A.p))[0].name === 'Several broke',
+      `once a round works, the note and the message go by themselves, the status says “Up to date.”, and the other device’s change is here (“${await status(A.p)}”)`);
+
+    // ---- A round that merges, on a device with no room to store what came: never "Up to date" either.
+    await A.p.evaluate(() => { const S = window.__board21.store, was = S.tx; window.__works = () => { S.tx = was; }; S.tx = function (mode, ...a) { return mode === 'readwrite' && window.__board21.link.writing ? Promise.reject(new DOMException('(a test’s)', 'QuotaExceededError')) : was.call(S, mode, ...a); }; });
+    await B.p.evaluate(() => window.__board21.updateBoard({ background: { color: '#fee2e2', pattern: 'none' } })); await syncNow(B.p); await deliver(B.p, A.p); await syncNow(A.p);
+    const roomless = [await status(A.p), Object.values(await shownBoard(A.p))[0].color];
+    await A.p.evaluate(() => window.__works());
+    ok(/^Not synced\./.test(roomless[0]) && roomless[1] === '#dcfce7' && await eventually(async () => { await look(); return Object.values(await shownBoard(A.p))[0].color === '#fee2e2' && /^Up to date\./.test(await status(A.p)); }) && await note(A.p) === '',
+      `no room to store what came: the status says so (“${roomless[0]}”), and it comes by itself once there is`);
 
     // ---- When the folder can't be used: missing, and Chrome wanting to be asked again.
     await A.p.evaluate(() => { window.__drive = { gone: true }; }); await A.p.evaluate(() => window.__board21.link.check(true));
@@ -1906,6 +1936,19 @@ module.exports = T => {
     await exchange(A, B);
     ok(await A.p.evaluate(() => window.__board21.state.board.uid) === here && await uids(A.p) === before && await uids(B.p) === before && await sameBoards(A.p, B.p),
       'going back to a version of another page keeps this page’s id: no page is added or deleted on either device');
+
+    // ---- A page from a file whose ids no window, page, or pin can have, such as constructor: each gets one of its own, and
+    // the page reaches the other device like any other, as does what is typed after it.
+    const odd = { format: '21board', formatVersion: 1, kind: 'full', viewport: { width: 2400, height: 1350 }, board: { name: 'Odd ids', uid: 'toString' },
+      instances: [['__proto__', 'One'], ['constructor', 'Two'], ['notes@1790000000000', 'Three']].map(([wid, text], i) => ({ widgetId: 'notes', instance: i + 1, wid, open: true, rect: { x: 40 + 420 * i, y: 40, w: 400, h: 300 }, data: { text }, createdAt: 1790000000000 + i })) };
+    fs.writeFileSync(OUT + 'odd-ids.21board', JSON.stringify(odd));
+    await A.p.setInputFiles('#import-input', OUT + 'odd-ids.21board'); await A.p.locator('#modal.open .btn', { hasText: 'Open as a new page' }).click();
+    await A.p.locator('#toasts .toast', { hasText: 'as a new page' }).last().waitFor();
+    await exchange(A, B);
+    const oddOn = async p => { const pg = Object.entries(await shownBoard(p)).find(([, x]) => x.name === 'Odd ids'); return pg ? [pg[0] !== 'toString', Object.values(pg[1].wins).map(w => w.data.text).sort().join()].join() : 'no page'; };
+    ok(await oddOn(A.p) === 'true,One,Three,Two' && await oddOn(B.p) === 'true,One,Three,Two' && await sameBoards(A.p, B.p), `a page from a file with such ids reaches the other device, whole (${await oddOn(A.p)} / ${await oddOn(B.p)})`);
+    await addNote(A.p, 'Typed after it'); await exchange(A, B);
+    ok(/Typed after it/.test(await notesText(B.p)), 'and so does a note typed after it');
 
     // ---- 59, continued: Bring back on the smartboard brings Math back on both.
     const mathId = ((await B.p.evaluate(() => window.__board21.history.deletedPages())).find(x => x.name === 'Math') || {}).id;

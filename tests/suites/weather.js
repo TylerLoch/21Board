@@ -873,6 +873,26 @@ module.exports = T => {
       const end = [om(), nws()];
       ok(mid[0] === was[0] && mid[1] > was[1] && end[0] > mid[0], `it asks Open-Meteo again only once Retry-After (1.5 hours) has passed, and the Weather Service meanwhile (Open-Meteo ${was[0]}, ${mid[0]}, ${end[0]}; the Weather Service ${was[1]}, ${mid[1]}, ${end[1]})`);
       await b.ctx.close();
+      // Open-Meteo answers with no forecast in it: the Weather Service's, at once.
+      b = await WXT.board(browser, errors, { more: { 'api.open-meteo.com/v1/forecast': { json: { error: true } } } });
+      await WXT.open(b.page);
+      s = await text(b.page);
+      ok(/39°/.test(s) && /Forecast from the National Weather Service/.test(s), `an answer with no forecast in it: the National Weather Service’s (${s.replace(/\n+/g, ' / ').slice(0, 120)})`);
+      await b.ctx.close();
+      // Why it feels different, in the Now view: the wind only when it blows, the damp only in the heat, and the same only
+      // when it is.
+      const why = [];
+      for (const [t, feels, wind, want, c] of [[50.4, 49.4, 10, 'About the same as the temperature.', '10'], [25, 15, 11, 'Wind makes it feel colder.'], [50, 45, 0, ''], [95, 90, 10, ''], [75, 79, 2, ''], [60, 59, 0, 'About the same as the temperature.'], [90, 97, 5, 'Humidity makes it feel warmer.']]) {
+        const om = WX_FIX('om-forecast-wheeling.json'); Object.assign(om.current, { temperature_2m: t, apparent_temperature: feels, wind_speed_10m: wind });
+        b = await WXT.board(browser, errors, { more: { 'api.open-meteo.com/v1/forecast': { json: om }, 'api.weather.gov/stations/KPWK/observations': { status: 500 } } });
+        await WXT.open(b.page); await WXT.size(b.page, 900, 560);
+        if (c) await WXT.choose(b.page, 'units:c');   // (10° and 10° in °C)
+        await WXT.wf(b.page).locator('#app .hero[data-go="now"]').click(); await b.page.waitForTimeout(300);
+        const got = await F(b.page, () => { const c = [...document.querySelectorAll('#app .dnow .card')].pop(), w = c.querySelector('.why'); return { feels: c.querySelector('.big').textContent, why: w ? w.textContent : '' }; });
+        if (got.feels !== (c || feels) + '°' || got.why !== want) why.push(`${t}°, feels ${feels}°, wind ${wind}: “${got.why}”, not “${want}”`);
+        await b.ctx.close();
+      }
+      ok(!why.length, `why it feels different is true (${why.join('; ')})`);
       // A school day (Tue Dec 1, 11:50 AM) with Open-Meteo turning the school away: the Weather Service's hours start at
       // this hour, and the school hours still ahead are enough for Today.
       const T429 = { 'api.open-meteo.com/v1/forecast': { status: 429, headers: { 'retry-after': '5400', 'access-control-expose-headers': 'retry-after' }, json: { error: true } } };
@@ -897,16 +917,26 @@ module.exports = T => {
       ok(b.wx.asked.some(a => a.path === '/stations/PHNL/observations') && b.wx.asked.some(a => a.path === '/v1/forecast' && a.query.timezone === 'Pacific/Honolulu' && a.query.latitude === '21.30694'), 'it asked about Honolulu: its forecast, and its airport’s reports');
       await b.page.locator(`.win[data-ikey="${K}"]`).screenshot({ path: OUT + 'weather-honolulu.png' });
       await b.ctx.close();
-      // A place outside the U.S. (the Weather Service answers 404): no alerts, and Now from Open-Meteo.
-      b = await WXT.board(browser, errors, { more: { 'api.weather.gov/points/51.5085,-0.1257': { status: 404, json: { title: 'Data Unavailable For Requested Point' } } } });
+      // A place outside the U.S.: Now from Open-Meteo, and nothing asked of the Weather Service.
+      b = await WXT.board(browser, errors);
       await WXT.open(b.page);
-      const n0 = b.wx.count(/alerts\/active/);
+      const n0 = b.wx.count(/api\.weather\.gov/);
       await WXT.put(b.page, 'config', { place: { id: 2643743, name: 'London', region: 'England', country: 'United Kingdom', lat: 51.50853, lon: -0.12574, tz: 'Europe/London' }, units: 'c', hide: [], simple: false, still: false, date: null });
       await b.page.waitForTimeout(1500);
       s = await F(b.page, () => document.querySelector('#app .place').textContent + ' / ' + [...document.querySelectorAll('#app .hero .src')].map(e => e.textContent).join(' | '));
       const m = await WXT.menuOf(b.page);
-      ok(/^London \/ From Open-Meteo/.test(s) && b.wx.count(/alerts\/active/) === n0 && !b.wx.asked.some(a => /stations\/.*\/observations/.test(a.path) && /London/.test(a.url)) && !/National Weather Service/.test(m),
-        `outside the U.S.: Now from Open-Meteo, no alerts asked for, and no Weather Service line in the menu (${s}; ${m.split(' | ').length} items)`);
+      ok(/^London \/ From Open-Meteo/.test(s) && b.wx.count(/api\.weather\.gov/) === n0 && !/National Weather Service/.test(m),
+        `outside the U.S.: Now from Open-Meteo, the Weather Service never asked, and no line for it in the menu (${s}; ${b.wx.count(/api\.weather\.gov/) - n0} asked)`);
+      // Its places outside the 50 states, and one with no country saved, are asked about. One it doesn't cover (it answers
+      // 404) shows as London does.
+      const asks = [];
+      for (const [name, country, lat, lon, tz] of [['San Juan', 'Puerto Rico', 18.46633, -66.10572, 'America/Puerto_Rico'], ['Charlotte Amalie', 'U.S. Virgin Islands', 18.3419, -64.9307, 'America/St_Thomas'], ['Dededo', 'Guam', 13.51777, 144.8391, 'Pacific/Guam'],
+        ['Saipan', 'Northern Mariana Islands', 15.21233, 145.7545, 'Pacific/Saipan'], ['Pago Pago', 'American Samoa', -14.27806, -170.7025, 'Pacific/Pago_Pago'], ['Paris', '', 48.85341, 2.3488, 'Europe/Paris']]) {
+        await WXT.put(b.page, 'config', { place: { id: 1000 + asks.length, name, region: '', country, lat, lon, tz }, units: 'f', hide: [], simple: false, still: false, date: null });
+        asks.push(await eventually(async () => b.wx.asked.some(a => a.host === 'api.weather.gov' && a.path.startsWith('/points/' + lat.toFixed(4).replace(/0+$/, ''))), 4000));
+      }
+      await b.page.waitForTimeout(600);
+      ok(asks.every(Boolean) && /^Paris/.test(await F(b.page, () => document.querySelector('#app .place').textContent)) && !/National Weather Service/.test(await WXT.menuOf(b.page)), `U.S. territories and a place with no country are asked about (${asks.join()})`);
       await b.ctx.close();
     });
 
@@ -1343,7 +1373,17 @@ module.exports = T => {
         for (const [w, h] of [[900, 560], [480, 360], [380, 280]]) { await WXT.size(page, w, h); labs.push(`${date} at ${w} × ${h}: ${(await through()).join(', ')}`); }
       }
       ok(labs.length === 6 && labs.every(l => /: \S+°, \S+°$/.test(l) && !/ under /.test(l)), `the chart’s line runs through neither the high nor the low (${labs.join(' | ')})`);
+      // Compared with today, by the two highs as shown. Today's is 40.4°F, 4.7°C.
       await WXT.size(page, 900, 560);
+      const cmp = [];
+      for (const [hi, units, date, days] of [[40.6, 'f', '2019-01-31', 1], [39.6, 'f', '2019-02-01', 2], [41.6, 'c', '2019-02-02', 3]]) {
+        const near = T.wxShift(WX_FIX('om-archive-2019-01-30.json'), days * 86400); near.daily.temperature_2m_max = [hi];
+        wx.answers['archive-api.open-meteo.com/v1/archive'] = { json: near };
+        await WXT.put(page, 'config', Object.assign({}, await WXT.conf(page), { date, units })); await page.waitForTimeout(800);
+        cmp.push(await F(page, () => [document.querySelector('#app .temp').textContent, ...[...document.querySelectorAll('#app .cmp b, #app .cmp > span')].map(e => e.textContent)].join(' ')));
+      }
+      ok(cmp.join(' | ') === '41°F 1° warmer Today’s high is 40°. | 40°F Same as today Today’s high is 40°. | 5°C Same as today Today’s high is 5°.', `highs that round apart, or together, compare as shown (${cmp.join(' | ')})`);
+      await WXT.put(page, 'config', Object.assign({}, await WXT.conf(page), { units: 'f' })); await page.waitForTimeout(300);
       await WXT.wf(page).locator('#app [data-act="today"]').click(); await page.waitForTimeout(500);
       ok(((await WXT.conf(page)) || {}).date === null && !(await page.evaluate(k => window.__board21.state.wins.get(k).subtitle, K)), 'Back to today returns, and the subtitle goes');
       // A summer day: the archive keeps standard time all year, so its hours run from 1 AM daylight time. The chart puts

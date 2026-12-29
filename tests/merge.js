@@ -10,6 +10,9 @@
  *     files from 2026.11.16-3 (no theme or accent version) and 2026.11.16-4 (no text style version), a device
  *     still on 2026.11.16-4 in the folder, and devices updated from it;
  *   - reading a device file: cut, mixed and edited files are refused, a whole one is read, a bad unit is skipped;
+ *   - ids no window, page, or device can have, in a file from this release or 2026.12.28-2 (its region, as it shipped, in
+ *     tests/fixtures): the unit is left out, the other devices agree, and nothing is deleted. A device whose own board
+ *     has them syncs again once updated, with nothing lost;
  *   - a new board's "Page 1" while its welcome is open or synced: never stamped at any Size, shape, or background, and
  *     a folder with a board is taken whole;
  *   - pictures in windows' content: which go to Photos, device files that name them there, a name and its picture one
@@ -106,6 +109,8 @@ const Merge7 = region(fs.readFileSync(path.join(__dirname, 'fixtures', 'merge-20
 // 2026.12.25-2: its region as it shipped (tests/fixtures), the last before the board moved First/Then's old photos. It
 // reads sync.v 4, and a version's 'moved' is a device's to it.
 const Merge25 = region(fs.readFileSync(path.join(__dirname, 'fixtures', 'merge-2026.12.25-2.js'), 'utf8'));
+// 2026.12.28-2: its region as it shipped (tests/fixtures), the last that took any id (see ids).
+const Merge28 = region(fs.readFileSync(path.join(__dirname, 'fixtures', 'merge-2026.12.28-2.js'), 'utf8'));
 // The helpers the board passes in, taken from board.js as they are.
 const H = vm.compileFunction([named(/const TITLE_H = \d+;/, 'TITLE_H'), named(/const r2 = .*;/, 'r2'), named(/const scaleRect = .*;/, 'scaleRect'),
   named(/const BG_RENAMED = .*;/, 'BG_RENAMED'), named(/const bgColor = .*;/, 'bgColor'), fnText('normalizePhotoSettings'),
@@ -1305,7 +1310,7 @@ function pair(n = 2, first, rels = {}) {   // (first: the name of each device's 
   rnd = seeded(42); NOW = Date.UTC(2026, 10, 2, 13); uidN = 0; LOG = newLog(); LOG.n = 0; PHOTOS.clear(); PICS.clear();
   const folder = new Folder('Room 12');
   const devs = ['laptop', 'board', 'home'].slice(0, n).map(x => new Device(x, { first }));
-  for (const [i, M] of Object.entries(rels)) asRel(devs[i], M, M === Merge29 ? '29' : M === Merge7 ? '7' : M === Merge25 ? '25' : '27');
+  for (const [i, M] of Object.entries(rels)) asRel(devs[i], M, M === Merge29 ? '29' : M === Merge7 ? '7' : M === Merge25 ? '25' : M === Merge28 ? '28' : '27');
   const A = devs[0];
   const b = A.addPage('Math');
   const ik = A.addWindow(b, W.NOTES);
@@ -2801,6 +2806,89 @@ function files() {
 }
 
 // ---------------------------------------------------------------------
+// 2a. Ids no window, page, or device can have: the name of something every object has, and anything but text
+// ---------------------------------------------------------------------
+function ids() {
+  console.log('\nIds no window, page, or device can have');
+  const names = Object.getOwnPropertyNames(Object.prototype);
+  const made = ['notes@1762713600000', 'notes@1762713600000.2', 'notes@1762713600000~a1b2c3', 'youtube-player@1794460416170.image', 'my-image@078e7b016699294cb70daee5'];
+  ok(names.every(n => !Merge.WID_RE.test(n) && !H.UID_RE.test(n)) && made.every(w => Merge.WID_RE.test(w)) && ['7c1e0f52-3b7a-4c55-9d0e-1f2a3b4c5d6e', 'laptopxxxxxx-1-mhr2k3', Merge.PIN_UID].every(u => H.UID_RE.test(u)),
+    'the name of something every object has is never a window’s id or a page’s, and every id 21Board makes is one');
+  // A device's file with one of them in it, from this release and from the one before, beside two devices on this one.
+  // (each spoils one thing in the file the home device wrote: pg is the page all three have, own its own new page)
+  const V = o => clone(o.instances[0] ? o.instances[0].v.exists : o.board.v.exists);
+  const kinds = {
+    'a window named __proto__': (o, pg) => { pg.instances[0].wid = '__proto__'; },
+    'a window named constructor': (o, pg) => { pg.instances[0].wid = 'constructor'; },
+    'a window whose id is a list': (o, pg) => { pg.instances[0].wid = [pg.instances[0].wid]; },
+    'a window on a new page named __proto__': (o, pg, own) => { own.instances[0].wid = '__proto__'; },
+    'a page named toString': (o, pg, own) => { own.board.uid = 'toString'; },
+    'a page whose id is a list': (o, pg) => { pg.board.uid = [pg.board.uid]; },
+    'a pin named valueOf': o => { o.pinned.instances[0].wid = 'valueOf'; },
+    'a pin whose id is a list': o => { o.pinned.instances[0].wid = [o.pinned.instances[0].wid]; },
+    'a deleted page named toString': (o, pg) => { o.sync.gone.pages.push({ uid: 'toString', exists: V(pg), cover: {} }); },
+    'deletions whose ids are lists': (o, pg, own) => { o.sync.gone.pages.push({ uid: [pg.board.uid], exists: V(pg), cover: {} }); o.sync.gone.windows.push({ page: [pg.board.uid], wid: [pg.instances[0].wid], exists: V(pg), cover: {} }); },
+    'a deletion that covers __proto__': (o, pg) => { o.sync.gone.windows.push({ page: pg.board.uid, wid: 'notes@5', exists: V(pg), cover: JSON.parse(`{"__proto__":${JSON.stringify(V(pg)[1])}}`) }); },
+    'a version by “constructor”': (o, pg) => { pg.instances[0].v.data = ['constructor', { constructor: 9e15 }, 1]; }
+  };
+  const units = d => d.liveWins().map(([b, , v]) => `${d.boardOf(b).uid} ${v.wid}`).concat(d.ids().map(b => d.boardOf(b).uid), d.pinList().map(v => v.wid)).sort();
+  for (const [rel, M] of [['this release', null], ['2026.12.28-2', Merge28]]) for (const [what, spoil] of Object.entries(kinds)) block(() => {
+    const { A, B, C, b, ik, folder } = pair(3, undefined, M ? { 2: M } : {}), uid = A.boardOf(b).uid;
+    const meet = (k, ...ds) => { for (let i = 0; i < k; i++) { for (const d of ds) { for (const o of [A, B, C]) if (o !== d) d.deliver(o); d.round(); } NOW += 3 * MIN; } };
+    A.pinWin(b, A.addWindow(b, W.NOTES), 'Period 1'); meet(3, A, B, C);
+    // The home device adds a page with a note, and moves the note all three have. Its file then has the id.
+    const own = C.addPage('Home'); C.addWindow(own, W.NOTES); C.moveWin(bOf(C, uid), ikOf(C, uid, A.winVal(b, ik).wid)); C.round();
+    const was = units(A), good = folder.files.get(C.fileName()), o = JSON.parse(good), pages = [o].concat((o.pages || []).filter(p => !p.main));
+    spoil(o, pages.find(p => p.board.uid === uid), pages.find(p => p.board.uid === C.boardOf(own).uid));
+    folder.files.set(C.fileName(), JSON.stringify(o));
+    meet(3, A, B);
+    const counts = [units(A).length, units(B).length];
+    // The two go on: a note typed on each reaches the other, and each round adds nothing more of the file's.
+    A.type(b, ik); const typed = B.addWindow(bOf(B, uid), W.NOTES); meet(3, A, B);
+    const has = units(A), kept = was.every(u => has.includes(u)), agree = A.canon() === B.canon() && !A.pending() && !B.pending();
+    const seen = dataOf(A, uid, B.winVal(bOf(B, uid), typed).wid), steady = has.length === counts[0] + 1 && counts[0] === counts[1];
+    // The home device's own file, whole again: all three agree, and its page is on each.
+    C.editPage(own, 'name'); folder.files.set(C.fileName(), good); meet(4, A, B, C);
+    const all = A.canon() === B.canon() && A.canon() === C.canon() && units(A).length === was.length + 3;
+    ok(kept && agree && !!seen && steady && all, `${what}, in a file from ${rel}: left out, two other devices agree and go on, and nothing is deleted (${JSON.stringify({ kept, agree, typed: !!seen, steady, all, counts })})`);
+  });
+  // A board that has such ids, as an import on the release before could leave it: that device was stuck. Updated, or on this
+  // release from the start, it gives each a new id, and everything on it reaches the others, one of them on the release before.
+  const spoiled = C => {
+    const b = C.addPage('Room 12'), k1 = C.addWindow(b, W.NOTES), k2 = C.addWindow(b, W.NOTES), k3 = C.addWindow(b, W.NOTES), pin = C.pinWin(b, k3, 'Class list');
+    const own = C.addPage('Lab'), k4 = C.addWindow(own, W.NOTES);
+    const put = (key, type, x) => C.put(key, type, Object.assign(clone(C.recs.get(key).value), x), { quiet: true });
+    put(`inst:${b}:${k1}`, 'inst', { wid: '__proto__' }); put(`inst:${b}:${k2}`, 'inst', { wid: 'constructor' }); put(`board:${own}`, 'board', { uid: 'toString' }); put(`pin:${C.pinRecs(pin).ik}`, 'pin', { wid: 'valueOf' });
+    return [`data:${b}:${k1}`, `data:${b}:${k2}`, `data:${own}:${k4}`, `pdata:${C.pinRecs('valueOf').ik}`].map(k => C.shownValue(k));
+  };
+  const texts = d => Array.from(d.recs.values()).filter(r => /^p?data:/.test(r.key)).map(r => token(r.value)).filter(Boolean);
+  for (const M of [null, Merge28]) block(() => {
+    const { A, B, C, devs, sync } = pair(3, undefined, Object.assign({ 1: Merge28 }, M ? { 2: M } : {})), what = spoiled(C);
+    let stuck = '';
+    if (M) { try { C.round(); } catch (e) { stuck = e.name; } A.round(); asRel(C, null); }
+    sync(4);
+    const once = devs.map(d => what.map(t => texts(d).filter(x => x === t).length).join('')), bad = C.liveWins().map(([, , v]) => v.wid).concat(C.pinList().map(v => v.wid), C.ids().map(x => C.boardOf(x).uid)).filter(x => names.includes(x));
+    ok((!M || stuck === 'TypeError') && once.every(x => x === '1111') && !bad.length && A.canon() === C.canon() && A.canon() === B.canon() && !C.pending(),
+      `a board with such ids ${M ? 'that 2026.12.28-2 couldn’t sync, once updated' : 'on this release'}: each gets a new one, and its notes, page, and pin are on every device once (${JSON.stringify({ stuck, once, bad })})`);
+  });
+  // A window with such an id that two devices on the release before both took from a file, with its page: the first to
+  // update gives it a new id. Its note stays on both all along, and they agree once both are updated.
+  block(() => {
+    const { A, B, C, folder } = pair(3, undefined, { 0: Merge28, 1: Merge28, 2: Merge28 });
+    const meet = (k, ...ds) => { for (let i = 0; i < k; i++) { for (const d of ds) { for (const o of [A, B, C]) if (o !== d) d.deliver(o); d.round(); } NOW += 3 * MIN; } };
+    const own = C.addPage('Home'), k = C.addWindow(own, W.NOTES), text = C.shownValue(`data:${own}:${k}`), wid = C.winVal(own, k).wid, uid = C.boardOf(own).uid; C.round();
+    folder.files.set(C.fileName(), folder.files.get(C.fileName()).split(`"${wid}"`).join('"constructor"'));
+    meet(2, A, B);
+    const named = d => winsOf(d, uid).some(v => v.wid === 'constructor'), took = named(A) && named(B), has = () => [A, B].map(d => texts(d).filter(x => x === text).length).join('');
+    asRel(A, null); const steps = [has()];
+    for (let i = 0; i < 3; i++) { meet(1, A, B); steps.push(has()); }
+    asRel(B, null); meet(3, A, B); steps.push(has());
+    ok(took && steps.every(x => x === '11') && A.canon() === B.canon() && !named(A) && !named(B),
+      `a window named constructor on two devices, one updated before the other: its note stays on both, once (${JSON.stringify({ took, steps })})`);
+  });
+}
+
+// ---------------------------------------------------------------------
 // 2b. Pictures in windows (2026.11.18-15): each kept once in the folder's Photos, the device files only name them
 // ---------------------------------------------------------------------
 // A picture as a widget holds it: a base64 data: URL of n bytes, with the first bytes of its type (and noise after).
@@ -4131,6 +4219,7 @@ else (async () => {
   review();
   styles();
   files();
+  ids();
   pictures();
   pdfs();
   ownImages();

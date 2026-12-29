@@ -39,7 +39,7 @@
     try { if (up.B21_MINI_BROWSER === true) { window.stop(); return; } } catch (e) { /* another site's page: look past it */ }
   }
 
-  var SDK_VERSION = '1.19.0';
+  var SDK_VERSION = '1.20.0';
   var PROTOCOL = 1;
   var ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
   var me = document.currentScript;
@@ -50,8 +50,14 @@
   //  'dev':   anywhere else: show the widget in a real 21Board window (the dev window).
   //  'bare':  just the widget ("standalone"): #b21-bare, data-dev="off", or the dev window can't start.
   function inBoard() {
-    if (/^b21-board:/.test(window.name || '')) return true;
+    if (window.parent !== window && /^b21-board:/.test(window.name || '')) return true;
     try { return window.parent !== window && !!(window.parent.__board21Host || window.parent.__board21); } catch (e) { return false; }
+  }
+  // Can the page around this one be the board? One on this site can. So can any page around one with no origin of its own:
+  // an uploaded file's, the widget lab's, or one opened from disk. A page of another site can't, and never answers.
+  function boardNear() {
+    try { if (window.parent.document) return true; } catch (e) { /* another site's, or this page has no origin */ }
+    return self.origin === 'null';
   }
   var role = inBoard() ? 'board'
     : (window.name === 'b21-bare' || /(^#|[#&])b21-bare\b/.test(location.hash) || (me && me.getAttribute('data-dev') === 'off')) ? 'bare' : 'dev';
@@ -773,18 +779,38 @@
     window.parent.postMessage(msg, targetOrigin);
   }
 
-  function request(type, payload) {
-    return readyPromise.then(function () {
-      if (standalone) return standaloneRequest(type, payload);
-      return new Promise(function (resolve, reject) {
-        var id = ++reqSeq;
-        pending[id] = { resolve: resolve, reject: reject };
-        post(type, Object.assign({ reqId: id }, payload));
-        setTimeout(function () {
-          if (pending[id]) { delete pending[id]; reject(new Error('21Board did not respond to "' + type + '"')); }
-        }, 15000);
-      });
+  function request(type, payload) { return readyPromise.then(function () { return send(type, payload); }); }
+  function send(type, payload) {
+    if (standalone) return standaloneRequest(type, payload);
+    return new Promise(function (resolve, reject) {
+      var id = ++reqSeq;
+      pending[id] = { resolve: resolve, reject: reject };
+      post(type, Object.assign({ reqId: id }, payload));
+      setTimeout(function () {
+        if (pending[id]) { delete pending[id]; reject(new Error('21Board did not respond to "' + type + '"')); }
+      }, 15000);
     });
+  }
+  // A save that couldn't be stored is the board's to say and to try again. A widget that doesn't wait for the answer logs
+  // no error. One that does still gets it.
+  function quiet(p) { p.catch(function () {}); return p; }
+
+  // A save before ready: from a tap or a key that came before the window's own content did, so it was made from an empty
+  // window. Where something is saved, that stays and this one is dropped: its promise still resolves, and ready() gives
+  // the widget what is saved. Where nothing is, the latest one is the window's: it's saved, and ready() gives it back.
+  // kind: 'data' or 'config'.
+  var early = {}, earlySent = {};
+  function keepEarly(kind, value) {
+    early[kind] = value;
+    return quiet(readyPromise.then(function () { return earlySent[kind] || true; }));
+  }
+  // (Sent as the context comes, before ready() resolves: a save the widget makes in ready() is newer, and goes after it.)
+  function takeEarly(kind, type) {
+    if (early[kind] == null || context[kind] != null) return;
+    context[kind] = early[kind];
+    var payload = {};
+    payload[kind] = withImages(early[kind]);
+    earlySent[kind] = send(type, payload);
   }
 
   // ------------------------------------------------------- standalone mode
@@ -857,6 +883,7 @@
       if (mq.addEventListener) mq.addEventListener('change', onTheme); else if (mq.addListener) mq.addListener(onTheme);
     }
     console.info('21Board SDK: running on its own, outside 21Board. Data is kept in localStorage.');
+    takeEarly('data', 'save'); takeEarly('config', 'saveConfig');
     readyResolve(context);
     renderStandaloneMenu();
   }
@@ -911,7 +938,7 @@
 
   // ---------------------------------------------------------- messaging
   window.addEventListener('message', function (e) {
-    if (!embedded || e.source !== window.parent) return;
+    if (!embedded || e.source !== window.parent || (targetOrigin !== '*' && e.origin !== targetOrigin)) return;   // (the board is on this site)
     var m = e.data;
     if (!m || m.b21 !== PROTOCOL || typeof m.type !== 'string') return;
     switch (m.type) {
@@ -926,6 +953,7 @@
         boardMotion = context.lessMotion === true;   // (an older board sends none: the device's own setting)
         applyMotion();
         devReport(context.host === 'dev');
+        takeEarly('data', 'save'); takeEarly('config', 'saveConfig');
         readyResolve(context);
         break;
       case 'ack': {
@@ -1216,8 +1244,10 @@
       var files = filesOf(e.dataTransfer);
       if (files.length) post('drop', { files: files });
     });
-    // Safety net: if the board never answers, run on its own.
-    setTimeout(function () { if (!context) startStandalone(); }, 4000);
+    // The board answers every frame it makes, however slow its start, so the widget waits for it. Run on its own here, it
+    // would show empty, and what's typed next would never reach the board. A page another site frames has no board to
+    // wait for: it runs on its own.
+    if (!boardNear()) setTimeout(function () { if (!context) startStandalone(); }, 4000);
   } else {
     applyMotion();
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startStandalone);
@@ -1433,16 +1463,18 @@
     load: function () { return readyPromise.then(function () { return clone(context.data); }); },
     save: function (data) {
       var safe = takeImages(jsonSafe(data, 'save() data'));
-      if (context) context.data = safe;
-      return request('save', { data: withImages(safe), seen: newsSeen });
+      if (!context) return keepEarly('data', safe);
+      context.data = safe;
+      return quiet(request('save', { data: withImages(safe), seen: newsSeen }));
     },
 
     // ---- Config: this instance's preferences. Included in template exports.
     loadConfig: function () { return readyPromise.then(function () { return clone(context.config); }); },
     saveConfig: function (config) {
       var safe = takeImages(jsonSafe(config, 'saveConfig() config'));
-      if (context) context.config = safe;
-      return request('saveConfig', { config: withImages(safe), seen: newsSeen });
+      if (!context) return keepEarly('config', safe);
+      context.config = safe;
+      return quiet(request('saveConfig', { config: withImages(safe), seen: newsSeen }));
     },
 
     /**

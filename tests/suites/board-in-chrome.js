@@ -433,6 +433,20 @@ module.exports = T => {
         await A.p.evaluate(() => { window.__board21.chan.waits.fresh = 0; window.__board21.chan.look(); });
         await until(async () => (await chanState(A.p)).state === 'live' && hub.keys().some(k => /^b21\.h\./.test(k)), 20000);
         await sleep(1500);
+        // A round that doesn't finish, for an error in 21Board: never "Saved". Once: Settings alone says so. Twice in a row:
+        // the note and one message too. All of it goes by itself once a round works.
+        await A.p.evaluate(() => { const W = window.__board21, was = W.merge.join; W.link.waits.retry = 0; window.__works = () => { W.merge.join = was; }; W.merge.join = () => { throw new Error('(a test’s)'); }; });
+        const round = () => A.p.evaluate(() => window.__board21.link.round('full')), oops = /Not synced with Chrome\. 21Board keeps trying\./;
+        await round();
+        const once = [await chanText(A.p), await corner(), await toasts(A.p)];
+        ok(oops.test(once[0]) && !/Saved from/.test(once[0]) && !once[1] && !oops.test(once[2]), 'a round that doesn’t finish: Settings says so, with no note and no message yet: ' + JSON.stringify(once));
+        await closeSettings(A.p); await round(); await round();
+        ok(/Not synced/.test(await corner()) && (await toasts(A.p)).split(oops).length === 2, 'rounds that keep failing: the note, and one message: ' + JSON.stringify([await corner(), await toasts(A.p)]));
+        await A.p.evaluate(() => window.__works());
+        ok(await until(async () => { await A.p.evaluate(() => window.__board21.link.check(true)); return !(await corner()) && !oops.test(await toasts(A.p)); }, 15000), 'once a round works, the note and the message go by themselves: ' + JSON.stringify([await corner(), await toasts(A.p)]));
+        const well = await chanText(A.p);
+        ok(/Saved from/.test(well), 'and Settings says it’s saved again: ' + JSON.stringify(well));
+        await closeSettings(A.p);
         // T5. A note whose words barely compress: the board passes Chrome's 20 KB.
         const words = []; let x = 12345;
         for (let i = 0; i < 9000; i++) { x = (x * 1103515245 + 12345) % 2147483648; words.push(x.toString(36)); }

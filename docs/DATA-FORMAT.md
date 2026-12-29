@@ -82,6 +82,9 @@ history.
 it's up. A reload keeps it, so the board stays covered. A lock removes it, and so does any other start. This browser tab
 only. Never synced or exported, and not in Board history.
 
+`sessionStorage["21board-rang"]` has the last 20 ends this browser tab rang for Timers on other pages, so a reload doesn't
+ring one twice. This browser tab only. Never synced or exported, and not in Board history.
+
 The Symbol Picker keeps its Recent tab in `localStorage` too, shared by every widget, window, and 21Board app on this
 device. `21board-emoji-recent` holds the last 56 picks, newest first, such as `["🌈","img:078e7b016699294cb70daee5"]`. It
 drops an image that's no longer in Mine. This device only. Never in a board, Board Sync, a file, or Board history. *Erase
@@ -512,7 +515,7 @@ A device file is merged only if:
   nothing it can't read: no tidying of `Photos/`, no tombstone collected, no file deleted. So nothing is lost, and it
   takes everything once it updates. A device file is no backup of pins or images for an older release: it can't read a 3,
   a 4, or a 5 file at all;
-- its parts have the expected shapes (a malformed page or window is skipped, never taken for a deletion);
+- its parts have the expected shapes, ids too (a malformed page or window is skipped, never taken for a deletion);
 - its checksum matches (a file cut short, or mixing old and new bytes, can still parse);
 - its `seq` isn't older than the one merged from that device.
 
@@ -743,8 +746,9 @@ language never brings back a deleted window or page.
 `.2`, `.3`… if that is taken on the page. Reopening a closed window, going back in Board history, *Put back*, and
 Import › *Replace* keep it; Import › *Add* gives each window a new one (and a `createdAt` of its own). A window
 without one (from before) gets its default the first time Board Sync looks at the board; of two windows with the
-same `wid`, the higher instance number gets a new one. `z` is this device's own: Board Sync never takes another
-device's.
+same `wid`, the higher instance number gets a new one. A `wid` is never the name of something every JavaScript object
+has, such as `constructor`, and neither is a page's `uid`, since both are keys of the ledger's objects. A window or page
+with one gets a new id the same way. `z` is this device's own: Board Sync never takes another device's.
 
 `copyOf` marks a copy that Board Sync kept when the same window's content was changed on two devices at once: `wid`
 is the original window's, `from` the device whose version this is (its Board Sync id), `name` that device's name,
@@ -1054,9 +1058,9 @@ every coin since Start over, 0 to 999,999. `d20` is the D20 faces, each 1 to 20,
 any bad entry reads as no last result, and it shows only while its length matches the number of coins or D20s. Each
 mode keeps its own last result. A throw saves all of it with a new `throwId`: the time in ms in base 36, a dash, a
 random part, a dash, and the mode, such as `mj4k2x1a-q8z3-coin`, up to 40 letters, digits, and dashes. A new number of
-coins or D20s saves that mode's result empty, and Start over saves the counts at 0 and `coins` empty, each with the same
-`throwId`. An old Dice window, with `{ values }` and `{ count, showTotal }` or nothing, opens as Dice with its dice,
-count, and total, and nothing is saved on open.
+dice, coins, or D20s saves that mode's result empty, and Start over saves the counts at 0 and `coins` empty, each with
+the same `throwId`. An old Dice window, with `{ values }` and `{ count, showTotal }` or nothing, opens as Dice with its
+dice, count, and total, and nothing is saved on open.
 
 Another copy throws only for a fresh `throwId`: one it hasn't seen since it opened, naming the mode it shows, from the
 last 10 s. It lands on the same result in silence, so only the copy that threw plays the coin's sound. Anything else
@@ -1683,6 +1687,9 @@ Importing an all-pages file offers two choices:
 
 Either way it is all or nothing. If a page can't be added, those that were go again and this device's pages stay.
 The theme, accent color, and default widget language stay as they are.
+
+A file brings up to 1,000 pages. On each, the 100 open windows in front stay open. Any more come in closed, with their
+content.
 
 *Replace this page* keeps this page's background photo unless the file brings one. It takes the file's `scale` and
 `shape`, so the board looks exactly as it did, zoomed to fit this screen. A file from before board sizes existed is

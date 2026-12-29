@@ -18,8 +18,11 @@
   const PATHS = ['checkout', 'payment'];
   // Where websites send people to sign in. A pop-up there gets a real window.
   const SIGNIN = ['accounts.google.com', 'login.microsoftonline.com', 'login.live.com', 'appleid.apple.com', 'clever.com', 'launchpad.classlink.com'];
-  // The ends of nearly every website's name, for one rule below (hold). A login with another works too, a moment later.
-  const TOPS = ['com', 'org', 'net', 'edu', 'gov', 'us', 'io', 'app', 'dev', 'co', 'ai', 'cloud', 'school'];
+  // The ends of nearly every website's name, for one rule below (hold): these, and every one of two letters. A login with
+  // another works too, unless its first page moves on at once. Then it opens in the website's window instead.
+  const AZ = Array.from('abcdefghijklmnopqrstuvwxyz');
+  const TOPS = ['com', 'org', 'net', 'edu', 'gov', 'app', 'dev', 'cloud', 'school', 'info', 'education', 'academy', 'google',
+    'microsoft'].concat(AZ.flatMap(a => AZ.map(b => a + b)));
   const other = tab => tab ^ 2 ** 30;   // the number of a tab's second rule. other() of that is the tab again.
 
   // What IT types: "example.org", "https://example.org/", "*.example.org", "example.org:443". '' when it's no host.
