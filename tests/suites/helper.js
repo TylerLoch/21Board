@@ -166,6 +166,24 @@ module.exports = T => {
     ok(got.length === 9, `each one opens (${got.join(', ')})`);
   }, { change: dir => { const f = path.join(dir, 'sites', 'rules.json'), all = JSON.parse(fs.readFileSync(f, 'utf8')).slice(0, 2); for (const r of all) for (const k of ['topDomains', 'initiatorDomains', 'excludedRequestDomains']) delete r.condition[k]; fs.writeFileSync(f, JSON.stringify(all)); } }),
 
+  // On a slow device Chrome can say the Helper's scripts ran in a page, and lose them. Here it does that to each one, once.
+  suite('21Board Helper: scripts Chrome loses as a website opens come again', async d => {
+    const p = d.p;
+    await board(d);
+    for (const [a, h] of [['plain.example/', 'plain /'], ['refuse.example/a', 'Refuse /a']]) {
+      await type(p, a); await must(shows(p, h), a);
+      ok(await eventually(async () => await titleOf(p) === h), `${a} shows its title (${await titleOf(p)})`);
+      await listens(d);
+      await (await web(p)).click('#blank'); ok(await shows(p, h.split(' ')[0] + ' /blank') && !tabs(d).length, `its new-tab link opens in the window (${await heading(await web(p))}, ${tabs(d).join(' ')})`);
+      await listens(d);
+      await (await web(p)).click('#open'); ok(await shows(p, h.split(' ')[0] + ' /opened') && !tabs(d).length, `and so does window.open (${await heading(await web(p))}, ${tabs(d).join(' ')})`);
+    }
+    const lost = await (await d.sw()).evaluate(() => self.lost.size); ok(lost >= 12, `each page lost its scripts once (${lost})`);
+  }, { change: dir => { const f = path.join(dir, 'sites', 'background.js'); fs.writeFileSync(f, `{
+    const run = chrome.scripting.executeScript.bind(chrome.scripting); self.lost = new Set();
+    chrome.scripting.executeScript = o => { const k = o.injectImmediately && o.target.documentIds && o.target.documentIds[0] + (o.files || o.func); if (!k || self.lost.has(k)) return run(o); self.lost.add(k); return Promise.resolve([{ result: null }]); };
+  }\n` + fs.readFileSync(f, 'utf8')); } }),
+
   suite('21Board Helper: the real address and title, bookmarks, Back and Forward, and new-tab links', async d => {
     const p = d.p, click = async (sel, o) => (await web(p)).click(sel, o);
     await board(d, { data: { bookmarks: [{ id: 'a', url: 'https://home.example/', name: 'Home page' }], url: '', view: null } });

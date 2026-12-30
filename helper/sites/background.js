@@ -167,6 +167,10 @@
       tell(p, { op: 'at', url: d.url, step: d.transitionType === 'manual_subframe', same: false, late: !!o.late, tapped: !was || was.tapped, signin: R.signin(d.url), sent: (d.transitionQualifiers || []).includes('server_redirect') });   // (sent: the website sent it on to an address of its own)
       if (!set.on || R.never(d.url, set.never)) return;
       early(d.url);   // (a redirect led here, or it opened before the Helper came)
+      dress(p, d);
+    }
+    // The Helper's scripts, in a website's page.
+    function dress(p, d) {
       const target = { tabId: p.tab, documentIds: [d.documentId] };
       quiet(chrome.scripting.executeScript({ target, world: 'MAIN', injectImmediately: true, func: PAGE, args: [popups(p) ? Rules.SIGNIN : []] }));
       quiet(chrome.scripting.executeScript({ target, injectImmediately: true, files: ['sites/frame.js'] }));
@@ -186,6 +190,15 @@
       openerMoved(d);
       const p = under(d);
       if (p) at(p, d); else inside(d).catch(() => {});
+    });
+    // On a slow device Chrome can lose them, with no error: they run in the blank page it's about to replace. So once the
+    // page is there, it's asked, and gets them again if they're gone.
+    nav.onDOMContentLoaded.addListener(async d => {
+      await ready;
+      const p = d.frameId ? under(d) : null, there = () => p && p.mini && p.site && p.site.doc === d.documentId && set.on && !R.never(d.url, set.never);
+      if (!there()) return;
+      const r = await quiet(chrome.scripting.executeScript({ target: { tabId: p.tab, documentIds: [d.documentId] }, func: () => !!self.b21site }));
+      if (r && r[0] && r[0].result === false && there()) dress(p, d);
     });
     nav.onHistoryStateUpdated.addListener(async d => { await ready; if (d.frameId) moved(d); });
     nav.onReferenceFragmentUpdated.addListener(async d => { await ready; if (d.frameId) moved(d); });

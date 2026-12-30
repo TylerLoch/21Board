@@ -17,7 +17,7 @@ function world({ frames = {}, managed = {}, dynamic = [], tabs = {} } = {}) {
     runtime: { id: 'helper', onMessage: event('message') },
     storage: { managed: { get: async () => managed }, onChanged: event('storage') },
     webNavigation: Object.assign({ getFrame: async ({ tabId, frameId }) => all(tabId).find(f => f.frameId === frameId) || null, getAllFrames: async ({ tabId }) => all(tabId) },
-      ...['onBeforeNavigate', 'onCommitted', 'onHistoryStateUpdated', 'onReferenceFragmentUpdated', 'onErrorOccurred', 'onCreatedNavigationTarget'].map(n => ({ [n]: event(n) }))),
+      ...['onBeforeNavigate', 'onCommitted', 'onDOMContentLoaded', 'onHistoryStateUpdated', 'onReferenceFragmentUpdated', 'onErrorOccurred', 'onCreatedNavigationTarget'].map(n => ({ [n]: event(n) }))),
     declarativeNetRequest: { getDynamicRules: async () => dynamic, updateDynamicRules: async o => { did.rules.push(o); dynamic = o.addRules; }, getSessionRules: async () => Array.from(session.values()),
       updateSessionRules: async o => { for (const id of o.removeRuleIds || []) session.delete(id); for (const r of o.addRules || []) session.set(r.id, r); } },
     scripting: { executeScript: async o => { did.injected.push(o); }, registerContentScripts: async l => { for (const s of l) { if (did.early.has(s.id)) throw new Error('Duplicate script ID'); did.early.set(s.id, s); } }, unregisterContentScripts: async () => { did.early.clear(); } },
@@ -58,6 +58,19 @@ test('a window hears only of its own website', async () => {
   assert.deepEqual(w.did.sent, [], 'not of a frame inside it, or of another page’s');
   assert.ok(w.did.injected.every(i => i.target.documentIds.length === 1 && ['site', 'site2'].includes(i.target.documentIds[0])), 'scripts go only into its document');
   const n = w.did.injected.length; await w.emit('onCommitted', nav({ url: 'https://mail.google.com/', documentId: 'd' })); assert.equal(w.did.injected.length, n, 'and into none on the never list');
+});
+
+test('scripts Chrome lost as a website opened go in again, once, and only there', async () => {
+  const w = await start(), run = w.chrome.scripting.executeScript, asks = () => w.did.injected.filter(i => !i.injectImmediately).length, sent = () => w.did.injected.filter(i => i.injectImmediately).length;
+  let there = false; w.chrome.scripting.executeScript = async o => { await run(o); return o.injectImmediately ? undefined : [{ result: there }]; };
+  w.did.injected.length = 0; await w.emit('onCommitted', nav()); const n = sent(); assert.ok(n >= 2);
+  await w.emit('onDOMContentLoaded', nav()); assert.deepEqual([asks(), sent()], [1, 2 * n], 'gone, so they go in again');
+  assert.ok(w.did.injected.slice(-n).every(i => i.target.documentIds[0] === 'site2'), 'into the same page');
+  there = true; await w.emit('onDOMContentLoaded', nav()); assert.deepEqual([asks(), sent()], [2, 2 * n], 'there, so nothing goes in');
+  there = false;
+  for (const o of [{ documentId: 'old' }, { frameId: 0, parentFrameId: -1 }, { frameId: 9, parentFrameId: 6, parentDocumentId: 'site2' }, { parentDocumentId: 'other' }]) await w.emit('onDOMContentLoaded', nav(o));
+  await w.emit('onCommitted', nav({ url: 'https://mail.google.com/', documentId: 'd' })); await w.emit('onDOMContentLoaded', nav({ url: 'https://mail.google.com/', documentId: 'd' }));
+  assert.deepEqual([asks(), sent()], [2, 2 * n], 'never an older page, 21Board, a frame inside, another window’s, or the never list');
 });
 
 test('a website that opened before the Helper is found once, refused or not', async () => {
