@@ -158,7 +158,9 @@ module.exports = T => {
     await F(B).locator('#newtime').click(); ok(await same(), `New time on the smartboard is the laptop's too (${await both()})`);
     // The hands put on the time asked, on the laptop: a match on both, and one chime, on the smartboard.
     const asked = (await look(A)).split(' ')[0], svg = F(A).locator('svg[role=slider]');
-    await svg.focus(); for (let i = 0; i < 200 && (await look(A)).split(' ')[1] !== asked; i++) { const [h, m] = (await look(A)).split(' ')[1].split(':').map(Number), [H, M] = asked.split(':').map(Number); await svg.press(m !== M ? 'ArrowUp' : 'PageUp'); await A.p.waitForTimeout(190); }
+    const hands = async () => (await look(A)).split(' ')[1];
+    // (each key once the hands have come to rest after the one before: read on their way, a slow computer never sees the time asked)
+    await svg.focus(); for (let i = 0, was; i < 30 && (was = await hands()) !== asked; i++) { let last = was; await svg.press(was.split(':')[1] !== asked.split(':')[1] ? 'ArrowUp' : 'PageUp'); await must(eventually(async () => { const now = await hands(), rests = now === last && now !== was; last = now; return rests; }, 4000), 'the hands on the next time'); }
     ok(await eventually(async () => (await both()) === `${asked} ${asked} true`, 4000) && await eventually(async () => await rang() === '0,1', 1500), `the hands at ${asked} on the laptop: a match on both, and one chime, on the smartboard (${await both()}, ${await rang()})`);
     // A hand being dragged moves there as it goes.
     const r = await svg.boundingBox(), seen = new Set(); await A.p.mouse.move(r.x + r.width / 2, r.y + r.height * .15); await A.p.mouse.down();
