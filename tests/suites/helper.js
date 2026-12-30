@@ -380,8 +380,10 @@ module.exports = T => {
     if (!(await eventually(async () => (await inTab('kept'))[0] === true))) return skip('this Chrome loaded the page again, so there’s nothing to check');
     await must(eventually(async () => (await inTab()).includes('plain /x')), 'the website again');
     const knows = await eventually(() => sw.evaluate(() => Array.from(sites.pages.values()).some(p => p.site)), 5000);
-    await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-    ok(knows && await eventually(async () => { const t = await inTab(); return t.includes('plain /blank') && t.includes('plain.example/blank'); }) && !(await sw.evaluate(async () => (await chrome.tabs.query({})).filter(t => /blank$/.test(t.url) && t.url !== 'about:blank'))).length, `a new-tab link opens in the window, with its address (${JSON.stringify(await inTab())})`);
+    // (Chrome can bring a page back a moment before it takes taps. A tap that did nothing goes again.)
+    const there = async () => { const t = await inTab(); return t.includes('plain /blank') && t.includes('plain.example/blank'); };
+    let went = false; for (let i = 0; i < 4 && !went; i++) { await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); went = await eventually(there, 2500); }
+    ok(knows && went && !(await sw.evaluate(async () => (await chrome.tabs.query({})).filter(t => /blank$/.test(t.url) && t.url !== 'about:blank'))).length, `a new-tab link opens in the window, with its address (${JSON.stringify(await inTab())})`);
   }, { context: { ignoreDefaultArgs: ['--disable-back-forward-cache'] } }),
   ];
 };

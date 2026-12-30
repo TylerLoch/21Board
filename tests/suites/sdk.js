@@ -2908,6 +2908,8 @@ setTimeout(() => { let i = 0; while (i < 10) { ${fixed ? 'i++;' : '/* forgot i++
       for (const [w, h, what] of [[1408, 860, 'full size'], [360, 640, 'smallest'], [1280, 400, 'short']]) {
         await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(400);
         await frame().locator('#list .emoji').first().click(); await S('.b21ep-cell').first().waitFor({ timeout: 5000 }); await page.waitForTimeout(250);
+        // (measured once it has finished opening: on a slow computer it can still be growing)
+        await page.evaluate(() => Promise.race([Promise.all([document, document.getElementById('emoji-sheet').shadowRoot].flatMap(d => d.getAnimations()).map(a => a.finished.catch(() => {}))), new Promise(r => setTimeout(r, 3000))]));   // (3 seconds at most, for one that never ends)
         const mark = async at => { for (const x of (await cut()).concat(what === 'full size' ? await small() : [])) bad.push(`${lang}, ${what}, ${at}: ${x}`); };
         if (what === 'full size' && lang !== 'qps') how.push(await S('.b21ep-icons').count() ? 'pictures only' : await S('.b21ep-tight').count() ? 'smaller words' : 'words');
         await mark('tabs'); await S('.b21ep-tab[data-tab="mine"]').click(); await mark('Mine');

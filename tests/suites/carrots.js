@@ -504,6 +504,8 @@ module.exports = T => {
     // Options goes down to the mode's own, and back up.
     await f.locator('.sb').evaluate(e => { e.scrollTop = 0; });
     await f.locator('.op').tap(); const down = await eventually(async () => { const [a, b] = await Promise.all([f.locator('[data-value="number"]').boundingBox(), f.locator('.sb').boundingBox()]); return a.y >= b.y && a.y + a.height <= b.y + b.height + 1; }, 3000);
+    // (once it has stopped: a tap while it still goes down is a tap to go down)
+    let last = -1; await must(eventually(async () => { const at = await scrolled('.sb', 'scrollTop'), still = at === last; last = at; return still; }), 'the scroll at its end');
     await f.locator('.op').tap(); const up = await eventually(async () => await scrolled('.sb', 'scrollTop') < 2, 3000);
     ok(down && up, `Options goes to the mode's own options, and back up (${down}, ${up})`);
     // What a screen reader hears: a heading for each screen and each category, a name for each button, and nothing of the

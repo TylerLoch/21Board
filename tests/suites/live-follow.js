@@ -134,8 +134,7 @@ module.exports = T => {
     await step(A, 1); await must(eventually(async () => await pageNo(B) === '2 of 2', 4000), 'page 2 on both');
     await addWin(A.p, 'timer'); await addWin(A.p, 'notes'); ok(await same('timer notes', 5000), `another page, with windows of its own (${await says()})`);
     await step(B, -1); await must(eventually(async () => await pageNo(A) === '1 of 2', 4000), 'page 1 on both');
-    await A.p.evaluate(() => { const W = window.__board21, t = W.twins.on; W.twins.on = false; const k = Array.from(W.state.insts).filter(([, i]) => i.open).sort((a, b) => a[1].z - b[1].z)[0][0]; W.focusWin(k); W.twins.on = t; });
-    const off = await stack(A) !== await stack(B);
+    const off = await A.p.evaluate(() => { const W = window.__board21, t = W.twins.on, up = () => Array.from(W.state.insts).filter(([, i]) => i.open).sort((a, b) => a[1].z - b[1].z).map(([k]) => k), was = up(); W.twins.on = false; W.focusWin(was[0]); W.twins.on = t; return up().join() !== was.join(); });
     await step(A, 1); await must(eventually(async () => await pageNo(B) === '2 of 2', 4000), 'page 2 again'); await step(A, -1); await must(eventually(async () => await pageNo(B) === '1 of 2', 4000), 'page 1 again');
     ok(off && await eventually(async () => await stack(A) === await stack(B), 3000), `out of step, a page turn puts them in the same order (${off}, ${await says()})`);
     await done(errors, A, B);
