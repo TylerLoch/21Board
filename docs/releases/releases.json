@@ -253,5 +253,6 @@
 {"v": "2026.12.29-1", "s": "a slow start keeps your saved work, Settings says when Board Sync can’t finish, and calendar files no longer leave out some dates that repeat", "k": "fix"},
 {"v": "2026.12.29-2", "s": "a locked board keeps your lists and schedules as they are, imported trips show on every day, and a private event says only Event", "k": "better"},
 {"v": "2026.12.29-3", "s": "Board Sync’s merging has a file of its own, and a few tests run in Safari’s engine every night", "k": "behind"},
-{"v": "2026.12.29-4", "s": "in Developer mode, the Noise Meter hears voices more than fans, learns how quiet your room gets, and can show its numbers", "k": "behind"}
+{"v": "2026.12.29-4", "s": "in Developer mode, the Noise Meter hears voices more than fans, learns how quiet your room gets, and can show its numbers", "k": "behind"},
+{"v": "2026.12.30-1", "s": "Board in Chrome is ready for the 21Board Helper, which opens your board on any school Chrome device once IT installs it", "k": "behind"}
 ]

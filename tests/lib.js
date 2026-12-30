@@ -2005,9 +2005,10 @@ const APPLE = () => { if (window.top !== window) return; Object.defineProperty(n
 //   opts.late         the Helper can come and go while Chrome runs: dev.add(), dev.drop()
 // Gives { c, p (a page), at (21Board's address), asked (every request to a website), sw() (the Helper's background page),
 // add(), drop(), close() }.
+// (helperBuild reads the Helper's folder, so tests/uses.json knows which suites a change to it needs: tools/helper.js does the copying.)
 const helperDirs = [];
 process.on('exit', () => { for (const d of helperDirs) fs.rmSync(d, { recursive: true, force: true }); });
-const helperBuild = (dir, more = []) => { require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'tools', 'helper.js'), '--origin', 'https://board.example', '--version', '1.0.0', '--out', dir].concat(more), { stdio: 'pipe' }); return dir; };
+const helperBuild = (dir, more = []) => { fs.readdirSync(path.join(ROOT, 'helper')); require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'tools', 'helper.js'), '--origin', 'https://board.example', '--version', '1.0.0', '--out', dir].concat(more), { stdio: 'pipe' }); return dir; };
 async function helperChrome(site, opts = {}) {
   const https = require('https'), dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'b21helper-')), file = n => path.join(dir, n), asked = [];
   helperDirs.push(dir);
@@ -2042,23 +2043,16 @@ async function helperMissing() {
   try { await (await chromium.launch({ channel: 'chromium', headless: true })).close(); return ''; } catch (e) { return 'full Chromium isn’t installed: ' + String(e.message).split('\n')[0]; }
 }
 
-// The folder this file is in, for a suite's fixtures: path.join(TESTS_DIR, 'fixtures', …).
-const TESTS_DIR = __dirname;
-// For tests/run.js: the board's address once its server is up, the suite running, and the counts so far.
-const setBase = b => { BASE = b; };
-const setSuite = t => { SUITE = t; };
-const counts = () => ({ passes, fails, skips });
-
-// ---- Board in Chrome (the labs-chrome experiment): the real 21Board Helper in full Chromium, and Chrome Sync between
-// two of its profiles. Full Chromium (channel 'chromium') loads unpacked extensions; the default headless shell doesn't.
-// These flags keep it off the Internet: every name but the tests' own maps to nowhere.
+// ---- Board in Chrome with the real Helper in full Chromium, and Chrome Sync between two of its profiles. These flags
+// keep it off the Internet: every name but the tests' own maps to nowhere.
 const HELPER_NET = ['--disable-sync', '--disable-background-networking', '--no-pings', '--disable-component-update', '--no-proxy-server',
   '--host-resolver-rules=MAP *.test 127.0.0.1, MAP *.ccsd21.org 127.0.0.1, MAP accounts.google.com 127.0.0.1, MAP * ~NOTFOUND'];
+const HELPER_SRC = path.join(ROOT, 'helper'), HELPER_V = JSON.parse(fs.readFileSync(path.join(HELPER_SRC, 'manifest.json'), 'utf8')).version;
 // A test build of the Helper for this origin and base, in a folder of its own, deleted when the tests end.
-function labsBuild(origin, base, opts = {}) {
+function helperTestBuild(origin, base, opts = {}) {
   const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'b21helper-'));
   helperDirs.push(dir);
-  return helperBuild(dir, ['--test', '--origin', origin, '--base', base, '--version', opts.version || '1.2.0']);
+  return helperBuild(dir, ['--test', '--origin', origin, '--base', base, '--version', opts.version || HELPER_V]);
 }
 // A Chrome profile of its own with the Helper in ext (or none). opts.late: CDP may load and remove extensions
 // (Extensions.loadUnpacked, Extensions.uninstall). Returns { ctx, outside (requests that left the tests' sites), sw(),
@@ -2083,15 +2077,10 @@ async function helperProfile(ext, opts = {}) {
   P.close = async () => { await P.ctx.close().catch(() => {}); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* left */ } };
   return P;
 }
-// Whether full Chromium is here to run the Helper: '' if so, or why not.
-async function labsMissing() {
-  try { const p = await helperProfile(null); await p.close(); return ''; } catch (e) { return 'full Chromium (channel chromium) isn’t installed: ' + String(e.message).split('\n')[0]; }
-}
-// ---- Board in Chrome, the fake (labs-chrome). One Chrome Sync shared by several devices, as Google's side would hold
+// ---- Board in Chrome, the stand-in. One Chrome Sync shared by several devices, as Google's side would hold
 // it, with every change heard by every device at once. Each device is a plain board context whose top page runs the
 // Helper's real bridge.js with a stand-in chrome.runtime; its messages reach the real store.js in Node, against this
 // shared area and the device's own local storage. Only Chrome is faked, never the Helper. IT's policy is hub.policy.
-const HELPER_SRC = path.join(ROOT, 'helper');
 function chromeSync(opts = {}) {
   const { FakeArea } = require(path.join(HELPER_SRC, 'test', 'fake-storage.js'));
   const area = new FakeArea({ name: 'sync', throttle: false });
@@ -2136,12 +2125,12 @@ async function helperDevice(browser, hub, opts = {}) {
     await c.exposeBinding('__b21send', async (src, m) => {
       if (!m || m.b21 !== 'chrome' || typeof m.op !== 'string' || src.frame !== src.page.mainFrame()) return undefined;
       dev.asks.push(m.op);
-      if (m.op === 'hello') return Object.assign({ ext: '1.2.0', v: 1 }, await store.run('hello', {}), { pid: dev.pid, loc: dev.loc, asset: '' });
+      if (m.op === 'hello') return Object.assign({ ext: HELPER_V, v: 1 }, await store.run('hello', {}), { pid: dev.pid, loc: dev.loc, asset: '' });
       return store.run(m.op, m.m);
     });
     const cs = fs.readFileSync(path.join(HELPER_SRC, 'chrome', 'bridge.js'), 'utf8');
     const script = `(() => { if (window !== top || !/^https?:$/.test(location.protocol)) return;
-      const rt = { id: 'helper', getManifest: () => ({ version: '1.2.0' }), sendMessage: m => window.__b21send(m), onMessage: { addListener: f => { window.__b21on = f; } } };
+      const rt = { id: 'helper', getManifest: () => ({ version: '${HELPER_V}' }), sendMessage: m => window.__b21send(m), onMessage: { addListener: f => { window.__b21on = f; } } };
       try { window.chrome = Object.assign(window.chrome || {}, { runtime: rt }); } catch (e) { window.chrome = { runtime: rt }; }
       ${cs}
     })();`;
@@ -2156,7 +2145,7 @@ async function helperDevice(browser, hub, opts = {}) {
   return dev;
 }
 // Board in Chrome's state on a device, and its waits shortened as Board Sync's are (SHORT).
-const CHAN_SHORT = { ask: 3000, find: 4000, fresh: 1500, settle: 400, look: 400 };
+const CHAN_SHORT = { ask: 3000, find: 4000, fresh: 1500, settle: 400 };
 const chanWaits = (p, w = {}) => p.evaluate(w => Object.assign(window.__board21.chan.waits, w), Object.assign({}, CHAN_SHORT, w));
 const chanState = p => p.evaluate(() => { const C = window.__board21.chan; return Object.assign({ on: C.on(), shown: C.shown() }, C.rec()); });
 
@@ -2185,8 +2174,14 @@ function relaySync(A, B, opts = {}) {
   return { stop: () => { stopped = true; }, tick };
 }
 
+// The folder this file is in, for a suite's fixtures: path.join(TESTS_DIR, 'fixtures', …).
+const TESTS_DIR = __dirname;
+// For tests/run.js: the board's address once its server is up, the suite running, and the counts so far.
+const setBase = b => { BASE = b; };
+const setSuite = t => { SUITE = t; };
+const counts = () => ({ passes, fails, skips });
+
 module.exports = {
-  HELPER_NET, labsBuild, helperProfile, labsMissing, relaySync, chromeSync, helperDevice, CHAN_SHORT, chanWaits, chanState,
   chromium, http, fs, path, ROOT, OUT, TYPES, ghEscape, VERBOSE, ok, skip, freeBoard, openSettings, settingsStill, setTheme, lockBoard,
   unlockBoard, setCornerClock, renamePage, fillNote, DEV_WIDGET, AWAY, DEV_ROUTES, DRIVE_PICK, CLOCK, setClock,
   driveDevice, readFolder, fileText, putText, readPhotos, addPhotos, ownFile, deliver, dupFolder, seedFolder,
@@ -2200,7 +2195,9 @@ module.exports = {
   ytMenu, ytData, ytChoose, ytShow, ytBox, ytHistory, ytPick, picWin, picLook, vfLook, vfData, PICKER, putFile, dropFile, ownProfile, picData, picConf, picMenu, picOpen, picFile, makePdf, pdfLook, pdfData,
   FIXTURE, picWins, drawPic, PMSG, padGif, padWebp, pngChunk, PNG_SIG, pngHeader, apng, alphaAt, frameNamed, ttIn, ttUp, TT_RWC, ttPlan, ttRun, setLanguage, defaultLanguage,
   oneFile, leftovers, sendFiles, copyPic, copyText, contentOf, contrast, rgbOf, hexOf, mixOf, hslOf, hueGap, ZC, CH_AUDIO, CH_WATCH, NP_STYLES, WX_HOSTS, WX_AT, WX_FIX, wxShift,
-  stubWeather, WXT, TESTS_DIR, RING_SPY, MENU_PICKS, keepMenu, MIC_LISTED, APPLE, helperBuild, helperChrome, helperMissing, liveHelperDev, setBase, setSuite, counts, RUNNING, castHits, matchServer, CAST16, LIVE_SHORT,
+  stubWeather, WXT, TESTS_DIR, RING_SPY, MENU_PICKS, keepMenu, MIC_LISTED, APPLE, helperBuild, helperChrome, helperMissing, HELPER_V, helperTestBuild, helperProfile, relaySync,
+  chromeSync, helperDevice, chanWaits, chanState, setBase, setSuite, counts, RUNNING,
+  liveHelperDev, castHits, matchServer, CAST16, LIVE_SHORT,
   liveWaits, liveDev, liveState, pairLive, typeAndTime, LIVE_FILE_RE, liveName, liveRecord, liveWrites, countRounds, roundsRun, settleRounds,
   liveSwitch, AUTO_SHORT, autoWaits, fitsIn, rawPeer, rawOf
 };

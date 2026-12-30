@@ -19,7 +19,8 @@ Set them in the Google Admin console. If 21Board lives at another address, use i
 | `DefaultFileSystemReadGuardSetting` and `DefaultFileSystemWriteGuardSetting` | Anything but *Block* | Board Sync needs them. So does a Player, to open a file again after a restart. Or list the site in `FileSystemReadAskForUrls` and `FileSystemWriteAskForUrls`. |
 | `VideoCaptureAllowedUrls` | `https://boardapp.ccsd21.org` and `https://doccamapp.ccsd21.org` | 21DocCam uses the camera without asking, in its window and on its own. |
 | `CookiesAllowedForUrls` | `https://[*.]google.com,https://boardapp.ccsd21.org` | Only when `BlockThirdPartyCookies` is on. Private Drive files, Slides, and Docs then show in a Player. |
-| `ExtensionInstallForcelist`, optional | The 21Board Helper's ID and `https://boardapp.ccsd21.org/helper/update.xml` | Mini Browser opens websites that refuse a window. [Its README](../helper/README.md#for-it) has the steps, its settings, and what each permission is for. |
+| `ExtensionInstallForcelist`, optional | The 21Board Helper, from the Chrome Web Store or your school's own update address | Mini Browser opens websites that refuse a window, and Board in Chrome keeps the board in Chrome Sync. [Its README](../helper/README.md#for-it) has the steps, its settings, and what each permission is for. |
+| Chrome Sync | On, with Extensions not in `SyncTypesListDisabled` | Board in Chrome's copy reaches the teacher's other Chrome devices. |
 | `AudioCaptureAllowedUrls` | `https://boardapp.ccsd21.org` | The Noise Meter hears the room without asking. It's in Developer mode for now. |
 
 No policy grants the Board Sync folder ahead of time. Each teacher taps *Allow* once on each device.
@@ -50,13 +51,10 @@ README.md's [Kiosk mode](../README.md#kiosk-mode) has the steps.
 
 ## Labs build
 
-Board in Chrome and Live sync run only on the labs build. README.md's [Board in Chrome](../README.md#board-in-chrome-experiment)
-and [Live sync](../README.md#live-sync) have the steps for IT.
+Live sync runs only on the labs build. README.md's [Live sync](../README.md#live-sync) has the steps for IT.
 
 | Policy or setting | Set it to | What it does |
 | --- | --- | --- |
-| `ExtensionInstallForcelist` | The 21Board Helper, from its own update URL | Board in Chrome keeps the board in Chrome Sync. |
-| Chrome Sync | On, with Extensions not in `SyncTypesListDisabled` | The Helper's copy reaches the teacher's other Chromebooks. |
 | `WebRtcLocalIpsAllowedUrls` | `https://boardapp.ccsd21.org` | Only where mDNS doesn't cross from staff Wi-Fi to the panels' network. Live sync then connects. |
 | `WebRtcUdpPortRange` | A range the school's firewall allows | Live sync's UDP between two devices on different networks. |
 

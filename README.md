@@ -8,8 +8,8 @@ Widgets are built on their own and dropped in.
 
 - Plain HTML, CSS, JavaScript, and SVG. **No libraries, build step, or server code.**
 - Installable PWA that **works offline**
-- **Private.** Your work is stored only on your devices and in your school Google account. 21Board has no servers to
-  store data and doesn't store accounts. See [Privacy](docs/PRIVACY.md).
+- **Private.** Your work is stored only on your device, and in your school Google account if Board Sync or Board in
+  Chrome is on. 21Board has no servers to store data and doesn't store accounts. See [Privacy](docs/PRIVACY.md).
 - **Online only when needed.** For updates, district apps, videos, the weather, polls, calendar links, and Live sync.
 - Production: <https://boardapp.ccsd21.org>
 - Guides: the [Teacher Guide](https://tylerloch.github.io/21Board/docs/teacher-guide/),
@@ -51,7 +51,7 @@ A release is a complete set of files with one name and one fingerprint. Before e
      beside `index.html`, and keep it when you upload a release. If it's lost, only Google Calendar links stop updating.
      A release never needs it to start or update. See [Calendar](#calendar).
    - **Keep `helper/21board-helper.crx` and `helper/update.xml` on the host,** if IT installs the 21Board Helper. Chrome
-     gets it there. See [its README](helper/README.md#install).
+     gets it there. See [its README](helper/README.md#install-from-your-own-website).
    - **Leave none behind.** They're `sw.js` and the files it lists. A device saves its offline copy only when every one
      arrives, so one missing file keeps every device from working offline.
 
@@ -158,9 +158,8 @@ order, each open group right after its row. Escape closes all of Settings.
   folder and how syncing is going, with *Change…* and *Unlink*; this device's name; and *Keep history copies in the
   folder*. When the board can't sync, it says what's wrong. Not in kiosk mode or the dev window. In Safari, Firefox,
   and on iPads, it says where it works. See [Board Sync](#board-sync).
-- **Board in Chrome**, with the 21Board Helper: your board on any school Chromebook you sign in to. *Turn off* stops
-  it on every one. Not in kiosk mode or the dev window. An experiment. See
-  [Board in Chrome](#board-in-chrome-experiment).
+- **Board in Chrome**, with the 21Board Helper: your board on any school Chrome device you sign in to. *Turn off* stops
+  it on every one. Not in kiosk mode or the dev window. See [Board in Chrome](#board-in-chrome).
 - **Live sync:** changes show on two devices as you make them. With Board Sync on, devices on one folder go live by
   themselves, and a switch turns it off. Otherwise, *Show code* on one and *Enter code* on the other. Once live, it
   shows the other device's name. Not in kiosk mode or the dev window. See [Live sync](#live-sync).
@@ -446,8 +445,8 @@ before it shows the new name.
   turns it back. It turns back by itself after 30 seconds untouched.
 - **Mini window** keeps 21Timer on top of every other window, in Chrome on Chromebooks and computers. **Show here**
   brings it back.
-- **Its own work.** Each window keeps its work on this device, apart from your board, Board Sync, the copy in Chrome,
-  Board history, and backups. **Reset…** clears it. The board's *Erase everything* doesn't.
+- **Its own work.** Each window keeps its work on this device, apart from your board, Board Sync, Board in Chrome, Board
+  history, and backups. **Reset…** clears it. The board's *Erase everything* doesn't.
 - **Offline.** Once 21Board or any app has opened online, every app opens offline too.
 - **Phones and iPads.** The name ⌄, the list, and Settings stay clear of notches, cameras, and rounded corners. A Home
   Screen app also stays clear of the top and bottom edges, as the board does. It keeps its own storage and offline copy,
@@ -667,27 +666,29 @@ stays allowed after a reboot, how a file shows up before Drive has brought its c
 file written again. If it records a deleted file plus a new one, instead of a new revision, each write leaves a
 board in Drive's trash.
 
-## Board in Chrome (experiment)
+## Board in Chrome
 
-An experiment on the `labs` branch. It never reaches 21Board's production site.
-
-With the **[21Board Helper](helper/README.md)**, a Chrome extension IT installs, the board is kept in Chrome Sync. It opens on any
-school Chromebook the teacher signs in to, with no set-up. The first device with a board puts it in Chrome. A new
-device takes it with no taps, and the welcome says *Looking for your board…* meanwhile. A device that has pages of its
-own gets *Your board from the laptop is ready* instead, and nothing changes until the teacher taps *Use the laptop’s
-board* or *Add these pages*. Edits go both ways, as with Board Sync. Pictures stay on each device.
+With the **[21Board Helper](helper/README.md)**, a Chrome extension IT installs, the board is kept in Chrome Sync. It opens
+on any school Chrome device the teacher signs in to, with no set-up. The first device with a board puts it in Chrome. A
+new device takes it with no taps, and the welcome says *Looking for your board…* meanwhile. A device that has pages of
+its own says *Your board from the laptop is ready*. Nothing changes until the teacher taps *Use the laptop’s board* or
+*Add these pages*. Edits go both ways, as with Board Sync. Pictures stay on each device. So does a window with a
+picture in it. A board too big for Chrome stays on its device, and Settings says so. When Chrome is full, the copy of a
+device not used for a day makes room.
 
 **Settings › Board in Chrome** shows when this device last saved to Chrome and the latest change from another one.
-*Turn off* turns it off on every Chromebook, and each keeps its board. *Turn on* puts the board back from every
-Chromebook. **Settings › About** names the Helper. While a copy is in Chrome, it says *Your work is stored only on
-your devices and in your school Google account.* A device linked to a Drive folder keeps Board Sync and leaves Chrome
-alone. *Erase everything* keeps the copy in Chrome, and Settings offers it back after.
+*Turn off* turns it off on every Chrome device, and each keeps its own board. *Turn on* puts the board back.
+**Settings › About** names the Helper. While a copy is in Chrome, it says *Your work is stored only on your devices and
+in your school Google account.* *Erase everything* keeps the copy in Chrome, and Settings offers it back after.
+
+**With Board Sync,** a device leaves Chrome alone, and the Drive folder keeps its board. After *Unlink*, its board goes to
+Chrome again. If another device has a board there, Settings offers that one, and nothing changes without a tap.
 
 A Chromebook that syncs only through Chrome names itself after the location IT set for it, its asset ID, or *the
 Chromebook*. A name the teacher typed stays.
 
-**For IT:** it's part of the 21Board Helper. [Its README](helper/README.md#board-in-chrome) has the settings, how to try it,
-and how to remove it.
+**For IT:** it's part of the 21Board Helper, and it starts on. [Its README](helper/README.md#board-in-chrome) has the
+settings, how to try it, and how to remove it. Until the Helper is installed, 21Board shows nothing of it.
 
 ## Live sync
 
@@ -808,9 +809,9 @@ For a ChromeOS kiosk app, where no one signs in, open 21Board with **`?kiosk=yes
   21Sketch does. On ChromeOS that ends the kiosk session. An auto-launched kiosk starts 21Board again, and one
   started from **Apps** goes back to the sign-in screen. A page can close itself only if it hasn't navigated. If it
   can't, Quit says so.
-- Left out: Board Sync, since a kiosk has no Google account; Board in Chrome; Live sync; the install prompt; Developer
-  mode; and backup reminders. No one is signed in to act on a reminder, and IT decides whether a kiosk keeps its data,
-  in step 3 below. Settings says it's in kiosk mode.
+- Left out: Board Sync and Board in Chrome, since a kiosk has no Google account; Live sync; the install prompt;
+  Developer mode; and backup reminders. No one is signed in to act on a reminder, and IT decides whether a kiosk keeps
+  its data, in step 3 below. Settings says it's in kiosk mode.
 - **Import and Export** stay. ChromeOS shows its Files dialog in kiosk sessions too, so files can be saved to and
   opened from the kiosk's own storage or a USB drive. Export always uses the Save dialog, since a plain download
   would land unseen in the kiosk's Downloads. Settings keeps **Back up now**, and *Erase everything* offers *Export
@@ -1303,7 +1304,8 @@ National Weather Service with saved answers from `tests/fixtures/weather/`. The 
 calendar links, Google's Calendar API, and `keys.json`. The tests never reach the real sites.
 
 The *21Board Helper* suites load the real extension in full Chromium, with stand-in websites on this computer. Without
-full Chromium or `openssl`, they say *skipped*.
+full Chromium or `openssl`, they say *skipped*. The *Board in Chrome* suites run the Helper's own bridge and store with a
+stand-in Chrome Sync that every device shares.
 
 The second *Opens maximized* suite installs 21Board as an app in a real Chrome window, on an Xvfb screen of its own,
 and in Chrome's headless mode. It needs Xvfb, the package with `xvfb-run`, and the full Chromium that `npx

@@ -91,7 +91,17 @@ module.exports = T => {
   };
   // The Helper's script is in every website that shows (sites/frame.js). A tap before that counts as the website's own move,
   // so a check of what a tap does waits for it.
-  const listens = async d => { const sw = await d.sw(); return must(eventually(() => sw.evaluate(async () => { const on = Array.from(sites.pages.values()).filter(p => p.mini && p.site); for (const p of on) { const [r] = await chrome.scripting.executeScript({ target: { tabId: p.tab, documentIds: [p.site.doc] }, func: () => !!self.b21site && document.readyState === 'complete' }); if (!r || !r.result) return false; } return on.length > 0; })), 'the Helper’s script in the website'); };
+  // On a failure it says what the Helper knew.
+  const listens = async d => {
+    const sw = await d.sw(); let saw = '';
+    const there = () => sw.evaluate(async () => {
+      const on = Array.from(sites.pages.values()), out = [];
+      for (const p of on.filter(q => q.mini && q.site)) out.push(await chrome.scripting.executeScript({ target: { tabId: p.tab, documentIds: [p.site.doc] }, func: () => [!!self.b21site, document.readyState, location.href] }).then(([r]) => (r && r.result) || ['nothing back', p.site.url], e => [String(e), p.site.url]));
+      const frames = [].concat(...await Promise.all((await chrome.tabs.query({})).map(t => chrome.webNavigation.getAllFrames({ tabId: t.id })))).map(f => [f.url, f.documentId, f.parentDocumentId || '', f.errorOccurred]);
+      return { ok: out.length > 0 && out.every(r => r[0] === true && r[1] === 'complete'), out, pages: on.map(p => [p.mini, p.met, p.doc, p.site]), frames };
+    });
+    if (!await eventually(async () => { const r = await there().catch(e => ({ ok: false, err: String(e) })); saw = JSON.stringify(r); return r.ok; })) throw new Error('the Helper’s script in the website did not happen: ' + saw);
+  };
   // Each suite in a Chrome of its own, closed at the end whatever happens.
   const suite = (title, fn, opts) => [title, async () => {
     const why = await helperMissing(); if (why) return skip(why);

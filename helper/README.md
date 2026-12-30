@@ -197,7 +197,7 @@ Both devices need Helper 1.1.0 or newer.
 ### Board in Chrome
 
 The Helper keeps a copy of the board in Chrome Sync, in the teacher's school Google account. A new Chromebook opens it
-with no taps. Pictures stay on each device. README.md's [Board in Chrome](../README.md#board-in-chrome-experiment) says
+with no taps. Pictures stay on each device. README.md's [Board in Chrome](../README.md#board-in-chrome) says
 what teachers see.
 
 - **Only the Helper's background page reads the copy.** Its scripts in websites can't.
