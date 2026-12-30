@@ -51,6 +51,10 @@
  *   - the teacher's own images: each one a file in Photos whatever its size, added, renamed, and deleted on every device,
  *     sync.v 4 while the file has one, and a device on an older release, which merges no such file until it's updated.
  *     The randomized run has them too, in Mine and in windows;
+ *   - Board in Chrome: a window goes without the images its content and settings carry, whose fingerprint they aren't in,
+ *     and each device keeps the ones it has, through edits, clashes, deletions, and pins. Then between Chrome and a folder,
+ *     each way and in each order: one list, with its images on every device. A folder's file is byte for byte as before. Runs
+ *     of their own in Chrome, and of devices that move between Chrome and a folder, check it after every round;
  *   - old photos the board moves to images by itself, which is no change of anyone's: on two devices at once, on one
  *     that hasn't seen a change made after another moved them, and in content an older release changed meanwhile, there is
  *     no clash and no copy, and an image deleted from Mine stays deleted. A file with a move is sync.v 5, which a device on
@@ -132,6 +136,11 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 let fails = 0, passes = 0;
 const ok = (cond, msg) => { if (cond) passes++; else fails++; if (!cond || process.env.VERBOSE) console.log((cond ? '  ✓ ' : '  ✗ FAIL ') + msg); };
 
+// The images a content names ('img:' and 24 hex digits), by those digits, and the content without the ones it carries.
+const namesIn = v => { const { b21pics, ...rest } = v && typeof v === 'object' ? v : {}; return Array.from(new Set((JSON.stringify(rest).match(/"img:[0-9a-f]{24}"/g) || []).map(x => x.slice(5, 29)))); };
+const without = v => { if (!v || typeof v !== 'object' || !('b21pics' in v)) return v; const { b21pics, ...rest } = v; return rest; };
+const HC = () => Object.assign({}, H, { bare: true });   // (the helpers a device in Chrome passes)
+
 // ---------------------------------------------------------------------
 // A simulated device: its records (as IndexedDB holds them), its view of the folder, and Link's round (B's code, in
 // short), all with fake time.
@@ -165,7 +174,8 @@ const sigsOf = (key, v) => {
 };
 
 class Folder {   // the folder in Google Drive: the latest of each file, and every revision written (for late deliveries)
-  constructor(name) { this.name = name; this.files = new Map(); this.revs = new Map(); }
+  // (chrome: it's Board in Chrome's copy, where files carry no pictures, and a window's images aren't in its fingerprint)
+  constructor(name, chrome) { this.name = name; this.chrome = !!chrome; this.files = new Map(); this.revs = new Map(); }
   write(name, text) { this.files.set(name, text); if (!this.revs.has(name)) this.revs.set(name, []); this.revs.get(name).push(text); }
   remove(name) { this.files.delete(name); }
 }
@@ -177,7 +187,7 @@ class Device {
     this.dev = (name + 'xxxxxxxxxxxx').replace(/[^0-9a-z]/g, 'x').slice(0, 12);
     this.recs = new Map(); this.skew = opts.skew || 0;
     this.link = null;            // link:sync and link:mine-*: { sync, mines: Map }
-    this.folder = null; this.view = new Map();   // the folder as Drive has brought it here: name -> text
+    this.folder = null; this.chrome = false; this.view = new Map();   // the folder as Drive has brought it here: name -> text
     this.linked = false; this.first = false; this.mode = null;
     this.peers = new Map();      // dev -> decoded peer (the newest good file of each)
     this.decoded = new Map();    // text -> decode result
@@ -260,12 +270,13 @@ class Device {
     const t = 't' + (++LOG.n);
     // (every fifth note names one of the teacher's own images, with the image, as a widget with an emoji pick does: in the
     // runs with images, see run)
-    if (LOG.images && widgetId === W.NOTES && LOG.n % 5 === 2) { LOG.typed.add(t); const src = images()[LOG.n % 12]; return { text: t, b21pics: { [imageId(src)]: src } }; }
+    if (LOG.images && widgetId === W.NOTES && LOG.n % 5 === 2) { LOG.typed.add(t); const src = images()[LOG.n % 12]; return { text: t, icon: 'img:' + imageId(src), b21pics: { [imageId(src)]: src } }; }
     // (and one with a photo as older releases save it, which this release moves to an image, see moveOld. A small one, which
-    // stays in the file until then, so that the rest of each run is as it was. ownImages has a big one.)
-    if (LOG.images && widgetId === W.NOTES && LOG.n % 5 === 3) { LOG.typed.add(t); return { text: t, old: images()[1 + 3 * (LOG.n % 4)] }; }
+    // stays in the file until then, so that the rest of each run is as it was. ownImages has a big one. Not in Chrome: a picture
+    // that isn't an image of b21pics keeps its window on its device, as chromeImages has it.)
+    if (LOG.images && !LOG.chrome && widgetId === W.NOTES && LOG.n % 5 === 3) { LOG.typed.add(t); return { text: t, old: images()[1 + 3 * (LOG.n % 4)] }; }
     // (every tenth note also holds a picture, as a widget with pictures would: it goes through Photos, see PICS)
-    if (widgetId === W.NOTES) { LOG.typed.add(t); return LOG.n % 10 ? { text: t } : { text: t, img: picURL('png', 24576, LOG.n) }; }
+    if (widgetId === W.NOTES) { LOG.typed.add(t); return LOG.n % 10 || LOG.chrome ? { text: t } : { text: t, img: picURL('png', 24576, LOG.n) }; }
     if (widgetId === W.TASK) { LOG.typed.add(t); const run = rnd() < 0.3; return { tasks: [t], running: run, endsAt: run ? this.now() + 5 * MIN : null, secondsLeft: 300, alarm: false }; }
     return { duration: 60 + LOG.n, remaining: 0, endsAt: null };
   }
@@ -275,7 +286,10 @@ class Device {
     if (old && !fresh) LOG.gone.add(old);   // this device showed it, and replaced it
     const rk = old && `${this.unitsOf(key)[0]}|${old}`;   // (by window: the same text can also be in a copy of it)
     if (old && !fresh && !LOG.repl.has(rk)) LOG.repl.set(rk, { dev: this.dev, folder: this.folderName });
-    this.put(key, 'data', this.value(ik.split(':')[0]));
+    const v = this.value(ik.split(':')[0]), was = (this.recs.get(key) || {}).value;
+    // (in the runs in Chrome, two edits in three keep the image the content names, and its bytes if they're here, as the SDK does)
+    if (LOG.chrome && !fresh && was && was.icon && !v.icon && LOG.n % 3) Object.assign(v, { icon: was.icon }, was.b21pics ? { b21pics: was.b21pics } : {});
+    this.put(key, 'data', v);
     const iv = this.winVal(b, ik);   // (a copy whose content is changed is an ordinary window: Win.saveContent)
     if (iv.copyOf) { iv.copyOf = null; this.put(`inst:${b}:${ik}`, 'inst', iv, { quiet: true }); }
     this.touchWin(b, ik);
@@ -286,7 +300,8 @@ class Device {
   confWin(b, ik) {
     const r = this.recs.get(`inst:${b}:${ik}`);
     if (r && r.value.pin && LOG && LOG.ownConf) LOG.ownConf.add(r.value.wid);   // (an older release's config in a pinned window: a copy of it may hold only that)
-    this.put(`conf:${b}:${ik}`, 'conf', { theme: 'c' + (++LOG.n) }); this.touchWin(b, ik);
+    const src = LOG.chrome && LOG.n % 3 === 0 ? images()[LOG.n % 12] : null;   // (settings that hold an image, as This or That's do)
+    this.put(`conf:${b}:${ik}`, 'conf', Object.assign({ theme: 'c' + (++LOG.n) }, src ? { icon: 'img:' + imageId(src), b21pics: { [imageId(src)]: src } } : {})); this.touchWin(b, ik);
   }
   // The window's menu › Language: saved with the window ('es', 'ru' or 'uk'; English deletes it). Not an edit for the
   // oracle's deletions: a window's language never brings a deleted window or page back. Each choice is noted by window
@@ -428,15 +443,35 @@ class Device {
   }
   readLocal(leaving) {   // (leaving: Link.farewell's round, where a page whose Undo is still offered goes as deleted)
     const recs = Array.from(this.recs.values());
-    return Merge.read(recs, Object.assign({ settings: this.settings, now: this.now(), hcache: this.hcache || (this.hcache = new Map()) }, this.H || H, leaving ? { undoMs: 0 } : {}));
+    // (in Chrome, as Link.local: a page's background photo is each device's own)
+    const chrome = this.chrome ? { bare: true, skipped: recs.filter(r => r.key.startsWith('board:')).flatMap(r => [`media:${r.key.slice(6)}:background`, `media:${r.key.slice(6)}:background-look`]) } : {};
+    return Merge.read(recs, Object.assign({ settings: this.settings, now: this.now(), hcache: this.hcache || (this.hcache = new Map()) }, this.H || H, chrome, leaving ? { undoMs: 0 } : {}));
+  }
+  // The images this device has, by their digits: in its windows and pins, in Mine, and in content that waits for its copy.
+  hadPics() {
+    const out = new Map(), take = v => { if (v && v.b21pics) for (const [h, src] of Object.entries(v.b21pics)) if (typeof src === 'string') out.set(h, src); };
+    for (const r of this.recs.values()) if (r.key.startsWith('pdata:my-image:')) { if (r.value && r.value.src) out.set(imageId(r.value.src), r.value.src); } else take(r.value);
+    if (this.link) for (const M of this.link.mines.values()) for (const mw of Object.values(M.w || {})) for (const q of (mw.p.data && mw.p.data.pending) || []) { take(q.val); take({ b21pics: q.pics }); }
+    return out;
+  }
+  // A round never takes an image away: every window, open, closed, or on a pin, that it wrote and that names an image this
+  // device had, has it. (had: hadPics before it. this.kept: the images in this device's Board history, for a device with one.
+  // A copy has what its window here had.)
+  checkPics(had, was) {
+    const bad = LOG.lostPics || (LOG.lostPics = []);
+    for (const r of this.recs.values()) {
+      if (!/^(data|conf|pdata|pconf):/.test(r.key) || was.get(r.key) === r.rev) continue;
+      const inst = this.recs.get(r.key.replace(/^(p?)(data|conf)/, (m, p) => (p ? 'pin' : 'inst'))), copy = !!(inst && inst.value.copyOf);
+      for (const h of namesIn(r.value)) if ((had.has(h) || (!copy && this.kept && this.kept.has(h))) && !((r.value.b21pics || {})[h])) bad.push(`${this.label} lost ${h.slice(0, 6)} in ${r.key}`);
+    }
   }
   fileName() { return `21Board (${this.label}) [${this.dev.slice(0, 4)}].21board`; }
   // A device file in this view → decoded (cached by its text).
   decodeText(text) {   // (decoded once for every device: Merge never changes a peer)
-    const key = (this.rel || '') + text;   // (decoded as its release decodes it)
+    const key = (this.rel || '') + (this.chrome ? 'c' : '') + text;   // (decoded as its release decodes it, and as Chrome's or a folder's)
     if (!DECODED.has(key)) {
       let r = null;
-      try { r = Merge.decode(JSON.parse(text), this.H || H); } catch (e) { r = null; }
+      try { r = Merge.decode(JSON.parse(text), this.chrome ? HC() : this.H || H); } catch (e) { r = null; }
       if (DECODED.size > 2000) DECODED.clear();
       DECODED.set(key, r);
     }
@@ -492,6 +527,15 @@ class Device {
       for (const P of this.readLocal().pages.values()) for (const W2 of P.all) { const t = token(W2.parts.data.val); if (t) LOG.gone.add(t); }
     }
     let local = this.readLocal(opts.leaving);
+    // (a joining device's text in a window or page the folder deleted: Board history keeps it, as a take's)
+    if (this.mode === 'join' && this.cameFrom) for (const text of this.view.values()) {
+      const p = (this.decodeText(text) || {}).peer; if (!p) continue;
+      for (const P of local.pages.values()) for (const W2 of P.wins.values()) if (p.gone.pages.has(P.uid) || p.gone.wins.has(`${P.uid} ${W2.wid}`)) { const t = token(W2.parts.data.val); if (t) LOG.gone.add(t); }
+    }
+    // (moved between Chrome and a folder: the ledger's fingerprints become the other kind, as in Link.attempt)
+    if (!!L.sync.bare !== !!this.chrome && Merge.rekey) L = Merge.rekey(L, local);
+    const picsHad = LOG && LOG.images && !this.rel && !this.old ? this.hadPics() : null, revsWas = picsHad && new Map(Array.from(this.recs.values(), r => [r.key, r.rev]));
+    if (picsHad && this.kept) for (const [h, src] of picsHad) this.kept.set(h, src);
     const dropHere = new Set(L.sync.dropHere || []);
     // (a take stamps only the pins' page, as Link.attempt does: every pin joins the new board. Never on an older release.)
     const st = Merge.stamp(L, local, { dev: this.dev, ctr: L.sync.ctr || 0, maxSeen: L.sync.maxSeen || 0, first: this.first, now, mode: this.mode, dropHere,
@@ -521,18 +565,21 @@ class Device {
     const seen = st.ledger.sync.peers = Object.assign({}, st.ledger.sync.peers);
     for (const [d, p] of this.peers) { const q = seen[d] = Object.assign({}, seen[d]); if (p.seq > (q.seen || 0)) { q.seen = p.seq; q.changedAt = now; } q.left = p.left; }
     const idle = d => { const q = seen[d] || {}; return !!q.left || now - (q.changedAt || 0) >= IDLE; };
-    const state = Merge.join(st.ledger, peers, { dev: this.dev, now, mode: this.mode, first: this.first, aheadMax: DAY, isLater, idle, left: d => !!(seen[d] || {}).left });
+    const state = Merge.join(st.ledger, peers, { dev: this.dev, now, mode: this.mode, first: this.first, aheadMax: DAY, isLater, idle, left: d => !!(seen[d] || {}).left, photos: !this.chrome, local });
     // (Link: a mode waits while a page the folder has, and this new ledger doesn't, is held for its Undo)
     if (this.mode && Array.from(local.pages.values()).some(P => P.held && !P.gone && state.pages.has(P.uid) && !st.ledger.mine[P.uid])) return;
     const photos = {};
     for (const w of Merge.photosWanted(state, local)) if (rnd() > (opts.photoMiss || 0) && PHOTOS.has(w.key)) photos[w.uid] = PHOTOS.get(w.key);
     // (the windows' pictures the merge needs, from the folder's Photos (PICS): one held back (picMiss) hasn't arrived yet)
     const pics = {};
-    if (typeof Merge.picsWanted === 'function') for (const w of Merge.picsWanted(state, local)) if (PICS.has(w.file) && !(this.picMiss && this.picMiss.has(w.file)) && !picLate(w.file)) pics[w.file] = PICS.get(w.file);
+    if (typeof Merge.picsWanted === 'function') for (const w of Merge.picsWanted(state, local)) if (PICS.has(w.file) && !this.chrome && !(this.picMiss && this.picMiss.has(w.file)) && !picLate(w.file)) pics[w.file] = PICS.get(w.file);
+    // (images a content that comes names, and no window here has: Board history may, see Link.imagesFor)
+    const kept = {};
+    if (this.kept && Merge.imagesWanted) for (const h of Merge.imagesWanted(state, local, st.ledger)) if (this.kept.has(h)) kept[h] = this.kept.get(h);
     const holds = { wins: Array.from(this.busy) };
     const names = d => { const p = this.peers.get(d); return p ? p.name : d === this.dev ? this.name : 'another device'; };
     // (as Link calls it: n is the stamp's counter, which plan must not reuse)
-    const plan = Merge.plan(state, local, st.ledger, { dev: this.dev, n: st.ctr, now, mode: this.mode, holds, isLater, isSingle, names, pageShown: this.pageShown(), photos, pics, freeIds: this.nextB(),
+    const plan = Merge.plan(state, local, st.ledger, { dev: this.dev, n: st.ctr, now, mode: this.mode, holds, isLater, isSingle, names, pageShown: this.pageShown(), photos, pics, images: kept, freeIds: this.nextB(),
       zTop: () => 500, place: (uid, r) => ({ x: r.x + 32, y: r.y + 32, w: r.w, h: r.h }), dropHere });
     // (oracle 7: a copy this device made of its own version: never of text it had itself typed over in that window)
     for (const sw of plan.undo.swaps) {
@@ -548,6 +595,7 @@ class Device {
     }
     // (the transaction)
     apply(plan.writes, plan.settings);
+    if (picsHad) this.checkPics(picsHad, revsWas);
     this.reshow();
     if (plan.summary.leave) this.leave(plan.summary.leave);
     const L2 = Merge.ledger(Object.assign({}, plan.sync, { dropHere: (plan.summary.dropHere || []).length ? plan.summary.dropHere : null }), []);
@@ -664,7 +712,11 @@ class Device {
       if (r && r.peer) this.store(Merge.rebuild(r.peer, { now: this.now() }));
     }
     this.lostLedger = false;
-    const had = this.folderName;
+    // (from Chrome to a folder with another board, a device counts as never synced: Link.decide's fromChrome)
+    this.cameFrom = !!this.chrome && !folder.chrome;
+    const had = this.cameFrom && this.folderName !== folder.name ? null : this.folderName;
+    if (this.chrome !== folder.chrome) this.peers.clear();   // (Link forgets the files it read at the other place)
+    this.chrome = folder.chrome;
     // (every device file there counts, this device's own too, as Link.decide counts every good file: a folder that holds
     // only this device's file, from before it switched away, is taken from that file, never set up again as if empty)
     const files = opts.atOnce ? [] : Array.from(folder.files.keys());
@@ -704,12 +756,12 @@ class Device {
   canon(noText) {   // (noText: without the text style, which a device may keep as its own: see run)
     const local = this.readLocal(), L = this.ledger(), out = [];
     for (const P of local.pages.values()) {
-      if (P.gone || P.held || !L.mine[P.uid] || L.mine[P.uid].gone || (P.pins && !P.wins.size)) continue;
+      if (P.gone || P.held || !L.mine[P.uid] || L.mine[P.uid].gone || (P.pins && !Array.from(P.wins.keys()).some(w => !(this.chrome && Merge.isImage(w))))) continue;
       const wins = [];
       // (and the pins, once the ledger has them: each window's pin, and a pin's name)
-      for (const W2 of Array.from(P.wins.values()).sort((a, c) => (a.wid < c.wid ? -1 : 1))) wins.push([W2.wid, W2.widgetId, W2.parts.open.val, W2.parts.rect.h, W2.parts.data.val, W2.parts.conf.val, W2.parts.label.val, (W2.parts.language || {}).val || null,
+      for (const W2 of Array.from(P.wins.values()).sort((a, c) => (a.wid < c.wid ? -1 : 1))) if (!(this.chrome && Merge.isImage && Merge.isImage(W2.wid))) wins.push([W2.wid, W2.widgetId, W2.parts.open.val, W2.parts.rect.h, this.chrome ? without(W2.parts.data.val) : W2.parts.data.val, this.chrome ? without(W2.parts.conf.val) : W2.parts.conf.val, W2.parts.label.val, (W2.parts.language || {}).val || null,
         (W2.parts.pin || {}).val || null, (W2.parts.name || {}).val || null]);
-      out.push([P.uid, P.parts.name.val, P.parts.look.val, P.parts.size.val, P.parts.pos.val, P.parts.photo.val, P.parts.photoLook.val, wins]);
+      out.push([P.uid, P.parts.name.val, P.parts.look.val, P.parts.size.val, P.parts.pos.val, this.chrome ? null : P.parts.photo.val, this.chrome ? null : P.parts.photoLook.val, wins]);
     }
     return JSON.stringify([this.styleNow(), noText ? '' : this.textNow(), out.sort((a, c) => (a[0] < c[0] ? -1 : 1))]);   // (and the board's theme, accent and text style)
   }
@@ -909,7 +961,12 @@ function exchangeAll(devs, folder, roundOf) {
 function seeded(seed) { let s = seed >>> 0 || 1; return () => { s = (Math.imul(s, 1103515245) + 12345) >>> 0; return (s >>> 1) / 0x80000000; }; }
 function run(seed, nDev, steps, variant = {}) {
   rnd = seeded(seed * 7919 + 17); NOW = Date.UTC(2026, 10, 2, 13); uidN = 0; LOG = newLog(); LOG.n = 0; PHOTOS.clear(); PICS.clear();
-  const folder = new Folder('Room 12'), other = new Folder('Room 14');
+  // (variant.chrome: every device shares the board through Chrome, and never goes to another folder. variant.hop: they start
+  // there, and now and then one links the folder the others use or will use, or unlinks, whose board is then in Chrome too.
+  // They end in the folder. A stream of numbers of its own. No months pass: a deletion every device in Chrome has seen for a
+  // month is forgotten, and a folder left before it may still have the window.)
+  const folder = new Folder('Room 12', variant.chrome), other = new Folder('Room 14'), hop = !!variant.hop, first = hop ? new Folder('Chrome', true) : folder, inChrome = hop ? new Folder('Room 12', true) : folder;
+  const hrnd = seeded(seed * 15487469 + 23), homeOf = d => (hop && d.folder ? d.folder : folder);
   const devs = global.__devs = Array.from({ length: nDev }, (_, i) => new Device(['laptop', 'board', 'home', 'cart', 'panel'][i], { skew: variant.skew && i === 1 ? variant.skew : 0, pages: true }));
   const gcOpts = variant.gc ? { gcFn: variant.gc } : {};
   // (the theme and accent changed now and then: a stream of numbers of their own, so that the rest of each run is as it
@@ -935,7 +992,10 @@ function run(seed, nDev, steps, variant = {}) {
   const update = d => { as4(d, false); d.ownText = d.textNow(); d.setUp = false; if (ornd() < 0.3) d.setStyle({ letters: pick(['standard', 'legible', 'early'], ornd) }); };
   // (Every fourth of the runs without devices on 2026.11.16-4 has the teacher's own images, in windows and in Mine, and no
   // older release: its files are soon sync.v 4, which those don't read. ownImages has a device on one.)
-  LOG.images = !variant.old && seed % 4 === 0;
+  // In Chrome every run has them. The first device keeps no Board history, so it has only what its windows and Mine have.
+  LOG.chrome = !!(variant.chrome || hop);
+  LOG.images = LOG.chrome || (!variant.old && seed % 4 === 0);
+  if (LOG.chrome) for (const d of devs.slice(1)) d.kept = new Map();
   // (in runs without devices on 2026.11.16-4: now and then a device chooses a window's language, and some devices start on
   // 2026.11.27-1, which has no window language, each updated at a step of its own, all of them before Drive catches up.
   // A stream of numbers of its own, so that the rest of each run is as it was.)
@@ -949,12 +1009,12 @@ function run(seed, nDev, steps, variant = {}) {
   LOG.folder = folder.name;
   devs[0].addPage('Math'); devs[0].addWindow(devs[0].ids()[1], W.NOTES);
   before(devs[0]);
-  devs[0].linkTo(folder);
+  devs[0].linkTo(first);
   for (const d of devs.slice(1)) {
     if (rnd() < 0.3) { const b = d.addPage(); d.addWindow(b, W.NOTES); }
     before(d);
     for (const o of devs) if (o !== d) d.deliver(o);
-    d.linkTo(folder, { atOnce: srnd() < (variant.atOnce || 0) });
+    d.linkTo(first, { atOnce: srnd() < (variant.atOnce || 0) });
   }
   for (const d of devs) for (const o of devs) if (o !== d) d.deliver(o);
   const roundOf = d => d.round('full', gcOpts);
@@ -968,6 +1028,7 @@ function run(seed, nDev, steps, variant = {}) {
     if (d.away && rnd() < (variant.back || 0.15)) d.away = false;
     if (d.away) continue;   // (closed: it does nothing until it is back)
     if (variant.awayMore && rnd() < variant.awayMore) { d.away = true; NOW += 90 * DAY; continue; }
+    if (hop && d.linked && hrnd() < 0.03) { if (d.chrome) d.round('send'); else d.farewell(); const to = d.chrome ? folder : inChrome; d.view = new Map(to.files); d.linkTo(to); }
     if (srnd() < 0.04) choose(d);
     if (trnd() < (variant.old ? 0.01 : 0.03)) chooseText(d);
     if (!variant.old && !d.rel && lrnd() < LANG_EDITS) langEdit(d, lrnd);
@@ -984,8 +1045,8 @@ function run(seed, nDev, steps, variant = {}) {
     else if (r < 0.925) blind(d);
     else if (r < 0.93) d.loseFile();   // its own file lost
     else if (r < 0.935) { if (d.link && d.linked && !d.blindSince && !noLoss) { d.loseLedger(); d.stale = new Map(); } }   // its ledger lost (not in the seconds a stale tab's write waits for a round, and the stale tabs' writes still to come go with it, as after a device closed for weeks: a rebuilt ledger can't tell one from an edit)
-    else if (r < 0.945) { if (d.linked && d.folder === folder && !variant.noUnlink) d.unlink(); else if (!d.linked) { d.view = new Map(folder.files); d.linkTo(folder); } }
-    else if (r < 0.95) { if (d.linked && d.folder === folder && !variant.noChange) { d.farewell(); d.linkTo(other); } else if (d.linked && d.folder === other) { d.farewell(); d.view = new Map(folder.files); d.linkTo(folder); } }
+    else if (r < 0.945) { if (d.linked && d.folder !== other && !variant.noUnlink) d.unlink(); else if (!d.linked) { d.view = new Map(homeOf(d).files); d.linkTo(homeOf(d)); } }
+    else if (r < 0.95) { if (d.linked && d.folder === folder && !variant.noChange && !LOG.chrome) { d.farewell(); d.linkTo(other); } else if (d.linked && d.folder === other) { d.farewell(); d.view = new Map(folder.files); d.linkTo(folder); } }
     else if (r < 0.955) { if (variant.away !== false) { d.away = true; NOW += 90 * DAY; } }
     else roundOf(d);
   }
@@ -1003,7 +1064,9 @@ function run(seed, nDev, steps, variant = {}) {
   // on the new release has reached it), keeps its own text style; the rest of the board is the same everywhere, and so
   // is the text style on every other device. Oracle 9 checks that each keeps the right one.)
   const keepsOwn = devs.map(d => !!variant.old && (d.old || !(((d.link && d.link.sync.style) || {}).letters || {}).v));
-  const canons = devs.map(d => d.canon(true)), texts = devs.filter((d, i) => !keepsOwn[i]).map(d => d.textNow());
+  // (nor in the runs that start in Chrome: a theme, accent, or text style a device got there, and nobody chose in the folder,
+  // stays its own)
+  const canons = devs.map(d => (hop ? JSON.stringify(JSON.parse(d.canon(true))[2]) : d.canon(true))), texts = hop ? [] : devs.filter((d, i) => !keepsOwn[i]).map(d => d.textNow());
   const converged = canons.every(c => c === canons[0]) && texts.every(t => t === texts[0]);
   const shownTokens = new Map();
   for (const P of devs[0].readLocal().pages.values()) {
@@ -1028,7 +1091,7 @@ function run(seed, nDev, steps, variant = {}) {
   // (a page or window deleted and back again has the values of the files that brought it back, as §4.3 says, and may
   // bring back a version its own device had typed over, as a copy: clutter, never a loss)
   const wasGone = new Set(LOG.dels.concat(LOG.udels).filter(d => d.folder === folder.name).map(d => d.unit));
-  const L0 = devs[0].ledger(), needless = LOG.spur.filter(x => !wasGone.has(x.unit) && !wasGone.has(x.unit.split(' ')[0])).map(x => x.say), reverted = [];
+  const L0 = devs[0].ledger(), needless = (hop ? [] : LOG.spur).filter(x => !wasGone.has(x.unit) && !wasGone.has(x.unit.split(' ')[0])).map(x => x.say), reverted = [];
   for (const P of devs[0].readLocal().pages.values()) {
     if (P.gone || P.held || !L0.mine[P.uid] || L0.mine[P.uid].gone) continue;
     const chk = (unit, kind, v) => { if (wasGone.has(unit) || wasGone.has(unit.split(' ')[0])) return; for (const sg of sigsOf(kind + ':0', v)) if (LOG.replaced.has(`${folder.name}|${unit}|${sg}`)) reverted.push(`${unit} ${sg}`); };
@@ -1064,7 +1127,8 @@ function run(seed, nDev, steps, variant = {}) {
   // the defaults when none did. Not after a lost ledger, which stamps them again, as §3.4 accepts; two choices within a
   // moment of each other may go either way.)
   const style = [];
-  for (const k of LOG.lostLedger ? [] : ['theme', 'accent', 'letters']) {
+  // (nor in the runs that start in Chrome: a theme chosen there goes to the folder with whoever sets it up)
+  for (const k of LOG.lostLedger || hop ? [] : ['theme', 'accent', 'letters']) {
     const cs = LOG.styles.filter(x => x.k === k && x.counts), top = cs.reduce((a, x) => (!a || x.at > a.at ? x : a), null);
     if (top && cs.some(x => x.val !== top.val && top.at - x.at < 3)) continue;
     const want = top ? top.val : { theme: 'system', accent: 'blue', letters: 'standard' }[k], got = devs[0].styleOf()[k];
@@ -1111,8 +1175,11 @@ function run(seed, nDev, steps, variant = {}) {
   if (LOG.numVersions) pinBad.push(`${LOG.numVersions} number moves made a version`);
   // (a device that lost its ledger and its file stamps its edits again under new counters: §3.4 accepts that this may
   // copy one of them twice, so oracle 4 holds only in runs where no ledger was lost)
+  // (a device from Chrome joins the folder with a new ledger, which stamps all it has again, as a lost one does: a copy may
+  // be there twice, or of text it had typed over, and what was deleted or changed in the folder just before may be back)
+  if (hop) for (const l of [twice, back, reverted, unlinked, langs]) l.length = 0;
   return { pinBad, converged, quiet, lost, twice: LOG.lostLedger ? [] : twice, twiceLost: LOG.lostLedger ? twice : [], pending, back, wins, copies, writes: LOG.writes, lostLedger: !!LOG.lostLedger,
-    needless, reverted, unlinked, style, kept, langs };
+    needless, reverted, unlinked, style, kept, langs, photos: LOG.lostPics || [] };
 }
 // (oracle 8: a deletion made while unlinked, or that a lost ledger never stamped, deletes nothing that another device
 // of the folder showed: the unit is still shown, unless a deletion made while linked removed it, or each device that
@@ -1158,7 +1225,7 @@ function moveOld(d, b, ik) {
   const { old, ...rest } = r.value, h = imageId(old), unit = d.pinUnit('my-image@' + h);
   if (!LOG.dels.some(x => x.unit === unit && x.folder === d.folderName && d.know.has(x.id))) putImage(d, old, 'Old', 1);
   // (standing in for the record it moved, as Writer.move writes it: its base, its time, and whether it undid a merge)
-  Object.assign(d.put(key, 'data', Object.assign(rest, { b21pics: { [h]: old } }), { mv: Merge.partH('data', r.value), base: r.m ? r.rev : r.base, u: r.u, quiet: true }), { updatedAt: r.updatedAt });
+  Object.assign(d.put(key, 'data', Object.assign(rest, { icon: 'img:' + h, b21pics: { [h]: old } }), { mv: Merge.partH('data', r.value), base: r.m ? r.rev : r.base, u: r.u, quiet: true }), { updatedAt: r.updatedAt });
 }
 function imageEdit(d, r) {
   if (d.away || !d.ids().length) return;
@@ -1268,7 +1335,7 @@ function edit(d) {
     if (r < 0.17 || (r >= 0.34 && r < 0.39)) { if (!d.blinded.has(`${b}:${ik}`)) d.closePinned(b, ik); }
     else if (r < 0.30) d.moveWin(b, ik);
     else if (r < 0.34) { const p = d.pinRecs(iv.pin); d.put('pconf:' + p.ik, 'pconf', { theme: 'c' + (++LOG.n) }); d.touch(d.pinUnit(iv.pin)); }
-    else if (r < 0.42) { const p = d.pinRecs(iv.pin), t = p.data && token(p.data.value); if (t) LOG.gone.add(t); d.del('pdata:' + p.ik); d.del('pconf:' + p.ik); d.touch(d.pinUnit(iv.pin)); }
+    else if (r < 0.42) { const p = d.pinRecs(iv.pin), t = p.data && token(p.data.value); if (t) LOG.gone.add(t); if (p.pin.value.copyOf) LOG.resetCopies.add(iv.pin); d.del('pdata:' + p.ik); d.del('pconf:' + p.ik); d.touch(d.pinUnit(iv.pin)); }
     else d.editPin(iv.pin);
     return;
   }
@@ -1306,9 +1373,9 @@ function blind(d) {
 // ---------------------------------------------------------------------
 // 1. The rules table, case by case
 // ---------------------------------------------------------------------
-function pair(n = 2, first, rels = {}) {   // (first: the name of each device's untouched first page, "My Board" if not given; rels: {index: an older release's region}, from the start)
+function pair(n = 2, first, rels = {}, chrome) {   // (first: the name of each device's untouched first page, "My Board" if not given; rels: {index: an older release's region}, from the start)
   rnd = seeded(42); NOW = Date.UTC(2026, 10, 2, 13); uidN = 0; LOG = newLog(); LOG.n = 0; PHOTOS.clear(); PICS.clear();
-  const folder = new Folder('Room 12');
+  const folder = new Folder('Room 12', chrome);   // (chrome: the devices share the board through Chrome)
   const devs = ['laptop', 'board', 'home'].slice(0, n).map(x => new Device(x, { first }));
   for (const [i, M] of Object.entries(rels)) asRel(devs[i], M, M === Merge29 ? '29' : M === Merge7 ? '7' : M === Merge25 ? '25' : M === Merge28 ? '28' : '27');
   const A = devs[0];
@@ -1389,6 +1456,24 @@ function rules() {
     const w0 = A.writes + B.writes;
     const iv = A.winVal(b, ik); iv.z = 55; A.put(`inst:${b}:${ik}`, 'inst', iv); sync(3);
     ok(A.writes + B.writes === w0 && B.winVal(bOf(B, uid), ikOf(B, uid, wid)).z !== 55, 'z alone isn’t a change: no write, and another device’s z is never taken');
+  });
+  block(() => {
+    // the windows' order comes along with a change, of anything, and a window the other device hasn't heard of stays in front
+    const { A, B, b, sync } = pair(), uid = A.boardOf(b).uid;
+    for (let i = 0; i < 3; i++) { A.addWindow(b, W.NOTES || 'notes'); NOW += 1000; } sync(4);
+    const orderOf = d => winsOf(d, uid).filter(i => i.open).sort((x, y) => x.z - y.z).map(i => i.wid), front = (d, wid, z) => { const bb = bOf(d, uid), k = ikOf(d, uid, wid), v = d.winVal(bb, k); v.z = z; d.put(`inst:${bb}:${k}`, 'inst', v); };
+    const o = orderOf(A), back = o[0], next = o[1];
+    front(A, back, 70); const w0 = A.writes + B.writes; sync(3);
+    const alone = A.writes + B.writes === w0 && !same(orderOf(A), orderOf(B));
+    NOW += 2000; A.type(b, ikOf(A, uid, next)); sync(4);
+    ok(o.length > 3 && alone && same(orderOf(A), orderOf(B)) && orderOf(B).pop() === back, `a window brought forward goes along with the next change (${orderOf(A).join(' ')} | ${orderOf(B).join(' ')})`);
+    const w1 = A.writes + B.writes; sync(4); ok(A.writes + B.writes === w1, 'and then nobody writes again');
+    const mineIk = B.addWindow(bOf(B, uid), W.NOTES || 'notes'), mine = B.winVal(bOf(B, uid), mineIk).wid; NOW += 2000; front(A, next, 90); A.type(b, ikOf(A, uid, back)); sync(4);
+    ok(orderOf(B).pop() === mine && same(orderOf(A), orderOf(B)), `a new window here stays in front of the order that comes (${orderOf(A).join(' ')} | ${orderOf(B).join(' ')})`);
+    // One B just opened, that A hasn't heard of, and one A opens at the same time: A's shows on top of it on B.
+    const lateIk = B.addWindow(bOf(B, uid), W.NOTES), late = B.winVal(bOf(B, uid), lateIk).wid; front(B, late, 400); NOW += 2000;
+    const newIk = A.addWindow(b, W.NOTES), fresh = A.winVal(b, newIk).wid; front(A, fresh, 95); sync(1); const seen = orderOf(B); sync(4);
+    ok(seen.includes(late) && seen.indexOf(fresh) > seen.indexOf(late), `one opened there shows in front of one it hadn’t heard of (${seen.join(' ')})`);
   });
   block(() => {
     // timer: later wins (no copy), Board history summary says risky
@@ -3282,6 +3367,152 @@ function ownImages() {
 }
 
 // ---------------------------------------------------------------------
+// 2e. Board in Chrome: a window goes without the images its content names, and each device keeps the ones it has
+// ---------------------------------------------------------------------
+function chromeImages() {
+  console.log('\nBoard in Chrome: a window goes without its images, and each device keeps the ones it has');
+  const TODO = 'todo', imgs = [0, 1, 2].map(i => picURL('webp', 3000 + i, 950 + i)), h = imgs.map(imageId), big = picURL('jpeg', 40000, 960);
+  const item = (id, text, i) => Object.assign({ id, text, done: false }, i === undefined ? { emoji: '🍎' } : { emoji: 'img:' + h[i] });
+  const list = (items, ...pics) => Object.assign({ items }, pics.length ? { b21pics: Object.fromEntries(pics.map(i => [h[i], imgs[i]]).sort()) } : {});
+  // A device pair or trio in Chrome (or a folder), with a To Do that A made: the goat has a photo.
+  const start = (n = 2, chrome = true) => {
+    const P = pair(n, undefined, {}, chrome), { A, b, sync } = P, uid = A.boardOf(b).uid, ik = A.addWindow(b, TODO), wid = A.winVal(b, ik).wid;
+    A.put(`data:${b}:${ik}`, 'data', list([item('a', 'Feed Mr. Goat', 0), item('b', 'Read')], 0)); NOW += 1000; sync();
+    return Object.assign(P, { uid, wid });
+  };
+  const of = (d, uid, wid) => dataOf(d, uid, wid) || { items: [] };
+  // A change on a device, as its To Do saves it: with the bytes of each image named that the device has there. own: images
+  // added there.
+  const change = (d, uid, wid, f, ...own) => {
+    const v = clone(of(d, uid, wid)), had = v.b21pics || {}, pics = {};
+    delete v.b21pics; f(v.items);
+    for (const x of namesIn(v).sort()) if (had[x] || own.some(i => h[i] === x)) pics[x] = had[x] || imgs[h.indexOf(x)];
+    d.put(`data:${bOf(d, uid)}:${ikOf(d, uid, wid)}`, 'data', Object.assign(v, Object.keys(pics).length ? { b21pics: pics } : {}));
+    NOW += 1000;
+  };
+  const say = (d, uid, wid) => { const v = of(d, uid, wid); return v.items.map(x => `${x.text}${x.done ? ' done' : ''}${/^img:/.test(x.emoji) ? ((v.b21pics || {})[x.emoji.slice(4)] ? ' photo' : ' no photo') : ''}`).join(', '); };
+  const todos = (d, uid) => winsOf(d, uid).filter(v => v.widgetId === TODO).length, texts = f => Array.from(f.files.values()).join();
+  const quiet = P => { const n = LOG.writes; P.sync(3); return LOG.writes === n && P.devs.every(d => !d.pending()); };
+  block(() => {
+    const P = start(), { A, B, uid, wid, sync, folder } = P;
+    ok(say(B, uid, wid) === 'Feed Mr. Goat no photo, Read' && say(A, uid, wid) === 'Feed Mr. Goat photo, Read', `the list goes with every item, and its photo stays (${say(A, uid, wid)} / ${say(B, uid, wid)})`);
+    change(B, uid, wid, x => { x[1].done = true; x[0].text = 'Feed the goat'; x.push(item('c', 'Pack up')); }); sync();
+    ok(say(A, uid, wid) === 'Feed the goat photo, Read done, Pack up' && todos(A, uid) === 1, `checked, renamed, and added there: all of it here, beside the photo (${say(A, uid, wid)})`);
+    const before = clone(of(A, uid, wid)); change(A, uid, wid, x => { x.shift(); }); sync(); const gone = say(B, uid, wid);
+    A.put(`data:${bOf(A, uid)}:${ikOf(A, uid, wid)}`, 'data', before); NOW += 1000; sync();
+    ok(gone === 'Read done, Pack up' && say(A, uid, wid) === 'Feed the goat photo, Read done, Pack up' && say(B, uid, wid).startsWith('Feed the goat no photo'), `deleted here, then Undo: the item is back, with its photo (${gone} / ${say(A, uid, wid)})`);
+    ok(quiet(P) && !/data:image|b21pics/.test(texts(folder)), 'no image is in what goes to Chrome, and then nobody writes again');
+  });
+  block(() => {
+    // Both lists changed while A was off for days. B's later one stays in the window, and A's own is a copy: its photo is in both.
+    const P = start(), { A, B, uid, wid, sync } = P;
+    change(A, uid, wid, x => { x.push(item('d', 'Mine')); }); NOW += 4 * DAY;
+    change(B, uid, wid, x => { x[1].done = true; }); B.round(); NOW += MIN; sync(5);
+    const all = d => winsOf(d, uid).filter(v => v.widgetId === TODO).map(v => say(d, uid, v.wid)).sort().join(' | ');
+    ok(all(A) === 'Feed Mr. Goat photo, Read done | Feed Mr. Goat photo, Read, Mine' && all(B) === all(A).replace(/photo/g, 'no photo') && quiet(P), `off for days, both changed: both lists are kept, each with its photo here (${all(A)} / ${all(B)})`);
+  });
+  block(() => {
+    // B's list, without the goat, wins here. C's, which has it, comes a moment later, and its copy after that, made there.
+    const P = start(3), { A, B, C, uid, wid, sync } = P;
+    change(C, uid, wid, x => { x[1].text = 'Read 10 pages'; }); NOW += 1000; change(B, uid, wid, x => { x.shift(); });
+    C.round(); B.round(); A.deliver(B); A.deliver(C); A.busy.clear(); A.round(); const wait = A.pending(); sync(5);
+    const all = winsOf(A, uid).filter(v => v.widgetId === TODO).map(v => say(A, uid, v.wid)).sort().join(' | ');
+    ok(wait && all === 'Feed Mr. Goat photo, Read 10 pages | Read', `a list that lost here and waits for its copy, made there: the copy has the photo (${all})`);
+    ok(quiet(P), 'and nobody writes again');
+  });
+  block(() => {
+    // Every window that names the photo keeps it: closed, its settings, pinned there, and on a page deleted there and brought back.
+    const P = start(), { A, B, b, uid, wid, sync } = P, at = (d, w = wid) => [bOf(d, uid), ikOf(d, uid, w)];
+    const cik = A.addWindow(b, TODO), cw = A.winVal(b, cik).wid; A.put(`data:${b}:${cik}`, 'data', { n: 1 }); A.put(`conf:${b}:${cik}`, 'conf', { question: 'Which?', a: { emoji: 'img:' + h[1] }, b21pics: { [h[1]]: imgs[1] } }); NOW += 1000; sync();
+    const conf = d => (d.recs.get(`conf:${at(d, cw).join(':')}`) || {}).value || {};
+    ok(conf(B).question === 'Which?' && !conf(B).b21pics, `settings come too, without their image (${JSON.stringify(conf(B))})`);
+    B.put(`conf:${at(B, cw).join(':')}`, 'conf', Object.assign({}, conf(B), { question: 'Which one?' })); B.openWin(...at(B), false); NOW += 1000; change(B, uid, wid, x => { x[1].done = true; }); sync();
+    ok(conf(A).question === 'Which one?' && (conf(A).b21pics || {})[h[1]] === imgs[1] && say(A, uid, wid) === 'Feed Mr. Goat photo, Read done', `settings changed there, and a window closed there and changed: each image stays here (${say(A, uid, wid)})`);
+    const pin = B.pinWin(...at(B), 'List'); NOW += 1000; sync();
+    ok(((A.pinData(pin) || {}).b21pics || {})[h[0]] === imgs[0], 'pinned there: the pin here has the photo');
+    B.unpinWin(...at(B)); NOW += 1000; sync();
+    ok(say(A, uid, wid) === 'Feed Mr. Goat photo, Read done', 'and so has the window once it’s unpinned there');
+    const bb = bOf(B, uid); B.delPage(bb); NOW += 5000; B.undoDel(bb); sync(); ok(say(A, uid, wid) === 'Feed Mr. Goat photo, Read done' && quiet(P), 'a page deleted there and undone at once changes nothing here');
+  });
+  block(() => {
+    // An item deleted there, here too, and then put back there, and a page the same way, days later: no window here has the
+    // photo any more. Mine has it, or else Board history (Merge.imagesWanted).
+    for (const from of ['Mine', 'Board history', '']) {
+      const P = start(), { A, B, uid, wid, sync } = P;
+      if (from === 'Mine') { putImage(A, imgs[0], 'Farm trip'); NOW += 1000; sync(); } else if (from) A.kept = new Map([[h[0], imgs[0]]]);
+      const v = clone(of(B, uid, wid)); change(B, uid, wid, x => { x.shift(); }); sync(); const off = say(A, uid, wid);
+      B.put(`data:${bOf(B, uid)}:${ikOf(B, uid, wid)}`, 'data', v); NOW += 1000; sync();
+      ok(off === 'Read' && say(A, uid, wid) === `Feed Mr. Goat ${from ? '' : 'no '}photo, Read` && (!from || quiet(P)), `an item deleted there and put back there: ${from ? 'its photo comes from ' + from : 'with the photo nowhere, its words'} (${say(A, uid, wid)})`);
+      const b1 = bOf(B, uid), recs = Array.from(B.recs.entries()).filter(([k]) => +k.split(':')[1] === b1); B.delPage(b1); NOW += UNDO + 5000; sync(4); const away = !bOf(A, uid);
+      NOW += DAY; for (const [k, r] of recs) B.put(k, r.type, r.value); B.patch({ gone: [['remove', b1]], order: B.orderNow([b1]) }); NOW += 1000; sync(4);
+      ok(away && say(A, uid, wid) === `Feed Mr. Goat ${from ? '' : 'no '}photo, Read`, `a page deleted there and brought back a day later: the same (${say(A, uid, wid)})`);
+      ok(!/Farm trip|my-image/.test(texts(P.folder)), 'Mine stays on its device, and so does each image’s name');
+    }
+  });
+  block(() => {
+    // Mini Browser's bookmarks, joined from both.
+    const { A, B, b, sync } = pair(2, undefined, {}, true), ik = A.addWindow(b, 'mini-browser'), uid = A.boardOf(b).uid, wid = A.winVal(b, ik).wid;
+    const mark = (n, i) => ({ id: 'm' + n, url: `https://example.org/${n}`, name: 'M' + n, emoji: 'img:' + h[i] }), put = (d, marks, ...pics) => d.put(`data:${bOf(d, uid)}:${ikOf(d, uid, wid)}`, 'data', Object.assign({ bookmarks: marks, url: '' }, pics.length ? { b21pics: Object.fromEntries(pics.map(i => [h[i], imgs[i]])) } : {}));
+    put(A, [mark(1, 0)], 0); NOW += 1000; sync(); const m = dataOf(B, uid, wid).bookmarks;
+    put(A, [mark(1, 0), mark(2, 1)], 0, 1); NOW += 1000; put(B, m.concat(mark(3, 2)), 2); NOW += 1000; sync(4);
+    const has = d => { const v = dataOf(d, uid, wid); return v.bookmarks.map(x => x.id + (v.b21pics && v.b21pics[x.emoji.slice(4)] ? '+' : '')).sort().join(); };
+    ok(has(A) === 'm1+,m2+,m3' && has(B) === 'm1,m2,m3+' && !copiesOfD(A).length, `bookmarks from both, each device with its own images (${has(A)} / ${has(B)})`);
+  });
+  block(() => {
+    // A picture outside b21pics keeps its window here, as before, wherever it is in the content. So does one in a window's settings
+    // keep them. The file says sync.v 6 while it names an image it doesn't carry: 2026.12.30-1 would lose its own.
+    const P = start(), { A, B, b, uid, sync, folder } = P, v6 = fileOf(A).sync.v;
+    const w = [{ text: 'A picture', picture: { src: big } }, { text: 'Deep', rows: [{ cell: [imgs[1]] }] }, { text: 'Fine' }].map(v => { const ik = A.addWindow(b, W.NOTES); A.put(`data:${b}:${ik}`, 'data', v); return A.winVal(b, ik).wid; });
+    A.put(`conf:${b}:${ikOf(A, uid, w[2])}`, 'conf', { bg: [imgs[2]] }); NOW += 1000; sync();
+    const here = w.map(x => (dataOf(B, uid, x) || {}).text || '-').join(), kept = w.map(x => (dataOf(A, uid, x) || {}).text).join();
+    ok(here === '-,-,Fine' && kept === 'A picture,Deep,Fine' && !/data:image/.test(texts(folder)) && !B.recs.has(`conf:${bOf(B, uid)}:${ikOf(B, uid, w[2])}`), `any other picture stays, with its window (${here})`);
+    ok(v6 === 6 && Merge28.decode(fileOf(A), H).newer && fileOf(start(2, false).A).sync.v === 4, `sync.v 6 in Chrome, which no older release merges, and 4 in a folder (${v6})`);
+    // A file from 2026.12.30-1 names each image, with the fingerprint of the whole content. It reads the same.
+    const f = clone(fileOf(A)), i = f.pages ? f.pages.concat(f).flatMap(x => x.instances || []).find(x => x.widgetId === TODO) : f.instances.find(x => x.widgetId === TODO);
+    i.data = Object.assign({}, i.data, { b21pics: { [h[0]]: { b21photo: 'a'.repeat(32) + '.webp' } } }); i.vh = { data: 'abc123' }; f.sync.v = 4;
+    const at = x => Array.from(Merge.decode(x, HC()).peer.pages.values()).flatMap(p => Array.from(p.wins.values())).find(x => x.ident.widgetId === TODO).parts.data, one = at(f), two = at(fileOf(A));
+    ok(one.h === two.h && same(one.val, two.val), 'a file from 2026.12.30-1 that names its images is the same content');
+  });
+  block(() => {
+    // From Chrome to the folder the other uses, in each order, with nothing else changed: one list on both, with its photo.
+    for (const order of ['A first', 'B first']) {
+      const P = start(), { A, B, uid, wid } = P, F = new Folder('Drive'), [X, Y] = order === 'A first' ? [A, B] : [B, A];
+      const go = () => { for (const d of P.devs) { for (const o of P.devs) if (o !== d) d.deliver(o); d.round(); } NOW += 3 * MIN; };
+      X.linkTo(F); NOW += 5000; Y.linkTo(F); for (let i = 0; i < 4; i++) go();
+      const a = say(A, uid, wid), b = say(B, uid, wid), n = LOG.writes; go();
+      ok(a === 'Feed Mr. Goat photo, Read' && b === a && todos(A, uid) === 1 && todos(B, uid) === 1 && A.canon() === B.canon() && LOG.writes === n, `${order}: A keeps its photo, B gets it, and the list is there once (${a} / ${b} / ${todos(A, uid)}, ${todos(B, uid)})`);
+      // Both unlink: the same board, in Chrome. B changes the list there, and links the folder again before A.
+      const C = new Folder('Drive', true), back = d => { d.farewell(); d.view = new Map(C.files); d.linkTo(C); }; back(A); back(B); for (let i = 0; i < 3; i++) go();
+      const cv = !/data:image|b21pics/.test(texts(C)); change(B, uid, wid, x => { x[1].done = true; x.push(item('n', 'New', 1)); }, 1); go(); go();
+      const mid = say(A, uid, wid), quietC = LOG.writes; go(); const still = LOG.writes === quietC;
+      B.view = new Map(F.files); B.linkTo(F); NOW += 5000; A.view = new Map(F.files); A.linkTo(F); for (let i = 0; i < 4; i++) go();
+      const done = [A, B].map(d => say(d, uid, wid)), n2 = LOG.writes; go();
+      ok(cv && still && mid === 'Feed Mr. Goat photo, Read done, New no photo' && done.every(x => x === 'Feed Mr. Goat photo, Read done, New photo') && [A, B].every(d => todos(d, uid) === 1) && LOG.writes === n2, `${order}: unlinked, changed through Chrome, and linked again: one list, and both photos are on both (${mid} / ${done.join(' / ')})`);
+    }
+  });
+  block(() => {
+    // B, on the folder without the photo's bytes, changes the list. A puts them back, as a change of its own, and B gets them.
+    const P = start(2, false), { A, B, uid, wid, sync } = P, bare = without(of(B, uid, wid)); bare.items[1].done = true;
+    B.put(`data:${bOf(B, uid)}:${ikOf(B, uid, wid)}`, 'data', bare); NOW += 1000; sync(4);
+    ok([A, B].every(d => say(d, uid, wid) === 'Feed Mr. Goat photo, Read done' && todos(d, uid) === 1) && quiet(P), `in a folder, a version that names an image without it: put back here, and there (${say(B, uid, wid)})`);
+  });
+  block(() => {
+    // A window pinned on one device, and changed on the other before it saw that: its content and its settings go in one
+    // copy, once the content's picture has come, and not before.
+    const P = pair(), { A, B, b, sync } = P, uid = A.boardOf(b).uid, ik = A.addWindow(b, W.NOTES), wid = A.winVal(b, ik).wid; NOW += 1000; sync();
+    const src = picURL('png', 40000, 970), at = `${bOf(B, uid)}:${ikOf(B, uid, wid)}`; B.put(`data:${at}`, 'data', { text: 'With a picture', img: src }); B.put(`conf:${at}`, 'conf', { theme: 'big' }); LOG.typed.add('With a picture');
+    A.pinWin(b, ik, 'P'); NOW += 1000; B.round(); A.picMiss = new Set(PICS.keys()); A.deliver(B); A.round(); const early = copiesOfD(A).length; A.picMiss = new Set(); NOW += 1000; sync(4);
+    ok(!early && [A, B].every(d => { const c = copiesOfD(d); return c.length === 1 && c[0].data && c[0].data.img === src && (d.recs.get(`conf:${bOf(d, uid)}:${ikOf(d, uid, c[0].wid)}`) || { value: {} }).value.theme === 'big'; }), `a window pinned here and changed there, whose picture comes late: one copy, with its picture and its settings (${early}, ${copiesOfD(A).map(c => (c.data || {}).text)})`);
+  });
+  block(() => {
+    // With no Helper, a folder's file is byte for byte what 2026.12.28-2 writes, for a board with images in windows, settings, and Mine.
+    const P = start(2, false), { A, b, sync } = P; putImage(A, imgs[2], 'Plant'); A.put(`conf:${b}:${A.addWindow(b, W.NOTES)}`, 'conf', { a: { emoji: 'img:' + h[1] }, b21pics: { [h[1]]: imgs[1] } }); NOW += 1000; sync();
+    const [now, was] = [Merge, Merge28].map(M => { const local = M.read(Array.from(A.recs.values()), Object.assign({ settings: A.settings, now: A.now() }, H)); return M.encode(A.ledger(), local, { dev: A.dev, folder: 'f', name: 'x', seq: 1, write: 'w', at: NOW, refs: {}, pic: picOf }); });
+    ok(same(now, was) && JSON.stringify(now.obj).includes('b21pics'), 'in a folder, the file is byte for byte the one from before, images and all');
+  });
+}
+
+// ---------------------------------------------------------------------
 // The window's language and the default widget language: the later change wins. Rule 1: a version is stamped only for
 // a language chosen, never for English no one chose. Rule 2: a window's language never brings a deleted window or page
 // back. Devices on 2026.11.27-1 run its region as it shipped (Merge27). One block each.
@@ -4017,9 +4248,9 @@ function runRange({ from, to, nDev, steps, variant }) {
     if (r.lost.length) out.lost++;
     if (r.back.length || !r.converged) out.back++;
     const why = [!r.converged && 'converged', !r.quiet && 'quiet', r.lost.length && 'lost', r.twice.length && 'twice', r.pending && 'pending', r.back.length && 'back',
-      r.needless.length && 'needless', r.reverted.length && 'reverted', r.unlinked.length && 'unlinked', r.style.length && 'style', r.kept.length && 'kept', r.langs.length && 'language', (r.pinBad || []).length && 'pins'].filter(Boolean);
+      r.needless.length && 'needless', r.reverted.length && 'reverted', r.unlinked.length && 'unlinked', r.style.length && 'style', r.kept.length && 'kept', r.langs.length && 'language', (r.pinBad || []).length && 'pins', r.photos.length && 'photos'].filter(Boolean);
     for (const w of why) out.bad[w] = (out.bad[w] || 0) + 1;
-    if (why.length && !out.first) out.first = `seed ${i}: ${why.join(', ')} ${JSON.stringify({ lost: r.lost.slice(0, 5), twice: r.twice.slice(0, 3), back: r.back.slice(0, 3), needless: r.needless.slice(0, 2), reverted: r.reverted.slice(0, 3), unlinked: r.unlinked.slice(0, 3), style: r.style, kept: r.kept, langs: r.langs.slice(0, 3), pins: (r.pinBad || []).slice(0, 3) })}`;
+    if (why.length && !out.first) out.first = `seed ${i}: ${why.join(', ')} ${JSON.stringify({ lost: r.lost.slice(0, 5), twice: r.twice.slice(0, 3), back: r.back.slice(0, 3), needless: r.needless.slice(0, 2), reverted: r.reverted.slice(0, 3), unlinked: r.unlinked.slice(0, 3), style: r.style, kept: r.kept, langs: r.langs.slice(0, 3), pins: (r.pinBad || []).slice(0, 3), photos: r.photos.slice(0, 3) })}`;
   }
   return out;
 }
@@ -4047,10 +4278,13 @@ async function randomized(scale) {
   // (and runs with devices still on 2026.11.16-4, updated as they go, then one leaving for good (variant.old, see run).
   // Such runs found that a left device's file stayed for good while every other device kept its own text style: with 3
   // devices, seeds 15, 101, 109, 183, 289, 358 and 581.)
+  // (and runs in Chrome, whose files carry no pictures: after every round, no window has lost an image this device had
+  // (checkPics), and in the end every device has the same content but for its images. Then runs whose devices also move
+  // between Chrome and a folder, and end in the folder with the same content, images and all.)
   // (Never fewer runs to save time. Tyler: Board Sync gets the more thorough test.)
   const batches = [[2000, 3, 150], [500, 5, 300], [1200, 3, 150, { atOnce: 0.6 }], [500, 3, 150, { atOnce: 0.25 }], [300, 5, 300, { atOnce: 0.6 }], [100, 5, 300, { atOnce: 0.25 }],
-    [600, 3, 150, { old: 0.7, atOnce: 0.3 }], [100, 5, 300, { old: 0.6, atOnce: 0.25 }]];
-  const what = v => (v && v.old ? `, some devices on 2026.11.16-4 until a step of their own (${v.old}), and one then leaving for good` : '') + (v && v.atOnce ? `, two or more setting up the folder at once (${v.atOnce})` : '');
+    [600, 3, 150, { old: 0.7, atOnce: 0.3 }], [100, 5, 300, { old: 0.6, atOnce: 0.25 }], [800, 3, 150, { chrome: true }], [150, 5, 300, { chrome: true }], [800, 3, 150, { hop: true, jumps: 1e-9, away: false }], [150, 5, 300, { hop: true, jumps: 1e-9, away: false }]];
+  const what = v => (v && v.chrome ? ', in Chrome, with images' : v && v.hop ? ', from Chrome to the folder another uses, and back, with images' : '') + (v && v.old ? `, some devices on 2026.11.16-4 until a step of their own (${v.old}), and one then leaving for good` : '') + (v && v.atOnce ? `, two or more setting up the folder at once (${v.atOnce})` : '');
   for (const [n, nDev, steps, variant] of batches) {
     const runs = Math.round(n * scale), r = await inWorkers({ nDev, steps, variant }, runs);
     const total = Object.values(r.bad).reduce((a, b) => a + b, 0);
@@ -4108,7 +4342,7 @@ function withDraft(f) {
 }
 // The same run with the rules swapped out.
 function runWith(v, seed, nDev, steps) {
-  if (v.atOnce || v.old) return run(seed, nDev, steps, v);
+  if (v.atOnce || v.old || v.chrome || v.hop) return run(seed, nDev, steps, v);
   if (v.lww) {
     const real = Merge.join;
     Merge.join = (l, p, o) => real(l, p, Object.assign({}, o, { isLater: () => true }));
@@ -4223,6 +4457,7 @@ else (async () => {
   pictures();
   pdfs();
   ownImages();
+  chromeImages();
   languages();
   pins();
   timers();
