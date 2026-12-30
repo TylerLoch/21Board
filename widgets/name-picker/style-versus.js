@@ -49,7 +49,7 @@ NamePicker.register('versus', {
     const BAR = 40;   // the window's title bar, in px, above this page (docs/WIDGET-SDK.md)
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     const px = v => (Math.round(v * 10) / 10) + 'px';
-    const any = list => list[Math.floor(Math.random() * list.length)];
+    const any = (list, view) => list[Math.floor((Board21.live.on ? NamePicker.luck(view.pickId + view.names.join())() : Math.random()) * list.length)];   // (two live devices: the same one)
     const dark = () => document.documentElement.getAttribute('data-b21-theme') === 'dark';
 
     let stage = null;     // .versus: the sides, the slash, the two names, and the emblem's box (the looks' `stage`)
@@ -161,7 +161,7 @@ NamePicker.register('versus', {
     function lookFor(view, pair) {
       if (pair && has(view.versusLook)) return view.versusLook;
       if (now && has(now.look) && (pair ? now.pair && now.pickId === view.pickId : !now.pair)) return now.look;
-      return any(Object.keys(LOOKS));
+      return any(Object.keys(LOOKS), view);
     }
     const pairOf = view => view.winners.length === 2 ? view.winners.map(i => view.names[i]) : null;
 

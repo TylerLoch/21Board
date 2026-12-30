@@ -346,9 +346,9 @@ NamePicker.register('spotlight', {
     }
 
     // ---- The show. Every step is planned when it starts: events at set times, played by the animation frames.
-    // The winners come from the host; Math.random only chooses which tiles the light visits on the way.
+    // The winners come from the host; luck only chooses which tiles the light visits on the way.
     function plan(r, src, start) {
-      const { ev, k, T } = r, kk = k - 1, locked = [];
+      const { ev, k, T, luck } = r, kk = k - 1, locked = [];
       let t = start, cur = -1, prev = -1;
       r.ids.forEach((win, j) => {
         const elig = src.filter(i => !locked.includes(i));
@@ -361,7 +361,7 @@ NamePicker.register('spotlight', {
               let opts = elig.filter(i => i !== cur && (elig.length < 3 || i !== prev) && (h !== M - 1 || i !== win));
               if (!opts.length) opts = elig.filter(i => i !== win);
               if (!opts.length) opts = elig;
-              id = opts[Math.floor(Math.random() * opts.length)];
+              id = opts[Math.floor(luck() * opts.length)];
             }
             const at = t + leg * (1 - Math.sqrt(1 - h / M));   // the hops get further apart: it slows down
             ev.push({ t: at, fn: s => hopTo(id, s) });
@@ -511,7 +511,7 @@ NamePicker.register('spotlight', {
       result = (view.pickId || '') + '|' + view.winners.join(',');
       // The names in the draw: the ones not picked earlier in this round (the winners among them).
       const src = tiles.filter(t => !t.done).map(t => t.i);
-      round = { t0: now, t: 0, ids: view.winners.slice(), k, ev: [], ei: 0, growing: false, T };
+      round = { t0: now, t: 0, ids: view.winners.slice(), k, ev: [], ei: 0, growing: false, T, luck: NamePicker.luck(view.pickId) };
       plan(round, src, had ? T.back * 0.6 : T.start);
       box.classList.add(P + 'live');
       kick();

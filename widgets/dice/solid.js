@@ -198,14 +198,14 @@ self.ChanceSolid = (() => {
   }
 
   // ---- The fair draw: crypto.getRandomValues, with rejection, so every result is equally likely. One draw per die,
-  // coin, or D20. (How one tumbles uses Math.random, which is fine for looks.)
+  // coin, or D20. (How one tumbles isn't fair, and needn't be: luck.)
   function randInt(n) {
     const buf = new Uint32Array(1), limit = Math.floor(0x100000000 / n) * n;
     do { crypto.getRandomValues(buf); } while (buf[0] >= limit);
     return buf[0] % n;
   }
-  function randomAxis() {
-    const z = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, s = Math.sqrt(1 - z * z);
+  function randomAxis(luck) {
+    const z = luck() * 2 - 1, a = luck() * Math.PI * 2, s = Math.sqrt(1 - z * z);
     return [s * Math.cos(a), s * Math.sin(a), z];
   }
 
@@ -219,10 +219,10 @@ self.ChanceSolid = (() => {
     if (p < 0.8) { const k = (p - 0.66) / 0.14; return 0.09 * 4 * k * (1 - k); }
     return 0;
   }
-  // From q0 to qt, starting at t0 (ms, performance.now()), for dur ms.
-  function tumble(q0, qt, t0, dur) {
-    const a = randomAxis(), th = (2 + Math.random()) * Math.PI * 2;
-    return { t0, dur, q0, qt, mid: qmul(qaxis(a, -th), qt), a, th, c: randomAxis(), rock: 0.16 + Math.random() * 0.12 };
+  // From q0 to qt, starting at t0 (ms, performance.now()), for dur ms. luck: how it tumbles, 0 to 1 at each call.
+  function tumble(q0, qt, t0, dur, luck = Math.random) {
+    const a = randomAxis(luck), th = (2 + luck()) * Math.PI * 2;
+    return { t0, dur, q0, qt, mid: qmul(qaxis(a, -th), qt), a, th, c: randomAxis(luck), rock: 0.16 + luck() * 0.12 };
   }
   // Where a tumble is at time now: { q, h, done }.
   function at(A, now) {

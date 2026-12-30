@@ -1800,8 +1800,25 @@
   /* ---------- Board events ---------- */
   // A run that runs with Beat the record off is out of the race for good.
   function offRace() { if (running() && !cfg.record && state.race) { state.race = null; save(); } }
-  Board21.on('data', function (d) { state = cleanData(d); offRace(); render(false); });
-  Board21.on('config', function (c) { cfg = cleanCfg(c); offRace(); render(false); });
+  // (With two live devices, the class at the other one sees the same moment: the hidden time shown at Stop, a new record, and a new lap.)
+  Board21.on('data', function (d) {
+    var ran = running(), hid = veiled(), beat = !!state.beat, laps = state.laps.length, live = Board21.live.on;
+    state = cleanData(d); offRace();
+    if (running() && !ran && !state.laps.length) follow = true;
+    if (live) {
+      if (ran && !running() && phase() === 'stopped' && hid) revealAnim();
+      if (state.beat && !beat && phase() === 'stopped') { glide(); cheer(); } else if (!state.beat) calm();
+      if (state.laps.length === laps + 1 && running()) justLapped = true;
+    }
+    render(live);
+  });
+  Board21.on('config', function (c) {
+    var hid = veiled(), live = Board21.live.on;
+    cfg = cleanCfg(c);
+    if (live && hid && !veiled() && phase() !== 'idle') revealAnim();
+    offRace(); render(live);
+  });
+  Board21.live.scroll('laps', scroller);
   Board21.on('lock', setMenu);
   Board21.on('theme', function () { metricsCache = {}; minCache = {}; cur.key = ''; render(false); });
   var resizeRaf = 0, fontTimer = 0;

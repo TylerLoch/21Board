@@ -516,7 +516,7 @@ module.exports = T => {
     // hushes. The room's quiet falls during the last talking, which is too short to count, so nothing plays.
     const meter = require('vm').compileFunction(`${learning}\n${level}
       const Date = { now: () => at }, conf = { sound: 'chime' }, LV = ['ok', 'warn', 'loud'], goalDb = () => 6, warnEdge = () => 3;
-      const above = db => (Q.quiet == null ? 0 : Math.max(0, Math.min(30, db - Q.quiet))), setLevel = k => { D.lvl = k; }, playSound = () => { played++; };
+      const above = db => (Q.quiet == null ? 0 : Math.max(0, Math.min(30, db - Q.quiet))), setLevel = k => { D.lvl = k; }, Board21 = { live: { sound: () => { played++; } } };
       const D = { hist: [], avg: 0, lvl: 'ok', over: [0, 0], below: [0, 0], last: -1e9, lastT: 0, under: 0, armed: true, played: -1e9 };
       let Q = roomQuiet(null), at = 0, played = 0;
       return list => { for (const [t, db] of list) { at = t; decide(db, t); } return { played, quiet: Q.quiet, level: D.lvl }; };`, [], { filename: 'noise-meter#level' })();

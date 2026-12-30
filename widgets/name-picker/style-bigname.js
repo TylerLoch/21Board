@@ -65,14 +65,14 @@ NamePicker.register('name', {
         const final = view.winners.map(i => view.names[i]);
         // The names that flicker are the ones that were in the draw.
         const inDraw = view.names.filter((n, i) => !view.picked[i] || view.winners.includes(i));
-        const deck = inDraw.length ? inDraw : view.names;
+        const deck = inDraw.length ? inDraw : view.names, luck = NamePicker.luck(view.pickId);
         draw(final.map(() => widest(deck)), 'bn-rolling', final.length > 1);
         fit();
         landing = final;
         let n = 0;
         const step = () => {
           if (n < TIMES.length) {
-            for (const e of list.querySelectorAll('.bn-name')) e.textContent = deck[Math.floor(Math.random() * deck.length)];
+            for (const e of list.querySelectorAll('.bn-name')) e.textContent = deck[Math.floor(luck() * deck.length)];
             host.sound('tick', { volume: 0.6 });
             timer = setTimeout(step, (n + 1 < TIMES.length ? TIMES[n + 1] : END) - TIMES[n]);
             n++;

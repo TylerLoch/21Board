@@ -39,7 +39,7 @@
   // (<html data-build>), and so do the offline copy (sw.js), the board's words (board-words.js), and Board Sync's
   // merge (board-merge.js): section 15 keeps them from being mixed.
   const BOARD_VERSION = '2026.12.29-4';
-  const BOARD_BUILD = '85fd19de';
+  const BOARD_BUILD = '5f7cfa7f';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -3125,8 +3125,9 @@
     // either: every device rings.
     ringInfo() {
       if (!(Link.dir || Live.near()) || !Link.st.device || !Link.sync) return null;   // (two live devices are often in one room)
-      const me = Link.dev();
-      return { device: me, smartboard: Merge.ringer((Link.sync && Link.sync.peers) || {}, me, Link.st.device.label) };
+      const me = Link.dev(), s = Live.twin() ? Twins.sound() : undefined;
+      if (s === 'both') return null;
+      return { device: me, smartboard: s !== undefined ? s : Merge.ringer((Link.sync && Link.sync.peers) || {}, me, Link.st.device.label) };
     },
 
     // ---- One ring at a time (TM2-9): every Timer and Task Timer window on this device hears the others on one channel
@@ -3136,12 +3137,16 @@
     start() {
       if (typeof BroadcastChannel === 'function') {
         this.ch = new BroadcastChannel('21Board timer ringing');
-        this.ch.onmessage = e => { const m = e.data || {}; if (m.kind === 'ring') this.rangAt = Date.now(); else if (m.kind === 'stop') this.rangAt = 0; };
+        this.ch.onmessage = e => { const m = e.data || {}; if (m.kind === 'ring') { this.rangAt = Date.now(); Twins.send({ op: 'rang' }); } else if (m.kind === 'stop') { this.rangAt = 0; this.hushThere(); } };
       }
       document.addEventListener('pointerdown', () => this.tapped(), true);
       setInterval(() => this.send(), 5000);   // (Board Sync's devices, and Timers on other pages changed by another tab or a merge)
     },
-    tapped() { if (this.ch && this.rangAt && Date.now() - this.rangAt < TIMER_RING_MS + 1000) { this.rangAt = 0; this.ch.postMessage({ kind: 'stop' }); } },
+    tapped() { this.hushThere(); if (this.ch && this.rangAt && Date.now() - this.rangAt < TIMER_RING_MS + 1000) { this.rangAt = 0; this.ch.postMessage({ kind: 'stop' }); } },
+    // Two live devices, and the other one rings: a tap that would stop it there stops it from here too.
+    thereAt: 0,
+    hushThere() { if (this.thereAt && Date.now() - this.thereAt < TIMER_RING_MS + 1000) { this.thereAt = 0; Twins.send({ op: 'hush' }); } },
+    hushed() { this.rangAt = 0; if (this.ch) this.ch.postMessage({ kind: 'stop' }); },
 
     // ---- At time's up a Timer window comes to the front (its requestAttention). Not while a menu, a dialog, the Widget
     // Picker, or a drag is open, nor while someone types in another window. The keyboard stays where it is.
@@ -3359,7 +3364,8 @@
     for (const [k, i] of S.insts) if (k !== ikey && i.open && i.z === top) tie = true;
     if (inst.z !== top || tie) {
       if (top > 100000) normalizeZ();
-      saveInst(ikey, Object.assign({}, inst, { z: maxZ() + 1 }));
+      saveInst(ikey, Object.assign({}, S.insts.get(ikey), { z: maxZ() + 1 }));
+      Twins.stacked();
     }
     updateFocus();
   }
@@ -3392,6 +3398,7 @@
   }
 
   function updateFocus() {
+    Twins.restack();
     let top = null, topZ = -Infinity;
     for (const [ikey, w] of S.wins) {
       const z = (w.inst && w.inst.z) || 0;
@@ -3483,6 +3490,7 @@
     }
     S.deselected = false;
     saveInst(ikey, inst);
+    Twins.stacked();
     reconcileWin(ikey);
     updateFocus();
     Picker.render();
@@ -4300,6 +4308,10 @@
   // the bytes of a file one device plays from where it is (LiveBulk). Only one tab of a device takes part: the one shown last (front).
   //   {op: 'w', p: page uid, w: wid, m}   a window's message, from the widget. fast: only the newest matters, so it may be lost
   //   {op: 'page', p, k?, v?}             the page this device went to. k and v: said once as live begins (place)
+  //   {op: 'z', p, z, n}                  the page's open windows (their wids), from back to front. n: see stacked
+  //   {op: 'sound', pick, at}             Settings › Live sync › Sound: a device's key, or 'both', and when it was picked
+  //   {op: 'ear', ok}                     whether this device's browser lets it play a sound yet
+  //   {op: 'rang'} and {op: 'hush'}       a Timer rings here, and a tap there stops it (Timers.hushThere)
   //   {op: 'ask' | 'none', k}             a Player's file, by its key (the widget's fileKey)
   const TWIN_MAX = 20000, TWIN_FAST = 1100, TWIN_RATE = 150, TWIN_IDLE_MS = 20000, TWIN_ARRIVE_MS = 30000;
   const Twins = {
@@ -4320,11 +4332,11 @@
       this.tell(true);
     },
     // What a window hears of the other device: null while there is none. lead: the one of the two that goes first where
-    // nobody has touched either. smartboard: which of the two is it, where one is (Merge.ringer): the sound comes from there.
+    // nobody has touched either. sound: which device plays the sounds (below).
     info() {
       if (!Live.twin()) return null;
       const me = Link.dev(), other = Live.twinDev();
-      return { on: true, me, other, lead: me < other, smartboard: Merge.ringer({ [other]: { name: Live.twinName() } }, me, Link.device().label) };
+      return { on: true, me, other, lead: me < other, sound: this.sound() };
     },
     // Live began or ended, or this tab came to the front (again): each window hears so.
     tell(again) {
@@ -4333,7 +4345,12 @@
       const began = !!i && !this.on;
       this.sig = sig; this.on = !!i;
       for (const w of S.wins.values()) if (w.connected) w.post('live', { live: i });
-      if (began) { this.said = Object.assign({ op: 'page', p: S.board.uid }, this.place()); this.send(this.said); }
+      if (began) {
+        this.said = Object.assign({ op: 'page', p: S.board.uid }, this.place()); this.send(this.said);
+        this.zn = 0; this.theirs = null; this.earThere = null;
+        if (Link.st.sound) this.send(Object.assign({ op: 'sound' }, Link.st.sound));
+        this.listen();
+      }
       else if (!i) { this.want = this.said = null; clearTimeout(this.wantT); if (this.front) this.endedAt = Date.now(); }   // (said goes with its connection: the other device's page can come before this one hears it's back)
     },
     // fast: on the lossy channel. The rest arrives, in order.
@@ -4354,8 +4371,13 @@
     hear(m) {
       if (!m || typeof m !== 'object') return;
       if (m.op === 'ask' || m.op === 'none') { LiveBulk.hear(m); return; }
+      if (m.op === 'sound') { const was = Link.st.sound; if (typeof m.pick === 'string' && num(m.at, 0) > ((was && was.at) || 0)) { Link.saveState({ sound: { pick: m.pick.slice(0, 40), at: m.at } }); this.resound(); } return; }
+      if (m.op === 'rang') { Timers.thereAt = Date.now(); return; }
+      if (m.op === 'hush') { Timers.hushed(); return; }
+      if (m.op === 'ear') { if (this.earThere !== !!m.ok) { this.earThere = !!m.ok; this.resound(); } return; }
       if (!this.front) return;
       if (m.op === 'page') { this.turn(m); return; }
+      if (m.op === 'z') { this.heardStack(m); return; }
       if (m.op !== 'w' || m.p !== S.board.uid || typeof m.w !== 'string') return;
       for (const [ik, i] of S.insts) if (i.wid === m.w) { const w = i.open ? S.wins.get(ik) : null; if (w && w.connected) w.post('twin', { m: m.m }); return; }
     },
@@ -4375,7 +4397,7 @@
         this.sent = '';   // (a tab that just came up there hasn't heard of any turn, and that's no sign of two at once)
         const a = this.said || this.place();
         if (this.turnedAt && Date.now() - this.turnedAt < 1000) return;   // (someone here just turned)
-        if (m.k < a.k || (m.k === a.k && (m.v < a.v || (m.v === a.v && Live.twinDev() > Link.dev())))) return;
+        if (m.k < a.k || (m.k === a.k && (m.v < a.v || (m.v === a.v && Live.twinDev() > Link.dev())))) { this.stacked(); return; }   // (the other comes to this page, and its windows stack as they do here)
       }
       if (typeof m.i === 'string') {
         if (this.sent && m.h !== this.sent && Date.now() - this.turnedAt < 3000 && Link.dev() < Live.twinDev()) return;
@@ -4405,6 +4427,74 @@
       this.going = true;
       try { if (await Pages.go(b, { live: true }) && this.want === w) this.want = null; } finally { this.going = false; }
       if (this.want) this.wantT = setTimeout(() => this.go(), 100);
+    },
+
+    // ---- which window is in front
+    // A window brought forward here comes forward there too. The whole order goes, so the two always end alike: zn counts the
+    // orders heard and said, and where two people tap at once, the higher device key's stays. theirs: the last order heard. It
+    // waits for a page or a window that's still on its way, and goes once someone here brings another forward.
+    zn: 0, theirs: null, zT: 0, restacking: false,
+    open() { return Array.from(S.insts).filter(([, i]) => i.open && i.wid).sort((a, b) => (a[1].z || 0) - (b[1].z || 0)); },
+    stacked() {
+      this.theirs = null; clearTimeout(this.zT);
+      if (this.on && this.front && S.board.uid) this.send({ op: 'z', p: S.board.uid, z: this.open().map(([, i]) => i.wid), n: ++this.zn });
+    },
+    heardStack(m) {
+      if (typeof m.p !== 'string' || !Array.isArray(m.z) || !(num(m.n, 0) > this.zn || (m.n === this.zn && Live.twinDev() > Link.dev()))) return;
+      this.zn = m.n;
+      this.theirs = { p: m.p, z: m.z.filter(w => typeof w === 'string').slice(0, 400) };
+      updateFocus();
+    },
+    // (from updateFocus: at each order heard, and as windows and pages come)
+    restack() {
+      const t = this.theirs;
+      if (!t || this.restacking || t.p !== S.board.uid) return;
+      const at = new Map(t.z.map((w, i) => [w, i])), now = this.open();
+      // (a window only here stays in front: the other device hasn't heard of it yet)
+      const want = now.filter(([, i]) => at.has(i.wid)).sort((a, b) => at.get(a[1].wid) - at.get(b[1].wid)).concat(now.filter(([, i]) => !at.has(i.wid)));
+      if (want.every((x, i) => x[0] === now[i][0])) return;
+      clearTimeout(this.zT);
+      if (this.busy()) { this.zT = setTimeout(() => updateFocus(), 400); return; }   // (someone is in the middle of something here)
+      this.restacking = true;
+      let z = 0;
+      for (const [k, i] of want) { if (i.z > z) z = i.z; else saveInst(k, Object.assign({}, i, { z: ++z })); }
+      this.restacking = false;
+    },
+
+    // ---- which device plays the sounds: the one picked in Settings, else the one named Smartboard or Chromebox
+    // (Merge.ringer), else null, the one someone taps. A browser may play nothing until its page is tapped once. Until
+    // then, the other device has the sound.
+    earHere: null, earThere: null,
+    pick() { const s = Link.st.sound, p = s && s.pick; return p === 'both' || p === Link.dev() || p === Live.twinDev() ? p : ''; },
+    sound() {
+      const me = Link.dev(), other = Live.twinDev(), s = this.pick() || Merge.ringer({ [other]: { name: Live.twinName() } }, me, Link.device().label);
+      return s === me && this.earHere === false && this.earThere ? other : s === other && this.earThere === false && this.earHere ? me : s;
+    },
+    choose(v) {
+      const was = Link.st.sound;
+      Link.saveState({ sound: { pick: v === 'both' ? v : v === 'here' ? Link.dev() : Live.twinDev(), at: Math.max(Date.now(), ((was && was.at) || 0) + 1) } });
+      this.send(Object.assign({ op: 'sound' }, Link.st.sound));
+      this.resound();
+    },
+    resound() { this.tell(); Timers.soon(); if (Settings.isOpen) Settings.refresh(); },
+    async listen() {
+      const ok = await this.canPlay();
+      if (ok !== this.earHere) { this.earHere = ok; this.resound(); }
+      this.send({ op: 'ear', ok });
+      if (ok || this.earWait) return;
+      this.earWait = true;
+      const tap = () => { removeEventListener('pointerup', tap, true); removeEventListener('keydown', tap, true); this.earWait = false; setTimeout(() => this.listen(), 50); };
+      addEventListener('pointerup', tap, true); addEventListener('keydown', tap, true);
+    },
+    async canPlay() {
+      if (navigator.userActivation && navigator.userActivation.hasBeenActive) return true;
+      try {
+        const a = new (window.AudioContext || window.webkitAudioContext)();
+        for (let i = 0; i < 6 && a.state !== 'running'; i++) await sleep(50);
+        const ok = a.state === 'running';
+        a.close();
+        return ok;
+      } catch (e) { return false; }
     }
   };
 
@@ -6139,6 +6229,7 @@
       if (!opts.follow && S.settings.activeBoard !== S.boardId) updateSettings({ activeBoard: S.boardId });
       this.follow();   // (another tab may have gone elsewhere meanwhile)
       if (!own && turns) this.saySoon();
+      if (own && turns && S.boardId === b) Twins.stacked();   // (and its windows stack there as they do here)
       return S.boardId === b;
     },
     // A new page, a copy, an import: the other live device hears once it's all here.
@@ -8852,6 +8943,7 @@
         case 'live-show': Live.show(); break;   // (Live sync, section 13f)
         case 'live-enter': Live.enter(); break;
         case 'live-stop': await Live.stop(); this.render(); break;
+        case 'live-sound': Twins.choose(val); this.render(); break;
         case 'live-forget': Live.forgetPair(); this.render(); break;
         case 'live-auto': await Live.setAuto(!Live.auto); this.render(); break;   // (the switch: through Board Sync's folder)
         case 'link-send': await Link.retryNow(); this.render(); break;   // (Try again: a round at once)
@@ -10700,7 +10792,7 @@
       const photos = await this.photosFor(r, state, local, merging, deadline), pics = await this.picsFor(state, local, deadline);
       const hmax = await BoardHistory.maxBoard().catch(() => 0);
       const T = Date.now(), histFailed = new Set();
-      const planOf = () => Merge.plan(state, local, ledger, { dev: me, now: T, mode, holds: this.holds(r, local), place: (uid, rect, near) => placeCopy(uid, rect, near), zTop: uid => zTop(uid),
+      const planOf = () => Merge.plan(state, local, ledger, { dev: me, now: T, mode, live: Twins.on, holds: this.holds(r, local), place: (uid, rect, near) => placeCopy(uid, rect, near), zTop: uid => zTop(uid),
         freeIds: this.freeIds(r, hmax), isSingle: id => !!(getWidget(id) || {}).single, isLater: later, names: this.names(), pageShown: S.board.uid,
         photos, pics, histFailed, dropHere });
       let plan = planOf();
@@ -14698,7 +14790,7 @@
       try { dc.send(JSON.stringify(m)); c.said = Date.now(); } catch (e) { /* closed */ }
     },
     gotAct(m) {
-      if (!m || !/^(w|page|ask|none)$/.test(m.op)) return;
+      if (!m || !/^(w|page|ask|none|z|sound|ear|rang|hush)$/.test(m.op)) return;
       Twins.hear(m);
       if (this.chan) try { this.chan.postMessage({ op: 'twin', m }); } catch (e) { /* closed */ }
     },
@@ -16052,8 +16144,18 @@
         const r = this.remote;
         return `${h}<div class="row live-row live-group" role="group" aria-labelledby="live-h">${txt(r && r.state === 'live' ? ui('live.status.live', { name: r.name || '' }) : ui('live.status.notLive'), ui('live.hint.otherTab'))}</div>`;
       }
-      const st = this.autoStatus();
-      return `${h}<div class="row live-row live-group" role="group" aria-labelledby="live-h">${txt(st.lbl, st.hint)}${sw}</div>`;
+      const st = this.autoStatus(), sound = this.soundRow();
+      return sound ? `${h}<div class="live-group" role="group" aria-labelledby="live-h"><div class="row live-row">${txt(st.lbl, st.hint)}${sw}</div>${sound}</div>`
+        : `${h}<div class="row live-row live-group" role="group" aria-labelledby="live-h">${txt(st.lbl, st.hint)}${sw}</div>`;
+    },
+    // Which device plays the sounds (Twins.sound), while two are live. With neither named Smartboard nor Chromebox and none
+    // picked, it's the one someone taps, and no choice is on.
+    soundRow() {
+      if (!this.twin()) return '';
+      const s = Twins.pick() || Twins.sound(), at = s === 'both' ? s : s === Link.dev() ? 'here' : s ? 'there' : '', name = this.twinName();
+      const says = at === 'both' ? '' : at === 'here' ? '' : at ? ui.html('live.sound.on', { name }) : ui.html('live.sound.tapped');
+      return `<div class="row stack live-sound"><div class="live-txt"><div class="lbl">${ui.html('live.sound.title')}</div>${says ? `<div class="hint" translate="no">${says}</div>` : ''}</div>${segHTML('live-sound', at,
+        [['here', ui.html('setup.device.me')], ['there', ui.html('live.sound.there')], ['both', ui.html('live.sound.both')]], false, ui('live.sound.title'))}</div>`;
     },
 
     // ---- Settings › Live sync (after Board Sync)
@@ -16066,7 +16168,8 @@
       const board = Link.guess() === 'the smartboard', live = ui.html('live.status.live', { name: this.peerName() });
       // (a group of its own, as Board Sync's: its h3 beside its row, so each group reads up to the next h3)
       const txt = (lbl, hint, btns) => `<div class="live-txt"><div class="lbl" translate="no">${lbl}</div><div class="hint" translate="no">${hint}</div></div>${btns ? `<div class="btns">${btns}</div>` : ''}`;
-      const row = (lbl, hint, btns) => sw ? this.autoSettings(`<div class="row live-row">${txt(lbl, hint, btns)}</div>`)
+      const row = (lbl, hint, btns, more = '') => sw ? this.autoSettings(`<div class="row live-row">${txt(lbl, hint, btns)}</div>${more}`)
+        : more ? `<h3 id="live-h">${ui.html('live.title')}</h3><div class="live-group" role="group" aria-labelledby="live-h"><div class="row live-row">${txt(lbl, hint, btns)}</div>${more}</div>`
         : `<h3 id="live-h">${ui.html('live.title')}</h3><div class="row live-row live-group" role="group" aria-labelledby="live-h">${txt(lbl, hint, btns)}</div>`;
       if (!this.held && (this.claiming || (this.remote && this.remote.state && this.remote.state !== 'off'))) {
         const r = this.remote;
@@ -16077,7 +16180,8 @@
         const hint = this.newer ? ui.html('live.hint.newer', { name: this.newer, Name: cap(this.newer) }) : this.big ? ui.html('live.hint.tooBig')
           : Link.dir && Link.perm !== 'granted' ? ui.html('live.hint.paused')   // (rounds wait for the folder: nothing merges or goes)
           : !this.met ? (Link.sync && Link.sync.mode ? ui.html('live.hint.getting', { name: this.peerName() }) : ui.html('live.manual.connecting')) : ui.html('live.manual.upToDate');
-        return row(live, hint, btn('live-stop', ui.html('live.manual.stop')));
+        const stop = btn('live-stop', ui.html('live.manual.stop')), sound = this.soundRow();
+        return row(live, hint, stop, sound);
       }
       if (this.pair && this.state === 'lost') return row(live, ui.html('live.manual.reconnecting'), btn('live-stop', ui.html('live.manual.stop')));
       if (this.pair) return row(ui.html('live.manual.notConnected'), ui.html('live.manual.lastConnected', { name: this.peerName(), when: when(this.pair.seenAt || this.pair.at || Date.now()) }), code + btn('live-forget', ui.html('live.manual.forget')));

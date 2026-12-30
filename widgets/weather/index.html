@@ -1941,6 +1941,7 @@
   const DRAG_PAUSE = 250, drag = { on: false, at: [0, 0], size: '', held: false, t: 0, draws: 0, picks: 0, settles: 0 };
   function draw() {
     if (!started) return;
+    share();
     drag.draws++; drag.picks++; drag.at = [innerWidth, innerHeight]; drag.size = sizeOf(); drag.held = false; clearTimeout(drag.t);
     const info = Board21.context && Board21.context.window;
     const o = { w: innerWidth, h: innerHeight, max: !!(info && info.maximized), c: config.units === 'c', view, wear: wearPick || plan(Date.now()).show, still: config.still, simple: config.simple };
@@ -3524,6 +3525,17 @@
     corners.low = low; corners.top = top;
   }
   const corners = { low: 0, top: 0 };
+
+  // ---- Two live devices: the same view, and What to wear's same day (Board21.live.show). The view asked for goes over, not the one
+  // drawn: one whose report isn't here yet, or that a small window has no room for, shows as soon as it can.
+  const VIEWS = ['main', 'now', 'hours', 'days', 'sun', 'air', 'wear', 'alert'];
+  const share = () => { if (started) Board21.live.show(view === 'main' && !wearPick ? null : { view, wear: wearPick }); };
+  Board21.on('show', v => {
+    view = v && VIEWS.includes(v.view) ? v.view : 'main'; wearPick = v && typeof v.wear === 'string' ? v.wear : null;
+    draw();
+  });
+
+  Board21.live.scroll('text', () => $('view').querySelector('.scroll'));   // (a long warning)
 
   // ---- Changed in another tab or on another device, or by an import. Checked, taken, drawn. Never saved from here.
   Board21.on('config', c => {

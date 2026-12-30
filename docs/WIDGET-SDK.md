@@ -165,9 +165,16 @@ what you never save, such as where a video is. It talks to the same window on th
 | --- | --- |
 | `Board21.live.on` | `true` while another live device shows this board. |
 | `Board21.live.send(value, { fast })` | Sends a value to the same window there, which gets the `twin` event. Anything JSON takes, up to 20,000 characters. `fast: true` is for a value the next one replaces, such as a place while something moves. It may get lost, so send the last one without it. With no other device, it does nothing. |
-| `Board21.live.quiet(startedHere)` | Whether to keep the sound off here, so a class hears one of the two: the smartboard, else the device where it was started. |
+| `Board21.live.show(value, { fast })` | What your window shows and you never save, such as an open section. Call it each time you draw, with the whole value, the first time with how the window starts. When someone changes it on the other device, you get the value as the `show` event: draw it. The same value again does nothing, so there's no loop. `fast: true` is for while something moves. The last call goes without it. |
+| `Board21.live.scroll(name, el)` | A list or a long text that scrolls. `el()` gives its element now. Both devices show the same place in it. |
+| `Board21.live.sound(name, arg)` | A sound only a tap here would make. It plays where the sound is. You get it as the `sound` event, with the name and arg, on that device: play it there. |
+| `Board21.live.quiet(startedHere)` | For a sound both devices would make, such as in a show both play: whether to keep it off here, so a class hears one of the two. That's the device picked in Settings, or the one named Smartboard or Chromebox, else the one where it was started. |
 | `Board21.live.lead` | One of the two devices, the same one each time, for when nobody has touched either. |
 | `Board21.live.typing(seconds)` | Someone is typing here in something the board can't see, such as a website in the window. A page turned on the other device waits, for this many seconds from the last call: 20, and 300 at most. `0` says they're done. |
+
+Two values can cross on the way: a `show` value can come before the content it belongs to. Keep it until that's here, and don't
+call `show` meanwhile. Don't call it while someone edits, either. Make a show's random parts from an id you save, so both
+devices draw the same one.
 
 Send only what a person did here. A change you make because the other device said so is never sent back, or the two never
 stop. When `live` fires with `true`, ask the other window where it is. It fires as the two go live, and when this tab

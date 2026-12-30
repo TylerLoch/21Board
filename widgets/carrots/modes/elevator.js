@@ -419,7 +419,10 @@ Carrots.mode({
     function playMusic() { if (music && C.soundOn()) Muzak.start(); else Muzak.stop(); }
     function showMusic() { speaker.classList.toggle('on', music && C.soundOn()); speaker.setAttribute('aria-pressed', String(music)); }
     speaker.setAttribute('aria-label', t('elevator.music'));
-    speaker.addEventListener('click', () => { music = !music; showMusic(); playMusic(); });
+    speaker.addEventListener('click', () => { music = !music; showMusic(); playMusic(); Board21.live.show({ music }); });
+    // (Two live devices: the same music button on both, and the music where the sound is.)
+    Board21.on('show', v => { if (v && typeof v.music === 'boolean' && v.music !== music) { music = v.music; showMusic(); playMusic(); } });
+    Board21.live.show({ music });
 
     // ---- Moving ----
     let rideT = 0;

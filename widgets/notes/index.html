@@ -329,6 +329,8 @@
   addEventListener('resize', fitSoon);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitSoon);
 
+  Board21.live.scroll('note', () => (body.classList.contains('editing') ? t : view));   // (two live devices: a long note at the same place)
+
   Board21.ready().then(ctx => {
     t.value = readText(ctx.data);
     kiosk = !!ctx.kiosk;

@@ -151,6 +151,12 @@
  * a name never moves the window.
  */
 window.NamePicker = {
+  // How a show looks, never who wins: numbers from 0 to 1 made from the pick's id, so two live devices show the same one.
+  luck: id => {
+    let h = 2166136261;
+    for (const c of String(id)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    return () => { h = (h + 0x6D2B79F5) | 0; let x = Math.imul(h ^ (h >>> 15), 1 | h); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+  },
   styles: {},
   register(id, style) {
     if (typeof id !== 'string' || !style || typeof style.mount !== 'function') return;
@@ -572,7 +578,7 @@ window.NamePicker = {
       tap: spot => { if (m.live) tap(spot); },
       swap: (a, b) => m.live && swap(a, b),
       say: text => { if (m.live) say(text); },
-      sound: (name, opts) => { if (m.live) Sound.play(name, opts); },
+      sound: (name, opts) => { if (m.live && hears()) Sound.play(name, opts); },
       el, fitText, token, zoom
     };
     mounted = m;
@@ -743,10 +749,22 @@ window.NamePicker = {
     if (draw) render();
   }
 
+  // ---- Two live devices. Each plays the show, from what's saved, and one of them has its sound (Board21.live.quiet). ours: the
+  // pick, tap, or swap on the stage was made here. A tap that skips the show skips it on both: skipped is the id of one skipped
+  // there, which can come before the pick itself.
+  let ours = false, skipped = null;
+  const hears = () => !Board21.live.on || !Board21.live.quiet(ours);
+  const madeNowId = () => (grouping() ? state.groupId : bracketing() ? state.bracketId : state.pickId);
+  function skipBoth() { Board21.live.send({ skip: madeNowId() }); skipShow(); }
+  Board21.on('twin', m => { if (m && typeof m.skip === 'string') { if (showing && m.skip === madeNowId()) skipShow(); else skipped = m.skip; } });
+  // Made just now: by the devices' clocks, or, live, at most a few minutes apart by them (it's on its way at once).
+  const justMade = (id, info) => Math.abs(Date.now() - pickedAt(id)) < (Board21.live.on && info && info.reason === 'remote' ? 180000 : FRESH);
+
   // ---- Picking. The winners are drawn and saved first; the show only lands on them.
   function pick() {
     if (state.names.length < (versus() ? 2 : 1)) { openList(); return; }   // (the button reads "Make a list", or "Edit list")
-    if (showing) { if (performance.now() - showing.at >= GUARD) skipShow(); return; }
+    if (showing) { if (performance.now() - showing.at >= GUARD) skipBoth(); return; }
+    ours = true;
     // A double tap with no show to skip (reduce motion is on): the second tap draws nothing.
     if (performance.now() - drewAt < GUARD) return;
     if (!bracketing() && here().length < (versus() ? 2 : 1)) { setView('absent', true); return; }   // (the button reads "Absent…")
@@ -806,6 +824,7 @@ window.NamePicker = {
   function tap(spot) {
     const B = !showing && !held && bracketing() && pickVisible() && played();
     if (!B || !B.ready.includes(spot)) return;
+    ours = true;
     state.bracket.picks = B.picks.concat([spot]);
     save();
     moved({ moved: spot });
@@ -816,6 +835,7 @@ window.NamePicker = {
   function swap(a, b) {
     const B = !showing && !held && bracketing() && pickVisible() && played();
     if (!B || B.picks.length || a === b || !starting(B, a) || !starting(B, b)) return false;
+    ours = true;
     const i = B.at[a], j = B.at[b], seeds = state.bracket.seeds.slice();
     [seeds[i], seeds[j]] = [seeds[j], seeds[i]];
     state.bracket = bracketOf(seeds, [], (state.bracket.swaps || []).concat([[Math.min(i, j), Math.max(i, j)]]).slice(-MOST_SWAPS), { before: state.bracket.before });
@@ -877,7 +897,7 @@ window.NamePicker = {
       shownMine();
       render({ fade: true }); announce();
       // Reduce motion still plays the show's last sound, when Sound is ticked.
-      if (reduced() && pickVisible()) Sound.play(ending());
+      if (reduced() && pickVisible() && hears()) Sound.play(ending());
       return;
     }
     showing = { at: performance.now(), timer: setTimeout(skipShow, config.quick ? 4000 : 10000) };
@@ -914,7 +934,7 @@ window.NamePicker = {
   $('round').onclick = startOver;
   $('undo').onclick = undo;
   // A tap on the stage during the show skips to the result (not a second tap of a double tap, though).
-  $('stage').addEventListener('click', () => { if (showing && performance.now() - showing.at >= GUARD) skipShow(); });
+  $('stage').addEventListener('click', () => { if (showing && performance.now() - showing.at >= GUARD) skipBoth(); });
   // Nothing runs while the page can't be seen: a show ends there and then.
   document.addEventListener('visibilitychange', () => { if (document.hidden) skipShow(); });
 
@@ -1207,8 +1227,8 @@ window.NamePicker = {
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     return {
       // A tap in the window: the sound can start now (only if Sound is ticked).
-      wake() {
-        if (!config.sound || !AC || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;
+      wake(asked) {
+        if (!config.sound || !AC || (!asked && navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;
         try {
           // (A new sound's clock starts again at 0, so the times kept from the last one mean nothing to it.)
           if (!ctx || ctx.state === 'closed') { ctx = new AC(); last = {}; }
@@ -1311,6 +1331,8 @@ window.NamePicker = {
     // its stage and holds the new one until that show is over, or its length and a second at most.
     const madeNow = x => (grouping() ? x.groupId && x.groupId !== was.groupId && x.groups.length : bracketing() ? x.bracketId && x.bracketId !== was.bracketId && x.bracket : x.pickId && x.pickId !== was.pickId && x.picked.length);
     const madeId = grouping() ? next.groupId : bracketing() ? next.bracketId : next.pickId;
+    ours = false;
+    if (Board21.live.on && hears()) Sound.wake(true);   // (made there, and heard here)
     if (info && info.reason === 'window' && madeNow(next) && Math.abs(Date.now() - pickedAt(madeId)) < FRESH && next.shown !== madeId) {
       if (!grouping() && !bracketing()) lookPlayed(next.versusLook);
       held = { next, id: madeId, timer: setTimeout(release, config.quick ? 5000 : 11000) };
@@ -1337,8 +1359,13 @@ window.NamePicker = {
     // A pick (or groups, or a bracket) made just now gets its show here too (if this copy is on screen); an older one is
     // shown as it is. A tap in a bracket just shows, and screen readers here hear it too. So does a swap, and one from
     // another window of this pin slides here too, with no sound.
-    if (isNew && Math.abs(Date.now() - pickedAt(made)) < FRESH) startShow();
-    else if (swapped) render(info && info.reason === 'window' ? { swapped, remote: true } : undefined);
+    // (On a live device, a tap in a bracket slides here as it does there, and so do a swap and an Undo.)
+    const far = Board21.live.on && info && info.reason === 'remote', same = far && bracketing() && !isNew && b0 && b1 && was.bracketId === state.bracketId && b1.seeds.join('\n') === b0.seeds.join('\n');
+    const on = same && b1.picks.length === b0.picks.length + 1 ? b1.picks[b1.picks.length - 1] : 0, off = same && b1.picks.length === b0.picks.length - 1 ? b0.picks[b0.picks.length - 1] : 0;
+    if (isNew && justMade(made, info) && skipped !== made) startShow();
+    else if (swapped) render(far ? { swapped } : info && info.reason === 'window' ? { swapped, remote: true } : undefined);
+    else if (on) render({ moved: on });
+    else if (off) render({ back: off });
     else { render(isNew ? { fade: true } : undefined); if (isNew) announce(); }
     if (bracketing() && !isNew && b0 && b1 && b1.picks.length === b0.picks.length + 1 && b1.seeds.join('\n') === b0.seeds.join('\n')) say(tapSaid(b1.picks[b1.picks.length - 1]));
     if (swapped) say(swapSaid(swapped));

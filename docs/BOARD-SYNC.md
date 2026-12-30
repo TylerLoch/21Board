@@ -42,7 +42,8 @@ left alone.
 - **Pins** go through the merge as one more page, with uid `pinned-widgets` and board id 0. Its windows are the pins,
   in `pin:`, `pdata:`, and `pconf:` records. Its ledger is `link:pinned`. It never shows as a page.
 - A pinned window shows its pin's content and language. It has no records of its own for them.
-- A window's stacking order isn't a part. Changing only that is never a change.
+- A window's stacking order isn't a part. Changing only that is never a change. A page takes the order along with a change,
+  from the device whose change it is.
 - `language`, `pin`, and `name` get no version while they're null and were never chosen. So a device that updates
   never stamps English over a language chosen elsewhere, and a board without pins keeps its fingerprints.
 

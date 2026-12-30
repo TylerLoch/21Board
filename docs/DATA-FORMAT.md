@@ -254,7 +254,9 @@ never in Board history. `link:folder` holds the folder handle Chrome gives 21Boa
                                               //   wide or more, otherwise "the laptop". A name given before 2026.11.29-4 stays.
   tidy: { at, seen: { "Photos/<photo file>": <when first found unused> },     // the last tidying of Photos (see below)
           copies: { "Board history/<copy>": { size, lastModified, files } } },   // the pictures each history copy names
-  shown: { "<page uid>": <when last shown here> }   // for the note on a page changed while it wasn't shown
+  shown: { "<page uid>": <when last shown here> },  // for the note on a page changed while it wasn't shown
+  sound: { pick: "<device key>" | "both", at }      // labs: Settings › Live sync › Sound, and when. Two live devices tell each other,
+                                                    //   and keep the later pick. A key that's neither of the two counts as none.
 }
 ```
 
@@ -722,7 +724,7 @@ and let each device set its own photo. The board still works without it.
   n: 2,
   open: true,                               // false = window closed, data kept
   rect: { x: 40, y: 60, w: 380, h: 300 },   // OUTER window rect in CSS px, incl. the 40px title bar
-  z: 7,                                     // stacking order; highest = front
+  z: 7,                                     // stacking order; highest = front. Another device's comes along with a change
   maximized: false,
   createdAt: 1762713600000,
   wid: "timer@1762713600000",               // which window this is, on every device (Board Sync)

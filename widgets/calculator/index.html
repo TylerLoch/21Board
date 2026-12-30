@@ -557,6 +557,28 @@
     after(before);
   });
 
+  // ---- Two live devices: the same steps on screen, and a hidden answer shown on both (Board21.live.show). Next works a problem out
+  // before it shows a step, so the steps can come before the problem does. They wait for it, and nothing goes back meanwhile.
+  let coming = null, comingT = 0;
+  function share() {
+    if (coming && coming.of === problem) { const c = coming; coming = null; clearTimeout(comingT); if (takeSteps(c)) return; }
+    if (!coming) Board21.live.show(shown || revealed ? { of: problem, step: shown, answer: revealed } : null);
+  }
+  // Takes a value from there. Returns whether it drew.
+  function takeSteps(v) {
+    const step = v && Number.isInteger(v.step) ? Math.max(0, v.step) : 0, answer = !!(v && v.answer);
+    if (step === shown && answer === revealed) return false;
+    if (answer && !revealed) popAnswer = true;
+    shown = step; revealed = answer;
+    render();
+    return true;
+  }
+  Board21.on('show', v => {
+    clearTimeout(comingT); coming = null;
+    if (v && v.of !== problem) { coming = v; comingT = setTimeout(() => { coming = null; render(); }, 3000); return; }
+    takeSteps(v);
+  });
+
   // ---- Drawing
   // A node is written only when what it shows has changed: a tap that lands as the board brings the window to the front
   // (it redraws then) still finds the button it started on.
@@ -568,6 +590,7 @@
     if (key !== problem) { problem = key; shown = 0; revealed = false; lastShown = 0; }
     const steps = stepsOf(s);
     if (shown > steps.length) shown = steps.length;
+    share();
     el.app.classList.toggle('adv', cfg.advanced);
     el.app.classList.toggle('test', cfg.test);
     el.app.classList.toggle('steps', cfg.steps);
@@ -845,6 +868,7 @@
   function useConfig(next, was) {
     cfg = next;
     if (was.steps !== cfg.steps || was.canvas !== cfg.canvas) { shown = 0; lastShown = 0; }
+    if (was.hide !== cfg.hide) revealed = false;   // (as where it was tapped)
     // The answer on screen follows the Answers choice at once (a new answerAs shows it in that form, ⇄ undone).
     calc.setOptions(engineOptions());
     if (was.answers !== cfg.answers || was.test !== cfg.test) save();

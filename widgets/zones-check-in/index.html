@@ -296,7 +296,7 @@
   const blank = () => ({ day: null, counts: Object.fromEntries(IDS.map(id => [id, 0])), undo: [] });
   let state = blank();
   let config = readConfig(null);
-  let view = 'main', ideaZone = null, editMark = null, opener = null;
+  let view = 'main', ideaZone = null, editMark = null, opener = null, started = false;
 
   // Saved content and config can come from an imported file, so every field is checked: a count is a whole number
   // from 0 to 9999, a day is a date, Undo keeps at most 20 changes of four counts each.
@@ -359,7 +359,7 @@
     if (!change(c => { c[id] += 1; })) return;
     const n = shown().counts[id];
     cheer(id);
-    Sound.play(CHIME);
+    Board21.live.sound('checkIn');
     say(config.showCounts ? Board21.t('say.count', { zone: zoneName(id), n }) : Board21.t('say.checkedIn'));
   }
   // "−" on a card: a student tapped the wrong zone.
@@ -574,6 +574,7 @@
     else if (was !== 'main') Board21.window.setMinSize(null, null);
     Board21.window.setDragFromContent(v !== 'edit');   // (typing numbers)
     render();
+    share();
   }
   function openIdeas(id, from) {
     const z = ZONE[id];
@@ -657,8 +658,8 @@
       o.connect(g).connect(ctx.destination); o.start(at); o.stop(at + len + 0.02);
     }
     return {
-      wake() {
-        if (!config.sound || !AC || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;
+      wake(asked) {
+        if (!config.sound || !AC || (!asked && navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;
         try {
           if (!ctx || ctx.state === 'closed') ctx = new AC();
           if (ctx.state !== 'running') ctx.resume().catch(() => {});
@@ -668,11 +669,36 @@
         if (!config.sound || !ctx || document.hidden) return;
         try { const t = ctx.currentTime + 0.01; note(t, f, 0.35, 0.16); note(t + 0.09, f * 1.5, 0.6, 0.12); } catch (e) { /* no sound */ }
       },
+      // A sound, now: here, or tapped on the other live device (Board21.live.sound). A browser that won't play yet stays quiet, now and later.
+      heard(play) {
+        this.wake(true);
+        if (!ctx) return;
+        if (ctx.state === 'running') { play(); return; }
+        const t = performance.now();
+        ctx.resume().then(() => { if (performance.now() - t < 400) play(); }, () => {});
+      },
       sample() { this.wake(); if (ctx) Promise.resolve(ctx.state === 'running' || ctx.resume()).then(() => this.play(CHIME), () => {}); },
       stop() { if (ctx) ctx.close().catch(() => {}); ctx = null; }
     };
   })();
   for (const type of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(type, () => Sound.wake(), true);
+  Board21.on('sound', () => Sound.heard(() => Sound.play(CHIME)));
+
+  // ---- Two live devices: a zone's Ideas, open on both, breathing together (Board21.live.show). Not while someone edits the
+  // counts here: what came meanwhile shows once they're done.
+  let wait = null;
+  function share() {
+    if (view === 'edit' || !started) return;
+    if (wait) { const w = wait; wait = null; follow(w.v); return; }
+    Board21.live.show(view === 'ideas' ? { ideas: ideaZone } : null);
+  }
+  function follow(v) {
+    if (view === 'edit') { wait = { v }; return; }
+    const z = v && ZONE[v.ideas] ? v.ideas : null;
+    if (z && (view !== 'ideas' || ideaZone !== z)) openIdeas(z); else if (!z && view === 'ideas') { opener = null; setView('main'); }
+  }
+  Board21.on('show', follow);
+  Board21.live.scroll('ideas', () => $('idea-items').parentNode);
 
   // ---- The window menu
   Board21.on('menu', id => {
@@ -689,7 +715,14 @@
   Board21.on('lock', () => { if (locked() && view === 'edit') { fillInputs(true); back(); } else render(); });
 
   // ---- Changed in another copy of the board (the smartboard and a laptop), or by an import
-  Board21.on('data', d => { state = readState(d); render(true); });
+  // (On a live device, a check-in there shows its +1 here. Undo doesn't.)
+  Board21.on('data', d => {
+    const was = shown().counts, undos = state.undo.length;
+    state = readState(d); render(true);
+    if (!Board21.live.on || view !== 'main' || state.undo.length < undos) return;
+    const now = shown().counts;
+    for (const id of IDS) { const n = now[id] - was[id]; if (n > 0 && n < 10) cheer(id, n > 1 ? '+' + n : undefined); else if (n === -1) cheer(id, '−1'); }
+  });
   Board21.on('config', c => { config = readConfig(c); if (!config.sound) Sound.stop(); render(true); });
 
   // ---- The board's own buttons and padlocks over the window, filling the board or not: the cards and the top line keep
@@ -733,6 +766,7 @@
     state = readState(ctx.data);
     config = readConfig(ctx.config);
     fitCorners();
+    started = true;
     setView('main');
   }
   start();

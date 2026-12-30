@@ -1391,6 +1391,24 @@ function rules() {
     ok(A.writes + B.writes === w0 && B.winVal(bOf(B, uid), ikOf(B, uid, wid)).z !== 55, 'z alone isn’t a change: no write, and another device’s z is never taken');
   });
   block(() => {
+    // the windows' order comes along with a change, of anything, and a window the other device hasn't heard of stays in front
+    const { A, B, b, sync } = pair(), uid = A.boardOf(b).uid;
+    for (let i = 0; i < 3; i++) { A.addWindow(b, W.NOTES || 'notes'); NOW += 1000; } sync(4);
+    const orderOf = d => winsOf(d, uid).filter(i => i.open).sort((x, y) => x.z - y.z).map(i => i.wid), front = (d, wid, z) => { const bb = bOf(d, uid), k = ikOf(d, uid, wid), v = d.winVal(bb, k); v.z = z; d.put(`inst:${bb}:${k}`, 'inst', v); };
+    const o = orderOf(A), back = o[0], next = o[1];
+    front(A, back, 70); const w0 = A.writes + B.writes; sync(3);
+    const alone = A.writes + B.writes === w0 && !same(orderOf(A), orderOf(B));
+    NOW += 2000; A.type(b, ikOf(A, uid, next)); sync(4);
+    ok(o.length > 3 && alone && same(orderOf(A), orderOf(B)) && orderOf(B).pop() === back, `a window brought forward goes along with the next change (${orderOf(A).join(' ')} | ${orderOf(B).join(' ')})`);
+    const w1 = A.writes + B.writes; sync(4); ok(A.writes + B.writes === w1, 'and then nobody writes again');
+    const mineIk = B.addWindow(bOf(B, uid), W.NOTES || 'notes'), mine = B.winVal(bOf(B, uid), mineIk).wid; NOW += 2000; front(A, next, 90); A.type(b, ikOf(A, uid, back)); sync(4);
+    ok(orderOf(B).pop() === mine && same(orderOf(A), orderOf(B)), `a new window here stays in front of the order that comes (${orderOf(A).join(' ')} | ${orderOf(B).join(' ')})`);
+    // One B just opened, that A hasn't heard of, and one A opens at the same time: A's shows on top of it on B.
+    const lateIk = B.addWindow(bOf(B, uid), W.NOTES), late = B.winVal(bOf(B, uid), lateIk).wid; front(B, late, 400); NOW += 2000;
+    const newIk = A.addWindow(b, W.NOTES), fresh = A.winVal(b, newIk).wid; front(A, fresh, 95); sync(1); const seen = orderOf(B); sync(4);
+    ok(seen.includes(late) && seen.indexOf(fresh) > seen.indexOf(late), `one opened there shows in front of one it hadn’t heard of (${seen.join(' ')})`);
+  });
+  block(() => {
     // timer: later wins (no copy), Board history summary says risky
     const { A, B, b, sync } = pair();
     const uid = A.boardOf(b).uid;

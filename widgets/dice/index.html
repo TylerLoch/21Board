@@ -291,11 +291,12 @@
       }
       // Each die hops, tumbles 2 to 3 turns, bounces twice, and lands. Dice: the first about 0.85 s after the tap, each
       // next about 0.11 s later. D20s: about 1.5 s each, 150 ms apart.
+      const luck = luckOf(state.throwId);
       const lands = dice.map((d, i) => {
-        const delay = config.mode === 'dice' ? 0 : Math.round(i * 150 + Math.random() * 60);
-        const dur = config.mode === 'dice' ? Math.round(850 + i * 110 + Math.random() * 120) : Math.round(1350 + Math.random() * 250);
+        const delay = config.mode === 'dice' ? 0 : Math.round(i * 150 + luck() * 60);
+        const dur = config.mode === 'dice' ? Math.round(850 + i * 110 + luck() * 120) : Math.round(1350 + luck() * 250);
         d.value = vals[i];
-        d.anim = S.tumble(d.q, sh.target(vals[i]), now + delay, dur);
+        d.anim = S.tumble(d.q, sh.target(vals[i]), now + delay, dur, luck);
         after(delay + dur, () => { d.anim = null; d.q = sh.target(vals[i]); d.h = 0; name(d); draw(); });
         return delay + dur;
       });
@@ -502,9 +503,10 @@
         });
         return;
       }
+      const luck = luckOf(state.throwId);
       const lands = coins.map((c, i) => {
         // Each next coin lands 70 to 130 ms after the one before.
-        c.params = { Tf: 860 + Math.random() * 150, k: 8 + Math.floor(Math.random() * 3), wob: (Math.random() < 0.5 ? -1 : 1) * 14, lag: i ? i * 70 + Math.random() * 60 : 0, a0: c.angle, target: sides[i] === 'tails' ? 180 : 0 };
+        c.params = { Tf: 860 + luck() * 150, k: 8 + Math.floor(luck() * 3), wob: (luck() < 0.5 ? -1 : 1) * 14, lag: i ? i * 70 + luck() * 60 : 0, a0: c.angle, target: sides[i] === 'tails' ? 180 : 0 };
         const path = pathToss(c);
         c.live = { path, t0: now };
         c.el.classList.add('flying');
@@ -546,7 +548,8 @@
     }
 
     // ---- The coin's sound: a light, high dink, made on the device. Only the copy that threw plays it, in a tab that's
-    // showing, from its own landing timer. The AudioContext starts on a tap, as browsers ask.
+    // showing, from its own landing timer. With two live devices, the one that has the sound does (Board21.live.quiet).
+    // The AudioContext starts on a tap, as browsers ask.
     const AC = window.AudioContext || window.webkitAudioContext;
     let ac = null, noise = null, sounds = [];
     function wake() {
@@ -555,7 +558,7 @@
     }
     for (const type of ['pointerdown', 'keydown']) addEventListener(type, wake, true);
     function clink(level, sample) {
-      if ((!sample && !(T && T.mine)) || !config.sound || !ac || document.hidden) return;
+      if ((!sample && !(T && (Board21.live.on ? !Board21.live.quiet(T.mine) : T.mine))) || !config.sound || !ac || ac.state !== 'running' || document.hidden) return;
       try {
         const a = ac, at = a.currentTime + 0.005, out = a.createGain();
         out.gain.value = 0.7 * level;
@@ -586,6 +589,12 @@
     function hush() { sounds.forEach(s => { try { s.stop(); } catch (e) { /* done */ } }); sounds = []; }
 
     // ---- Throws
+    // How a throw looks, never how it lands: numbers from 0 to 1 made from its throwId, so two devices show the same one.
+    function luckOf(id) {
+      let h = 2166136261;
+      for (const c of String(id)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+      return () => { h = (h + 0x6D2B79F5) | 0; let x = Math.imul(h ^ (h >>> 15), 1 | h); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+    }
     const idOf = s => { const m = /^([0-9a-z]+)-[0-9a-z]+-(dice|coin|d20)$/.exec(s || ''); return m ? { at: parseInt(m[1], 36), mode: m[2] } : null; };
     function tap() {
       if (T || !up) return;
@@ -608,6 +617,7 @@
     function go(mine) {
       const calm = Board21.lessMotion;
       T = { mode: config.mode, mine, calm, timers: [], anims: [] };
+      if (!mine && Board21.live.on && !Board21.live.quiet(false)) wake();   // (thrown on the other device, and heard here)
       say('');
       if (solid()) throwSolid(calm); else throwCoins(calm);
     }
@@ -724,7 +734,8 @@
       const s = readState(d), id = idOf(s.throwId);
       // (Content with a throw's throwId and no result in it, such as Start over's, is no throw.)
       const full = !!id && (id.mode === 'dice' ? s.values.length > 0 : id.mode === 'coin' ? s.coins.length === config.coinCount : s.d20.length === config.d20Count);
-      const fresh = full && !seen.has(s.throwId) && id.mode === config.mode && Math.abs(Date.now() - id.at) <= 10000;
+      // (Live, a throw is on its way at once, so the two devices' clocks can be further apart.)
+      const fresh = full && !seen.has(s.throwId) && id.mode === config.mode && Math.abs(Date.now() - id.at) <= (Board21.live.on ? 180000 : 10000);
       if (s.throwId) seen.add(s.throwId);
       landNow();
       state = s;

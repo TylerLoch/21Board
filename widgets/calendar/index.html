@@ -516,6 +516,8 @@
   const unitOf = v => (v === 'week' ? 'week' : v === 'year' ? 'year' : 'month');
 
   function render() {
+    if (hold && !busy()) { const h = hold; hold = null; follow(h.v); return; }
+    share();
     reindex();
     const v = shownView(), body = document.body;
     body.dataset.view = v;
@@ -1242,6 +1244,31 @@
     if (el) el.focus({ preventScroll: true }); else if (keep === 'dr-reset') $('dr-done').focus({ preventScroll: true });
   }
 
+  // ---- Two live devices (Board21.live.show): the month, week, and year shown, the ringed day, the hidden answers, and Day N in
+  // tens and ones. Not while someone edits here: what comes meanwhile waits, and shows once they're done.
+  let hold = null, far = false;   // (far: Day N is open there, and this device can't show it yet)
+  const busy = () => m.editing || !!m.drawer || (!!m.sheet && m.sheet.type !== 'count');
+  function share() {
+    if (!started || hold || busy()) return;
+    Board21.live.show({ month: m.month.y * 12 + m.month.m, week: Cal.ymd(m.week), year: m.year, ring: m.ring, hidden: [...m.hidden].sort(), count: !!m.sheet || far });
+  }
+  function follow(v) {
+    if (!v || typeof v !== 'object') return;
+    if (busy()) { hold = { v }; return; }
+    const w = /^(\d{4})-(\d\d)-(\d\d)$/.exec(v.week);
+    if (Number.isInteger(v.month)) m.month = { y: Math.floor(v.month / 12), m: v.month % 12 };
+    if (w) m.week = new Date(+w[1], w[2] - 1, +w[3]);
+    if (Number.isInteger(v.year)) m.year = v.year;
+    clearTimeout(m.ringTimer);
+    m.ring = typeof v.ring === 'string' ? v.ring : null;
+    if (m.ring) m.ringTimer = setTimeout(() => clearRing(), WAITS.ring);
+    if (Array.isArray(v.hidden)) { m.hidden = new Set(v.hidden.filter(k => typeof k === 'string')); if (m.hidden.size) m.tapped = true; }
+    far = !!v.count && !dayNo(m.today);
+    if (v.count && !m.sheet) openCount(true); else if (!v.count && m.sheet) closeSheet(true);
+    render();
+  }
+  Board21.on('show', follow);
+
   // ---- Sheets -----------------------------------------------------------------------------------------------------
   function openSheet(s, node) {
     closeDrawer(true);
@@ -1254,6 +1281,7 @@
     layer.replaceChildren(box);
     Board21.window.setDragFromContent(false);
     applyMin();
+    if (s.there) return;   // (opened on the other live device: nothing here takes the focus)
     const f = node.querySelector('input:not([type="hidden"]), textarea') || node.querySelector('button.primary') || node;
     if (s.type !== 'count' && node.querySelector('#mk-name') && s.id) node.focus({ preventScroll: true });
     else f.focus({ preventScroll: true });
@@ -1434,14 +1462,15 @@
     const tens = Board21.t('tens.tens', { n: t }), ones = Board21.t('tens.ones', { n: o });
     return hh ? Board21.t('tens.three', { hundreds: Board21.t('tens.hundreds', { n: hh }), tens, ones }) : Board21.t('tens.two', { tens, ones });
   }
-  function openCount() {
+  function openCount(there) {
     const n = dayNo(m.today);
     if (!n) return;
     const pv = placeValue(n);
-    openSheet({ type: 'count' }, h('div', { class: 'peek', role: 'dialog', 'aria-modal': 'true', 'aria-label': Board21.t('tens.aria', { n, pv }), tabindex: '-1' },
+    openSheet({ type: 'count', there: there === true }, h('div', { class: 'peek', role: 'dialog', 'aria-modal': 'true', 'aria-label': Board21.t('tens.aria', { n, pv }), tabindex: '-1' },
       h('div', { class: 'pk-date', text: Board21.t('tens.title') }), h('div', { class: 'pk-num', text: String(n) }), tensAndOnes(n),
       h('div', { class: 'pk-sub', id: 'tens-text', text: pv }),
       h('div', { class: 'acts' }, h('button', { class: 'sbtn primary', type: 'button', id: 'count-done', onclick: closeSheet }, Board21.t('b21.done')))));
+    share();
   }
 
   // ---- Import .ics file… -------------------------------------------------------------------------------------------

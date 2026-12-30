@@ -915,7 +915,7 @@
     D.last = now;
     setLevel(k);
     if (k === 'loud' && was !== 'loud') {
-      if (D.armed && conf.sound !== 'off' && Date.now() - D.played >= 30000) { D.played = Date.now(); playSound(conf.sound); }
+      if (D.armed && conf.sound !== 'off' && Date.now() - D.played >= 30000) { D.played = Date.now(); Board21.live.sound('loud', conf.sound); }
       D.armed = false;
     }
   }
@@ -973,6 +973,9 @@
     chime: { notes: [[0, 1318.5, 1.2, 'sine', 0.15], [0.45, 1046.5, 1.6, 'sine', 0.15]] },
     gentle: { notes: [[0, 392, 1.4, 'sine', 0.11], [0.6, 523.25, 1.6, 'sine', 0.11]], slowAttack: true }
   };
+  // (With two live devices that both listen, the one with the sound plays it once.)
+  let rangAt = 0;
+  Board21.on('sound', (what, name) => { if (Date.now() - rangAt > 5000) { rangAt = Date.now(); playSound(name); } });
   function playSound(name) {
     const snd = SOUNDS[name];
     if (!snd) return;

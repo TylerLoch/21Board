@@ -685,21 +685,22 @@
           slots.forEach(s => { s.gone = !(set.has(s.idx) && isEntry(s, v)); });
           const keep = slots.filter(s => !s.gone), K = keep.length;
           let finalSlots = null, p0 = 0;
+          const luck = NamePicker.luck(v.pickId);
           if (n > 1) {
             // Deal again: the winners where the arrows will be (the 3 o'clock arrow's slice is first), the others
             // shuffled into the gaps (so the deal gives nothing away). The colours stay where they are.
             const cols = fixColors(keep.map(s => s.col)), arr = new Array(K).fill(-1);
             pointerOffsets(K, n).forEach((e, k) => { arr[mod(e, K)] = win[k]; });
             const w = new Set(win), others = entries.filter(i => !w.has(i));
-            for (let i = others.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [others[i], others[j]] = [others[j], others[i]]; }
+            for (let i = others.length - 1; i > 0; i--) { const j = Math.floor(luck() * (i + 1)); [others[i], others[j]] = [others[j], others[i]]; }
             let o = 0;
             for (let p = 0; p < K; p++) if (arr[p] < 0) arr[p] = others[o++];
             finalSlots = arr.map((idx, p) => ({ idx, name: v.names[idx], w: 1, lab: 0, col: cols[p], gone: false }));
           } else p0 = keep.findIndex(s => s.idx === win[0]);
           const T = v.quick ? SPEED.quick : SPEED.normal, span = TAU / K;
-          // Where in its slice the arrow stops: anywhere but right on a peg (decoration: Math.random). A wheel of one
+          // Where in its slice the arrow stops: anywhere but right on a peg (decoration: luck). A wheel of one
           // name stops with it at the arrow, reading left to right.
-          const delta = (Math.random() * 2 - 1) * (K > 1 ? 0.36 * span : 0.2);
+          const delta = (luck() * 2 - 1) * (K > 1 ? 0.36 * span : 0.2);
           const target = -(p0 * span + span / 2) + delta;
           current = []; everyone = false; hl = 0; pop = 0;
           ring = allRound(K, n);

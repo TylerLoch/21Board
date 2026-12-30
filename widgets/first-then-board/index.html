@@ -605,7 +605,8 @@
         render(); save();
       }
 
-      // ---- Sound: on at first. One soft chime, only on the device that was tapped, and three notes when both are done.
+      // ---- Sound: on at first. One soft chime for a tap, and three notes when both are done. With two live devices, on the one that
+      // has the sound (Board21.live.sound).
       function chime(both) {
         if (!config.sound) return;
         try {
@@ -619,6 +620,7 @@
           setTimeout(() => ctx.close().catch(() => {}), 1500);   // let the sound go once it has played (as the Timer does)
         } catch (e) { /* (no sound on this device) */ }
       }
+      Board21.on('sound', (name, both) => chime(both));
       // What changes, said once to screen readers.
       let sayT = 0;
       const say = text => { clearTimeout(sayT); $('said').textContent = ''; sayT = setTimeout(() => { $('said').textContent = text; }, 80); };
@@ -646,7 +648,7 @@
         const was = cur[slot + 'Done'];
         change(s => { s[slot + 'Done'] = !was; if (slot === 'first' && was) s.thenDone = false; });
         if (!was) {
-          chime(state.firstDone && state.thenDone);
+          Board21.live.sound('chime', state.firstDone && state.thenDone);
           if (slot === 'first') { const now = shown(); settle($('slot-then')); say(toChoose(now) ? chooseLine(now.choices) : Board21.t('say.then', { card: nameOf(state.then) })); }
           else say(Board21.t('stamp'));
         } else say(Board21.t(slot === 'first' ? 'say.first' : 'say.then', { card: nameOf(state[slot]) }));
@@ -774,8 +776,8 @@
       const chooser = $('chooser'), chRow = $('ch-row');
       let chAt = -Infinity, chSig = '';
       const chReady = () => performance.now() - chAt >= GUARD;
-      function openChooser(e) {
-        mark(e);
+      function openChooser(e, there) {   // (there: opened on the other live device, so nothing here takes the focus)
+        if (!there) mark(e);
         chAt = performance.now();
         hush();
         chooser.hidden = false; face.inert = true;
@@ -783,7 +785,8 @@
         document.addEventListener('keydown', chooserKeys);
         // (from the keyboard, on the first choice. After a tap, on the choices themselves, so no card shows the focus ring
         // as if it were picked. Tab goes on to the first.)
-        const b = chRow.querySelector('.choice'); if (placed(e)) chooser.focus(); else if (b) b.focus();
+        const b = chRow.querySelector('.choice'); if (there) { /* the focus stays */ } else if (placed(e)) chooser.focus(); else if (b) b.focus();
+        share();
       }
       function fillChooser(cur) {
         // (another device can change the choices while they're open: the focus stays on the same card, or goes to the first)
@@ -815,7 +818,17 @@
         chooser.hidden = true; face.inert = false;
         document.removeEventListener('keydown', chooserKeys);
         if (focus === true || (focus === 'auto' && had)) $('then').focus(placed(e) ? { focusVisible: false } : undefined);
+        share();
       }
+      // Two live devices: the choices are open on both (Board21.live.show). They can be asked for before the cards are here
+      // (want: the next drawing opens them), and a pick closes them once its card is, so the small pictures never flash by.
+      let want = false, closeT = 0;
+      function share() { if (!want && !modal.classList.contains('active')) Board21.live.show(chooser.hidden ? null : { choose: true }); }
+      Board21.on('show', v => {
+        clearTimeout(closeT);
+        want = !!(v && v.choose) && chooser.hidden;
+        if (want) render(); else if (!v && !chooser.hidden) closeT = setTimeout(() => closeChooser('auto'), 400);
+      });
       function pickChoice(key, e) {
         if (again(e) || !chReady()) return;
         mark(e);
@@ -1079,6 +1092,8 @@
         if (!ask.hidden && sigOf(cur) !== askSig) closeAsk('auto');
         // (the choices close by themselves once there is nothing to choose, and show what changed)
         if (!chooser.hidden) { if (!toChoose(cur)) closeChooser('auto'); else if (cur.choices.join() !== chSig) fillChooser(cur); }
+        if (want && chooser.hidden && ask.hidden && !modal.classList.contains('active') && toChoose(cur)) { want = false; openChooser(null, true); }
+        share();
         fillCard('first', cur); fillCard('then', cur);
         const all = cur.firstDone && cur.thenDone;
         $('first').classList.toggle('now', !cur.firstDone);
@@ -1623,11 +1638,13 @@
         else if (id === 'save' || id === 'remove') { if (id === 'save' || !locked()) savePair(id === 'remove'); }
         else if (id === 'daily' || id === 'pencils' || id === 'sound') { config[id] = !config[id]; saveConfig(); render(); }
       });
-      // Changed in another copy of 21Board (or an import): show it. (The chime plays only where it was tapped.)
+      // Changed in another copy of 21Board (or an import): show it. (With no chime: Board21.live.sound has it.)
       // My cards changed: the picker shows them, and a card's sheet closes once its card is gone.
       Board21.on('data', data => {
         const sig = () => mine.map(c => [c.key, c.name, c.emoji, (pics[c.key] || '').length].join()).join('|') + pinned(), was = sig();
+        const before = shown();
         readMine(data); state = readState(data);
+        if (Board21.live.on && !before.firstDone && shown().firstDone && shown().undo.length >= before.undo.length) settle($('slot-then'));   // (checked on the other live device)
         if (!sheet.hidden && editKey && !mine.some(c => c.key === editKey)) closeSheet(true);
         render();
         if (modal.classList.contains('active') && sig() !== was) {

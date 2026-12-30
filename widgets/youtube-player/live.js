@@ -189,6 +189,8 @@
     Board21.on('twin', m => {
       if (!m || typeof m !== 'object') return;
       if (m.k === 'z') { if (W.zoomed) W.zoomed(m); return; }
+      if (m.k === 'z?') { if (W.zoom) W.zoom(); return; }
+      if (m.k === 'again') { if (W.again) W.again(String(m.of || '')); return; }
       if (m.k === 'has') { if (W.has) W.has(String(m.key || '')); return; }
       if (!A || m.id !== id) return;
       if (m.k === 'm') {

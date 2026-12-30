@@ -449,7 +449,8 @@
   let history = [];       // the History, newest first: [{ source, videoId, hash, resourceKey, published, videoUrl, start, slide, title }]
   let config = readConfig(null);   // the window's settings for a deck (see the top)
   // Live sync: what's done to a video or a PDF here shows on the other device too (live.js).
-  const live = self.B21PlayerLive({ zoomed: m => hearZoom(m), has: key => { if (lacks() && fkeyOf(fileOf()) === key) without(fview); }, began: () => { if (lacks()) without(fview); else if (fileOf()) haveIt(); } });
+  const live = self.B21PlayerLive({ zoomed: m => hearZoom(m), has: key => { if (lacks() && fkeyOf(fileOf()) === key) without(fview); }, began: () => { if (lacks()) without(fview); else if (fileOf()) haveIt(); askZoom(true); },
+    zoom: () => { if (zoomBy > 1) tellZoom(true); }, again: of => { if (video && !changing && itemId(video) === of && (isDeck(video) || isGfile(video))) { dropFrame(); show(); } } });
   // A Google file or a deck: with the 21Board Helper on both devices, what's done in it on one is done on the other.
   const site = self.B21SiteLive({ shows: () => !!frame && (isGfile(video) || isDeck(video)), out: m => { if (m.k === 'typed') Board21.live.typing(m.long ? 300 : 20); return /^(typed|held|lost|post)$/.test(m.k); }, into: () => false });
   const titles = new Map();   // titleKey → the title YouTube or Vimeo gave this page (see Titles, above)
@@ -582,7 +583,7 @@
     player.hidden = view !== 'player';
     player.classList.toggle('doc', view === 'player' && isGfile(video) && !!(video.kind || video.source === 'forms'));   // (a Drive link with no kind may be a video: black)
     pdfv.hidden = view !== 'pdf';
-    if (view === 'pdf') showPdf();
+    if (view === 'pdf') { showPdf(); askZoom(); }
     keepBar(view);
     pic.hidden = view !== 'picture';
     if (view === 'picture') {
@@ -757,7 +758,7 @@
       if (id === 'select') selectFile();
       else if (id === 'paste') pasteLink();
       else if (pdf && id === 'firstPage') turn(1);
-      else if (pdf && (id === 'fit:page' || id === 'fit:width')) { config.pageFit = id === 'fit:width' ? 'width' : 'whole'; Board21.saveConfig(Object.assign({}, config)).catch(() => {}); zoomBy = 1; ox = oy = 0; layoutPdf(); setMenu(); }
+      else if (pdf && (id === 'fit:page' || id === 'fit:width')) { config.pageFit = id === 'fit:width' ? 'width' : 'whole'; Board21.saveConfig(Object.assign({}, config)).catch(() => {}); zoomBy = 1; ox = oy = 0; layoutPdf(); setMenu(); tellZoom(true); }
       else if (pdf && id === 'pageBar') { config.pageBar = config.pageBar === false; Board21.saveConfig(Object.assign({}, config)).catch(() => {}); show(); }
       else if (picture && (id === 'fit:whole' || id === 'fit:fill')) { config.fit = id.slice(4); Board21.saveConfig(Object.assign({}, config)).catch(() => {}); place(); setMenu(); }
       else if (vfile && id === 'restart') { if (fview === 'play') { vel.currentTime = 0; playVideo(); } }
@@ -768,7 +769,7 @@
     if (!video) return;
     if (id === 'open' && canOpen()) window.open(pageUrl(video), '_blank', 'noopener,noreferrer');
     else if (id === 'remove') { video = null; changing = false; link.value = ''; say(''); save(); show(); }
-    else if (id === 'refresh') { if ((isDeck(video) || isGfile(video)) && !changing) { dropFrame(); show(); } }   // (loaded again, with any edits: a deck from its start slide)
+    else if (id === 'refresh') { if ((isDeck(video) || isGfile(video)) && !changing) { live.send({ k: 'again', of: itemId(video) }); dropFrame(); show(); } }   // (loaded again, with any edits: a deck from its start slide)
     else if (id === 'captions') {
       if (!hasCaptions(video)) return;
       config.captions = config.captions === false;   // (none was on)
@@ -1188,6 +1189,9 @@
     live.send(m, true);
     zoomT = setTimeout(() => tellZoom(true), 140);
   }
+  // A PDF that comes up while the other device shows it zoomed in, as after a reload: it's asked for its place, once.
+  let zoomAsked = '';
+  function askZoom(again) { if (!live.on || !pdf || pdfv.hidden || (!again && zoomAsked === pdfId())) return; zoomAsked = pdfId(); live.send({ k: 'z?' }); }
   function hearZoom(m) {
     if (!pdf || pdfv.hidden || m.id !== pdfId() || !(m.n >= 1) || touches.size) return;
     if (m.n !== pageNow) { config.page = Math.min(Math.round(m.n), pdf.pages); showPdf(); setMenu(); }

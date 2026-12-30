@@ -399,7 +399,7 @@
     last[s] = at;
     if (!change(c => { c[s] += 1; })) return;
     cheer(s);
-    Sound.vote(s);
+    Board21.live.sound('vote', s);
     say(config.showVotes ? t('say.count', { word: shownWord(s), count: fmt(state[s]) }) : t('say.voted'));
   }
   const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>';
@@ -426,7 +426,7 @@
     stopReveal();
     const done = () => { revealed = true; say(SIDES.map(s => t('say.count', { word: shownWord(s), count: fmt(state[s]) })).join('. ')); };
     if (reduced() || !(state.a + state.b)) { done(); render(); return; }
-    if (!quiet) Sound.rising();
+    if (!quiet) Board21.live.sound('rising');
     const t0 = now(), A = state.a, B = state.b, D = 1500;
     disp = { a: 0, b: 0 }; render();
     const step = () => {
@@ -950,8 +950,8 @@
     }
     const ok = () => config.sound && ctx && !document.hidden;
     return {
-      wake() {
-        if (!config.sound || !AC || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;
+      wake(asked) {
+        if (!config.sound || !AC || (!asked && navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;
         try {
           if (!ctx || ctx.state === 'closed') ctx = new AC();
           if (ctx.state !== 'running') ctx.resume().catch(() => {});
@@ -959,11 +959,20 @@
       },
       vote(s) { if (!ok()) return; try { note(ctx.currentTime + 0.01, s === 'a' ? 523.25 : 659.25, 0.12, 0.13, 1.18); } catch (e) { /* no sound */ } },
       rising() { if (!ok()) return; try { const t0 = ctx.currentTime + 0.01; [523.25, 659.25, 783.99].forEach((f, i) => note(t0 + i * 0.12, f, 0.5, 0.13)); } catch (e) { /* no sound */ } },
+      // A sound, now: here, or tapped on the other live device (Board21.live.sound). A browser that won't play yet stays quiet, now and later.
+      heard(play) {
+        this.wake(true);
+        if (!ctx) return;
+        if (ctx.state === 'running') { play(); return; }
+        const t = performance.now();
+        ctx.resume().then(() => { if (performance.now() - t < 400) play(); }, () => {});
+      },
       sample() { this.wake(); if (ctx) Promise.resolve(ctx.state === 'running' || ctx.resume()).then(() => this.vote('a'), () => {}); },
       stop() { if (ctx) ctx.close().catch(() => {}); ctx = null; }
     };
   })();
   for (const type of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(type, () => Sound.wake(), true);
+  Board21.on('sound', (name, s) => Sound.heard(() => (name === 'vote' ? Sound.vote(s) : Sound.rising())));
 
   // ---- The window menu
   Board21.on('menu', id => {
@@ -982,7 +991,15 @@
   });
 
   // ---- Changed in another copy of the board (the smartboard and a laptop), or by an import
-  Board21.on('data', d => { state = readState(d); if (disp) stopReveal(); render(); });
+  // (A changed count takes the leader's ring off, as it does where it was tapped. On a live device, a vote there shows its +1 here.)
+  Board21.on('data', d => {
+    const was = state;
+    state = readState(d);
+    if (disp) stopReveal();
+    if (state.a !== was.a || state.b !== was.b || JSON.stringify(state.setup) !== JSON.stringify(was.setup)) revealed = false;
+    render();
+    if (Board21.live.on && view === 'face' && state.undo.length >= was.undo.length) for (const s of SIDES) if (state[s] > was[s] && state[s] - was[s] < 10) cheer(s);
+  });
   // (Show votes turned on there: the counts climb here too, for the class that watches this screen.)
   Board21.on('config', c => {
     const shown = config.showVotes;

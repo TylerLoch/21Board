@@ -706,9 +706,23 @@ window wait too. If both changed it, the edit wins. An editor left alone for 5 m
 **Pages turn together.** Go to a page on one device, and the other goes there too. It waits while someone there edits,
 types, drags, or has a question open. As two devices go live, the one that just opened goes to the other's page.
 
+**Windows stack the same.** Tap a window, and it comes to the front on both. With Board Sync alone, the order comes
+along with the next change.
+
+**What you open, opens there too.** A day in the Calendar, a card in Weather, the steps in the Calculator, the Ideas in
+Zones, the choices in First/Then, and the bookmarks in the Mini Browser. In the Clock, Set the clock asks both for the same
+time, and the hands move on both. A long note, list, or warning scrolls on both. None of it is saved.
+
+**Shows look the same.** Picker's wheel stops in the same place, and Chance's dice tumble the same way. Tap to skip a
+Picker show, and it skips on both.
+
+**One device has the sound.** It's the one named *Smartboard* or *Chromebox*. With neither, it's the device you tap.
+Pick another in Settings → **Live sync** → *Sound*: This device, Other device, or Both. That goes for every widget, a
+Timer's alarm too. A tap on either device stops the alarm. If the browser there won't play sound until someone taps the
+screen, the other device has it.
+
 **Videos play together.** Play, pause, jump, or change the speed on either device. YouTube, Vimeo, and video files work
-on their own. Drive videos need the Helper. The smartboard has the sound. With no smartboard, it's the device where you
-tapped play. If the browser there won't play sound until someone taps the screen, the other device has it.
+on their own. Drive videos need the Helper.
 
 **Files cross over.** A video file, or a PDF over 10 MB, goes straight to the other device and shows there too. It isn't
 kept. After a reload, it crosses again. A PDF's page and zoom follow.
@@ -726,8 +740,7 @@ and taps, and a deck's slides. Without the Helper, the address, Refresh, and Zoo
 - **These don't follow:** menus that open when the mouse rests on them, writing in an editor with bold and lists, full
   screen, and downloads.
 
-21Sketch and 21DocCam share only their window. A Timer or Task Timer rings on one device, the smartboard if there is
-one.
+21Sketch and 21DocCam share only their window. The Noise Meter listens on the device where you start it.
 
 **With Board Sync on,** two devices on the same folder go live by themselves, with no code. They come back by themselves
 after a reload, a sleep, or a Wi-Fi drop. Going live takes one trip through Google Drive, about 10 seconds to a minute.

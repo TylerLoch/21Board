@@ -17,7 +17,7 @@
  * MergeUI, in board.js, shows what a merge did and undoes it.
  */
 // The release this file belongs to. board.js never runs a merge from another one.
-self.BOARD21_MERGE_BUILD = '85fd19de';   // written by tools/release.js, never by hand
+self.BOARD21_MERGE_BUILD = '5f7cfa7f';   // written by tools/release.js, never by hand
 // from: board.js's own clone, sameJSON, and hash53.
 self.BOARD21_MERGE = from => {
   'use strict';
@@ -250,12 +250,12 @@ self.BOARD21_MERGE = from => {
       if (c && at(oldWid, 'conf', old.conf) > at(newWid, 'conf', cur.conf)) out.conf = { value: Object.assign(cc && typeof cc === 'object' && !Array.isArray(cc) ? Object.assign({}, cc) : {}, c), at: at(oldWid, 'conf', old.conf) };
       return out;
     }
-    // Which device rings a Timer (TM2-10): the device named Smartboard while it's in the folder (its file there, not
+    // Which device rings a Timer (TM2-10): the device named Smartboard or Chromebox while it's in the folder (its file there, not
     // unlinked or missing), else the one where Start was tapped. ringer: the smartboard's key, from this device's name
     // (label) and the ledger's other devices (sync.peers), or null. ringsHere: whether this device rings a Timer started on
     // startedOn, from { device, smartboard } (null without Board Sync: every device does; a Timer with no startedOn, from
     // before, too). The Timer has the same rule (widgets/timer/index.html, ringsHere).
-    const smartboard = n => /smartboard/i.test(String(n || ''));
+    const smartboard = n => /smart ?board|chrome ?box/i.test(String(n || ''));   // (a Chromebox runs a smartboard)
     const ringer = (peers, me, label) => (smartboard(label) ? me
       : Object.keys(peers || {}).sort().find(d => d !== me && DEV_RE.test(d) && peers[d] && smartboard(peers[d].name) && !peers[d].left && !peers[d].missingSince) || null);
     const ringsHere = (r, startedOn) => !r || !r.device || (r.smartboard ? r.smartboard === r.device : !startedOn || startedOn === r.device);
@@ -859,7 +859,7 @@ self.BOARD21_MERGE = from => {
         for (const [uid, pp] of peer.pages) {
           if (peer.dev === dev && drop1.has(uid)) continue;
           const p = pv(uid);
-          if (peer.dev !== dev) p.inPeers = true;
+          if (peer.dev !== dev) { p.inPeers = true; (p.zs || (p.zs = new Map())).set(peer.dev, new Map(Array.from(pp.wins, ([wid, pw]) => [wid, pw.ident.z]))); }
           p.exists.push(pp.exists);
           for (const k of PAGE_PARTS) if (pp.parts[k]) add(p.parts, k, pp.parts[k]);
           for (const [wid, pw] of pp.wins) {
@@ -960,7 +960,7 @@ self.BOARD21_MERGE = from => {
       for (const [uid, p] of views) {
         // 'join' (a device that never synced, joining a folder with a board): for pages both have, the folder's values stay
         const rank = mode === 'join' && p.inPeers ? v => (v.by === dev && (v.src === 'local' || v.src === 'pending') ? 0 : 1) : null;
-        const S = { uid, pins: uid === PIN_UID, exists: joinVers(p.exists, 'lww', dev, rank), parts: {}, wins: new Map(), inPeers: p.inPeers };
+        const S = { uid, pins: uid === PIN_UID, exists: joinVers(p.exists, 'lww', dev, rank), parts: {}, wins: new Map(), inPeers: p.inPeers, zs: p.zs };
         if (!S.exists) continue;
         S.cover = S.exists.cover || null;
         // (and where the folder deleted the page or a window on it, this device's versions of it are its old copy, not
@@ -1403,16 +1403,34 @@ self.BOARD21_MERGE = from => {
             T.SW.parts.open = { main: Object.assign(nv(J ? J.main.vv : {}, now), { h: hj(false), src: 'plan' }), pending: [], clash: false };
           }
         }
+        const movedThere = ({ SW, LW }) => SW.parts.rect && SW.parts.rect.main.src !== 'local' && LW && LW.parts.rect.h !== SW.parts.rect.main.h;
+        // Which window is in front is no change of its own: it's in no version, and nobody's file is written for it. It comes
+        // along with one. The page takes the order of the device whose change, the latest this round brings, it takes. A
+        // window that device hasn't heard of stays in front of the rest, but not of one it opened or moved. (o.live: two
+        // live devices say their order as it changes, and a file's can be older.)
+        if (!pins && !o.live && S.zs) {
+          let from = null;
+          for (const T of targets) for (const k of WIN_PARTS) {
+            const J = T.SW.parts[k], v = J && J.main;
+            if (v && S.zs.has(v.src) && !(T.held && T.held[k]) && (!T.LW || T.LW.parts[k].h !== v.h) && (!from || v.t > from.t || (v.t === from.t && v.src > from.src))) from = v;
+          }
+          const theirs = from && S.zs.get(from.src), open = theirs ? targets.filter(T => T.t.open) : [], at = T => (T.LW && T.LW.parts.open.val ? T.LW.z : 1e9);
+          const known = open.filter(T => theirs.has(T.wid)).sort((a, c) => theirs.get(a.wid) - theirs.get(c.wid) || at(a) - at(c)), mine = open.filter(T => !theirs.has(T.wid)).sort((a, c) => at(a) - at(c));
+          const top = T => mine.length > 0 && (!T.LW || !T.LW.parts.open.val || movedThere(T));
+          const order = known.filter(T => !top(T)).concat(mine, known.filter(top));
+          let z = 0;
+          for (const T of order) z = T.z = T.LW && T.LW.z > z ? T.LW.z : z + 1;
+        }
         // write them
         for (const T of targets) {
           const { SW, LW, mw0, t } = T, mw = { ikey: T.ikey, p: {} };
           const created = !LW;
           const ident = SW.ident || {};
           const ch = k => SW.parts[k] && !(T.held && T.held[k]) && (!LW || !sameJSON(LW.parts[k].val, t[k]));
-          const movedThere = SW.parts.rect && SW.parts.rect.main.src !== 'local' && LW && LW.parts.rect.h !== SW.parts.rect.main.h;
           const reopened = LW && t.open && !LW.parts.open.val;
           let z = LW ? LW.z : zBase + zk++;
-          if (LW && (movedThere || reopened)) z = zBase + zk++;
+          if (LW && (movedThere(T) || reopened)) z = zBase + zk++;
+          if (T.z !== undefined) z = T.z;
           if (pins) z = 0;   // (a pin is never open)
           let instRev = 0;
           // (its language, pin, or name changed)

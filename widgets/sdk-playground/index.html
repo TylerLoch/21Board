@@ -209,7 +209,8 @@
     json: readJSON, list: readList, num: readNumber, ratio: readRatio,
     text: t => ({ value: t, code: str(t) }),
     bool: t => ({ value: t === 'true', code: t === 'true' ? 'true' : 'false' }),
-    event: t => ({ value: t, code: str(t) })
+    event: t => ({ value: t, code: str(t) }),
+    element: t => ({ value: () => { try { return document.querySelector(t); } catch (e) { return null; } }, code: `() => document.querySelector(${str(t)})` })
   };
 
   // ---- The window menu's ready examples.
@@ -286,7 +287,10 @@
       { call: 'Board21.editing', args: [['on', 'bool', 'true']] },
       { call: 'Board21.live.send', args: [['value', 'json', json({ hello: 'there' })]] },
       { call: 'Board21.live.quiet', args: [['startedHere', 'bool', 'true']] },
-      { call: 'Board21.live.typing', args: [['seconds', 'num', '20']] }
+      { call: 'Board21.live.typing', args: [['seconds', 'num', '20']] },
+      { call: 'Board21.live.show', args: [['value', 'json', json({ open: 'today' })]] },
+      { call: 'Board21.live.scroll', args: [['name', 'text', 'log'], ['el', 'element', '#log']] },
+      { call: 'Board21.live.sound', args: [['name', 'text', 'chime'], ['arg', 'json', json({ loud: false })]] }
     ]],
     ['Window', null, [
       { call: 'Board21.window.setSize', args: [['width', 'num', '480'], ['height', 'num', '320']] },

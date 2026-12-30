@@ -637,7 +637,7 @@
     const was = prac;
     prac = practice();
     if (prac && !was) startPractice();
-    else if (!prac && was) { matched = false; anim = null; T = setOn && state.set.at != null ? state.set.at : null; }
+    else if (!prac && was) { matched = false; anim = null; heard = null; T = setOn && state.set.at != null ? state.set.at : null; }
     if (!setOn && !prac) { T = null; anim = null; }
     const teach = c.face === 'teaching' && showA;
     root.className = [showA && showD ? 'both' : '', setOn && timeOn && !prac ? 'set' : '', quizOn() ? 'quiz' : '', prac ? 'prac' : '', prac && setOn ? 'pick' : '',
@@ -1465,7 +1465,7 @@
   function setTime(v, save) {
     const was = T == null ? null : Math.round(T);
     T = v;
-    if (prac) { if (matched) unmatch(); return; }
+    if (prac) { theirs = false; if (matched) unmatch(); return; }
     if (was !== Math.round(v) && revealed) { revealed = false; render(); }
     if (save) { state.set = setOf(mod(Math.round(T), DAY), state.set && state.set.mark); saveState(); }
   }
@@ -1598,16 +1598,17 @@
   function startPractice() {
     T = Math.round(shownT()); anim = null; stopDrag();
     goal = pickGoal(); matched = false;
+    if (asks(heard)) theirTime(heard);   // (it came on there, and the time to match was here first)
   }
   function newTime() {
     if (!prac) return;
-    goal = pickGoal();
+    goal = pickGoal(); theirs = false;
     unmatch(); announce(sayGoal('set.goal')); render();
   }
   newBtn.addEventListener('click', () => { if (config.sound) Chime.ready(); newTime(); });
   // With Choose the time: ▲ and ▼ set the time to match, by 5 minutes (a minute at Any minute) or an hour.
   function stepGoal(k) {
-    goal = mod(stepTo(goal, k, snap()), 720);
+    goal = mod(stepTo(goal, k, snap()), 720); theirs = false;
     if (config.sound) Chime.ready();
     unmatch(); announce(sayGoal('set.goal')); render();
   }
@@ -1615,8 +1616,9 @@
   // A match: the hands at rest on the time asked. (Each tick, so a drag, a key, an arrow, or a new face all count.)
   function check() {
     if (!prac || matched || drag || anim || T == null || mod(Math.round(T), 720) !== goal) return;
+    if (theirs && performance.now() - theirsAt < (Board21.live.lead ? 900 : 1500)) return;   // (the device they were moved on says so first)
     matched = true;
-    if (config.sound) Chime.play();
+    if (config.sound) Board21.live.sound('chime');
     announce(sayGoal('set.match'));
   }
   // What a screen reader hears, said once things settle (holding an arrow says only the last time).
@@ -1646,6 +1648,31 @@
     };
     return { ready, play };
   })();
+  let rangAt = -1e9;
+  Board21.on('sound', () => { if (performance.now() - rangAt > 1500) { rangAt = performance.now(); Chime.play(); } });
+
+  // ---------------------------------------------------------------- Two live devices (Board21.live.show)
+  // What the clock shows and never saves is the same on both: in Set the clock, the students' hands, the time to match, and
+  // the match. Elsewhere, the hands while they're dragged, and the answer in Read the clock. heard: the value from the
+  // other device. theirs: the hands are where they were put there, so a match is found, and chimes, once. waits: Set the
+  // clock went on or off there, and its setting is still on its way here. Until it comes, this one says nothing.
+  let heard = null, theirs = false, theirsAt = 0, waits = -1e9, started = false;
+  const asks = v => !!v && v.goal != null, waiting = () => performance.now() < waits && asks(heard) !== prac;
+  const near = v => Math.round(mod(v, DAY) * 10) / 10;
+  const onShow = () => prac ? { t: near(shownT()), goal, ok: matched } : setOn && drag && T != null ? { t: near(T) } : revealed ? { answer: true } : null;
+  function theirTime(v) {
+    theirs = true; theirsAt = performance.now(); T = v.t; anim = null;
+    if (matched && !v.ok) unmatch();
+    goal = v.goal; matched = !!v.ok;
+  }
+  Board21.on('show', v => {
+    heard = v; waits = asks(v) === prac ? -1e9 : performance.now() + 5000;
+    if (drag) return;   // (someone is moving the hands here too: theirs go over, and the last one stays)
+    if (prac) { if (asks(v)) theirTime(v); }
+    else if (setOn && v && v.t != null) { T = v.t; anim = null; }
+    else revealed = !!(v && v.answer);
+    render();
+  });
 
   // ---------------------------------------------------------------- Follow timers, and the teacher's own mark
   // A tap on the face marks that minute, the next time it comes round. On the real time it's markAt, a time today or
@@ -1771,6 +1798,7 @@
       else if (settable) { face.svg.setAttribute('aria-valuenow', hh * 60 + mm); face.svg.setAttribute('aria-valuetext', label); face.svg.setAttribute('aria-label', Board21.t('face.choose')); }
       else face.svg.setAttribute('aria-label', Board21.t('face.showing', { time: label }));
     }
+    if (started && !waiting()) Board21.live.show(onShow(), { fast: !!(drag || anim) });
   }
   // While the hands are on their way somewhere, every frame; else four times a second.
   let looping = false;
@@ -1803,6 +1831,7 @@
     config = readConfig(ctx.config);
     take(ctx.data);
     timers = readTimers(ctx.timers);
+    started = true;
     apply();
     render();
     setInterval(() => { if (!anim) tick(); }, 250);

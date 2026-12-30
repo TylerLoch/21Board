@@ -1186,16 +1186,21 @@
   // typed in another tab or window, grows it at the pause, as typing here does, so the window doesn't grow on each key.
   let remoteT = 0;
   Board21.on('data', d => {
-    abortDrag(); const keep = document.activeElement, ids = items.map(x => x.id).join(' ');
+    abortDrag(); const keep = document.activeElement, ids = items.map(x => x.id).join(' '), was = new Map(items.map(x => [x.id, x.done]));
     setContent(d); clearTimeout(remoteT);
     clearTimeout(behindT); behindT = setTimeout(catchUp, 1500);
     if (items.map(x => x.id).join(' ') === ids) { changed = true; listAt = performance.now(); render(null); remoteT = setTimeout(() => fitSoon('grow'), PAUSE + 20); }
     else render('grow');
     if (keep && keep.isConnected && document.activeElement !== keep) keep.focus({ preventScroll: true });
+    // (Checked on the other live device: the same bounce, and the same 🎉 for the last one. Following a Task Timer, takeSchedule has them.)
+    const fresh = Board21.live.on && !reduced() && !tracking() ? items.filter(x => x.done && was.get(x.id) === false && rows.get(x.id)) : [];
+    fresh.forEach(x => pop(rows.get(x.id)));
+    if (fresh.length && items.every(x => x.done)) cheer(rows.get(fresh[fresh.length - 1].id));
   });
   Board21.on('config', c => { const on = tracking(); config = readConfig(c); if (!on) takeSchedule(null); render('grow'); });
   Board21.on('schedule', s => { const was = sched; sched = readSchedule(s); takeSchedule(was); updateMenu(); });
   addEventListener('resize', () => fitSoon('check'));
+  Board21.live.scroll('list', () => scroller);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitSoon(changed ? 'keep' : 'pick'));
 
   Board21.ready().then(ctx => {

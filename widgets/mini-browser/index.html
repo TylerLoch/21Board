@@ -343,6 +343,7 @@
       } else if (m.k === 'where') { const u = helper.now(); if (u && mine && !keyed(u) && !(m.ago !== null && m.ago < now() - mine)) S.send({ k: 'at', u }); }
       else if (m.k === 'lost') { const u = helper.now(); if (u && !keyed(u)) S.send({ k: 'at', u }); }
       else if (m.k === 'step' && (m.dir === 1 || m.dir === -1)) { theirs = now(); if (now() >= till) step(m.dir, true); }
+      else if (m.k === 'anyway') { if (screen === 'wont' && m.u === url) open(url, { anyway: true, keep: true, quiet: true }); }
       else if (m.k === 'again') { theirs = now(); if (now() >= till) { last = ''; refresh(true); } }
       else if (m.k === 'view' && !mode && screen === 'site') {
         const v = readView(m.v), had = JSON.stringify([kind, want && E.saveView(want)]);
@@ -746,6 +747,7 @@
     $('wont').classList.toggle('no', screen === 'wont');
     if (screen === 'wont') { $('wtitle').textContent = t('wont.title', { name: refused }); $('wbody').textContent = t('wont.body'); $('wtab').hidden = kiosk || locked; $('wtry').hidden = false; helper.wont(); }
     if (screen === 'offline') { $('wtitle').textContent = t('offline.title'); $('wbody').textContent = t('offline.body'); $('wtab').hidden = $('wtry').hidden = true; }
+    if (ready && !editing && !mode && !sheet) Board21.live.show(marks ? { marks: true } : null);   // (two live devices: the bookmarks open on both)
     drawMarks(); bar(); title(); menu(); constrain();
   }
 
@@ -807,6 +809,11 @@
   }
   function showMarks(on, edit) { if (mode) leave(); stopTyping(); marks = on; editing = on && !!edit; hold(); render(); if (on) $('marks').scrollTop = 0; }
   $('ribbon').onclick = () => showMarks(!marks);
+  Board21.on('show', v => {
+    if (mode || sheet || editing || marks === !!(v && v.marks)) return;
+    marks = !marks; render(); if (marks) $('marks').scrollTop = 0;
+  });
+  Board21.live.scroll('marks', () => $('marks'));
   $('medit').onclick = () => { editing = !editing; hold(); drawMarks(); };
   let lift = null, noClick = 0;
   $('grid').addEventListener('click', e => {
@@ -932,7 +939,7 @@
   $('minus').onclick = () => zoomStep(-1); $('plus').onclick = () => zoomStep(1);
   $('pc').onclick = () => { if (kind === 'crop') { zoomTo(1); settle(); } else unzoom(); };
   $('zreset').onclick = unzoom; $('zdone').onclick = $('cdone').onclick = leave; $('creset').onclick = uncrop;
-  $('wtab').onclick = newTab; $('wtry').onclick = () => open(url, { anyway: true, keep: true });
+  $('wtab').onclick = newTab; $('wtry').onclick = () => { twin.says({ k: 'anyway', u: url }); open(url, { anyway: true, keep: true }); };
   document.addEventListener('keydown', e => {
     if (e.key === 'Tab' && sheet) {   // (the keyboard stays in the sheet)
       const all = Array.from($('sheet').querySelectorAll('button, input')).filter(x => !x.hidden && !x.disabled), i = all.indexOf(document.activeElement);

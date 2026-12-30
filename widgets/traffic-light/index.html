@@ -45,7 +45,7 @@
   let timers = [];     // [{ id, endsAt, remaining, warnMs, endedAt }]: endsAt while running, else remaining (0 when done)
   let tapped = null;   // a tap while following, here or in another tab: what was followed then ('' for nothing). Its color
                        // shows until that changes.
-  let drawn = null;
+  let drawn = null, started = false;
   const following = () => config.follow === true;
 
   // The light while following (TM2-15): a new time's up keeps it red for 30 seconds, the longest a Timer rings. Then it
@@ -93,6 +93,19 @@
       ]);
     }
     plan();
+    // (Two live devices: a tap while following shows on both, also one that leaves the saved color as it was.)
+    if (started && !(early && performance.now() < early.till)) Board21.live.show(tapped !== null ? { own: state.active || 'off' } : null);
+  }
+  // early: a tap there that came before Follow timers did. It waits for that.
+  let early = null;
+  Board21.on('show', v => {
+    early = v && !following() ? { v, till: performance.now() + 5000 } : null;
+    theirTap(v);
+    render();
+  });
+  function theirTap(v) {
+    if (!v || !following()) tapped = null;
+    else { if (v.own === 'off' || COLORS.includes(v.own)) state = { active: v.own === 'off' ? null : v.own }; tapped = followKey(followed(Date.now())); }
   }
   // Wakes for the next change of color: a timer reaching its warning or its end, a time's up 30 seconds old, or a running
   // one overtaking a paused one. (render also runs every second, in case a sleeping device missed one.)
@@ -147,13 +160,18 @@
     state = next;
     render();
   });
-  Board21.on('config', c => { config = readConfig(c); render(); });
+  Board21.on('config', c => {
+    config = readConfig(c);
+    if (early && following()) { theirTap(early.v); early = null; }
+    render();
+  });
   Board21.on('timers', l => { timers = readTimers(l); render(); });
   Board21.on('beforeclose', () => { if (following() && tapped !== null) Board21.save(Object.assign({}, state, { over: tapped })); });
   Board21.ready().then(ctx => {
     state = readState(ctx.data); config = readConfig(ctx.config); timers = readTimers(ctx.timers);
     // (a tap kept as the window closed: it shows until the followed color changes, as before)
     if (ctx.data && typeof ctx.data.over === 'string') { if (following()) tapped = ctx.data.over; Board21.save(state); }
+    started = true;
     render();
     setInterval(render, 1000);
   });

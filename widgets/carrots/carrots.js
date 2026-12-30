@@ -177,11 +177,11 @@
   let up = false;                  // it's drawn: the window had a size
   let asked = false, leaving = false, locked = false, open = false;   // it's loading or here; the page is starting again; a screen for the teacher is open
   let gen = 0, busyUntil = 0, againT = 0, lateT = 0, W = 0, H = 0, sig = '', zoom = 1;
-  let silent = true;               // only a tap here makes a sound here
+  let silent = true;               // only a tap here makes a sound here (with two live devices: Board21.live.quiet)
   let holding = false, keepT = 0;  // (two saves as one, and a save that waits for the typing to stop)
   const S = {
     count: 0, goal: 10, rm: false, lang: L_lang(),
-    get sound() { return cfg.sound !== 'off' && !silent; }
+    get sound() { return cfg.sound !== 'off' && (Board21.live.on ? !Board21.live.quiet(!silent) : !silent); }
   };
   function L_lang() { const l = Board21.language; return Board21.languages.includes(l) ? l : 'en'; }
   const t = (key, vars) => Board21.t(key, vars), ui = (key, vars) => Board21.ui(key, vars);
@@ -213,7 +213,8 @@
           const comp = this.ctx.createDynamicsCompressor();
           this.out.connect(comp); comp.connect(this.ctx.destination);
         }
-        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        // (Not tapped here, and the browser waits for one: nothing now, or it would all play at that tap.)
+        if (this.ctx.state === 'suspended') { this.ctx.resume().catch(() => {}); if (silent) return null; }
         return this.ctx;
       } catch (e) { return null; }
     },
@@ -355,7 +356,7 @@
     silent = false;
     if (n < 0 && M.takeBack && M.takeBack(false)) return;
     const from = S.count, to = clamp(from + n, 0, S.goal), dir = n < 0 ? -1 : 1;
-    if (to === from) { if (M.bump) M.bump(dir); return; }
+    if (to === from) { if (M.bump) M.bump(dir); Board21.live.send({ bump: dir }); return; }
     show(from, to, { dir, reason: 'step' });
     save();
   }
@@ -424,8 +425,15 @@
     else {
       if (kept) { M.kept(); syncButtons(); setMenu(); }
       if (Math.abs(count - from) === 1) show(from, count, { dir: count - from, reason: 'step', remote: true });
+      // (Live, quick taps can come as one: the goal still gets its ending.)
+      else if (Board21.live.on && count === S.goal && count > from) { show(from, count - 1, { instant: true, reason: 'set', remote: true }); settle(); show(count - 1, count, { dir: 1, reason: 'step', remote: true }); }
       else if (count !== from) { show(from, count, { instant: true, reason: 'set', remote: true }); settle(); }
     }
+  });
+  // A tap past the goal, or back from 0, on the other live device: the mode's own answer to it, here too.
+  Board21.on('twin', m => {
+    if (!m || (m.bump !== 1 && m.bump !== -1) || !live() || open || !M.bump || S.count !== (m.bump > 0 ? S.goal : 0)) return;
+    silent = true; M.bump(m.bump);
   });
   Board21.on('config', c => {
     const was = cfg;

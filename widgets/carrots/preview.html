@@ -23,7 +23,7 @@
   self.Board21 = {
     theme: B.theme, lessMotion: B.lessMotion, language: B.language, languages: B.languages, format: B.format,
     t: (key, vars) => B.t(key, vars), ui: (key, vars) => B.ui(key, vars),
-    get context() { return { window: { zoom: how.zoom, corners: how.top ? { top: { left: 1, right: 1, height: how.top } } : null } }; }, on() {}, save: () => later(true), saveConfig: () => later(true), menu: { set() {} },
+    get context() { return { window: { zoom: how.zoom, corners: how.top ? { top: { left: 1, right: 1, height: how.top } } : null } }; }, on() {}, live: { on: false, quiet: () => true, show() {}, scroll() {}, sound() {}, send() {} }, save: () => later(true), saveConfig: () => later(true), menu: { set() {} },
     window: { setTitle() {}, setMinSize() {}, getInfo: () => later({}) },
     ready: () => later({ config: how.config, data: how.data, locked: true, window: { focused: false } })
   };

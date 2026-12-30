@@ -944,6 +944,61 @@
     }).join('');
   }
 
+  // ---------------------------------------------------------- live.show
+  // What the window shows and never saves, the same on two live devices. n counts the changes, and both keep the one with
+  // the higher count, or, where that's the same, the higher device key's: two people changed it at once, or nobody did and
+  // each started with something of its own, such as a random question. So the two always end alike.
+  var shown = { v: null, n: 0, by: '', told: false, held: false, fast: false, at: 0 };
+  var meLive = function () { return (context && context.live && context.live.me) || ''; };
+  var sameValue = function (a, b) { return JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b); };
+  function sayShow(fast) { post('twin', { m: { b21: 'show', v: shown.v, n: shown.n, by: shown.by || meLive() }, fast: !!fast }); }
+  // As the two go live, and as a window loads while they are: each says what it shows, and hears what the other does.
+  function askShow() { if (shown.told && Board21.live.on) sayShow(); }
+  function heardShow(m) {
+    var n = Number(m.n) || 0, by = String(m.by || ''), mine = shown.by || meLive();
+    if (n > shown.n || (n === shown.n && by > mine)) {
+      var news = !sameValue(m.v, shown.v);
+      shown.v = m.v === undefined ? null : m.v; shown.n = n; shown.by = by;
+      if (!shown.told) shown.held = true;   // (the widget hasn't drawn yet: right after it has)
+      else if (news) emit('show', clone(shown.v));
+    } else if (n < shown.n || by < mine) sayShow();   // (it hasn't heard this one's)
+  }
+
+  // ---------------------------------------------------------- live.scroll
+  // A list or a long text that scrolls: its place, as a share of how far it goes, from the device where a hand, a wheel, or a
+  // key moved it. Only what someone did goes over, so a place set here from there is never sent back.
+  var scrolls = {}, handAt = -1e9, scrollOn = false;
+  function placeOf(el) { var h = el.scrollHeight - el.clientHeight, w = el.scrollWidth - el.clientWidth, r = function (v) { return Math.round(v * 1e4) / 1e4; }; return { y: h > 1 ? r(el.scrollTop / h) : 0, x: w > 1 ? r(Math.abs(el.scrollLeft) / w) : 0 }; }
+  function putScroll(s) {
+    var el = s.el(), p = s.there;
+    if (!el || !p) return;
+    s.putAt = Date.now();
+    el.scrollTop = p.y * (el.scrollHeight - el.clientHeight); el.scrollLeft = p.x * (el.scrollWidth - el.clientWidth);
+  }
+  function putScrolls() { Object.keys(scrolls).forEach(function (k) { if (Date.now() - scrolls[k].heardAt < 2000) putScroll(scrolls[k]); }); }
+  function heardScroll(m) {
+    var s = hasOwn(scrolls, m.k) ? scrolls[m.k] : null;
+    if (!s || Date.now() - handAt < 700 || !(m.y >= 0 && m.y <= 1 && m.x >= 0 && m.x <= 1)) return;   // (someone scrolls here: theirs stays)
+    s.there = { y: m.y, x: m.x }; s.heardAt = Date.now(); putScroll(s);
+  }
+  function watchScrolls() {
+    if (scrollOn) return;
+    scrollOn = true;
+    ['wheel', 'pointerdown', 'pointermove', 'touchmove', 'keydown'].forEach(function (t) { addEventListener(t, function (e) { if (t !== 'pointermove' || e.buttons) handAt = Date.now(); }, { capture: true, passive: true }); });
+    addEventListener('scroll', function (e) {
+      if (!Board21.live.on) return;
+      Object.keys(scrolls).forEach(function (k) {
+        var s = scrolls[k], now = Date.now();
+        // (a flick goes on after the hand has gone: as long as it keeps moving, it's still theirs)
+        if (e.target !== s.el() || now - s.putAt < 250 || (now - handAt > 400 && now - s.saidAt > 200)) return;
+        s.there = null; s.saidAt = now;
+        var say = function (fast) { var el = s.el(); if (el) { var p = placeOf(el); post('twin', { m: { b21: 'scroll', k: k, y: p.y, x: p.x }, fast: fast }); } };
+        if (now - s.sentAt > 30) { s.sentAt = now; say(true); }
+        clearTimeout(s.t); s.t = setTimeout(function () { say(false); }, 120);
+      });
+    }, { capture: true, passive: true });
+  }
+
   // ---------------------------------------------------------- messaging
   window.addEventListener('message', function (e) {
     if (!embedded || e.source !== window.parent || (targetOrigin !== '*' && e.origin !== targetOrigin)) return;   // (the board is on this site)
@@ -976,6 +1031,7 @@
         m.data = takeImages(m.data);
         if (context) context.data = m.data;
         emit('data', clone(m.data), { reason: m.reason || 'remote' });
+        setTimeout(putScrolls, 60); setTimeout(putScrolls, 350);   // (longer or shorter now: at the same place still)
         break;
       case 'config':
         if (m.n) newsSeen = m.n;
@@ -1060,9 +1116,15 @@
       // Live sync: another device shows this board too, or none does any more (Board21.live).
       case 'live':
         if (context) context.live = m.live && typeof m.live === 'object' ? m.live : null;
+        askShow();
         emit('live', Board21.live.on);
         break;
-      case 'twin': emit('twin', m.m); break;
+      case 'twin':
+        if (m.m && m.m.b21 === 'show') heardShow(m.m);
+        else if (m.m && m.m.b21 === 'scroll') heardScroll(m.m);
+        else if (m.m && m.m.b21 === 'sound') emit('sound', String(m.m.name), m.m.arg);   // (tapped there, and the sound is here)
+        else emit('twin', m.m);
+        break;
       case 'livefile': emit('livefile', { key: m.k, state: m.state, got: m.got, size: m.size }); break;   // (the built-in Player's)
     }
   });
@@ -1454,7 +1516,7 @@
     /** true while Reduce motion is on in 21Board, or the device asks for less motion: skip moving effects. */
     get lessMotion() { return lessLive(); },
 
-    /** Subscribe: 'data', 'config', 'theme', 'motion' (Board21.lessMotion changed), 'resize', 'resizestart', 'resizeend', 'focus', 'blur', 'menu', 'beforeclose', 'lock' (the board locked or unlocked), 'file' (the Player's), 'timers' (the Traffic Light's and the Clock's), 'schedule' (To Do's), 'ring' (the Timer's and the Task Timer's). Returns an unsubscribe function. */
+    /** Subscribe: 'data', 'config', 'theme', 'motion' (Board21.lessMotion changed), 'resize', 'resizestart', 'resizeend', 'focus', 'blur', 'menu', 'beforeclose', 'lock' (the board locked or unlocked), 'file' (the Player's), 'timers' (the Traffic Light's and the Clock's), 'schedule' (To Do's), 'ring' (the Timer's and the Task Timer's), 'live', 'twin', 'show', and 'sound' (Board21.live). Returns an unsubscribe function. */
     on: function (event, fn) {
       (listeners[event] = listeners[event] || []).push(fn);
       if (event === 'file' && heldFiles.length) {
@@ -1508,11 +1570,43 @@
       /** Sends a value (what JSON takes, up to 20,000 characters) to the same window there, which gets it as the 'twin' event.
        *  opts.fast: for a value that the next one replaces, such as a place while something moves. It may get lost, so send the last one without it. */
       send: function (msg, opts) { if (context && context.live && !standalone) post('twin', { m: jsonSafe(msg, 'live.send() value'), fast: !!(opts && opts.fast) }); },
-      /** Whether this device keeps its sound off, so a class hears one of the two: the smartboard sounds where there is
-       *  one, else the device where it was started (startedHere). */
+      /**
+       * What the window shows that you never save, such as an open section or the day someone picked. Call it each time
+       * you draw, with the whole value (what JSON takes), the first time with how the window starts. When someone changes
+       * it on the other device, you get that value as the 'show' event: draw it. Calling it with what's already there does
+       * nothing, so there's no loop. opts.fast: while something moves, such as a hand being dragged. The last one goes without it.
+       */
+      show: function (value, opts) {
+        var v = jsonSafe(value === undefined ? null : value, 'live.show() value');
+        if (!shown.told) {
+          shown.told = true;
+          if (shown.held) { shown.held = false; setTimeout(function () { emit('show', clone(shown.v)); }, 0); } else shown.v = v;
+          askShow();
+          return;
+        }
+        if (sameValue(v, shown.v) && !shown.fast) return;
+        shown.fast = !!(opts && opts.fast);
+        shown.v = v; shown.n++; shown.by = meLive();
+        if (!Board21.live.on || (shown.fast && Date.now() - shown.at < 20)) return;   // (50 a second is plenty)
+        shown.at = Date.now();
+        sayShow(shown.fast);
+      },
+      /** A list or a long text that scrolls, el() its element now: both devices show the same place in it. name: which one it is. */
+      scroll: function (name, el) { scrolls[String(name)] = { el: el, there: null, heardAt: -1e9, putAt: -1e9, saidAt: -1e9, sentAt: -1e9, t: 0 }; watchScrolls(); },
+      /** Whether this device keeps its sound off, so a class hears one of the two: the one picked in Settings, or the
+       *  smartboard, else the device where it was started (startedHere). For a sound both would make, such as in a show both
+       *  play. */
       quiet: function (startedHere) {
         var l = context && context.live;
-        return !!(l && l.on) && (l.smartboard ? l.smartboard !== l.me : !startedHere);
+        if (!l || !l.on || l.sound === 'both') return false;
+        return l.sound ? l.sound !== l.me : !startedHere;
+      },
+      /** A sound only a tap here would make. It plays where the sound is: here, on the other device, or on both. You get it
+       *  as the 'sound' event, with the name and arg you gave. Play it there. */
+      sound: function (name, arg) {
+        var l = context && context.live, on = !!(l && l.on) && !standalone, s = on ? l.sound : null;
+        if (on && s && s !== l.me) post('twin', { m: { b21: 'sound', name: String(name), arg: jsonSafe(arg === undefined ? null : arg, 'live.sound() arg') }, fast: false });
+        if (!on || !s || s === l.me || s === 'both') emit('sound', String(name), arg === undefined ? null : arg);
       },
       /** Someone is typing in something the board can't see, such as a website: a page turned on the other device waits, for
        *  this many seconds from the last call (20, and 300 at most). 0: they're done. */
