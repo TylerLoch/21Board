@@ -38,8 +38,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js), the board's words (board-words.js), and Board Sync's
   // merge (board-merge.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.12.29-4';
-  const BOARD_BUILD = '429174f9';
+  const BOARD_VERSION = '2026.12.30-1';
+  const BOARD_BUILD = '1b71dbe4';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -135,7 +135,7 @@
     shadeColor: 'board',     // its Color: 'board' (the page's background) | 'black' (shadeColor)
     shadeRelease: 'gentle',  // Settings › Advanced: which way it goes when let go: 'gentle' | 'firm' | 'back' (shadeRelease)
 
-    // welcome (no default: missing on a device from before the welcome): 'open' | 'synced' | 'done'. The welcome on a
+    // welcome (no default: missing on a device from before the welcome): 'open' | 'synced' | 'seeded' | 'done'. The welcome on a
     // brand-new board, this device only: see Welcome.
 
     // The whole board's, like the theme and accent color: exported, and with Board Sync on every device.
@@ -165,6 +165,8 @@
   // Set-up's last step (welcome): the quick names under "This device’s name", and the name each one saves.
   // The saved name is data. Chunk 7 shows each button's words from the table, by the kind of name it saves.
   const LINK_NAMES = [['Laptop', 'the laptop'], ['Smartboard', 'the smartboard'], ['Desktop', 'the desktop']];
+  // What a Chromebook that syncs only through Chrome names itself (section 13e): with its asset ID, if IT gave it one.
+  const CHAN_NAME = 'the Chromebook', CHAN_ASSET = id => `Chromebook ${id}`;
   // The notes in the folder (Link.writeReadme) and in its Board history folder (BoardHistory.writeFolderReadme).
   // A note whose text differs is written again.
   const LINK_README_TEXT = [
@@ -1250,7 +1252,7 @@
     const out = new Map(), b = S.boardId;
     for (const key of Known.keys()) {
       const k = Keys.parse(key);
-      const value = k.kind === 'settings' ? S.settings : k.kind === 'link' ? (k.name === 'folder' ? Link.dir : k.name === 'state' ? Link.st : null) : k.kind === 'devfile' ? S.devFiles.get(k.id)
+      const value = k.kind === 'settings' ? S.settings : k.kind === 'link' ? (k.name === 'folder' ? Link.dir : k.name === 'state' ? Link.st : k.name === 'chan' ? (Object.keys(Chan.st).length ? Chan.st : null) : null) : k.kind === 'devfile' ? S.devFiles.get(k.id)
         : k.kind === 'pin' || k.kind === 'pdata' || k.kind === 'pconf' ? (S.pins.get(k.ikey) || {})[{ pin: 'inst', pdata: 'data', pconf: 'conf' }[k.kind]] : k.kind === 'unpinned' ? S.unpinned.get(key)
         : k.board !== b ? (Pages.held.get(key) || {}).value : k.kind === 'board' ? S.board : k.kind === 'inst' ? S.insts.get(k.ikey)
         : k.kind === 'data' ? S.data.get(k.ikey) : k.kind === 'conf' ? S.conf.get(k.ikey) : k.kind === 'media' ? S.media.get(k.name) : null;
@@ -2140,8 +2142,8 @@
     return { convert, view, scale: sc, shape, layout: canvasFor(sc) };
   }
 
-  // What a page's own setting reaches: with Board Sync (section 13b), the page on every device.
-  const pageScope = () => (Link.dir ? ui.html('settings.scope.pageSynced') : ui.html('settings.scope.page'));   // (HTML)
+  // What a page's own setting reaches: with Board Sync (section 13b) or Board in Chrome (13e), the page on every device.
+  const pageScope = () => (Link.shared() ? ui.html('settings.scope.pageSynced') : ui.html('settings.scope.page'));   // (HTML)
   // Settings → Advanced → Size of windows and menus, and Settings → Appearance → Board shape (both saved with the page).
   function scaleSettingsRow() {
     const sc = boardScale();
@@ -5913,7 +5915,7 @@
       const b = S.boardId, name = S.board.name, at = order.indexOf(b);
       const n = Array.from(S.insts.values()).filter(i => i.open).length, saved = S.insts.size - n;
       const ok = await dialog({ title: ui('pages.delete.ask', { name }),
-        message: (n ? (Link.dir ? ui('pages.delete.windowsSynced', { n }) : ui('pages.delete.windowsLocal', { n })) : Link.dir ? ui('pages.delete.backgroundSynced') : ui('pages.delete.backgroundLocal')) +
+        message: (n ? (Link.shared() ? ui('pages.delete.windowsSynced', { n }) : ui('pages.delete.windowsLocal', { n })) : Link.shared() ? ui('pages.delete.backgroundSynced') : ui('pages.delete.backgroundLocal')) +
           (saved ? ' ' + ui('pages.delete.closed', { n: saved }) : '') + appsOwnWork('apps.ownWork.deleted'),
         actions: [{ label: ui('pages.delete.yes'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] });
       if (!ok) return;
@@ -6131,12 +6133,12 @@
   }
 
   // Settings → Classroom: the default widget language, go back (board history, section 13c), close all, stay awake.
-  // While Board Sync is set up (section 13b), the settings that stay on this device say so (the board's own ones
+  // While other devices share the board (Link.shared), the settings that stay on this device say so (the board's own ones
   // say "This page, on all your devices.": pageScope; the theme, accent color and default widget language, the whole
   // board's, "On all your devices.": allDevices, labelled).
-  const deviceOnly = () => (Link.dir ? ui.html('settings.scope.device') : '');   // (HTML)
-  const allDevices = () => (Link.dir ? ui.html('settings.scope.allDevices') : '');   // (HTML)
-  const labelled = lbl => (Link.dir ? `<div><div class="lbl">${lbl}</div><div class="hint">${allDevices()}</div></div>` : `<div class="lbl">${lbl}</div>`);
+  const deviceOnly = () => (Link.shared() ? ui.html('settings.scope.device') : '');   // (HTML)
+  const allDevices = () => (Link.shared() ? ui.html('settings.scope.allDevices') : '');   // (HTML)
+  const labelled = lbl => (Link.shared() ? `<div><div class="lbl">${lbl}</div><div class="hint">${allDevices()}</div></div>` : `<div class="lbl">${lbl}</div>`);
   function classroomSettings(sw, seg) {
     const rows = pinnedSettings() + languageSettings() + historyOpenRow() + closeAllRow() + awakeSettings(sw, seg);
     return rows ? `<h3>${ui.html('settings.classroom.title')}</h3>${rows}` : '';
@@ -7612,7 +7614,7 @@
   function aboutSettings(note) {
     // (Each on a line of its own: the release, the offline copy when it is another build (refreshStatus), where work is stored.)
     const release = `<div class="about"><span>${ui.html('about.release', { release: ui.raw(`<span id="st-version">${esc(RELEASE)}</span>`), protocol: SDK_PROTOCOL })}</span><span id="st-cache"></span>${note ? '' : `
-      <span>${Link.dir ? ui.html('about.storedSynced') : ui.html('about.stored')}</span>`}</div>`;
+      <span>${ui.html(Chan.inChrome() ? 'about.storedChrome' : Link.dir ? 'about.storedSynced' : 'about.stored')}</span>`}${Chan.shown() ? `<span>${ui.html('about.helper', { version: Chan.ext })}</span>` : ''}</div>`;
     const content = LAB ? release : `<div class="about-top">
         <img class="about-gear" src="icons/gear-21.png" alt="${esc(ui('about.gearAlt'))}">
         <p class="about-made">${ui.html('about.made')}</p>
@@ -7704,10 +7706,10 @@
         <div class="row"><div><div class="lbl">${ui.html('sync.settings.offer')}</div><div class="hint">${ui.html('sync.settings.unsupported')}</div></div></div>`;
   }
 
-  // Settings' HTML without what is put in place: Board Sync's status line and "Syncing…" shown or not (putStatus), and
+  // Settings' HTML without what is put in place: Board Sync's or Board in Chrome's status line and "Syncing…" shown or not (putStatus), and
   // when the last backup was and the amber dot on Advanced (refreshStatus, after every drawing too: each write of this
   // device's file counts as a backup, see writeOwn).
-  const noStatus = h => h.replace(/<div class="hint" id="set-link-status"[^>]*>[\s\S]*?<\/div>/, '').replace('<span class="link-syncing on"', '<span class="link-syncing"')
+  const noStatus = h => h.replace(/<div class="hint" id="set-(?:link|chan)-status"[^>]*>[\s\S]*?<\/div>/, '').replace('<span class="link-syncing on"', '<span class="link-syncing"')
     .replace(/<div class="hint[^"]*" id="st-backup">(?:<span class="status-dot warn"><\/span>)?[^<]*<\/div>/, '').replace(/(id="grp-advanced-warn"[^>]*?) hidden>/, '$1>');
   // Advanced › Back up every page: when the last backup was, with the amber dot that is on Advanced when it is overdue
   // (Settings.needsLook), so that what the dot is about is plain once Advanced is open.
@@ -7747,6 +7749,8 @@
     // Board Sync changed while Settings is open: only the status line and "Syncing…" (the usual case) are put in
     // place, so a screen reader, a tap and a name being typed aren't disturbed; anything else draws Settings again.
     linkRefresh() {
+      const chan = $('#set-chan-status', this.el);   // (Board in Chrome's, which only Chan draws again)
+      if (chan) this.putStatus(chan);
       if (!this.linkChanged()) return;
       const html = linkSettings(switchHTML), el = $('#set-link-status', this.el);
       if (el && noStatus(html) === noStatus(this.linkShown)) { this.putStatus(el); this.linkShown = html; return; }
@@ -7794,9 +7798,9 @@
       try { input.showPicker(); } catch (e) { input.click(); }
     },
     putStatus(el) {
-      const t = Link.status();
+      const t = (el.id === 'set-chan-status' ? Chan : Link).status();
       if (el.textContent !== t) el.textContent = t;   // (only a change: nothing for a screen reader to notice otherwise)
-      const s = $('#set-link-syncing', this.el);
+      const s = $('.link-syncing', this.el);   // (one of the two shows a status)
       if (!s) return;
       // "Syncing…" shows at once, and goes only once nothing has been on its way for a moment: a write is followed at
       // once by a change of its own (when the last backup was), which would make it blink.
@@ -8027,7 +8031,7 @@
         ${note ? `<div class="row save-warn"><div><div class="lbl"><span class="status-dot warn"></span>${esc(note.title)}</div><div class="hint">${esc(note.text)}</div></div><button class="btn small" data-act="backup">${svg('export')}${ui.html('settings.backups.now')}</button></div>` : ''}
         <div class="row update-note" id="st-update" hidden><div><div class="lbl">${ui.html('settings.update.title')}</div><div class="hint">${ui.html('settings.update.hint')}</div></div><button class="btn small primary" data-act="update">${ui.html('settings.update.button')}</button></div>
 
-        ${link}
+        ${link}${Chan.settings()}
         ${classroomSettings(sw, seg)}
 
         ${LAB ? `<h3>${ui.html('settings.lab.title')}</h3>
@@ -8046,7 +8050,7 @@
         ${aboutSettings(note)}`;
       if (ifChanged && noLook(noStatus(html)) === noLook(noStatus(this.drawn))) {
         if (noStatus(html) !== noStatus(this.drawn)) this.putLook(html);
-        const line = $('#set-link-status', this.el);
+        const line = $('#set-link-status, #set-chan-status', this.el);
         if (line) this.putStatus(line);
         this.drawn = html; this.refreshStatus(true); return;
       }
@@ -8408,7 +8412,7 @@
         case 'photo-show': BoardPhoto.update({ on: true }); this.render(); break;
         case 'photo-fit': BoardPhoto.update({ fit: val }); this.render(); break;
         case 'photo-remove': {
-          const yes = await dialog({ title: ui('photo.remove.ask'), message: (Link.dir ? ui('photo.remove.textSynced') : ui('photo.remove.text')) + ' ' + (BoardHistory.enabled() ? ui('photo.remove.backupsHistory') : ui('photo.remove.backups')), actions: [{ label: ui('photo.remove.yes'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] });
+          const yes = await dialog({ title: ui('photo.remove.ask'), message: (Link.shared() ? ui('photo.remove.textSynced') : ui('photo.remove.text')) + ' ' + (BoardHistory.enabled() ? ui('photo.remove.backupsHistory') : ui('photo.remove.backups')), actions: [{ label: ui('photo.remove.yes'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] });
           if (yes) {
             const m = BoardPhoto.media(), look = BoardPhoto.settings();
             await BoardPhoto.remove(); this.render();
@@ -8460,6 +8464,9 @@
           break;
         }
         case 'link-setup': await Link.setup('settings'); this.render(); break;   // (Board Sync's set-up, section 13b)
+        case 'chan-off': await Chan.turnOff(); this.render(); break;   // (Board in Chrome, section 13e)
+        case 'chan-on': await Chan.turnOn(); this.render(); break;
+        case 'chan-show': await Chan.showOffer(); this.render(); break;
         case 'link-choose': { const got = await Link.choose(); if (got) await Link.welcome(got); this.render(); break; }
         case 'link-unlink': {
           const ok = await dialog({ title: ui('settings.unlink.ask', { folder: Link.dir ? Link.dir.name : '' }), message: ui('settings.unlink.text'), actions: [{ label: ui('settings.unlink.yes'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] });
@@ -8484,7 +8491,7 @@
             : { title: ui('settings.erase.ask'), message: [
                 others.length ? (Pins.all().length ? ui('settings.erase.pagesPins', { n: others.length + 1 }) : ui('settings.erase.pages', { n: others.length + 1 })) : Pins.all().length ? ui('settings.erase.windowsPins') : ui('settings.erase.windows'),
                 hist ? (others.length ? ui('settings.erase.historyPage') : ui('settings.erase.historyKept')) : '',
-                Link.dir ? ui('settings.erase.unlinks') : '', ui('settings.erase.exportFirst')].filter(Boolean).join(' ') + apps,
+                Link.dir ? ui('settings.erase.unlinks') : '', Chan.inChrome() ? ui('settings.erase.chromeStays') : '', ui('settings.erase.exportFirst')].filter(Boolean).join(' ') + apps,
               actions: [{ label: ui('settings.erase.backupFirst'), value: 'backup', kind: 'primary' }, { label: ui('settings.erase.title'), value: 'erase', kind: 'danger' }]
                 .concat(hist ? [{ label: ui('settings.erase.withHistory'), value: 'erase-all', kind: 'danger' }] : []).concat([{ label: ui('common.cancel'), value: null }]) });
           if (ok === 'backup') { await doExport('all'); break; }
@@ -8499,7 +8506,8 @@
           } else await BoardHistory.clearAll();
           // (Board Sync: this device's file says it was erased, and no round in another tab writes between that and the clear.)
           const clear = () => Store.tx('readwrite', s => { s.clear(); });
-          if (!temp && Link.dir) await Link.locked(async () => { await Link.farewell(true); await clear(); }); else await clear();
+          const wasChan = !temp && Chan.inChrome();
+          if (!temp && Link.door()) await Link.locked(async () => { await Link.farewell(true); await clear(); }); else await clear();
           // (the Symbol Picker's Recent, and what any widget shown on its own kept here: sdk/board21.js, standaloneKey)
           try { for (const k of Object.keys(localStorage)) if (k === '21board-emoji-recent' || k.startsWith('21board:standalone:')) localStorage.removeItem(k); } catch (e) { /* blocked */ }
           // (The other pages are gone, and their ids may be used again: their versions go too, also those of pages
@@ -8508,6 +8516,7 @@
           Array.from(Pages.purges.values()).forEach(t => clearTimeout(t)); Pages.purges.clear();
           Writer.forget();
           Link.forget();
+          if (wasChan) Chan.erased();   // (after the clear: Chrome's board is offered, never taken by itself, section 13e)
           Sync.announce([], { op: 'reload', erased: true });
           await rebuildAll({ pick: true });
           // (the page shown stays: see Pages.pick. A brand-new board again: the welcome shows at once)
@@ -8988,7 +8997,7 @@
       title: ui('import.title', { name: file.name.replace(/\.21board$/i, '') }),
       message: ui(template ? 'import.isTemplate' : 'import.isBackup', { n: openCount }) + (missing.size ? ' ' + ui('import.missingWidgets', { n: missing.size }) : '') + picsLost(lost),
       actions: (Pages.enabled() ? [{ label: ui('import.asPage'), sub: ui('import.asPageHint'), value: 'page', kind: 'primary', choice: true }] : []).concat([
-        { label: ui(Pages.enabled() ? 'import.replacePage' : 'import.replaceBoard'), sub: ui(Pages.enabled() ? (Link.dir ? 'import.replacePageSyncedHint' : 'import.replacePageHint') : (Link.dir ? 'import.replaceBoardSyncedHint' : 'import.replaceBoardHint')) + (alsoKey ? ' ' + ui(alsoKey) : '') + (BoardHistory.enabled() ? ' ' + ui('import.canUndo') : ''), value: 'replace', kind: 'danger', choice: true },
+        { label: ui(Pages.enabled() ? 'import.replacePage' : 'import.replaceBoard'), sub: ui(Pages.enabled() ? (Link.shared() ? 'import.replacePageSyncedHint' : 'import.replacePageHint') : (Link.shared() ? 'import.replaceBoardSyncedHint' : 'import.replaceBoardHint')) + (alsoKey ? ' ' + ui(alsoKey) : '') + (BoardHistory.enabled() ? ' ' + ui('import.canUndo') : ''), value: 'replace', kind: 'danger', choice: true },
         { label: ui(Pages.enabled() ? 'import.addPage' : 'import.addBoard'), sub: ui('import.addHint'), value: 'add', kind: Pages.enabled() ? '' : 'primary', choice: true },
         { label: ui('common.cancel'), value: null }
       ])
@@ -9031,7 +9040,7 @@
         { label: ui('common.cancel'), value: null }
       ] });
     if (!mode) return;
-    if (mode === 'replace' && !await dialog({ title: ui('import.replaceAllTitle'), message: mine === 1 ? ui(Link.dir ? 'import.replaceAllTextOneSynced' : 'import.replaceAllTextOne', { name: S.board.name, n, file: name }) : ui(Link.dir ? 'import.replaceAllTextSynced' : 'import.replaceAllText', { n: mine, count: n, file: name }),
+    if (mode === 'replace' && !await dialog({ title: ui('import.replaceAllTitle'), message: mine === 1 ? ui(Link.shared() ? 'import.replaceAllTextOneSynced' : 'import.replaceAllTextOne', { name: S.board.name, n, file: name }) : ui(Link.shared() ? 'import.replaceAllTextSynced' : 'import.replaceAllText', { n: mine, count: n, file: name }),
       actions: [{ label: ui('import.replaceAll'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] })) return;
     Lock.letGo();   // ("Unlock and open": now, section 12b)
     if (Link.supported) for (const x of p.pages) await Link.photoIn(x);   // (a device file names its photos, in Photos)
@@ -9392,6 +9401,7 @@
   const Link = {
     supported: !LAB && !KIOSK && typeof window.showDirectoryPicker === 'function',
     dir: null,          // FileSystemDirectoryHandle
+    alt: null,          // Board in Chrome's door (section 13e), while it's in use: see door
     perm: 'none',       // 'none' (no folder) | 'granted' | 'prompt' | 'denied'
     st: { device: null, tidy: {}, shown: {} },
     sync: null,         // link:sync (the ledger's head) as this tab last read or wrote it
@@ -9453,7 +9463,7 @@
       } else if (name === 'sync') {
         this.sync = value && typeof value === 'object' ? value : null;   // (written by the tab that ran a round)
         this.redraw(true);
-      }
+      } else if (name === 'chan') Chan.apply(value);   // (Board in Chrome, section 13e)
       // (link:mine-<uid>, the ledger's pages: only rounds read them.)
     },
     saveState(patch, quiet) {
@@ -9546,7 +9556,7 @@
 
     // ---- permission (Chrome remembers it for an installed 21Board; in a tab it may ask again after a restart)
     async refresh() {
-      if (!this.dir) { this.perm = 'none'; this.redraw(true); return; }
+      if (!this.dir) { this.perm = this.alt ? 'granted' : 'none'; this.redraw(true); if (this.alt) await this.check(true); return; }
       try { this.perm = typeof this.dir.queryPermission === 'function' ? await this.dir.queryPermission({ mode: 'readwrite' }) : 'granted'; } catch (e) { this.perm = 'denied'; }
       this.redraw(true);
       if (this.perm === 'granted') { this.unnag(); await this.check(true); }
@@ -9581,7 +9591,7 @@
     // (the folder can't be found or read), 'send' (writing this device's file fails: shown for a folder that can
     // only be viewed only while changes made here aren't in it), 'newer' (another device has a newer 21Board).
     problem() {
-      if (!this.dir) return '';
+      if (!this.dir) return !this.alt ? '' : this.trouble ? 'send' : this.newer ? 'newer' : '';   // (Board in Chrome's door, in its own words: altSay)
       if (this.perm === 'prompt' || this.perm === 'denied') return 'allow';
       const t = this.trouble;
       if (t && t.kind === 'missing') return 'missing';
@@ -9611,8 +9621,14 @@
       if (told) t.said = true;
       if (!t.said && t.at - t.since >= 60 * 1000) {
         t.said = true;
+        if (!this.dir) { const say = this.altSay(); if (say) toast(say, { timeout: 10000 }); return; }
         toast(ui('sync.lost', { folder: this.dir.name }), { action: ui('common.details'), timeout: 10000, onAction: () => FolderNote.explain(), noTranslate: true });
       }
+    },
+    // What Board in Chrome's door (section 13e) says about the trouble, in its own words: '' if it has none.
+    altSay() {
+      const t = this.trouble, code = this.broken ? 'broken' : t && (t.kind === 'missing' ? 'missing' : t.code);
+      return this.altDoor() && code ? this.alt.say(code) : '';
     },
     // Writing this device's file didn't work: said the first time (not for a folder that can only be viewed: the
     // status says so, and the note only once something here is waiting). The note on the board stays until one works.
@@ -9622,6 +9638,7 @@
       if (told) t.said = true;
       if (t.said || code === 'readonly') return;
       t.said = true;
+      if (!this.dir) { const say = this.altSay(); if (say) t.toast = toast(say, { timeout: 10000 }); return; }
       t.toast = toast(ui({ full: 'sync.stuck.full', big: 'sync.stuck.big' }[code] || 'sync.stuck.cantSave'), { action: ui('common.details'), timeout: 10000, onAction: () => FolderNote.explain() });
     },
     // This device's file is written again: "Not synced" goes. (Not while rounds don't finish: a send round may still
@@ -9863,7 +9880,7 @@
         const gone = L.goneThere || [], n = gone.length, list = () => ui.list(gone.map(x => `“${x}”`));
         const stillIn = () => !L.other ? ui('setup.done.stillInOther') : L.other === name ? ui('setup.done.stillInBefore', { folder: L.other }) : ui('setup.done.stillInFolder', { folder: L.other });
         const deletedIn = () => !L.other ? ui('setup.done.deletedInOther', { list: list(), n }) : L.other === name ? ui('setup.done.deletedInBefore', { list: list(), folder: L.other, n }) : ui('setup.done.deletedInFolder', { list: list(), folder: L.other, n });
-        const rest = () => !L.switched ? '' : !n ? ` ${stillIn()} ${ui('setup.done.alsoInDeleted')}`
+        const rest = () => !L.switched ? '' : L.other === '' ? ` ${ui('setup.done.fromChrome')}` : !n ? ` ${stillIn()} ${ui('setup.done.alsoInDeleted')}`
           : L.keptThere ? ` ${stillIn()} ${ui('setup.done.deletedThere', { list: list(), n })} ${ui('setup.done.allInDeleted')}`
           : ` ${deletedIn()} ${ui('setup.done.inDeleted', { n })}`;
         d.lines.push(() => `${board()}${rest()}${L.pins ? ` ${ui('setup.done.pins')}` : ''}`);
@@ -9913,8 +9930,36 @@
       this.stopTimers();
       await Writer.del(Keys.link('folder'));
       this.applyRecord('folder', null);
-      this.perm = 'none';
+      this.perm = this.alt ? 'granted' : 'none';   // (Board in Chrome's door, if this device has one, is used again)
       this.redraw();
+      if (this.alt) await this.check(true);
+    },
+    // The folder rounds read and write, one at a time: Board Sync's Drive folder, else Board in Chrome's copy (alt).
+    door() { return this.dir || this.alt; },
+    // Board in Chrome's copy is the door: there's no Drive folder.
+    altDoor() { return !!this.alt && !this.dir; },
+    // A change made here reaches the teacher's other devices.
+    shared() { return !!(this.dir || (this.alt && Chan.on())); },
+    // Board in Chrome's door comes or goes: the same reset as linking a folder, then a round.
+    // want: 'take' takes the door's board where a round would otherwise join it (the offer's Use). 'join' joins it even
+    // where this device's ledger names another board (the offer's Add these pages). It waits in link:sync (chanWant) for
+    // the round that decides, which may run in another tab.
+    async useAlt(d, want) {
+      if (this.dir || (d === this.alt && !want)) { this.alt = d || null; return; }   // (a Drive folder comes first: nothing of its changes)
+      this.gen++;
+      this.stopTimers();
+      this.alt = d || null; this.perm = this.alt ? 'granted' : 'none';
+      this.files.clear(); this.listed = new Set(); this.peers = {}; this.badPhotos.clear(); this.waiting.clear(); this.histWait.clear(); this.histPics.clear(); this.histFailAt = 0; this.notedAt = 0;
+      this.trouble = this.failed = this.broken = this.newer = null; this.checkedAt = 0; this.unsent = false; this.welcoming = false;
+      if (this.alt) {
+        this.owed = true;   // (a full round at once: with the files cleared, a look can't see that this device's own is gone, as after Turn on)
+        // (a door it used before, at start: carried on, as a folder is after a restart. A new one: this device's ledger
+        // is kept, and the round decides from the files there, as at linking.)
+        const same = !want && this.sync && !this.sync.mode && this.sync.folder && this.sync.folder === this.alt.board();
+        if (!same) { this.device(); await this.locked(() => this.noteSync(s => Object.assign(s, { dev: this.dev(), mode: 'wait', first: true, linkAt: Date.now(), left: null, chanWant: want || s.chanWant || null }))); }
+      }
+      this.redraw(true);
+      if (this.alt) await this.check(true);
     },
     // The last write before Unlink or Erase (under the lock): sync.left = {at} or {at, erased: true}.
     async farewell(erased) {
@@ -9940,13 +9985,13 @@
     },
 
     // ---- the folder
-    async writeFile(name, text, dir = this.dir) {
+    async writeFile(name, text, dir = this.door()) {
       const fh = await dir.getFileHandle(name, { create: true });
       const w = await fh.createWritable();
       await w.write(text);
       await w.close();
     },
-    async readFile(name, dir = this.dir) { return (await (await dir.getFileHandle(name)).getFile()).text(); },
+    async readFile(name, dir = this.door()) { return (await (await dir.getFileHandle(name)).getFile()).text(); },
     safeName(name) {
       return String(name || '').replace(/[\u0000-\u001f\\/:*?"<>|]+/g, '').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 60) || LINK_UNNAMED;
     },
@@ -9956,7 +10001,7 @@
     // half brought, or that mixes old and new bytes, can still parse). Returns true if anything changed.
     // A file that fails is "arriving" (bad: since when): it is never merged and never holds up anything else.
     async scan() {
-      const dir = this.dir, gen = this.gen, now = Date.now(), seen = new Map(), photos = [], hist = [];
+      const dir = this.door(), gen = this.gen, now = Date.now(), seen = new Map(), photos = [], hist = [];
       this.lookingSince = now;
       for await (const [name, h] of dir.entries()) {
         if (h.kind === 'directory') { if (isFolderCopy(name, LINK_PHOTOS)) photos.push(h); else if (isFolderCopy(name, LINK_HISTORY)) hist.push(h); continue; }
@@ -10018,10 +10063,10 @@
     // force: not held back by the 4 seconds since the last look (it still runs a round only if one is due).
     async check(force, wait) {
       this.awake();
-      if (!this.dir || this.perm !== 'granted') return;
+      if (!this.door() || this.perm !== 'granted') return;
       if (!force && Date.now() - this.lastCheck < 4000) return;
       this.lastCheck = Date.now();
-      const dir = this.dir;
+      const dir = this.door();
       const failedAgo = Date.now() - ((this.failed || {}).at || 0), brokeAgo = this.broken ? Date.now() - this.broken.at : 0;
       let due = !!(this.sync && this.sync.mode) || !this.sync || this.owed || Date.now() - this.dailyAt >= 20 * 36e5 || this.unsent && (failedAgo < 0 || failedAgo >= this.waits.retry) || !!this.broken && (brokeAgo < 0 || brokeAgo >= this.waits.retry);
       try {
@@ -10034,12 +10079,12 @@
           try { f = await within(h.getFile(), 2000); } catch (e) { continue; }
           if (f.size !== was.size || f.lastModified !== was.lastModified) { due = true; break; }
         }
-        if (dir !== this.dir) return;
+        if (dir !== this.door()) return;
         if (this.files.size && Array.from(this.files.keys()).some(n => !this.listed.has(n.toLowerCase()))) due = true;
         this.checkedAt = Date.now();
         if (this.trouble && this.trouble.kind === 'missing') { this.trouble = null; this.freshAt = Date.now(); due = true; }   // (back: Google Drive gets its time from now)
       } catch (err) {
-        if (dir !== this.dir) return;
+        if (dir !== this.door()) return;
         if (!this.trouble || this.trouble.kind !== 'missing') console.warn('21Board: could not read the shared folder', err);   // (once, not at every look)
         if (await this.codeOf(err) !== 'allow') this.lost();   // ('allow': Chrome wants to be asked again, see problem)
         this.redraw(true);
@@ -10058,14 +10103,14 @@
     },
 
     // Try again now (FolderNote, Settings): a round at once, and the file written at once.
-    async retryNow() { this.failed = null; this.urgent = true; if (await this.ensurePerm()) await this.round('full'); },
+    async retryNow() { this.failed = null; this.urgent = true; if (this.altDoor() || await this.ensurePerm()) await this.round('full'); },
 
     // ---- when rounds run
     // A record changed here (Writer.write, and applyImport and Pages.purge, which write with Store.tx): a round once
     // the changes stop for LINK_QUIET_MS, but at least every LINK_MAX_MS. opts.now (the Undo of a merge): at once,
     // and the file is written at once. opts.name: this device was renamed (its file is renamed at the next write).
     changed(keys, opts = {}) {
-      if (!this.dir || !this.sync) return;
+      if (!this.door() || !this.sync) return;
       if (!opts.name && !keys.some(k => /^(board|inst|data|conf|media|settings|pin|pdata|pconf)$/.test(Keys.parse(k).kind))) return;   // (never Recently unpinned: this device's alone)
       if (opts.now) { this.urgent = true; this.want('full', 0); return; }
       const now = Date.now(), was = this.syncing();
@@ -10101,7 +10146,7 @@
           }, true);
         } catch (err) {
           console.warn('21Board: a Board Sync round didn’t finish', err);
-          if (gen === this.gen && this.dir) this.broke();   // (not one Unlink or Erase ended)
+          if (gen === this.gen && this.door()) this.broke();   // (not one Unlink or Erase ended)
         }
       })();
       this.redraw(true);
@@ -10112,7 +10157,7 @@
         this.redraw(true);   // (after the next one is asked for: "Syncing…" doesn't blink between them)
       }
     },
-    ready() { return !!(this.dir && this.perm === 'granted' && Store.loaded && !Store.lost && !Store.failed && !Writer.failing); },
+    ready() { return !!(this.door() && this.perm === 'granted' && Store.loaded && !Store.lost && !Store.failed && !Writer.failing); },
     // Change… (or set-up) under way: the folder left being written to, or the new folder's board not decided or applied yet.
     switching() { return !!this.leaving || !!(this.sync && this.sync.mode); },
 
@@ -10125,7 +10170,7 @@
       for (let tries = 0; tries < 3; tries++) {
         if (gen !== this.gen || !this.ready()) return;
         const did = await this.attempt(kind, gen);
-        if (did === null && gen === this.gen && this.dir) this.broke();   // (merged, but this device couldn't store it: a full disk)
+        if (did === null && gen === this.gen && this.door()) this.broke();   // (merged, but this device couldn't store it: a full disk)
         if (did !== 'again') return;
       }
     },
@@ -10197,8 +10242,9 @@
       const fixes = { writes: (st.fixes || []).map(f => Object.assign({ type: Keys.parse(f.key).kind }, f)), ifRev: this.ifRevOf(r, st.fixes || []), settings: st.settings ? stored => Merge.patchSettings(stored, st.settings) : null };
       // (the style parts' versions are in link:sync: the stamp's, see Merge.stamp)
       sync = Object.assign({}, sync, { ctr: st.ctr }, (st.ledger.sync || {}).style ? { style: st.ledger.sync.style } : {}, st.partsChanged ? { localAt: now } : {});
-      // (Two devices that each set up a folder "first" at once gave it two ids: every device takes the smaller one.)
-      for (const f of Object.values(this.good())) if (f.folder && sync.folder && f.folder < sync.folder) sync.folder = f.folder;
+      // (Two devices that each set up a folder "first" at once gave it two ids: every device takes the smaller one. In
+      // Chrome, b21.b has the board's id: section 13e, R5.)
+      if (!this.altDoor()) for (const f of Object.values(this.good())) if (f.folder && sync.folder && f.folder < sync.folder) sync.folder = f.folder;
       ledger = Object.assign({}, st.ledger, { sync });
       this.noteFiles(sync, now);
       // A send round, or someone is using the board (a gesture, a dialog, a menu): this device's changes go, nothing
@@ -10263,7 +10309,9 @@
         // (a take's own page shown then, removed here at the next round, is labelled as the switch too)
         const top = Object.values(files).filter(f => f.dev !== me).sort((a, b) => b.at - a.at)[0];
         const switching = mode === 'take' || Object.values(pages).every(p => p.here);
-        const label = mode === 'join' ? { code: 'join', values: { folder: this.dir.name } } : switching ? (sync.other && sync.other === this.dir.name && top && top.devName ? { code: 'switchFrom', values: { device: top.devName } } : { code: 'switch', values: { folder: this.dir.name } })
+        // (From Chrome, it names the device whose board it is. '' is one with no name, or with this device's own.)
+        const label = this.altDoor() && (mode === 'join' || switching) ? { code: 'switchFrom', values: { device: [top && top.devName !== this.device().label ? top.devName : ''] } }
+          : mode === 'join' ? { code: 'join', values: { folder: this.dir.name } } : switching ? (sync.other && sync.other === this.dir.name && top && top.devName ? { code: 'switchFrom', values: { device: top.devName } } : { code: 'switch', values: { folder: this.dir.name } })
           : { code: 'merge', values: { names: plan.summary.from.length ? plan.summary.from.map(d => String(this.names()[d] || '')) : [''] } };   // (device names, '' for one with no name: whyText joins them when shown)
         const histOf = {};
         for (const uid of Object.keys(pages)) histOf[uid] = (ledger.mine[uid] || {}).hist || null;
@@ -10326,8 +10374,8 @@
         if (gone.length) Pages.goneByMerge(gone.map(p => p.b), Object.fromEntries(gone.filter(p => !p.here).map(p => [p.b, p.at])));
         const back = Object.values(plan.summary.pages).filter(p => p.back).map(p => p.b);
         if (back.length) Pages.backByMerge(back);
-        // (Not the round that applies set-up's mode: its last step says what it did.)
-        if (!(mode && this.welcoming)) {
+        // (Not the round that applies set-up's mode: its last step says what it did. Nor one that brings Chrome's board: Chan says so.)
+        if (!(mode && (this.welcoming || (Chan.saying && mode !== 'carry')))) {
           // (a style part chosen in this tab while the round ran, not stored yet when it was saved: this
           // tab shows that, not the merge's, and the next round takes it to the other devices. It isn't said.)
           const was = (r.by.get(Keys.settings) || {}).value || {};
@@ -10344,6 +10392,7 @@
         // (a language chosen on the welcome is chosen again now, as a choice made here: see setup)
         const f = this.afterDecide; this.afterDecide = null;
         if (f) setTimeout(f, 0);
+        if (this.dir) Chan.moved(sync.folder);
       }
       if (clone) await this.fork();
       const after = await this.afterRound(this.afterOf(r, done), { urgent: !!mode || !!clone || this.urgent, mode });
@@ -10374,7 +10423,7 @@
       // would combine two boards; the status says to update)
       if (Array.from(this.files.values()).some(f => f.newer)) return { mode: 'wait' };
       const keep = { v: 1, dev: me, ctr: sync.ctr || 0, maxSeen: sync.maxSeen || 0, seq: Math.max(sync.seq || 0, this.ownSeq(me)), writes: sync.writes || [], wseqs: sync.wseqs || [], peers: sync.peers || {},
-        dir: this.dir, folderName: this.dir.name, first: true, linkAt: sync.linkAt || now, other: null, switched: false };
+        dir: this.dir, folderName: this.altDoor() ? '' : this.dir.name, first: true, linkAt: sync.linkAt || now, other: null, switched: false, chanWant: null };   // (folderName '': the board in Chrome)
       const ids = all.map(f => f.folder).filter(Boolean).sort();
       // (A new ledger keeps this device's counters, never another folder's devices: they would hold its deletions back.)
       const fresh = (mode, extra) => { const s = Object.assign({}, keep, { mode, folder: ids[0] || randomId(12), peers: {}, file: null, sum: null, partsH: null, last: null, gcAt: 0, refs: {}, pics: [] }, extra); return { mode, ledger: Merge.ledger(s, []), sync: s }; };
@@ -10389,16 +10438,18 @@
       let same = false;
       try { same = !!sync.dir && typeof this.dir.isSameEntry === 'function' && await this.dir.isSameEntry(sync.dir); } catch (e) { /* not comparable */ }
       if (sync.folder && has && (same || ids.includes(sync.folder))) return { mode: 'carry', ledger: r.ledger, sync: Object.assign({}, sync, keep, { mode: 'carry', folder: sync.folder }) };
-      if (!all.length) return fresh('seed', { folder: randomId(12) });
+      if (!all.length) return fresh('seed', { folder: (this.altDoor() && this.alt.board()) || randomId(12) });   // (in Chrome: the board id it has there)
       // (Has this device only the untouched placeholder? Stamped with an empty ledger, nothing is in it.)
       const trial = Merge.stamp(Merge.ledger(null, []), this.local(r, now), { dev: me, ctr: 0, maxSeen: 0, first: true, now });
       const placeholder = !Object.entries(trial.ledger.mine).some(([u, p]) => u !== Merge.PIN_UID && !p.gone);   // (pins alone: still a take, and they join the folder's board)
-      if (!has || sync.lost) return placeholder ? fresh('take') : fresh('join');
+      const want = this.altDoor() ? sync.chanWant : null;   // (what the teacher tapped on Board in Chrome's offer: useAlt)
+      if (!has || sync.lost) return placeholder || want === 'take' ? fresh('take') : fresh('join');
+      if (want === 'join') return fresh('join');   // (its own pages join the door's board, whatever board it was on before)
       // (pages shown here that the folder left has as deleted, such as one brought back by its Undo after Unlink: they
       // aren't "still in" that folder, and the last step says so)
       const shown = Array.from(this.local(r, now).pages.values()).filter(P => !P.gone && !P.held && !P.placeholder && !P.pins);
       const goneThere = shown.filter(P => (r.ledger.mine[P.uid] || {}).gone).map(P => P.parts.name.val || ui('pages.unnamed'));
-      return fresh('take', Object.assign({ other: sync.folderName || null, switched: true }, goneThere.length ? { goneThere, keptThere: shown.length - goneThere.length } : {}));
+      return fresh('take', Object.assign({ other: sync.folderName ?? null, switched: true }, goneThere.length ? { goneThere, keptThere: shown.length - goneThere.length } : {}));
     },
     // What the set-up's last step says the first round did (see welcome).
     linkedSay(mode, sync, stamped) {
@@ -10407,7 +10458,7 @@
       const PM = (stamped.mine || {})[Merge.PIN_UID], pins = mode === 'take' && PM ? Object.keys(PM.w || {}).filter(w => !Merge.isImage(w)).length : 0;   // (the pins a take brought)
       const theirs = new Set(others.flatMap(f => (f.uids || []).concat(f.peer ? Array.from(f.peer.gone.pages.keys()) : [])));   // (and pages the folder deleted)
       return { mode, from: top ? top.devName || '' : null, pages: top ? top.pages : 0, empty: !mine.length,
-        added: mode === 'join' ? mine.filter(uid => !theirs.has(uid)).length : 0, other: sync.other || null, switched: !!sync.switched, goneThere: sync.goneThere || [], keptThere: sync.keptThere || 0, pins };
+        added: mode === 'join' ? mine.filter(uid => !theirs.has(uid)).length : 0, other: sync.other ?? null, switched: !!sync.switched, goneThere: sync.goneThere || [], keptThere: sync.keptThere || 0, pins };
     },
     // Notes what this look found of each device (for the status and the idle test): its name, when it last
     // changed (this device's clock), whether it left, whether its file is missing.
@@ -10696,7 +10747,8 @@
     // opts.urgent: not held back by LINK_GAP_MS. opts.left: Unlink's or Erase's last write.
     async writeOwn(r, ledger, opts = {}) {
       const sync = r.sync || this.sync;
-      if (!sync || sync.mode || !this.dir) return;
+      if (!sync || sync.mode || !this.door()) return;
+      if (this.altDoor() && sync.folder !== this.alt.board()) return;   // (in Chrome, only to the board in b21.b: section 13e, R5)
       const me = this.dev(), now = Date.now(), local = this.local(r, now, !!opts.left), name = this.fileName(this.wideName(me));
       const own = this.ownCheck(sync, me, name);
       const meta = { dev: me, folder: sync.folder, name: this.device().label, seq: sync.seq || 0, write: '', at: now, merged: this.mergedOf(sync, me), left: opts.left || null,
@@ -10725,8 +10777,10 @@
         const seq = Math.max((sync.seq || 0) + 1, this.ownSeq(me) + 1, Date.now()), write = randomId(8);
         await this.noteSync(s => Object.assign(s, { seq, writes: (s.writes || []).concat(write).slice(-20), wseqs: (s.wseqs || []).concat(seq).slice(-20) }), gen);
         if (gen !== this.gen) return;
-        // (pictures first: no file names a picture that isn't there)
-        const refs = await this.putPhotos(r, ledger, reput), names = await this.putPics(want, reput);
+        // (pictures first: no file names a picture that isn't there. In Chrome, a window's picture is named by its content
+        // and stays on this device, and no photo is named.)
+        const chrome = this.altDoor(), refs = chrome ? {} : await this.putPhotos(r, ledger, reput), names = chrome ? new Map() : await this.putPics(want, reput);
+        if (chrome) for (const s of want) { const e = await this.picName(s).catch(() => null); if (e) names.set(s, e.file); }
         // #region Not words: errors no one sees
         // The catch below logs each one, and codeOf turns it into a code for Board Sync’s own words ('big' for the second).
         const pic = (s, small) => { if (!this.picKind(s, small)) return ''; const f = names.get(s); if (!f) throw new Error('A picture isn’t in Photos'); return f; };
@@ -10738,9 +10792,10 @@
         // #endregion
         this.big = text.length > this.waits.bigFile ? text.length : 0;
         this.writing = true;
-        try { await this.writeFile(name, text); } finally { this.writing = false; }
+        const door = this.door();
+        try { await this.writeFile(name, text, door); } finally { this.writing = false; }
         let stamp = null;
-        try { const f = await (await this.dir.getFileHandle(name)).getFile(); stamp = { size: f.size, lastModified: f.lastModified }; } catch (e) { /* read at the next look */ }
+        try { const f = await (await door.getFileHandle(name)).getFile(); stamp = { size: f.size, lastModified: f.lastModified }; } catch (e) { /* read at the next look */ }
         await this.noteSync(s => Object.assign(s, { file: name, sum: obj.sync.sum, partsH, wroteAt: Date.now(), left: opts.left || null, refs, pics }), gen);
         await this.noteGone(ledger, seq, gen);
         // (So that the next look doesn't read it back as news.)
@@ -10748,10 +10803,10 @@
         this.files.set(name, Object.assign({ name, readAt: Date.now(), dev: me, devName: this.device().label, seq, at: obj.sync.at, folder: sync.folder, left: opts.left || null, write,
           merged: obj.sync.merged, peer: (dec && dec.peer) || null, refs: [], pages: 0 }, stamp || { size: -1, lastModified: -1 }));
         this.unstuck();
-        updateSettings({ lastBackupAt: Date.now() }, true);   // (the device file is a full backup too, with its pictures in Photos)
+        if (door === this.dir) updateSettings({ lastBackupAt: Date.now() }, true);   // (the device file is a full backup too, with its pictures in Photos. Chrome's isn't.)
         await this.tidyOwn(name, me, ledger);
       } catch (err) {
-        if (gen !== this.gen || !this.dir) return;
+        if (gen !== this.gen || !this.door()) return;
         if (reput) this.reput = true;
         console.warn('21Board: this device’s file couldn’t be written', err);
         const code = await this.codeOf(err);
@@ -10859,7 +10914,7 @@
       for (const f of Array.from(this.files.values())) {
         if (f.name === name || !(f.dev === me || (f.dev === was.dev && (was.writes || []).includes(f.write)))) continue;
         if (!f.peer ? !f.write || !(this.sync.writes || []).includes(f.write) : !Merge.includes(ledger, f.peer)) continue;
-        try { await this.dir.removeEntry(f.name); this.files.delete(f.name); } catch (e) { /* gone already */ }
+        try { await this.door().removeEntry(f.name); this.files.delete(f.name); } catch (e) { /* gone already */ }
       }
     },
     // At most once a day, after a full round: old device files, deletions everyone has seen, the note, Photos.
@@ -10867,8 +10922,9 @@
       const now = Date.now(), sync = this.sync;
       if (!sync || sync.mode) return;
       this.dailyAt = now;
-      // A device that left (Unlink, Erase) LINK_DEVICE_KEEP_MS ago, and whose file holds nothing this one lacks.
-      for (const f of Array.from(this.files.values())) {
+      // A device that left (Unlink, Erase) LINK_DEVICE_KEEP_MS ago, and whose file holds nothing this one lacks. (In
+      // Chrome, a device removes only its own.)
+      for (const f of this.altDoor() ? [] : Array.from(this.files.values())) {
         if (!f.peer || f.dev === this.dev() || !f.left || now - num(f.left.at, now) < this.waits.keep) continue;
         if (!Merge.includes(r.ledger, f.peer)) continue;
         // (only the file as it was read: one written anew since, by a device that linked again, say, is read first)
@@ -10885,6 +10941,7 @@
         await this.commit(this.gen, r, { writes: [] }, { sync: next, mine: (after || before).mine }, next, false);
       }
       if (sync.file) await this.tidyOwn(sync.file, this.dev(), r.ledger);
+      if (this.altDoor()) return;   // (no note and no Photos there)
       // (the note about the files, once a session and then once a day: one an earlier release wrote is written again)
       if (now - this.notedAt >= 20 * 36e5) { this.notedAt = now; try { await this.writeReadme(); } catch (e) { /* a folder that can only be viewed keeps its note */ } }
       this.tidyPhotos();
@@ -11107,7 +11164,7 @@
     forget() {
       this.gen++;   // a round under way (here or in another tab) doesn't save anything back
       this.stopTimers();
-      this.dir = null; this.perm = 'none'; this.files.clear(); this.listed = new Set(); this.peers = {}; this.badPhotos.clear(); this.got.clear(); this.media.clear(); this.hcache = new Map(); this.owed = false;
+      this.dir = this.alt = null; this.perm = 'none'; this.files.clear(); this.listed = new Set(); this.peers = {}; this.badPhotos.clear(); this.got.clear(); this.media.clear(); this.hcache = new Map(); this.owed = false;
       this.picNames.clear(); this.histPics.clear(); this.notedAt = 0;
       this.trouble = this.failed = this.broken = this.newer = this.sync = this.linked = this.afterDecide = null; this.unsent = this.welcoming = false; this.checkedAt = 0; this.quiet = {}; this.waiting.clear(); this.histWait.clear(); this.slowPhotos.clear(); this.fresh = true;
       this.st = { device: null, tidy: {}, shown: {} };
@@ -11164,15 +11221,16 @@
     // ---- startup: look now, when 21Board comes back to the front, and every few seconds while it is in front.
     // Hidden (the lid closed, another app): this device's changes are written at once, before reading anything.
     start() {
+      Chan.start();   // (Board in Chrome needs no folder picker)
       if (!this.supported || this.started) return;
       this.started = true;
       this.awake();
       this.refresh();
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') this.refresh();
-        else if (this.dir && this.sync) { this.urgent = true; this.round('send'); }
+        else if (this.door() && this.sync) { this.urgent = true; this.round('send'); }
       });
-      window.addEventListener('pagehide', () => { if (this.dir && this.sync) { this.urgent = true; this.round('send'); } });
+      window.addEventListener('pagehide', () => { if (this.door() && this.sync) { this.urgent = true; this.round('send'); } });
       window.addEventListener('focus', () => this.check());
       window.addEventListener('online', () => { this.freshAt = Date.now(); });   // Google Drive can only now fetch what the other devices wrote
       setInterval(() => this.awake(), LINK_BEAT_MS);
@@ -12985,7 +13043,7 @@
       const notes = [];
       if (m.uid && S.board.uid && m.uid !== S.board.uid) notes.push(ui('history.sheet.otherPage', { name: m.name }));
       if (m.photo === 'gone') notes.push(ui('history.sheet.photoNotKept'));
-      if (Link.dir) notes.push(ui('history.sheet.otherDevices'));
+      if (Link.shared()) notes.push(ui('history.sheet.otherDevices'));
       const wins = Object.keys(m.wins || {}).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
       const rows = wins.map(ik => {
         const [wid] = ik.split(':'), widget = getWidget(wid), w = m.wins[ik], nk = now ? H.match(now.wins, ik, w) : null, cur = nk && now.wins[nk];
@@ -13010,7 +13068,7 @@
     renderFoot() {
       const H = BoardHistory;
       // Pages deleted in the last 30 days (here, or on another device through Board Sync), to bring back.
-      const del = this.deleted.length ? `<div class="hist-day">${ui.html('history.sheet.deletedPages')}</div><p class="hint">${ui.html(Link.dir ? 'history.sheet.deletedHintSync' : 'history.sheet.deletedHint')}</p><div class="inst-list">` +
+      const del = this.deleted.length ? `<div class="hist-day">${ui.html('history.sheet.deletedPages')}</div><p class="hint">${ui.html(Link.shared() ? 'history.sheet.deletedHintSync' : 'history.sheet.deletedHint')}</p><div class="inst-list">` +
         this.deleted.map(d => `<div class="inst"><div class="meta"><b>${ui.html('history.sheet.deletedWhen', { name: d.name == null ? '' : d.name, when: when(d.deletedAt) })}</b></div><button class="btn small" data-act="${d.waiting ? 'bring-now' : 'bring'}" data-val="${esc(d.waiting ? String(d.b) : d.id)}">${ui.html('history.sheet.bringBack')}</button></div>`).join('') + '</div>' : '';
       // What's kept (T_LOCAL, as historyPlan keeps it: "Daily" is the first and last of each day). Counted only where
       // there are versions, so each "past …" is at least that long. At its share of the device's storage (prune's byte
@@ -13119,13 +13177,18 @@
   const MergeUI = {
     t: null, text: '', plain: false, newAt: 0, plainAt: 0, ops: [], swaps: [], from: [], timer: 0, said: [], round: 0, left: null,
     // A device's name, or "another device". cap: at the start of a sentence, "The laptop" or "Another device".
+    // (Through Chrome, many a device is "the Chromebook": one with this device's own name is "another device", and a name
+    // is said once.)
     nameOf(d, cap) {
       const n = Link.names()[d];
-      if (!n) return ui(cap ? 'merge.anotherDeviceStart' : 'common.anotherDevice');
+      if (!n || (Link.altDoor() && d !== devKey() && !Chan.other(n))) return ui(cap ? 'merge.anotherDeviceStart' : 'common.anotherDevice');
       const s = String(n);
       return cap ? s.charAt(0).toUpperCase() + s.slice(1) : s;
     },
-    names(list, cap) { return ui.list(Array.from(new Set(list)).map((d, i) => this.nameOf(d, cap && !i))); },
+    names(list, cap) {
+      const all = Array.from(new Set(list)), once = Link.altDoor() ? all.filter((d, i) => all.findIndex(x => this.nameOf(x) === this.nameOf(d)) === i) : all;
+      return ui.list(once.map((d, i) => this.nameOf(d, cap && !i)));
+    },
     shown(summary, seed = {}) {
       if (!summary || !summary.pages) return;
       this.round++;
@@ -13283,6 +13346,345 @@
       toast(ui('merge.changedOn', { names: this.names(q.from), when: when(q.t || q.at) }), { action: ui('common.boardHistory'), timeout: 8000, onAction: () => HistorySheet.open(Settings.side || 'left'), noTranslate: true });
     }
   };
+
+  // =====================================================================
+  // 13e. Board in Chrome
+  // ---------------------------------------------------------------------
+  // With the 21Board Helper (helper/), a Chrome extension IT installs, the board is kept in Chrome Sync, so it opens on
+  // any school Chrome device the teacher signs in to. The other half is helper/chrome/: its background page keeps the
+  // copy, and its bridge (bridge.js) shares this window:
+  //   here → Helper   { b21x: 1, id, op, … }      Helper → here   { b21x: 1, re: id, … }, and { b21x: 1, ev: 'ready' | 'changed' }
+  // With no Helper nothing answers, and nothing here shows or is written. Never in kiosk mode or the dev window.
+  // Chrome's copy is one more door for Link's rounds (Link.alt): ChannelDir looks like a folder whose files are the
+  // devices' files in Chrome. Pictures stay on each device. Chan holds the rules:
+  //   R2  a brand-new device takes the board in Chrome, with no taps
+  //   R3  a device writes nothing to Chrome until it has seen a board there, or 10 minutes have passed
+  //   R4  past that, with no board in Chrome, a device whose board isn't blank puts it there
+  //   R5  b21.b says which board Chrome has. A device on another one stops, removes what it wrote, and is offered that one
+  //   R6  a device with pages of its own is only offered the board. Nothing changes without a tap
+  //   R7  a device on Board Sync leaves Chrome alone. If the folder gave it another board, that's its board after Unlink too
+  //   R8  Turn off reaches every device. Each removes what it wrote, and keeps its board
+  //   R9  a copy that vanished with no Turn off is written again. A device never removes its own file otherwise
+  //   R11 Erase everything leaves the copy in Chrome, and Settings offers it back
+  //   R12 while IT pauses it, nothing is read or written, and the board stays
+  // Its record, link:chan, is this device's alone and never exported (docs/DATA-FORMAT.md): { state: 'none' | 'live' |
+  // 'offer' | 'off' | 'erased', board, fresh, startAt, readyAt, seen, told, from, moved }.
+  // =====================================================================
+  const CHAN_ASK_MS = 5000;              // a Helper that doesn't answer in this long isn't answering
+  const CHAN_FIND_MS = 2 * 60 * 1000;    // the welcome says it looks for the board this long
+  const CHAN_FRESH_MS = 10 * 60 * 1000;  // R3
+  const CHAN_SETTLE_MS = 30 * 1000;      // a b21.b that moved is acted on only once it has held this long (R5)
+  const CHAN_LOOK_MS = 5 * 1000;         // a look at Chrome while 21Board is in front (a change there looks at once)
+  const CHAN_FILE_MAX = 20000;           // the most bytes of gzip the Helper keeps for one device (helper/chrome/store.js)
+  const Chan = {
+    waits: { ask: CHAN_ASK_MS, find: CHAN_FIND_MS, fresh: CHAN_FRESH_MS, settle: CHAN_SETTLE_MS },   // (tests shorten them)
+    st: {},             // link:chan
+    ext: '',            // the Helper's version, once it answered
+    hi: null,           // its last hello: { chrome: 'on' | 'paused', off, … }
+    got: null,          // Chrome at the last look: { b, off, heads, maps, bytes }
+    asks: new Map(), next: 1, started: false, looking: null, again: false, timer: 0, settle: null, trouble: '', welcomeAt: 0, offerToast: null,
+    saying: false,      // a board taken or joined says so itself, and the merge's own message doesn't (Link's round)
+
+    // ---- the record
+    // (written by another tab too: one that turned it off, or that Board Sync gave another board, closes this tab's door as well)
+    apply(v) { this.st = v && typeof v === 'object' ? v : {}; if (Link.alt && (this.rec().state !== 'live' || this.st.moved)) Link.useAlt(null); },
+    rec() { return Object.assign({ state: 'none', board: '', fresh: true, startAt: 0, readyAt: 0, seen: false, told: {}, from: '' }, this.st); },
+    save(patch) { this.st = Object.assign(this.rec(), patch); Writer.put(Keys.link('chan'), 'link', this.st); this.redraw(); },
+    // Board in Chrome carries this board: a change here reaches the teacher's other devices through it.
+    on() { return !!(this.hi && this.hi.chrome === 'on' && !(this.got && this.got.off) && this.rec().state === 'live'); },
+    // Its board is the one shown here (Welcome.linked).
+    applied() { return Link.alt === ChannelDir && !!Link.sync && !Link.sync.mode && this.rec().state === 'live'; },
+    shown() { return !!this.ext && !LAB && !KIOSK; },   // (Settings' section, and About's line)
+    paused() { return !!(this.hi && this.hi.chrome === 'paused'); },
+    // A copy of this device's board is in Chrome: on, or paused by IT (a pause deletes nothing). About and Erase say so.
+    inChrome() { return !!this.ext && (this.on() || (this.paused() && !this.hi.cleared && this.rec().state === 'live')); },
+    redraw() { if (Settings.isOpen) Settings.refresh(); this.lookingFor(); },
+
+    // ---- names
+    // A device's name, as Board Sync says it: what its file says, once one was read here. Before that, its file's name in
+    // Chrome ("21Board (laptop) [k3j9].21board") has it without "the", which comes back for the names 21Board gives.
+    // '' for one with no name, or with this device's own: "another device".
+    nameOf(h) {
+      const m = LINK_FILE_RE.exec(h.n || ''), x = (m && m[1]) || '';
+      return this.other(Link.names()[h.dev] || LINK_NAMES.map(n => n[1]).concat(CHAN_NAME).find(n => n.toLowerCase() === `the ${x}`.toLowerCase()) || x);
+    },
+    other(name) { return Link.st.device && String(name).toLowerCase() === Link.st.device.label.toLowerCase() ? '' : String(name || ''); },
+    // The device whose change is the latest in Chrome, by the name in its file. One that erased everything, such as this
+    // one a moment ago, counts only when it's the only one, and then by its own name.
+    async fromOf() {
+      let gone = '';
+      for (const h of this.others()) {
+        const r = await this.ask('get', { dev: h.dev });
+        let s = null;
+        try { s = JSON.parse(r.text).sync; } catch (e) { return this.nameOf(h); }   // (still arriving)
+        if (!s.left) return this.other(s.name).slice(0, 60);
+        gone = gone || String(s.name || '').slice(0, 60);
+      }
+      return gone;
+    },
+    // A Chromebook that syncs only through Chrome, still with the first name the screen gave it, names itself: the
+    // location IT set for it, its asset ID, or "the Chromebook". (A name the teacher typed, or Board Sync's, stays.)
+    nameHere() {
+      const d = Link.device(), h = this.hi || {}, tidy = (s, n) => String(s || '').replace(/[()[\]]/g, '').trim().slice(0, n);
+      if (Link.dir || !/\bCrOS\b/.test(navigator.userAgent) || d.label !== LINK_NAMES[0][1]) return;
+      const loc = tidy(h.loc, 40), asset = tidy(h.asset, 28);
+      Link.saveState({ device: Object.assign({}, d, { label: loc ? cap(loc) : asset ? CHAN_ASSET(asset) : CHAN_NAME }) }, true);
+    },
+    // The files of the board in Chrome, one a device: { dev, n (its name), t (when it was written), s, b }. others: not this one's, the latest first.
+    heads() {
+      const b = this.got && this.got.b;
+      return Object.entries((this.got && this.got.heads) || {}).filter(([, h]) => h && b && h.b === b.id && LINK_FILE_RE.test(h.n || '')).map(([dev, h]) => Object.assign({ dev }, h));
+    },
+    others() { return this.heads().filter(h => h.dev !== Link.dev()).sort((a, b) => (b.t || 0) - (a.t || 0)); },
+
+    // ---- the bridge
+    ask(op, extra = {}) {
+      return new Promise(res => {
+        const id = this.next++, t = setTimeout(() => { this.asks.delete(id); res({ timeout: true }); }, this.waits.ask);
+        this.asks.set(id, r => { clearTimeout(t); res(r && typeof r === 'object' ? r : {}); });
+        window.postMessage(Object.assign({}, extra, { b21x: 1, id, op }), location.origin);
+      });
+    },
+    hear(e) {
+      const m = e.data;
+      if (e.source !== window || e.origin !== location.origin || !m || typeof m !== 'object' || m.b21x !== 1) return;
+      if ('re' in m) { const f = this.asks.get(m.re); if (f) { this.asks.delete(m.re); f(m); } return; }
+      if (m.ev === 'ready') this.hello();
+      else if (m.ev === 'changed' && this.ext) this.soon(200);
+    },
+    async hello() {
+      const h = await this.ask('hello');
+      if (h.timeout || typeof h.ext !== 'string') return;
+      const first = !this.ext;
+      this.hi = h; this.ext = h.ext.slice(0, 20);
+      const st = this.rec(), now = Date.now();
+      if (!st.startAt || !st.readyAt) this.save({ startAt: st.startAt || now, readyAt: st.readyAt || now });
+      if (first) { this.welcomeAt = now; this.redraw(); setInterval(() => { if (document.visibilityState === 'visible') this.look(); }, CHAN_LOOK_MS); }
+      this.soon(0);
+    },
+    start() {
+      if (this.started || LAB || KIOSK) return;
+      this.started = true;
+      window.addEventListener('message', e => this.hear(e));
+      this.hello();   // (a Helper already here doesn't say ready again)
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && this.ext) this.soon(0); });
+    },
+    soon(ms) { clearTimeout(this.timer); this.timer = setTimeout(() => this.look(), ms); },
+
+    // ---- the rules, at each look (one at a time)
+    look() {
+      if (this.looking) { this.again = true; return this.looking; }
+      this.looking = (async () => {
+        try { do { this.again = false; await this.lookNow(); } while (this.again); }
+        catch (err) { console.warn('21Board: Board in Chrome couldn’t look', err); }
+        finally { this.looking = null; }
+      })();
+      return this.looking;
+    },
+    async lookNow() {
+      if (!this.ext || Store.failed || !Store.loaded) return;
+      const h = await this.ask('hello');
+      if (h.timeout) { this.trouble = 'ask'; this.redraw(); return; }
+      this.trouble = ''; this.hi = h;
+      if (h.chrome !== 'on') { if (Link.alt) await Link.useAlt(null); return this.redraw(); }   // R12
+      const got = await this.ask('list');
+      if (got.timeout || got.paused || got.bad) return;
+      this.got = got;
+      let st = this.rec();
+      const b = got.b && /^[0-9a-z]{6,40}$/.test(got.b.id || '') ? got.b : null, heads = this.heads();
+      if ((b || heads.length) && !st.seen) { this.save({ seen: true }); st = this.rec(); }
+      if (got.off) {   // R8, here or on another device
+        if (st.state === 'live') { await Link.useAlt(null); await this.ask('mine', { dev: Link.dev() }); }
+        if (st.state !== 'off' && st.state !== 'erased') this.save({ state: 'off', moved: false });
+        return this.redraw();
+      }
+      if (st.state === 'off') { this.save({ state: 'none' }); st = this.rec(); }   // (turned on, on another device)
+      if (Link.dir) return this.redraw();   // R7
+      this.nameHere();
+      if (st.state === 'live' && st.moved && !this.others().length) return this.seed(true);   // R7, and no other device has the board Chrome has
+      if (st.state === 'live') {
+        if (b && (b.id !== st.board || st.moved)) {   // R5, and R7
+          if (!st.moved && !this.held(b.id)) return;
+          await Link.useAlt(null);
+          await this.ask('mine', { dev: Link.dev() });
+          this.save({ state: 'offer', board: b.id, from: await this.fromOf(), moved: false });
+          return this.tellOffer();
+        }
+        this.settle = null;
+        if (!b && this.pastGuard(true)) await this.ask('board', { board: st.board, name: null, by: Link.dev() });   // R9 (Link's own check writes this device's file again)
+        if (!Link.alt) await Link.useAlt(ChannelDir); else Link.check(true);
+        return this.redraw();
+      }
+      if (b && heads.length) {
+        if (st.state === 'erased') { if (st.board !== b.id) this.save({ board: b.id, from: await this.fromOf() }); return this.redraw(); }   // R11 (offered in Settings)
+        if (st.board === b.id && st.state !== 'offer' && Link.sync && !Link.sync.mode && Link.sync.folder === b.id) return this.use();   // (its own board: after Turn on, while it still has it)
+        if (st.fresh && Welcome.blank() && !Lock.on() && !SetupUI.on) return this.take();   // R2
+        if (st.state !== 'offer' || st.board !== b.id) { this.save({ state: 'offer', board: b.id, from: await this.fromOf() }); return this.tellOffer(); }   // R6
+        return this.redraw();
+      }
+      if (!b && !heads.length && st.state !== 'erased' && !Welcome.blank() && this.pastGuard()) return this.seed();   // R4
+      this.redraw();
+    },
+    // R3, since the later of the first start and the Helper's first ready here. A device that has seen a board never puts
+    // a new one there, only its own again (again: R9).
+    pastGuard(again) {
+      const st = this.rec();
+      if (st.seen && !again) return false;
+      return Date.now() - Math.max(st.startAt || 0, st.readyAt || 0) >= this.waits.fresh;
+    },
+    // A Drive folder was linked, and its board is the one with this id (R7).
+    moved(id) {
+      const st = this.rec();
+      if (st.state !== 'live' || st.board === id) return;
+      Link.alt = null;   // (after Unlink, no round puts the two together: the next look decides)
+      this.save({ moved: true });
+    },
+    held(id) {
+      const now = Date.now();
+      if (!this.settle || this.settle.id !== id) { this.settle = { id, at: now }; return false; }
+      return now - this.settle.at >= this.waits.settle;
+    },
+    // (again: in place of the board it had there, R7)
+    async seed(again) {
+      const id = (again ? (Link.sync || {}).folder : this.rec().board) || randomId(12), r = await this.ask('board', { board: id, name: null, by: Link.dev() });
+      if (!r.ok) return;
+      const told = this.rec().told || {};
+      this.save({ state: 'live', board: id, fresh: false, seen: true, told: Object.assign({}, told, { first: true }), moved: false });
+      await Link.useAlt(ChannelDir);
+      if (!told.first) toast(ui('chrome.first'), { action: ui('common.settings'), timeout: 10000, onAction: () => Settings.open(Picker.side || 'left') });
+    },
+    // A brand-new device, or one erased, takes the board in Chrome.
+    async take() {
+      this.save({ state: 'live', board: ((this.got || {}).b || {}).id || this.rec().board, fresh: false });
+      if (Welcome.on || S.settings.welcome === 'open') Welcome.done('seeded');
+      if (await this.use()) toast(ui('chrome.here'));
+    },
+    // Chrome's copy is this device's door. how: 'take' or 'join', as tapped on the offer. True once its board is here (the
+    // round that brings it has run, in at most 30 seconds). Slower than that, the merge's own message says so.
+    async use(how) {
+      this.saying = true;
+      try {
+        this.save({ state: 'live', fresh: false, moved: false });
+        await Link.useAlt(ChannelDir, how);
+        const there = () => !Link.running && !Link.timers.full && !(Link.sync && Link.sync.mode);
+        for (let i = 0; i < 300 && !there(); i++) await sleep(100);
+        return there();
+      } finally { this.saying = false; }
+    },
+    // The offer (R6): a message once, and Settings until it's answered.
+    tellOffer() {
+      const st = this.rec(), told = st.told || {};
+      this.redraw();
+      if (told.offer === st.board) return;
+      this.save({ told: Object.assign({}, told, { offer: st.board }) });
+      this.offerToast = toast(st.from ? ui('chrome.offerSay', { name: st.from }) : ui('chrome.offerSayAnother'), { action: ui('chrome.show'), timeout: 12000, onAction: () => this.showOffer(), noTranslate: true });
+    },
+    async showOffer() {
+      if (this.offerToast) { this.offerToast.remove2(); this.offerToast = null; }   // (Settings' Show: the message under the dialog goes)
+      const st = this.rec(), name = st.from;
+      if (st.state === 'erased' || Welcome.blank()) { this.save({ fresh: true }); return this.take(); }
+      const v = await dialog({ title: name ? ui('chrome.offer', { name }) : ui('chrome.offerAnother'), message: ui('chrome.ownPages'),
+        cls: 'tall-btns', actions: [{ label: name ? ui('chrome.use', { name }) : ui('chrome.useAnother'), value: 'take', kind: 'primary' }, { label: ui('chrome.addPages'), value: 'join' }, { label: ui('chrome.notNow'), value: null }] });
+      if (v && await this.use(v)) toast(ui(v === 'take' ? 'chrome.tookOver' : 'chrome.joined'));
+    },
+    // R8: Turn off, on every device, and Turn on, from this one.
+    async turnOff() {
+      const v = await dialog({ title: ui('chrome.offAsk'), message: ui('chrome.offText'),
+        actions: [{ label: ui('settings.historyOff.yes'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] });
+      if (!v) return;
+      await Link.useAlt(null);
+      const r = await this.ask('off', { by: Link.dev() });
+      if (!r.ok) { toast(ui('chrome.failed')); return; }
+      this.save({ state: 'off', moved: false });
+      toast(ui('chrome.offSay'));
+      this.look();
+    },
+    async turnOn() {
+      const on = await this.ask('on');
+      if (!on.ok) { toast(ui('chrome.failed')); return; }
+      const id = this.rec().board || randomId(12);
+      await this.ask('board', { board: id, name: null, by: Link.dev() });
+      this.save({ state: 'live', board: id, fresh: false, moved: false });
+      await Link.useAlt(ChannelDir);
+      this.look();
+    },
+    // Erase everything ran, and its last write went to Chrome (Link.farewell): R11.
+    erased() { this.st = {}; this.save({ state: 'erased', fresh: false, seen: true }); },
+
+    // ---- the welcome's line, while a brand-new device waits for its board
+    lookingFor() {
+      const st = this.rec();
+      Welcome.looking(!!(this.ext && this.hi && this.hi.chrome === 'on' && st.fresh && st.state === 'none' && !this.applied() && Date.now() - this.welcomeAt < this.waits.find));
+    },
+
+    // ---- Settings › Board in Chrome, after Board Sync. Its status, and "Syncing…" beside its heading, are put in place as
+    // they change (Settings.putStatus).
+    status() {
+      if (this.trouble) return ui('chrome.missing');
+      if (Link.altDoor() && (Link.trouble || Link.broken)) return Link.altSay();
+      // (saved: this device's file is in Chrome now. After Turn on, an earlier time isn't shown until it's written again.)
+      const at = Link.altDoor() && this.heads().some(h => h.dev === Link.dev()) ? (Link.sync || {}).wroteAt : 0;
+      if (!at) return ui('chrome.notSaved');
+      const h = this.others()[0], name = h && this.nameOf(h);
+      return ui('chrome.saved', { when: when(at) }) + ' ' + (!h ? ui('chrome.noOthers') : name ? ui('chrome.lastChange', { name, when: when(h.t) }) : ui('chrome.lastChangeAnother', { when: when(h.t) }));
+    },
+    settings() {
+      if (!this.shown()) return '';
+      const st = this.rec(), row = (lbl, hint = '', btn = '') => `<div class="row"><div><div class="lbl">${lbl}</div>${hint}</div>${btn}</div>`;
+      const btn = (act, key, cls = '') => `<button class="btn small${cls}" data-act="${act}">${ui.html(key)}</button>`;
+      const offer = (st.state === 'offer' || st.state === 'erased') && st.board, own = !this.paused() && !Link.dir && st.state !== 'off' && !offer;   // (own: it carries this board, or will)
+      return `<div class="chan-sec" data-sec="chan"><h3>${ui.html('chrome.title')}${own ? ` <span class="link-syncing${Link.altDoor() && Link.syncing() ? ' on' : ''}">${ui.html('sync.settings.syncing')}</span>` : ''}</h3>` +
+        (own ? row(ui.html('chrome.opens'), `<div class="hint" id="set-chan-status" translate="no">${esc(this.status())}</div>`, btn('chan-off', 'settings.historyOff.yes'))
+          : this.paused() ? row(ui.html('chrome.paused'), `<div class="hint">${ui.html('chrome.pausedHint')}</div>`)
+          : Link.dir ? row(ui.html('chrome.onSync'))
+          : st.state === 'off' ? row(ui.html('chrome.off'), '', btn('chan-on', 'chrome.turnOn'))
+          : row(st.from ? ui.html('chrome.offer', { name: st.from }) : ui.html('chrome.offerAnother'), '', btn('chan-show', 'chrome.show', ' primary'))) + '</div>';
+    }
+  };
+  // Chrome Sync as a folder, for Link's rounds: the files of the board in b21.b, one per device, from the Helper.
+  // #region Not words: errors no one sees
+  // Link logs each one, and turns it into a code (codeOf) for say's words.
+  const chanErr = (text, name) => Object.assign(new Error(text), { name });
+  const ChannelDir = {
+    kind: 'directory',
+    board() { return Chan.rec().board; },
+    async *entries() {
+      const got = await Chan.ask('list');
+      if (got.timeout) throw chanErr('Chrome isn’t answering', 'NotReadableError');
+      if (got.b) Chan.got = got;
+      for (const h of Chan.heads()) if (h.b === this.board()) yield [h.n, this.fileOf(h)];
+    },
+    fileOf(h) {
+      return { kind: 'file', name: h.n, getFile: async () => ({ size: +h.s || 0, lastModified: +h.t || 0, name: h.n, text: async () => {
+        const r = await Chan.ask('get', { dev: h.dev });
+        if (typeof r.text !== 'string') throw chanErr('Still arriving', 'NotReadableError');
+        return r.text;
+      } }) };
+    },
+    async getFileHandle(name, opts = {}) {
+      const find = () => { const h = Chan.heads().find(x => x.n === name); if (!h) throw chanErr('Not in Chrome', 'NotFoundError'); return this.fileOf(h); };
+      if (!opts.create) return find();
+      let text = '';
+      return { kind: 'file', name, getFile: async () => find().getFile(), createWritable: async () => ({ write: async t => { text += String(t); }, close: () => this.put(name, text), abort: async () => {} }) };
+    },
+    // A device file goes to Chrome gzipped (the Helper keeps it in chunks), only this device's, only to its own board (R5).
+    async put(name, text) {
+      const big = () => Object.assign(new Error('Too big for Chrome'), { code: 'big' });
+      const bytes = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+      if (bytes.length > CHAN_FILE_MAX) throw big();
+      let s = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      const r = await Chan.ask('put', { dev: Link.dev(), n: name, s: text.length, gz: btoa(s), seq: (Link.sync || {}).seq || 0, at: Date.now(), b: this.board() });
+      if (r.ok) { Chan.ask('list').then(g => { if (!g.timeout && !g.paused) { Chan.got = g; Chan.redraw(); } }); return; }
+      if (r.big) throw big();
+      throw chanErr('Chrome didn’t take it: ' + Object.keys(r).filter(k => k !== 'b21x' && k !== 're').join(), r.full ? 'QuotaExceededError' : 'NotReadableError');
+    },
+    async removeEntry() {},   // (R9)
+    async getDirectoryHandle() { throw chanErr('No folders in Chrome', 'NotFoundError'); },
+    // Link's trouble in Chrome's words (Link.altSay), never the folder's.
+    say(code) { return ui({ big: 'chrome.big', full: 'chrome.full', broken: 'sync.stuck.chrome' }[code] || 'chrome.missing'); }
+  };
+  // #endregion
 
   // =====================================================================
   // 14. Dialogs and toasts
@@ -13527,6 +13929,7 @@
     // What happened and what to do (the note's dialog, and Settings).
     info() {
       const p = Link.problem(), t = Link.trouble, name = Link.dir ? Link.dir.name : '';
+      if (p === 'send' && Link.altDoor()) return { title: ui('sync.note.sendTitle'), text: Link.altSay() };   // (Board in Chrome, section 13e)
       if (p === 'allow') {
         return Link.perm === 'denied' ? { title: ui('sync.note.blockedTitle', { folder: name }), text: ui('sync.note.blocked') }
           : { title: ui('sync.note.reconnectTitle', { folder: name }), text: ui('sync.note.reconnectText') };
@@ -14355,8 +14758,8 @@
   // move, no close, Escape does nothing to it, and a tap around it goes to the board. The ▦ buttons show and work while it
   // is up, and it ends above their row (fit). settings.welcome: 'open', written at the first start of a device whose
   // database was empty, and by Erase everything; 'done' once the teacher commits; 'synced' once a Board Sync folder was
-  // linked while it showed (the blank-board rule, see Merge.read's placeholder). A device from before it has no such key
-  // and never shows it.
+  // linked while it showed (the blank-board rule, see Merge.read's placeholder), and 'seeded' once a board came from Chrome
+  // (section 13e). A device from before it has no such key and never shows it.
   // Keeps it: Full screen; the Widget Picker, Settings, or Board history opened; every preference (theme, accent, text
   // style, board shape, Size, background color or pattern, Clock in the corner, Stay awake, widget language, Developer
   // mode, Widget Picker corners); renaming the page; set-up cancelled.
@@ -14366,7 +14769,8 @@
   const Welcome = {
     on: false, el: null, busy: false, ready: false, timer: 0,
     lockedHere: false,   // the board was locked in this tab (Lock.ask): here the lock ends the welcome, once the notice goes
-    linked() { return Known.has(Keys.link('folder')) || !!Link.dir; },
+    folder() { return Known.has(Keys.link('folder')) || !!Link.dir; },
+    linked() { return this.folder() || Chan.applied(); },   // (or a board from Chrome, once it's here: section 13e)
     blank() { return !Array.from(S.wins.values()).some(Boolean) && Pages.ids().length <= 1 && !BoardPhoto.media() && !S.pins.size; },   // (nor a pin)
     should() { return !LAB && !Store.failed && S.settings.welcome === 'open' && !Lock.on() && !this.linked() && this.blank(); },
     // The tiles: [what, icon, label, line]. Kiosk mode: a board comes from a USB drive (Settings says so too), and no
@@ -14396,7 +14800,7 @@
       const acts = `<div class="wl-acts">${this.acts().map(([k, ic, b, s]) => `<button type="button" class="wl-btn${k === 'start' ? ' primary' : ''}" data-welcome="${k}" aria-labelledby="wl-b-${k}" aria-describedby="wl-d-${k}">` +
         `<span class="ic" data-icon="${ic}">${svg(ic)}</span><span class="tx"><b id="wl-b-${k}">${b}</b><small id="wl-d-${k}">${s}</small></span></button>`).join('')}</div>`;
       const lang = `<div class="wl-lang"><div class="wl-lbl" id="welcome-lang">${ui.html('welcome.langLabel')}</div><div class="wl-opts" role="radiogroup" aria-labelledby="welcome-lang">${this.langs()}</div></div>`;
-      el.innerHTML = `<div class="wc" tabindex="-1"><img class="wl-icon" src="icons/icon-192.png" alt=""><h2 id="welcome-title">${ui.html('welcome.title')}</h2>${lang}${acts}</div>`;
+      el.innerHTML = `<div class="wc" tabindex="-1"><img class="wl-icon" src="icons/icon-192.png" alt=""><h2 id="welcome-title">${ui.html('welcome.title')}</h2><p class="wl-look" role="status" hidden>${ui.html('chrome.looking')}</p>${lang}${acts}</div>`;
       el.addEventListener('click', e => {
         const l = e.target.closest('[data-lang]');
         if (l) { this.pick(l.dataset.lang); return; }
@@ -14421,7 +14825,7 @@
     start() {
       this.ready = true;
       if (LAB || Store.failed || S.settings.welcome !== 'open') return;
-      if (this.linked()) { updateSettings({ welcome: 'synced' }); return; }
+      if (this.linked()) { updateSettings({ welcome: this.folder() ? 'synced' : 'seeded' }); return; }
       if (Lock.on() || !this.blank()) { updateSettings({ welcome: 'done' }); return; }
       this.show(); this.check();
     },
@@ -14459,14 +14863,21 @@
       if (tall() > room()) this.el.classList.add('scroll');
     },
     hide() { this.on = false; clearTimeout(this.timer); document.body.classList.remove('welcoming'); if (this.el) this.el.hidden = true; },
-    // Committed (how: 'synced', a folder was linked; 'skip', the tests' and the guide's way past it, which moves no
+    // Board in Chrome looks for this device's board (Chan.looking): the line under the title.
+    looking(on) {
+      const l = this.el && $('.wl-look', this.el);
+      if (!l || l.hidden === !on) return;
+      l.hidden = !on;
+      if (this.on) this.fit();
+    },
+    // Committed (how: 'synced', a folder was linked; 'seeded', a board came from Chrome; 'skip', the tests' and the guide's way past it, which moves no
     // keyboard; or nothing). Saved even when another tab hid it already: a link made from here keeps the blank-board
     // rule. The keyboard goes on to the first window's title, or to the ▦ that shows, unless a dialog, a menu, the Widget
     // Picker, or Settings has it, or the board is locked (▦ doesn't open then: it stays where Lock's notice put it).
     done(how) {
       const was = this.on;
       if (was) this.hide();
-      const to = how === 'synced' ? 'synced' : 'done';
+      const to = how === 'synced' || how === 'seeded' ? how : 'done';
       if (S.settings.welcome === 'open' || (to === 'synced' && S.settings.welcome !== 'synced')) updateSettings({ welcome: to });
       if (!was || how === 'skip' || Lock.on()) return;
       requestAnimationFrame(() => {
@@ -15050,7 +15461,7 @@
     // The screen shade (section 12b): state() { at, resting, pulling, sliding }, last() (the last release, tap, key, click,
     // or lock).
     shade: { state: () => Shade.state(), last: () => Shade.res && Object.assign({}, Shade.res) },
-    lockNotice: LockNotice, lockNoticeMs: LOCK_NOTICE_MS, lockNoticeWaitMs: LOCK_NOTICE_WAIT_MS, welcome: Welcome, updateWaits: UPDATE_WAITS,
+    lockNotice: LockNotice, lockNoticeMs: LOCK_NOTICE_MS, lockNoticeWaitMs: LOCK_NOTICE_WAIT_MS, welcome: Welcome, chan: Chan, channelDir: ChannelDir, updateWaits: UPDATE_WAITS,
     // A window in the pseudo language (tests, Developer mode or the dev window only): never saved, kept while the window
     // is open. And the language a window shows.
     pseudo: (ikey, on) => { const w = S.wins.get(ikey); if (!w || !(S.settings.devMode || LAB)) return; w.pseudo = !!on; Lang.apply(w); },

@@ -1,15 +1,14 @@
-// 21Board Helper, websites: in the Mini Browser's own page. It passes messages between that page and the Helper's
+// 21Board Helper, websites: in the Mini Browser's own page, and the Player's. It passes messages between that page and the Helper's
 // background page, and keeps what the background page needs to go on after it slept.
 //   page → here   { b21helper: 1, to: 'helper', op, … }     here → page   { b21helper: 1, to: 'page', op, … }
 // A website in the window can post to this page too. So both sides take only what this same window sent itself.
 (() => {
   'use strict';
-  const B = self.B21;
-  if (window === top || parent !== top || location.origin !== B.origin) return;
+  if (window === top || parent !== top || !self.B21.boards.some(b => b.origin === location.origin)) return;
   if (self.b21widget && self.b21widget()) return;   // (here already, from this same Helper)
   const alive = () => !!(chrome.runtime && chrome.runtime.id);   // (false once the Helper updates or goes away)
   self.b21widget = alive;
-  const kept = { locked: true, kiosk: true, wins: [], seen: [] };
+  const kept = { locked: true, kiosk: true, wins: [], seen: [], follow: null };
   let here = null;   // what the background page said last: { op: 'here', never } or { op: 'off' }
   const say = m => window.postMessage(Object.assign({}, m, { b21helper: 1, to: 'page' }), location.origin);
   const tell = m => alive() ? chrome.runtime.sendMessage(Object.assign({}, m, { b21: 'sites' })).catch(() => null) : Promise.resolve(null);
@@ -24,6 +23,8 @@
     state: m => { kept.locked = m.locked !== false; kept.kiosk = m.kiosk !== false; tell({ op: 'state', locked: kept.locked, kiosk: kept.kiosk }); },
     scroll: m => { if ([m.x, m.y, m.dx, m.dy, m.id].every(num)) tell({ op: 'scroll', x: m.x, y: m.y, dx: m.dx, dy: m.dy, id: m.id }); },
     reload: () => { tell({ op: 'reload' }); },
+    follow: m => { kept.follow = m.on ? { sound: String(m.sound) } : null; tell({ op: 'follow', on: !!m.on, sound: String(m.sound) }); },
+    act: m => { if (Array.isArray(m.f) && m.m && typeof m.m === 'object') tell({ op: 'act', f: m.f, m: m.m }); },
     small: m => { if (typeof m.url === 'string' && m.url.length <= 4000) tell({ op: 'small', url: m.url }); }
   };
   window.addEventListener('message', e => {

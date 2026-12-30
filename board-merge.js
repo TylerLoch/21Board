@@ -17,7 +17,7 @@
  * MergeUI, in board.js, shows what a merge did and undoes it.
  */
 // The release this file belongs to. board.js never runs a merge from another one.
-self.BOARD21_MERGE_BUILD = '429174f9';   // written by tools/release.js, never by hand
+self.BOARD21_MERGE_BUILD = '1b71dbe4';   // written by tools/release.js, never by hand
 // from: board.js's own clone, sameJSON, and hash53.
 self.BOARD21_MERGE = from => {
   'use strict';
@@ -436,7 +436,7 @@ self.BOARD21_MERGE = from => {
     // ---- read: the records of this device (with rev, updatedAt, base, m, u) → its board as parts, by page uid and wid
     function read(recs, o = {}) {
       const H = helpers(o), st = o.settings || {}, now = fin(o.now, 0), undoMs = fin(o.undoMs, DEF.undoMs);
-      const blankAny = st.welcome === 'open' || st.welcome === 'synced';   // (a new board's welcome: see the placeholder below)
+      const blankAny = st.welcome === 'open' || st.welcome === 'synced' || st.welcome === 'seeded';   // (a new board's welcome: see the placeholder below)
       const goneB = new Set((Array.isArray(st.deletedBoards) ? st.deletedBoards : []).map(Number)), at = st.deletedAt || {};
       const skipped = new Set(o.skipped || []), holdB = new Set(Array.from(o.holdPages || [], String));   // (page ids: a list or a Set)
       const boards = new Map(), revs = new Map(), byKey = new Map();

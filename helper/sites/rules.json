@@ -16,13 +16,16 @@
         "sub_frame"
       ],
       "topDomains": [
-        "boardapp.ccsd21.org"
+        "boardapp.ccsd21.org",
+        "tylerloch.github.io"
       ],
       "initiatorDomains": [
-        "boardapp.ccsd21.org"
+        "boardapp.ccsd21.org",
+        "tylerloch.github.io"
       ],
       "excludedRequestDomains": [
         "boardapp.ccsd21.org",
+        "tylerloch.github.io",
         "ccsd21.org",
         "myaccount.google.com",
         "admin.google.com",
@@ -68,13 +71,16 @@
         "sub_frame"
       ],
       "topDomains": [
-        "boardapp.ccsd21.org"
+        "boardapp.ccsd21.org",
+        "tylerloch.github.io"
       ],
       "initiatorDomains": [
-        "boardapp.ccsd21.org"
+        "boardapp.ccsd21.org",
+        "tylerloch.github.io"
       ],
       "excludedRequestDomains": [
         "boardapp.ccsd21.org",
+        "tylerloch.github.io",
         "ccsd21.org",
         "myaccount.google.com",
         "admin.google.com",
@@ -117,7 +123,8 @@
         "sub_frame"
       ],
       "topDomains": [
-        "boardapp.ccsd21.org"
+        "boardapp.ccsd21.org",
+        "tylerloch.github.io"
       ],
       "regexFilter": "^[a-z]+://[^/?#]+(/[^/?#]*)*/(checkout|payment)([/?#]|$)"
     }
@@ -134,7 +141,8 @@
         "sub_frame"
       ],
       "requestDomains": [
-        "boardapp.ccsd21.org"
+        "boardapp.ccsd21.org",
+        "tylerloch.github.io"
       ],
       "urlFilter": "|http://"
     }

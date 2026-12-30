@@ -1,19 +1,27 @@
 {
   "manifest_version": 3,
   "name": "21Board Helper",
-  "version": "1.0.2",
-  "description": "Websites that refuse a window open in 21Board.",
+  "version": "1.3.0",
+  "description": "For 21Board, CCSD21's smartboard app. Websites that refuse a window open in 21Board. Your board opens on any school Chromebook.",
   "minimum_chrome_version": "141",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
   "update_url": "https://boardapp.ccsd21.org/helper/update.xml",
   "permissions": [
     "declarativeNetRequestWithHostAccess",
+    "enterprise.deviceAttributes",
     "scripting",
     "storage",
     "webNavigation"
   ],
   "host_permissions": [
     "https://*/*",
-    "http://*.boardapp.ccsd21.org/*"
+    "http://*.boardapp.ccsd21.org/*",
+    "http://*.tylerloch.github.io/*"
   ],
   "background": {
     "service_worker": "sw.js"
@@ -21,7 +29,10 @@
   "content_scripts": [
     {
       "matches": [
-        "https://boardapp.ccsd21.org/widgets/mini-browser/*"
+        "https://boardapp.ccsd21.org/widgets/mini-browser/*",
+        "https://boardapp.ccsd21.org/widgets/youtube-player/*",
+        "https://tylerloch.github.io/21Board/widgets/mini-browser/*",
+        "https://tylerloch.github.io/21Board/widgets/youtube-player/*"
       ],
       "js": [
         "origin.js",
@@ -29,6 +40,18 @@
       ],
       "run_at": "document_start",
       "all_frames": true
+    },
+    {
+      "matches": [
+        "https://boardapp.ccsd21.org/*",
+        "https://tylerloch.github.io/21Board/*"
+      ],
+      "js": [
+        "origin.js",
+        "chrome/bridge.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false
     }
   ],
   "declarative_net_request": {
@@ -43,6 +66,7 @@
   "storage": {
     "managed_schema": "schema.json"
   },
+  "options_page": "chrome/status.html",
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none'"
   }

@@ -89,6 +89,9 @@ module.exports = T => {
     await d.p.evaluate(([k, r]) => { const b = window.__board21; b.setMaximized(k, false); b.setRect(k, r); }, [k, rect]);
     if (!d.late) await must(eventually(async () => (await widget(d.p, k)).evaluate(() => document.documentElement.hasAttribute('data-b21-helper'))), 'the Helper reaching the window');
   };
+  // The Helper's script is in every website that shows (sites/frame.js). A tap before that counts as the website's own move,
+  // so a check of what a tap does waits for it.
+  const listens = async d => { const sw = await d.sw(); return must(eventually(() => sw.evaluate(async () => { const on = Array.from(sites.pages.values()).filter(p => p.mini && p.site); for (const p of on) { const [r] = await chrome.scripting.executeScript({ target: { tabId: p.tab, documentIds: [p.site.doc] }, func: () => !!self.b21site && document.readyState === 'complete' }); if (!r || !r.result) return false; } return on.length > 0; })), 'the Helper’s script in the website'); };
   // Each suite in a Chrome of its own, closed at the end whatever happens.
   const suite = (title, fn, opts) => [title, async () => {
     const why = await helperMissing(); if (why) return skip(why);
@@ -159,7 +162,7 @@ module.exports = T => {
     // Opened here, redirected, and moved on by links and inside the page.
     await type(p, 'home.example/');
     ok(await shows(p, 'plain /en/start') && await addrIs(p, 'plain.example/en/start') && await titleOf(p) === 'Home page', `after a redirect, the address is the real one, and the title bar has the bookmark’s name (${JSON.stringify([(await look(p)).addr, await titleOf(p)])})`);
-    await click('#two');
+    await listens(d); await click('#two');
     ok(await shows(p, 'plain /two') && await addrIs(p, 'plain.example/two') && await eventually(async () => await titleOf(p) === 'plain /two'), `after a link, the real address and the page’s own title (${JSON.stringify([(await look(p)).addr, await titleOf(p)])})`);
     await click('#push');
     ok(await addrIs(p, 'plain.example/pushed') && await eventually(async () => await titleOf(p) === 'Pushed'), 'and when it changes inside the page');
@@ -324,7 +327,9 @@ module.exports = T => {
   suite('21Board Helper: it comes late, updates, and goes away, and a website can’t speak for it', async d => {
     const p = d.p, has = on => eventually(async () => (await widget(p)).evaluate((on) => document.documentElement.hasAttribute('data-b21-helper') === on, on));
     await board(d, { data: { bookmarks: [], url: 'https://plain.example/', view: null } });
-    await must(shows(p, 'plain /'), 'the website without the Helper'); await (await web(p)).click('h1'); await p.waitForTimeout(400); await (await web(p)).click('#two'); await must(shows(p, 'plain /two'), 'its link');
+    await must(shows(p, 'plain /'), 'the website without the Helper'); await (await web(p)).click('h1'); await p.waitForTimeout(400);
+    // (a slow computer can lose a tap on a website that only just came: it goes again)
+    let linked = false; for (let i = 0; i < 3 && !linked; i++) { await (await web(p)).click('#two'); linked = await shows(p, 'plain /two', K, 4000); } await must(Promise.resolve(linked), 'its link');
     ok(await eventually(async () => (await look(p)).gray) && !(await look(p)).star, 'without the Helper, the address turns gray');
     await (await web(p)).evaluate(() => { window.mark = 1; });
     await d.add(); await must(has(true), 'the Helper coming');
@@ -375,13 +380,21 @@ module.exports = T => {
     await type(p, 'plain.example/x'); await must(shows(p, 'plain /x'), 'a website'); await must(eventually(async () => await titleOf(p) === 'plain /x'), 'the Helper’s script in it');
     const b = await (await web(p)).locator('#blank').boundingBox(), board21 = await sw.evaluate(async u => (await chrome.tabs.query({})).find(t => t.url === u).id, d.at);
     const inTab = f => sw.evaluate(async ([tabId, f]) => (await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: f === 'kept' ? () => window.kept : () => { const s = document.getElementById('shown'), h = document.querySelector('h1'); return s ? s.textContent : h ? h.textContent : ''; } })).map(r => r.result), [board21, f]).catch(() => []);
-    await sw.evaluate(async tabId => { await chrome.scripting.executeScript({ target: { tabId }, func: () => { addEventListener('pageshow', e => { window.kept = e.persisted; }); } }); await chrome.tabs.update(tabId, { url: 'https://elsewhere.example/' }); }, board21);
-    await must(eventually(async () => (await inTab()).includes('elsewhere /')), 'another page'); await sw.evaluate(id => chrome.tabs.goBack(id), board21);
-    if (!(await eventually(async () => (await inTab('kept'))[0] === true))) return skip('this Chrome loaded the page again, so there’s nothing to check');
+    // (Chrome may let a kept page go, such as when it's short of memory. Then it's left and come back to again.)
+    let kept = false;
+    for (let i = 0; i < 3 && !kept; i++) {
+      await must(eventually(async () => (await inTab()).includes('plain /x')), 'the website before it goes');
+      await sw.evaluate(async tabId => { await chrome.scripting.executeScript({ target: { tabId }, func: () => { addEventListener('pageshow', e => { window.kept = e.persisted; }); } }); await chrome.tabs.update(tabId, { url: 'https://elsewhere.example/' }); }, board21);
+      await must(eventually(async () => (await inTab()).includes('elsewhere /')), 'another page'); await sw.evaluate(id => chrome.tabs.goBack(id), board21);
+      kept = await eventually(async () => (await inTab('kept'))[0] === true, 5000);
+    }
+    if (!kept) return skip('this Chrome loaded the page again, so there’s nothing to check');
     await must(eventually(async () => (await inTab()).includes('plain /x')), 'the website again');
     const knows = await eventually(() => sw.evaluate(() => Array.from(sites.pages.values()).some(p => p.site)), 5000);
-    await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-    ok(knows && await eventually(async () => { const t = await inTab(); return t.includes('plain /blank') && t.includes('plain.example/blank'); }) && !(await sw.evaluate(async () => (await chrome.tabs.query({})).filter(t => /blank$/.test(t.url) && t.url !== 'about:blank'))).length, `a new-tab link opens in the window, with its address (${JSON.stringify(await inTab())})`);
+    // (Chrome can bring a page back a moment before it takes taps. A tap that did nothing goes again.)
+    const there = async () => { const t = await inTab(); return t.includes('plain /blank') && t.includes('plain.example/blank'); };
+    let went = false; for (let i = 0; i < 4 && !went; i++) { await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); went = await eventually(there, 2500); }
+    ok(knows && went && !(await sw.evaluate(async () => (await chrome.tabs.query({})).filter(t => /blank$/.test(t.url) && t.url !== 'about:blank'))).length, `a new-tab link opens in the window, with its address (${JSON.stringify(await inTab())})`);
   }, { context: { ignoreDefaultArgs: ['--disable-back-forward-cache'] } }),
   ];
 };

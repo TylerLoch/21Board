@@ -1,13 +1,15 @@
 # Privacy
 
-For a district review. Your work is stored only on the device, and in the teacher's school Google Drive folder when
-Board Sync is on. 21Board has no servers to store data and does not store accounts.
+For a district review. Your work is stored only on the device, and in the teacher's school Google account when Board Sync
+or Board in Chrome is on. 21Board has no servers to store data and does not store accounts.
 
 ## Where it lives
 
 - **This device.** The board, every page, and Board history live in the browser's storage for 21Board.
 - **The Google Drive folder,** when Board Sync is on. 21Board writes files to a folder the teacher picks in Google
   Drive › My Drive, and ChromeOS syncs that folder.
+- **Chrome Sync,** when Board in Chrome is on. The 21Board Helper keeps a copy of the board in the teacher's school
+  Google account. Pictures stay on each device.
 - **21Board apps.** Each app, such as Picker, keeps its own work on the device, apart from the board.
 - **Files a teacher exports.** A `.21board` file goes where the teacher saves it.
 
@@ -28,6 +30,7 @@ should see it.
 
 - Until the teacher deletes it, uses *Erase everything*, or the browser clears 21Board's data.
 - **An app's work** stays until *Reset…* in the app. *Erase everything* doesn't clear it.
+- Board in Chrome's copy stays until the teacher turns Board in Chrome off. *Erase everything* doesn't clear it.
 - **Board history** keeps the newest 20 versions, one an hour for 48 hours, the first and last of each day for 30
   days, and one a week for 12 weeks. Hours, days, and weeks count only when the board was used. A version the teacher
   saves stays until they delete it.
