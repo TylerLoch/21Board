@@ -1746,6 +1746,8 @@ module.exports = T => {
     await page.evaluate(() => { const b = window.__board21; b.openWidget('timer'); b.openWidget('notes'); b.openWidget('timer'); }); await page.waitForTimeout(1500);
     await page.evaluate(() => { const b = window.__board21; b.setRect('timer:1', { x: 560, y: 60, w: 380, h: 260 }); b.setRect('notes:1', { x: 560, y: 380, w: 380, h: 300 }); b.setRect('timer:2', { x: 970, y: 60, w: 360, h: 260 }); });
     for (const ik of ['timer:1', 'notes:1', 'timer:2']) await page.frameLocator(`.win[data-ikey="${ik}"] iframe`).locator('html').evaluate(() => Board21.window.setTitle('Period 3'));
+    // Once no window is still fading or moving. A busy machine can start a fade late, so a set time can end before it does.
+    const faded = () => page.waitForFunction(() => ![...document.querySelectorAll('.win')].some(w => w.getAnimations({ subtree: true }).some(a => a.playState === 'running' && a.effect && a.effect.getComputedTiming().endTime !== Infinity)));
     // Each window's title bar: its background, and its name, number, subtitle and ⌄ as drawn (a color with opacity is
     // blended over the bar).
     const bars = () => page.evaluate(() => {
@@ -1785,7 +1787,7 @@ module.exports = T => {
       if (acc[0] !== '#') await page.click(`#settings [data-act="accent"][data-val="${acc}"]`);
       else if (await page.locator('#set-accent-custom').count()) await page.locator('#set-accent-custom').evaluate((el, hex) => { el.value = hex; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }, acc);
       else return false;
-      await page.keyboard.press('Escape'); await page.evaluate(() => window.__board21.focusWin('timer:1')); await page.waitForTimeout(450);
+      await page.keyboard.press('Escape'); await page.evaluate(() => window.__board21.focusWin('timer:1')); await faded();
       return true;
     };
     for (const theme of ['light', 'dark']) {
@@ -1794,22 +1796,22 @@ module.exports = T => {
         const e = await examine(theme === 'dark', faint);
         ok(!e.bad.length, `${acc}, ${theme}: the other windows’ title bars faintly tinted (${hexOf(e.T0)}${acc === 'blue' ? ', the focused tint before' : ''}), the focused one clearly more (${e.T1 && hexOf(e.T1)}); its text 4.5:1, ⌄ and the accent 3:1 (${e.bad.join('; ') || 'all'})`);
         if ((theme === 'light' && acc === 'blue') || (theme === 'dark' && acc === '#8040c0')) await page.screenshot({ path: OUT + `accent-title-bars-${theme}-${acc.replace('#', '')}.png` });
-        await page.evaluate(() => window.__board21.focusWin('notes:1')); await page.waitForTimeout(350);
+        await page.evaluate(() => window.__board21.focusWin('notes:1')); await faded();
         const sw = await bars();
         ok(sw.wins['notes:1'].focused && sw.wins['notes:1'].bg === e.T1 && sw.wins['timer:1'].bg === e.T0, `${acc}, ${theme}: focus moves to another window and the tints swap (${sw.wins['notes:1'].bg} / ${sw.wins['timer:1'].bg})`);
-        await page.evaluate(() => { window.__board21.setMaximized('timer:2', true); window.__board21.focusWin('timer:2'); }); await page.waitForTimeout(500);
+        await page.evaluate(() => { window.__board21.setMaximized('timer:2', true); window.__board21.focusWin('timer:2'); }); await faded();
         const mx = (await bars()).wins['timer:2'];
         ok(mx.max && mx.focused && mx.bg === e.T1 && mx.shadow === 'none', `${acc}, ${theme}: a window filling the board has no ring, and its title bar has the focused tint (${mx.bg}, ${mx.shadow})`);
-        await page.evaluate(() => window.__board21.setMaximized('timer:2', false)); await page.waitForTimeout(400);
-        await page.evaluate(() => window.__board21.focusWin('timer:1')); await page.waitForTimeout(300);
-        await page.click('.win[data-ikey="timer:1"] .win-label'); await page.waitForTimeout(350);
+        await page.evaluate(() => window.__board21.setMaximized('timer:2', false)); await faded();
+        await page.evaluate(() => window.__board21.focusWin('timer:1')); await faded();
+        await page.click('.win[data-ikey="timer:1"] .win-label'); await faded();
         const lab = await page.evaluate(() => { const l = document.querySelector('.win[data-ikey="timer:1"] .win-label'), s = getComputedStyle(l); return { open: l.matches('.open'), bg: s.backgroundColor, color: s.color, sub: getComputedStyle(l.querySelector('.sub')).color, chev: getComputedStyle(l.querySelector('svg')).color }; });
         await page.keyboard.press('Escape'); await page.waitForTimeout(200);
         ok(lab.open && lab.bg !== e.T1 && lab.bg !== e.T0 && contrast(lab.color, lab.bg) >= 4.5 && contrast(lab.sub, lab.bg) >= 4.5 && contrast(lab.chev, lab.bg) >= 3,
           `${acc}, ${theme}: the window menu’s button, open, stands apart from both tints, its text and ⌄ readable (${lab.bg}: ${contrast(lab.color, lab.bg).toFixed(2)}:1, ${contrast(lab.sub, lab.bg).toFixed(2)}:1, ${contrast(lab.chev, lab.bg).toFixed(2)}:1)`);
         // From the keyboard, on a window that isn't the focused one (Tab to its name, Enter): its open button reads the
         // same.
-        await page.focus('.win[data-ikey="notes:1"] .win-label'); await page.keyboard.press('Enter'); await page.waitForTimeout(350);
+        await page.focus('.win[data-ikey="notes:1"] .win-label'); await page.keyboard.press('Enter'); await faded();
         const kb = await page.evaluate(() => { const w = document.querySelector('.win[data-ikey="notes:1"]'), l = w.querySelector('.win-label'), c = el => getComputedStyle(el).color;
           return { focused: w.matches('.focused'), open: l.matches('.open'), bg: getComputedStyle(l).backgroundColor, name: c(l.querySelector('.name')), sub: c(l.querySelector('.sub')), chev: c(l.querySelector('svg')) }; });
         await page.keyboard.press('Escape'); await page.waitForTimeout(200);
@@ -1817,12 +1819,12 @@ module.exports = T => {
           `${acc}, ${theme}: Enter on another window’s name opens its menu, the name, subtitle and ⌄ readable on the open button (${kb.bg}: ${contrast(kb.name, kb.bg).toFixed(2)}:1, ${contrast(kb.sub, kb.bg).toFixed(2)}:1, ${contrast(kb.chev, kb.bg).toFixed(2)}:1)`);
         // A widget asks for attention on the focused window (Board21.window.requestAttention()): the flash starts at its
         // bar's own tint, comes back to it between pulses, and ends there.
-        await page.evaluate(() => window.__board21.focusWin('notes:1')); await page.waitForTimeout(300);
+        await page.evaluate(() => window.__board21.focusWin('notes:1')); await faded();
         await page.frameLocator('.win[data-ikey="notes:1"] iframe').locator('html').evaluate(() => Board21.window.requestAttention()); await page.waitForTimeout(150);
         const fl = await page.evaluate(() => { const t = document.querySelector('.win[data-ikey="notes:1"] .win-title'), a = t.getAnimations().find(x => x.animationName === 'attention'); if (!a) return null;
           a.pause(); const at = ms => { a.currentTime = ms; return getComputedStyle(t).backgroundColor; }; const r = { first: at(0), peak: at(500), trough: at(1000), last: at(4999) };
           t.closest('.win').getAnimations({ subtree: true }).filter(x => /^attention/.test(x.animationName)).forEach(x => x.finish()); return r; });   // (its text's flash too: the next look is at rest)
-        const pri = (await bars()).primary; await page.waitForTimeout(100);
+        const pri = (await bars()).primary; await faded();
         ok(!!fl && fl.first === e.T1 && fl.trough === e.T1 && fl.last === e.T1 && fl.peak === rgbOf(pri),
           `${acc}, ${theme}: the attention flash on the focused window goes from its tint (${e.T1}) to the accent and back, never to the faint tint (${JSON.stringify(fl)})`);
       }

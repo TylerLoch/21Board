@@ -29,7 +29,7 @@ const ref = args.find(a => !a.startsWith('--')) || 'HEAD';
 const QUICK = 'Quick checks', PART = /^Part /;   // tests.yml's first job, and its parts (a skipped one has no number)
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const stop = msg => { console.error('ci-wait: ' + msg); process.exit(2); };
-const { readLog, history } = require('./flakes.js');
+const { readLog, jobLog, history } = require('./flakes.js');
 
 function git(...a) {
   const r = spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' });
@@ -38,11 +38,11 @@ function git(...a) {
 }
 
 // gh api, tried four times. Returns null if it still fails and quiet is set.
-async function gh(api, { text = false, quiet = false } = {}) {
+async function gh(api, { quiet = false } = {}) {
   for (let i = 1; ; i++) {
     const r = spawnSync('gh', ['api', api], { encoding: 'utf8', maxBuffer: 512 << 20 });
     if (r.error && r.error.code === 'ENOENT') stop('needs the GitHub CLI, gh, signed in.');
-    if (r.status === 0) return text ? r.stdout : JSON.parse(r.stdout);
+    if (r.status === 0) return JSON.parse(r.stdout);
     if (i === 4 || /HTTP 4(04|22)/.test(r.stderr || '')) {
       if (quiet) return null;
       stop(`gh api ${api}: ${(r.stderr || '').trim()}`);
@@ -84,7 +84,7 @@ const errorTail = lines => {
 
   const jobsOf = async run => (await gh(`repos/${repo}/actions/runs/${run.id}/jobs?per_page=100`)).jobs
     .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
-  const logOf = async job => readLog(await gh(`repos/${repo}/actions/jobs/${job.id}/logs`, { text: true, quiet: true }) || '');
+  const logOf = async job => readLog(await jobLog(repo, job.id) || '');
   let jobs = await jobsOf(run);
   // The run that tested the same files, as tools/ci-tested.js named it: in the quick job's log, or else in its note on
   // the run's page. Its address, its id, and the line that says why.
