@@ -5051,11 +5051,6 @@ self.BOARD21_WORDS = {
       es: { one: 'Se queda 30 días en el Historial del pizarrón › Páginas eliminadas.', other: 'Se quedan 30 días en el Historial del pizarrón › Páginas eliminadas.' },
       ru: { one: 'Удалённое хранится 30 дней здесь: История доски › Удалённые страницы.', few: 'Они хранятся 30 дней здесь: История доски › Удалённые страницы.', many: 'Они хранятся 30 дней здесь: История доски › Удалённые страницы.', other: 'Они хранятся 30 дней здесь: История доски › Удалённые страницы.' },
       uk: { one: 'Видалене зберігається 30 днів тут: Історія дошки › Видалені сторінки.', few: 'Вони зберігаються 30 днів тут: Історія дошки › Видалені сторінки.', many: 'Вони зберігаються 30 днів тут: Історія дошки › Видалені сторінки.', other: 'Вони зберігаються 30 днів тут: Історія дошки › Видалені сторінки.' } },
-    'setup.done.fromChrome': { note: 'Set-up’s last step, after the board came from a folder, on a device whose board was in Chrome. Name Board history › Deleted pages as Board history does.',
-      en: 'This device’s other pages are in Board history › Deleted pages for 30 days.',
-      es: 'Las demás páginas de este dispositivo se quedan 30 días en el Historial del pizarrón › Páginas eliminadas.',
-      ru: 'Остальные страницы этого устройства хранятся 30 дней здесь: История доски › Удалённые страницы.',
-      uk: 'Решта сторінок цього пристрою зберігається 30 днів тут: Історія дошки › Видалені сторінки.' },
     'setup.done.pins': { note: 'Set-up’s last step, when the teacher’s pinned widgets came along to the other folder.',
       en: 'Your pins came along.',
       es: 'Tus widgets fijados también llegaron.',
@@ -5828,4 +5823,4 @@ self.BOARD21_WORDS = {
   },
   dynamic: ['look.accent.', 'look.bg.', 'look.lang.', 'history.why.', 'history.line.tot.']
 };
-self.BOARD21_WORDS_BUILD = '1b71dbe4';
+self.BOARD21_WORDS_BUILD = 'a7c32750';

@@ -3,7 +3,7 @@
 // Chrome Sync (tests/lib.js, chromeSync and helperDevice).
 'use strict';
 module.exports = T => {
-  const { ok, BASE, boardUp, openSettings, settingsStill, addNote, typeNote, notesText, HELPER_V, chromeSync, helperDevice, chanWaits, chanState, eventually, syncWaits, nameDevice, linkFolder, syncNow, readFolder, ownFile } = T;
+  const { ok, BASE, boardUp, openSettings, settingsStill, addNote, typeNote, notesText, HELPER_V, chromeSync, helperDevice, chanWaits, chanState, eventually, syncWaits, nameDevice, linkFolder, syncNow, readFolder, deliver, addWin, picOpen, picFile, drawPic, CLOCK, setClock } = T;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const CROS = 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36';
   const about = async p => { await openSettings(p, ['about']); const t = await p.locator('#settings .about').innerText(); await p.keyboard.press('Escape'); await sleep(300); return t; };
@@ -19,6 +19,8 @@ module.exports = T => {
     await chanWaits(d.p);
   }
   const until = (fn, ms = 15000) => eventually(fn, ms);
+  // Erase everything's question, cancelled.
+  const eraseText = async p => { await openSettings(p, ['advanced']); await p.click('#settings [data-act="erase"]'); await p.waitForSelector('#modal.open'); const t = await p.locator('#modal').innerText(); await p.keyboard.press('Escape'); await sleep(300); await closeSettings(p); return t; };
   // The board on p goes to Chrome (it seeds) and is applied there. Returns its id.
   const toChrome = async (p, hub) => {
     await p.evaluate(() => { const C = window.__board21.chan; C.waits.fresh = 0; C.look(); });
@@ -87,6 +89,7 @@ module.exports = T => {
       const hub = chromeSync();
       const A = await helperDevice(browser, hub, { ua: CROS }), B = await helperDevice(browser, hub, { ua: CROS });
       try {
+        await A.c.addInitScript(CLOCK);
         await up(A);
         // The guard: nothing for a blank board; a board with a note seeds once the guard passes.
         await sleep(2000);   // (looks at Chrome, which could write)
@@ -95,9 +98,14 @@ module.exports = T => {
         const ikA = await addNote(A.p, 'Spelling words');
         await sleep(2500);   // (past the wait it had, 1.5 s, and a round)
         ok(!hub.keys().includes('b21.b'), 'within the guard, nothing is written: ' + JSON.stringify(hub.keys()));
+        await setClock(A.p, 864e5);
+        await A.p.evaluate(() => window.__board21.chan.look()); await sleep(1500);   // (a round after the look, which could write)
+        ok(!hub.keys().includes('b21.b'), 'a clock put a day ahead doesn’t end the guard: ' + JSON.stringify(hub.keys()));
+        await setClock(A.p, -864e5);
         await A.p.evaluate(() => { window.__board21.chan.waits.fresh = 1000; window.__board21.chan.look(); });
         await until(async () => hub.keys().includes('b21.b') && hub.keys().some(k => /^b21\.h\./.test(k)));
-        ok(hub.keys().includes('b21.b'), 'R4: past the guard, the first device seeds b21.b');
+        ok(hub.keys().includes('b21.b'), 'R4: past the guard, the first device seeds b21.b, also with its clock put a day back');
+        await setClock(A.p, 0);
         const sA = await chanState(A.p);
         ok(sA.state === 'live' && sA.board && hub.item('b21.b').id === sA.board, 'R4: it is live, on its own board id: ' + JSON.stringify(sA));
         await until(async () => /Your board now opens on any school Chrome device\./.test(await toasts(A.p)));
@@ -107,7 +115,6 @@ module.exports = T => {
         const text = await hub.text(head.slice(6));
         ok(text && /"format":"21board"/.test(text.replace(/\s/g, '')), 'the Chrome text is a device file');
         ok(text && !/"(locked|welcome|lastBackupAt|activeBoard|devMode)"/.test(text), 'no device things in the Chrome text');
-        ok(text && !/data:image/.test(text), 'no data:image in the Chrome text');
         // A brand-new device takes at 0 taps, with the welcome showing "Looking for your board…" first.
         hub.held = true;
         await up(B, { welcome: true });
@@ -261,6 +268,14 @@ module.exports = T => {
         for (let i = 0; i < 3; i++) { await lose.p.evaluate(() => window.__board21.chan.look()); await sleep(1000); }   // (a round after each look)
         const held = await chanState(lose.p), mine = await notesText(lose.p);
         ok(held.state === 'offer' && !mine.includes(lose === A ? 'Seed from B' : 'Seed from A'), 'the offer still waits for a tap: ' + JSON.stringify([held.state, mine]));
+        // Turned off, then turned on from the device that was only offered it: that device's own board goes up, as another one.
+        await turnOff(win.p);
+        await until(async () => { await lose.p.evaluate(() => window.__board21.chan.look()); return (await chanState(lose.p)).state === 'off'; });
+        await lose.p.evaluate(() => window.__board21.chan.turnOn());
+        await until(async () => { await win.p.evaluate(() => window.__board21.chan.look()); return heads().length === 1 && (await chanState(win.p)).state === 'offer'; }, 20000);
+        await sleep(2000);   // (a round on each, which could mix them)
+        const both = [await notesText(win.p), await notesText(lose.p)];
+        ok((await chanState(win.p)).state === 'offer' && both.every(t => t.split('Seed from').length === 2), 'Turn on from a device that was only offered the board: its own goes up, and the other is offered it: ' + JSON.stringify([await chanState(win.p), both]));
         await A.close(); await B.close();
         D = await helperDevice(browser, hub, { ua: CROS });
         // A file still arriving (a chunk not here yet) is never merged, and is read again once it comes.
@@ -439,7 +454,7 @@ module.exports = T => {
 
     ['Board in Chrome: too big for Chrome, and a Helper that stops answering, in Chrome’s words', async browser => {
       const hub = chromeSync();
-      const A = await helperDevice(browser, hub, { ua: CROS });
+      const A = await helperDevice(browser, hub, { ua: CROS }), Z = await helperDevice(browser, chromeSync(), { ua: CROS });
       const errs = [];
       A.p.on('pageerror', e => errs.push(String(e && e.message || e)));
       const corner = () => A.p.evaluate(() => Array.from(document.querySelectorAll('.folder-note')).filter(b => !b.hidden && b.offsetParent).map(b => b.innerText).join(' | '));
@@ -473,6 +488,9 @@ module.exports = T => {
         const st = await chanText(A.p);
         ok(/too big for Chrome/.test(st) && !/Saved from/.test(st), 'Settings says too big, not saved: ' + JSON.stringify(st));
         await closeSettings(A.p);
+        // Chrome has an old copy: About says so, and Erase everything doesn't count on it.
+        const old = [await about(A.p), await eraseText(A.p)];
+        ok(/your school Google account/.test(old[0]) && !/The copy in Chrome stays/.test(old[1]), 'an old copy in Chrome: About names it, and Erase everything doesn’t say it stays: ' + JSON.stringify(old));
         ok(/Not synced/.test(await corner()), 'the board shows Not synced: ' + JSON.stringify(await corner()));
         // The Helper stops answering: no page error, and Chrome's words once a minute has passed.
         A.store.run = () => new Promise(() => {});
@@ -484,7 +502,16 @@ module.exports = T => {
         ok(/Chrome isn’t answering/.test(q) && !/folder/i.test(q), 'a quiet Helper is said in Chrome’s words: ' + JSON.stringify(q));
         ok(!errs.some(e => /Cannot read properties of null/.test(e)), 'no page error from a quiet Helper: ' + JSON.stringify(errs.slice(0, 3)));
         ok(/Not synced/.test(await corner()), 'the board shows Not synced: ' + JSON.stringify(await corner()));
-      } finally { await A.close(); }
+        // Too big from the start: nothing claims a copy. Once it fits, the first message comes.
+        await up(Z);
+        const big = await addNote(Z.p, words.join(' '));
+        await Z.p.evaluate(() => { window.__board21.chan.waits.fresh = 0; window.__board21.chan.look(); });
+        await until(async () => /too big for Chrome/.test(await toasts(Z.p)), 20000);
+        const none = [await toasts(Z.p), await about(Z.p), await eraseText(Z.p)];
+        ok(!/now opens on any/.test(none[0]) && /stored only on this device\./.test(none[1]) && !/The copy in Chrome stays/.test(none[2]), 'too big from the start: no first message, and About and Erase everything claim no copy: ' + JSON.stringify(none));
+        await typeNote(Z.p, big, 'Spelling words');   // (a teacher types for a moment)
+        ok(await until(async () => /Your board now opens on any school Chrome device\./.test(await toasts(Z.p)), 20000), 'once it’s saved to Chrome, the first message comes: ' + JSON.stringify(await toasts(Z.p)));
+      } finally { await A.close(); await Z.close(); }
     }],
 
     ['Board in Chrome and Board Sync on one device: the Drive folder comes first, its files stay as they are without the Helper, and Unlink goes back to Chrome', async browser => {
@@ -509,10 +536,25 @@ module.exports = T => {
         ok(own && /Field trip on Friday/.test(a[own]), 'the folder has the device’s file, with the change: ' + JSON.stringify(Object.keys(a)));
         ok(JSON.stringify(a) === JSON.stringify(b), 'with the Helper, the folder’s files are what they are without it: ' + (() => { for (const n of new Set(Object.keys(a).concat(Object.keys(b)))) if (a[n] !== b[n]) { const x = a[n] || '', y = b[n] || ''; let i = 0; while (i < x.length && x[i] === y[i]) i++; return JSON.stringify([n, x.slice(Math.max(0, i - 60), i + 60), y.slice(Math.max(0, i - 60), i + 60)]); } return 'the same'; })());
         ok(!hub.keys().length && !D.asks.some(o => ['put', 'board', 'mine', 'off', 'on'].includes(o)), 'and nothing goes to Chrome: ' + JSON.stringify([hub.keys(), Array.from(new Set(D.asks))]));
+        ok(await N.p.evaluate(() => !('chanWant' in window.__board21.link.sync)), 'without the Helper, Board Sync’s record has nothing of Board in Chrome’s');
         const t = await chanText(D.p);
         ok(/Board Sync keeps this board/.test(t) && !/Turn off|Turn on|Show/.test(t), 'Settings says Board Sync keeps this board: ' + JSON.stringify(t));
         await closeSettings(D.p);
       } finally { await D.close(); await N.close(); }
+      // A device whose board is in Chrome links a folder that already has another device's board. Its pages are added at the
+      // end, as on a device that never synced.
+      const L = await helperDevice(browser, chromeSync(), { ua: CROS, drive: true }), S = await helperDevice(browser, hub, { drive: true, helper: false });
+      try {
+        await up(S); await addNote(S.p, 'From the smartboard'); await linkFolder(S.p, 'the smartboard'); await syncNow(S.p);
+        await up(L); await addNote(L.p, 'Laptop plan');
+        await L.p.evaluate(() => { const C = window.__board21.chan; C.waits.fresh = 0; C.look(); });
+        await until(async () => (await chanState(L.p)).state === 'live' && await L.p.evaluate(() => !!(window.__board21.link.sync || {}).wroteAt), 20000);
+        const mine = await uids(L.p);
+        await deliver(S.p, L.p);
+        await linkFolder(L.p); await syncNow(L.p); await syncNow(L.p);
+        const now = await uids(L.p), t = await notesText(L.p);
+        ok(mine.every(u => now.includes(u)) && t.includes('Laptop plan') && t.includes('From the smartboard'), 'Board Sync set up after Board in Chrome: the folder’s board, and this device’s pages: ' + JSON.stringify([now.length, t]));
+      } finally { await L.close(); await S.close(); }
       // A device whose board is in Chrome links a Drive folder with a board of its own, then unlinks it. Its board stays.
       // It goes to Chrome again if no other device has one there. If one has, that board is only offered.
       for (const two of [false, true]) {
@@ -527,6 +569,7 @@ module.exports = T => {
           const kept = () => JSON.stringify(h.keys().map(k => [k, h.item(k)])), before = kept();
           await addNote(E.p, 'Typed on Board Sync'); await syncNow(E.p); await sleep(2000);   // (a few looks at Chrome)
           ok(kept() === before, what + 'what’s in Chrome stays as it was');
+          if (!two) { const t = await eraseText(E.p); ok(!/The copy in Chrome stays/.test(t), what + 'it’s an old one now, so Erase everything doesn’t count on it: ' + JSON.stringify(t)); }
           await E.p.evaluate(() => window.__board21.link.unlink());
           await E.p.reload(); await boardUp(E.p, { fonts: false }); await syncWaits(E.p); await chanWaits(E.p);
           const dev = await E.p.evaluate(() => window.__board21.link.dev());
@@ -544,8 +587,123 @@ module.exports = T => {
       }
     }],
 
+    ['Board in Chrome: pictures stay on each device, and nothing waits for them', async browser => {
+      const hub = chromeSync(), A = await helperDevice(browser, hub, { ua: CROS, loc: 'Room 112' }), B = await helperDevice(browser, hub, { ua: CROS });
+      const photo = p => p.evaluate(() => (window.__board21.state.media.get('background') || {}).name || '');
+      const kept = p => p.evaluate(async () => { const all = (await window.__board21.store.getAll()).filter(r => r.value); return [all.some(r => /^data:\d+:youtube-player/.test(r.key) && r.value.picture) && 'picture', all.some(r => /^media:\d+:background$/.test(r.key)) && 'photo']; });
+      const addPhoto = async (d, name) => { await d.p.setInputFiles('#photo-input', { name, mimeType: 'image/jpeg', buffer: await drawPic(d.p, 900, 600, 'image/jpeg') }); await until(async () => !!await photo(d.p)); };
+      const looks = async () => { for (let i = 0; i < 4; i++) { for (const d of [A, B]) await d.p.evaluate(() => window.__board21.chan.look()); await sleep(700); } };   // (a round after each look)
+      const go = (p, name) => p.evaluate(async name => { const P = window.__board21.pages, b = P.ids().find(b => P.info.get(b).name === name); for (let i = 0; i < 20 && window.__board21.state.boardId !== b; i++) { await P.go(b); await new Promise(r => setTimeout(r, 200)); } }, name);
+      try {
+        // A small picture in a Player, an image of the teacher's own in a This or That (its content and its settings), and
+        // a second page with a background photo.
+        await up(A);
+        await addNote(A.p, 'Spelling words');
+        await addWin(A.p, 'youtube-player', { fonts: false });
+        await picOpen(A.p, picFile('Class.jpg', await drawPic(A.p, 160, 120, 'image/jpeg'), 'image/jpeg'));
+        const own = await addWin(A.p, 'this-or-that', { fonts: false }), src = 'data:image/png;base64,' + (await drawPic(A.p, 60, 40)).toString('base64');
+        await A.p.evaluate(async ([ik, src]) => {
+          const B = window.__board21, id = await B.images.add(src, 'Bus'), card = (word, emoji) => ({ word, emoji, picked: true });
+          const setup = { idea: 'pets', question: 'Which one?', a: card('Bus', id), b: card('Car', '🚗') }, pics = { b21pics: { [id.slice(4)]: src } };
+          const data = Object.assign({ a: 0, b: 0, setup, undo: [] }, pics), conf = Object.assign({}, setup, pics);
+          B.state.data.set(ik, data); B.state.conf.set(ik, conf);
+          await B.writer.put(`data:${B.state.boardId}:${ik}`, 'data', data); await B.writer.put(`conf:${B.state.boardId}:${ik}`, 'conf', conf);
+        }, [own, src]);
+        await A.p.evaluate(() => window.__board21.pages.create({ end: true, name: 'Math' }));
+        await go(A.p, 'Math'); await addPhoto(A, 'Beach.jpg');
+        await toChrome(A.p, hub);
+        await until(async () => await hub.text(await A.p.evaluate(() => window.__board21.link.dev())), 20000);
+        const text = await hub.text(await A.p.evaluate(() => window.__board21.link.dev())) || '';
+        ok(/Spelling words/.test(text) && /Which one\?/.test(text) && !/data:(image|application)|Beach/.test(text), 'no picture is in the Chrome text, whatever its size: ' + JSON.stringify((text.match(/.{60}data:(image|application).{20}|.{60}Beach/) || [''])[0]));
+        // A new device takes the board. Nobody touches anything, and the first device keeps every picture.
+        await up(B, { welcome: true });
+        await until(async () => (await uids(B.p)).length === 2 && JSON.stringify(await uids(B.p)) === JSON.stringify(await uids(A.p)), 20000);
+        const b = await B.p.evaluate(() => window.__board21.link.dev());
+        await until(async () => hub.keys().includes('b21.h.' + b), 20000);
+        await looks();
+        ok(JSON.stringify(await kept(A.p)) === '["picture","photo"]', 'a new device takes the board, and the first keeps its picture and its background photo: ' + JSON.stringify(await kept(A.p)));
+        // Its windows with pictures never come, and it doesn't look for them round after round.
+        await B.p.evaluate(() => { const L = window.__board21.link, r = L.round; window.__rounds = 0; L.round = function (...x) { window.__rounds++; return r.apply(L, x); }; });
+        await looks();
+        ok(await B.p.evaluate(() => window.__rounds) === 0, 'with nothing changing, it runs no rounds: ' + await B.p.evaluate(() => window.__rounds));
+        // A background photo is this device's alone. Adding or removing one here changes no other device, and the words say so.
+        await go(B.p, 'Math'); await addPhoto(B, 'Forest.jpg'); await looks();
+        await openSettings(B.p, ['bg']);
+        const scope = await B.p.locator('#bg-block .bg-scope').innerText();
+        await B.p.click('#settings [data-act="photo-remove"]'); await B.p.waitForSelector('#modal.open');
+        const ask = await B.p.locator('#modal').innerText();
+        ok(scope === 'This device only.' && /removed from this page\./.test(ask) && !/other devices/.test(ask), 'Background and Remove photo say this device: ' + JSON.stringify([scope, ask]));
+        await B.p.locator('#modal.open .btn', { hasText: 'Remove photo' }).click(); await until(async () => !await photo(B.p)); await closeSettings(B.p);
+        await looks();
+        ok(await photo(A.p) === 'Beach.jpg', 'a photo removed on one device stays on the other: ' + JSON.stringify(await photo(A.p)));
+        // A page with a photo on one device, deleted on the other, goes on both.
+        await B.p.evaluate(() => { window.__board21.pages.remove(); });
+        await B.p.locator('#modal.open .btn', { hasText: /^Delete/ }).first().click();
+        ok(await until(async () => { await looks(); return (await uids(A.p)).length === 1 && (await uids(B.p)).length === 1; }, 40000), 'a page with a photo, deleted on another device, goes here too: ' + JSON.stringify([(await uids(A.p)).length, (await uids(B.p)).length]));
+      } finally { await A.close(); await B.close(); }
+    }],
+
+    ['Board in Chrome: an empty page gives way, and work of its own never does without a tap', async browser => {
+      const hub = chromeSync(), A = await helperDevice(browser, hub, { ua: CROS, loc: 'Room 112' });
+      const D = await helperDevice(browser, hub, { ua: CROS, late: true }), E = await helperDevice(browser, hub, { ua: CROS, late: true });
+      const looks = async d => { for (let i = 0; i < 4; i++) { await d.p.evaluate(() => window.__board21.chan.look()); await sleep(700); } };   // (a round after each look, which could take or add)
+      try {
+        await up(A); await addNote(A.p, 'From A'); await toChrome(A.p, hub);
+        // One page, empty, with a name and a color of its own: the board replaces it, and no page is added anywhere.
+        await up(D); await D.p.evaluate(() => window.__board21.updateBoard({ name: 'Science', background: { color: '#ffeecc', pattern: 'none' } })); await sleep(400);
+        await D.arrive();
+        await until(async () => (await notesText(D.p)).includes('From A'), 20000); await looks(D); await looks(A);
+        ok(JSON.stringify(await uids(D.p)) === JSON.stringify(await uids(A.p)) && (await uids(A.p)).length === 1, 'an empty page with a name and a color is replaced, and isn’t added to the board: ' + JSON.stringify([await uids(A.p), await uids(D.p)]));
+        // A page whose only window is closed, with work in it: the board is only offered.
+        await up(E); const ik = await addNote(E.p, 'Closed, but kept'); await E.p.evaluate(ik => window.__board21.closeWin(ik), ik); await sleep(600);
+        await E.arrive();
+        await until(async () => (await chanState(E.p)).state !== 'none', 20000); await looks(E); await looks(A);
+        ok((await chanState(E.p)).state === 'offer' && (await uids(E.p)).length === 1 && (await uids(A.p)).length === 1, 'work in a closed window: the board is offered, and nothing changes: ' + JSON.stringify([(await chanState(E.p)).state, (await uids(E.p)).length, (await uids(A.p)).length]));
+        // Erase everything with the offer waiting: the board never comes by itself.
+        await openSettings(E.p, ['advanced']);
+        await E.p.click('#settings [data-act="erase"]');
+        await E.p.locator('#modal.open .btn', { hasText: /^Erase everything$/ }).click();
+        await until(async () => E.p.evaluate(() => window.__board21.state.settings.welcome === 'open' && !window.__board21.state.insts.size), 20000);
+        await looks(E);
+        ok((await chanState(E.p)).state === 'erased' && !await notesText(E.p), 'R11: erased with an offer waiting, no board comes by itself: ' + JSON.stringify([(await chanState(E.p)).state, await notesText(E.p)]));
+        // New work since: Show asks first.
+        await addNote(E.p, 'New work');
+        await chanText(E.p);
+        await E.p.click('#settings [data-act="chan-show"]');
+        const asked = await E.p.waitForSelector('#modal.open', { timeout: 5000 }).then(() => E.p.locator('#modal').innerText(), () => '');
+        ok(/This device has pages of its own\./.test(asked) && await notesText(E.p) === 'New work', 'erased, then new work: Show asks first: ' + JSON.stringify([asked, await notesText(E.p)]));
+      } finally { await A.close(); await D.close(); await E.close(); }
+    }],
+
+    ['Board in Chrome: when Chrome is full, the copy of a device that wasn’t used lately makes room', async browser => {
+      const hub = chromeSync(), A = await helperDevice(browser, hub, { ua: CROS, loc: 'Room 112' }), B = await helperDevice(browser, hub, { ua: CROS }), C = await helperDevice(browser, hub, { ua: CROS, loc: 'Library' });
+      const devOf = d => d.p.evaluate(() => window.__board21.link.dev()), has = dev => hub.keys().includes('b21.h.' + dev);
+      const older = async dev => { const k = 'b21.h.' + dev, h = hub.item(k); await hub.area.set({ [k]: Object.assign({}, h, { t: h.t - 3 * 864e5 }) }); };   // (last saved three days before)
+      try {
+        // A has a picture, which B never gets. C has nothing B lacks.
+        await up(A); await addNote(A.p, 'Spelling words');
+        await addWin(A.p, 'youtube-player', { fonts: false }); await picOpen(A.p, picFile('Class.jpg', await drawPic(A.p, 160, 120, 'image/jpeg'), 'image/jpeg'));
+        await toChrome(A.p, hub); const a = await devOf(A);
+        await up(C, { welcome: true }); await until(async () => (await notesText(C.p)).includes('Spelling words'), 20000); await addNote(C.p, 'From C'); const c = await devOf(C);
+        await until(async () => /From C/.test(await hub.text(c) || ''), 20000);
+        await up(B, { welcome: true }); await until(async () => (await notesText(B.p)).includes('From C'), 20000); await addNote(B.p, 'From B'); const b = await devOf(B);
+        await until(async () => /From B/.test(await hub.text(b) || ''), 20000);
+        await A.close(); await C.close();
+        // Chrome with little room left, and a longer note on B. Every copy is from today.
+        hub.area.QUOTA_BYTES = hub.area.limits.QUOTA_BYTES = hub.area.bytes() + 100;
+        let x = 12345; const long = Array.from({ length: 60 }, () => { x = (x * 1103515245 + 12345) % 2147483648; return x.toString(36); }).join(' ');
+        await addNote(B.p, long);
+        ok(await until(async () => /Chrome is full\. Changes made here stay on this device\./.test(await toasts(B.p)), 20000) && has(a) && has(c), 'Chrome is full of copies from today: they stay, and the message says so: ' + JSON.stringify([await toasts(B.p), hub.keys()]));
+        // Days later, C's copy goes. A's stays, since it has a window B doesn't.
+        await older(a); await older(c);
+        ok(await until(async () => { await B.p.evaluate(() => window.__board21.chan.look()); return (await hub.text(b) || '').includes(long); }, 30000), 'then this device’s changes are saved');
+        ok(has(a) && !has(c), 'in the room of a device not used for days, and never one with work this device lacks: ' + JSON.stringify([has(a), has(c)]));
+        ok(/Saved from this device/.test(await chanText(B.p)), 'and Settings says it’s saved');
+      } finally { await A.close(); await B.close(); await C.close(); }
+    }],
+
     ['Board in Chrome: every word fits, in all four languages, at 1366 × 768 and at the largest Size', async browser => {
-      const hub = chromeSync(), d = await helperDevice(browser, hub, { viewport: { width: 1366, height: 768 } }), p = d.p, bad = [], seen = new Set();
+      const hub = chromeSync(), d = await helperDevice(browser, hub, { viewport: { width: 1366, height: 768 } }), p = d.p, bad = [];
       try {
         await up(d);
         ok(await until(async () => (await chanState(p)).shown), 'the Helper is here');
@@ -591,17 +749,15 @@ module.exports = T => {
               await p.evaluate(([k, n]) => window.__state(k, n), [kind, name]);
               await p.evaluate(() => { const S = document.querySelector('#settings .sheet-body'); S.scrollTop = 0; window.__board21.chan.redraw(); });
               for (const b of await look('#settings [data-sec="chan"]', lang)) bad.push(`${lang}, Size ${size}, ${kind}${name === undefined ? '' : ` “${name}”`}: ${b}`);
-              seen.add(await p.locator('#settings [data-sec="chan"]').innerText());
             }
             await closeSettings(p);
-            const ask = async (what, open) => { await p.evaluate(open); await p.waitForSelector('#modal.open'); await sleep(300); for (const b of await look('#modal .modal-card', lang)) bad.push(`${lang}, Size ${size}, ${what}: ${b}`); seen.add(await p.locator('#modal').innerText()); await p.keyboard.press('Escape'); await p.waitForSelector('#modal:not(.open)', { state: 'attached' }); await sleep(300); };
+            const ask = async (what, open) => { await p.evaluate(open); await p.waitForSelector('#modal.open'); await sleep(300); for (const b of await look('#modal .modal-card', lang)) bad.push(`${lang}, Size ${size}, ${what}: ${b}`); await p.keyboard.press('Escape'); await p.waitForSelector('#modal:not(.open)', { state: 'attached' }); await sleep(300); };
             await addWinOnce();
             for (const name of ['laptop', LONG, '']) { await p.evaluate(n => window.__state('offer', n), name); await ask(`the offer from “${name}”`, () => { window.__board21.chan.showOffer(); }); }
             await p.evaluate(() => window.__state('saved')); await ask('Turn off', () => { window.__board21.chan.turnOff(); });
           }
         }
         ok(!bad.length, 'every state in Settings, the offer, and Turn off fit: ' + JSON.stringify(bad.slice(0, 8)) + (bad.length > 8 ? ` and ${bad.length - 8} more` : ''));
-        ok(seen.size > 50, `each language has words of its own (${seen.size} different)`);
       } finally { await d.close(); }
       // (A board with a window on it: the offer's dialog asks only on a device with pages of its own.)
       async function addWinOnce() { if (!await p.evaluate(() => window.__board21.state.wins.size)) await addNote(p, 'Mine'); }

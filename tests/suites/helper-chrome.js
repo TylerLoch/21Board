@@ -4,7 +4,7 @@
 // note, where full Chromium isn't here.
 'use strict';
 module.exports = T => {
-  const { fs, path, http, ROOT, ok, skip, helperTestBuild, helperProfile, helperMissing, HELPER_V, relaySync, TYPES, openSettings, boardUp } = T;
+  const { fs, path, http, ROOT, ok, skip, helperTestBuild, helperProfile, helperMissing, HELPER_V, relaySync, TYPES, openSettings, boardUp, syncWaits, addNote, notesText, eventually, chanWaits } = T;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const FIX = path.join(ROOT, 'tests', 'fixtures', 'helper');
 
@@ -187,7 +187,8 @@ module.exports = T => {
     ['21Board Helper, Board in Chrome: two profiles through the relay', async browser => {
       const why = await helperMissing(); if (why) return skip(why);
       await start();
-      const ext = build(), A = await helperProfile(ext), Bp = await helperProfile(ext);
+      // (Chrome treats the tests' http address as it does https, so the real board can work there)
+      const args = [`--unsafely-treat-insecure-origin-as-secure=${B()}`], ext = build(), A = await helperProfile(ext, { args }), Bp = await helperProfile(ext, { args });
       let relay = null;
       try {
         const [wa, wb] = [await A.sw(), await Bp.sw()];
@@ -217,6 +218,14 @@ module.exports = T => {
         let left = 1;
         for (let i = 0; i < 30 && left; i++) { await sleep(200); left = Object.keys(await wb.evaluate(() => chrome.storage.sync.get(null))).filter(k => k.startsWith('b21.') && !k.startsWith('b21.ping.')).length; }
         ok(left === 0, 'through the relay, the items are gone in B too');
+        // The real board, with the real Helper: A's goes to Chrome, B takes it with no taps, and an edit goes back.
+        await policy(A, {});
+        const open = async (P, fresh) => { const p = await P.ctx.newPage(); await p.goto(`${B()}/app/`); await boardUp(p, { fonts: false }); await syncWaits(p); await chanWaits(p, { fresh }); return p; };
+        const a = await open(A, 0); await addNote(a, 'Spelling words');
+        const b = await open(Bp, 600000);
+        ok(await eventually(async () => /Spelling words/.test(await notesText(b)), 30000), 'the real board: a new device has it, with no taps: ' + JSON.stringify(await notesText(b)));
+        await addNote(b, 'From the new device');
+        ok(await eventually(async () => /From the new device/.test(await notesText(a)), 30000), 'and its edit goes back: ' + JSON.stringify(await notesText(a)));
       } finally { if (relay) relay.stop(); await A.close(); await Bp.close(); }
     }]
   ];

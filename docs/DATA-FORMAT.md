@@ -269,7 +269,7 @@ fingerprints and versions of the board's parts, never the board's values:
   folder: "f7q2m9x0c1d4", folderName: "21Board",   // the folder's id (made by the first device, taken by the others: the smaller wins), and its name ("": the board in Chrome, whose id is b21.b's)
   dir: <FileSystemDirectoryHandle>,                // where the browser can store one (linking the same folder again carries on)
   mode: null, first: false, linkAt,                // a folder just linked: 'wait' until the first look decides 'seed' | 'join' | 'take' | 'carry'; first: that round deletes nothing anywhere
-  chanWant: null | "take" | "join",                // what the teacher tapped on Board in Chrome's offer, until the round that decides
+  chanWant: null | "take" | "join" | "blank",      // what the teacher tapped on Board in Chrome's offer, or "blank", a new device's take, until the round that decides. Only on a device that has used Board in Chrome
   other, switched, goneThere, keptThere,           // a take from another folder, for set-up's last step: that folder's name, and the pages shown here that it has as deleted (and how many others)
   dropHere: null | ["<page uid>"],                 // after a take's round: this device's own page that was shown then, removed here (only) once another page is shown
   ctr, maxSeen,                                    // the last counter given out; the highest merged from other devices (at most a day ahead of this clock)
@@ -548,7 +548,7 @@ shows. A window new to this device waits, whole, for its picture. Settings says 
 good is read again 30 seconds later, or once its size or date changes.
 
 A teacher's own images (*The teacher's own images*, below) are files here whatever their size: every one in Mine, and
-every one in a window's `b21pics`. An image in a window's settings stays in the device file.
+every one in a window's `b21pics`. An image in a window's settings stays in the device file, except in Chrome.
 
 `tidy`: a picture that no device file and no Board history copy in the folder names (Google Drive's own copies,
 `<fingerprint> (1).jpg`, never are) is deleted when its date is over 7 days old and this device has found it so on two
@@ -571,9 +571,9 @@ Board in Chrome's record (see README, "Board in Chrome"). Never exported, never 
   board: "k3j9…",         // the board in Chrome this device uses or is offered (b21.b's id)
   from: "the Chromebook", // the device the offered board came from. "" when it has no name, or this device's own
   fresh: true,            // a brand-new device, which takes a board with no taps
-  startAt, readyAt,       // its first start, and the Helper's first answer here: nothing is written to Chrome for 10 minutes after the later one
+  startAt, readyAt,       // its first start, and the Helper's first answer here: nothing is written to Chrome for 10 minutes after it. That session counts them itself, so a changed clock doesn't matter
   seen: false,            // it has seen a board in Chrome, so it never puts a new one there
-  told: { first: true, offer: "k3j9…" },   // the messages it gave: the first save, and this board's offer
+  told: { first: true, offer: "k3j9…" },   // the messages it gave: the first save ("due" until it's saved), and this board's offer
   moved: false            // Board Sync gave this device another board since. After Unlink, that's the one it keeps
 }
 ```
@@ -581,6 +581,10 @@ Board in Chrome's record (see README, "Board in Chrome"). Never exported, never 
 The offer's choice, *Use the laptop’s board* or *Add these pages*, waits in `link:sync.chanWant` until the round that
 decides it, so it holds in every tab and after a reload. In Chrome, a device writes only to the board in `b21.b`, and a
 file there never changes its board's id.
+
+A new device takes the board only while its one page is empty, whatever its name, size, or color. A closed window that
+holds something counts as work, so that device is offered the board. When a Drive folder is linked, a ledger from Chrome
+counts as never synced, and this device's pages join the folder's.
 
 ### Board in Chrome's items in Chrome Sync
 
@@ -598,8 +602,15 @@ file is the same file Board Sync writes to a Drive folder, gzipped, in base64, i
 | `b21.ping.<rid>` | The Helper's status page's ping: `{ at, n }` |
 
 `<dev>` is the device key from `link:state`. Chrome allows 100 KB and 512 items in all, and 8 KB an item. A device
-file over 20 KB gzipped isn't written. Pictures aren't kept in Chrome: a window's is named, as in a folder, and stays on
-its device.
+file over 20 KB gzipped isn't written.
+
+**Pictures** aren't kept in Chrome. Every picture and PDF in a window's content is named, as in a folder, but whatever its
+size. Window settings that hold an image aren't in the file. Nor is a page's background photo, or how it's shown: each
+device has its own. A window whose picture isn't on a device doesn't open there, and one already there keeps what it has.
+
+**When Chrome is full,** a device makes room for its own file. It removes the files of devices that left, then those not
+saved for a day, oldest first, and only as many as it needs. It never removes a file with anything it lacks. A device
+whose file is gone writes it again when it's next used.
 
 ### `media:<b>:background` and `media:<b>:background-look`
 

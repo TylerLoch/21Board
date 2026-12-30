@@ -7,7 +7,7 @@ One Chrome extension that IT installs, for everything 21Board can't do alone. Wi
 - **New-tab links open in the window.**
 - **A drag in Zoom scrolls the website.**
 - **Signing in works where the website lets it.** See [Signing in](#signing-in).
-- **A website follows on two devices** with Live sync. See [Live sync](#live-sync).
+- **A website follows on two devices,** once 21Board has Live sync. See [Live sync](#live-sync).
 - **The board opens on any school Chromebook** the teacher signs in to. See [Board in Chrome](#board-in-chrome).
 
 It keeps nothing about websites, and contacts no one. It keeps a copy of the board in Chrome Sync, unless you or the
@@ -238,7 +238,7 @@ it on a real Chromebook. Set `clearBoardInChrome` to `true`, wait a day, then re
 | `chrome/` | The part for Board in Chrome. `store.js` has the rules for what's kept, `format.js` its shapes, and `background.js` the rest. `bridge.js` runs in 21Board's own page, and `status.html` is the status page. |
 | `test/` | The Node tests. |
 
-Mini Browser's side is `widgets/mini-browser/helper.js`. For Live sync, it's `widgets/site-live.js`.
+Mini Browser's side is `widgets/mini-browser/helper.js`.
 
 A new part gets a folder like `sites/`, a row in `PARTS` in `tools/helper.js`, and a line in `sw.js`. After any
 change, run `node tools/helper.js`, then:

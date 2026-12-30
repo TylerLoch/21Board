@@ -669,8 +669,9 @@ With the **[21Board Helper](helper/README.md)**, a Chrome extension IT installs,
 on any school Chrome device the teacher signs in to, with no set-up. The first device with a board puts it in Chrome. A
 new device takes it with no taps, and the welcome says *Looking for your board…* meanwhile. A device that has pages of
 its own says *Your board from the laptop is ready*. Nothing changes until the teacher taps *Use the laptop’s board* or
-*Add these pages*. Edits go both ways, as with Board Sync. Pictures stay on each device. A board too big for Chrome stays
-on its device, and Settings says so.
+*Add these pages*. Edits go both ways, as with Board Sync. Pictures stay on each device. So does a window with a
+picture in it. A board too big for Chrome stays on its device, and Settings says so. When Chrome is full, the copy of a
+device not used for a day makes room.
 
 **Settings › Board in Chrome** shows when this device last saved to Chrome and the latest change from another one.
 *Turn off* turns it off on every Chrome device, and each keeps its own board. *Turn on* puts the board back.
