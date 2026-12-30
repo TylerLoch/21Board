@@ -17,7 +17,7 @@
  * MergeUI, in board.js, shows what a merge did and undoes it.
  */
 // The release this file belongs to. board.js never runs a merge from another one.
-self.BOARD21_MERGE_BUILD = '429174f9';   // written by tools/release.js, never by hand
+self.BOARD21_MERGE_BUILD = 'a7c32750';   // written by tools/release.js, never by hand
 // from: board.js's own clone, sameJSON, and hash53.
 self.BOARD21_MERGE = from => {
   'use strict';
@@ -436,7 +436,7 @@ self.BOARD21_MERGE = from => {
     // ---- read: the records of this device (with rev, updatedAt, base, m, u) → its board as parts, by page uid and wid
     function read(recs, o = {}) {
       const H = helpers(o), st = o.settings || {}, now = fin(o.now, 0), undoMs = fin(o.undoMs, DEF.undoMs);
-      const blankAny = st.welcome === 'open' || st.welcome === 'synced';   // (a new board's welcome: see the placeholder below)
+      const blankAny = st.welcome === 'open' || st.welcome === 'synced' || st.welcome === 'seeded';   // (a new board's welcome: see the placeholder below)
       const goneB = new Set((Array.isArray(st.deletedBoards) ? st.deletedBoards : []).map(Number)), at = st.deletedAt || {};
       const skipped = new Set(o.skipped || []), holdB = new Set(Array.from(o.holdPages || [], String));   // (page ids: a list or a Set)
       const boards = new Map(), revs = new Map(), byKey = new Map();
@@ -946,6 +946,8 @@ self.BOARD21_MERGE = from => {
     function join(ledger0, peers, o = {}) {
       const dev = o.dev, now = fin(o.now, 0), mode = o.mode || null, isLater = o.isLater || (() => false);
       const views = viewsOf(ledger0, peers || [], dev);
+      // (o.photos false, in Chrome: a page's background photo is each device's own. Its entry in the ledger stays as it is.)
+      if (o.photos === false) for (const p of views.values()) { delete p.parts.photo; delete p.parts.photoLook; }
       const state = { pages: new Map(), dev, mode, maxSeen: fin(ledger0.sync && ledger0.sync.maxSeen, 0), peers: [] };
       for (const peer of peers || []) {
         if (peer.dev === dev) continue;
@@ -1089,7 +1091,7 @@ self.BOARD21_MERGE = from => {
       const free = Array.isArray(o.freeIds) ? o.freeIds.slice() : [];
       let nextB = typeof o.freeIds === 'number' ? o.freeIds : Math.max(0, fin(+local.settings.lastBoard, 0), ...Array.from(local.byB.keys())) + 1;
       const newB = () => (o.freeIds && typeof o.freeIds.board === 'function' ? o.freeIds.board() : free.length ? free.shift() : nextB++);
-      const sum = { from: [], pages: {}, leave: null, placeholder: false, dropHere: [], held: 0, style: [] }, from = new Set();
+      const sum = { from: [], pages: {}, leave: null, placeholder: false, dropHere: [], held: 0, pics: 0, style: [] }, from = new Set();   // (pics: how many of those held only wait for a picture)
       const undo = { swaps: [], skip: [] };
       const sp = { gone: [], order: {}, lastBoard: 0 };
       const ps = (uid, b) => sum.pages[uid] || (sum.pages[uid] = { b, name: '', changed: false, added: false, deleted: false, back: false, here: false, placeholder: false,
@@ -1294,10 +1296,10 @@ self.BOARD21_MERGE = from => {
           }
           // (a window new here whose picture isn't here yet waits, whole: it comes with its picture)
           const Jd = SW.parts.data;
-          if (!LW && Jd && [Jd.main].concat(Jd.also || []).some(v => v.src !== 'local' && full(v.val, v.h) === undefined)) { if (mw0) nm.w[wid] = mw0; sum.held++; if (pins) pinWait.add(wid); continue; }
+          if (!LW && Jd && [Jd.main].concat(Jd.also || []).some(v => v.src !== 'local' && full(v.val, v.h) === undefined)) { if (mw0) nm.w[wid] = mw0; sum.held++; sum.pics++; if (pins) pinWait.add(wid); continue; }
           // (a window whose pin waits: every part keeps this device's version, and one new here waits with it, so it never
           // shows empty)
-          if (!pins && pinWait.has(pinOf(SW, LW))) { if (LW) useN(LW.widgetId, LW.n); if (mw0) nm.w[wid] = mw0; sum.held++; continue; }
+          if (!pins && pinWait.has(pinOf(SW, LW))) { if (LW) useN(LW.widgetId, LW.n); if (mw0) nm.w[wid] = mw0; sum.held++; sum.pics++; continue; }
           if (LW) useN(LW.widgetId, LW.n);
           targets.push({ wid, SW: Object.assign({}, SW, { parts: Object.assign({}, SW.parts) }), LW, mw0 });
         }
@@ -1320,7 +1322,7 @@ self.BOARD21_MERGE = from => {
             if (k === 'data' && J.also) {   // (its bookmarks from both: a version of its own, the same on every device. took: whose change it is, for the message)
               // (whole, with the images they show: one not here yet, and this device's stays until it is)
               const all = [J.main].concat(J.also).map(v => (v.src === 'local' ? (lp ? lp.val : null) : full(v.val, v.h)));
-              if (all.includes(undefined)) { (T.held || (T.held = {})).data = true; t.data = lp ? lp.val : null; sum.held++; continue; }
+              if (all.includes(undefined)) { (T.held || (T.held = {})).data = true; t.data = lp ? lp.val : null; sum.held++; sum.pics++; continue; }
               const val = joinMarks(all[0], all.slice(1));
               if (val) SW.parts.data = Object.assign({}, J, { main: Object.assign(nv(J.main.vv, now), { h: hj(val), src: 'plan', val, has: true }), took: [J.main].concat(J.also).filter(v => v.src !== 'local') });
             }
@@ -1328,7 +1330,7 @@ self.BOARD21_MERGE = from => {
             t[k] = valOf(J2.main, lp);
             if (k === 'data') {   // (its pictures put back: this device's own content if it is the same; one not here yet: this device's content stays, and the round is owed)
               const f = lp && lp.h === J2.main.h ? lp.val : full(t.data, J2.main.h);
-              if (f === undefined) { (T.held || (T.held = {})).data = true; t.data = lp ? lp.val : null; sum.held++; } else t.data = f;
+              if (f === undefined) { (T.held || (T.held = {})).data = true; t.data = lp ? lp.val : null; sum.held++; sum.pics++; } else t.data = f;
             }
             if (k === 'rect') {
               const sc = J2.main.src === 'local' || J2.main.src === 'pending' ? lScale : fin(J2.main.scale, tScale);
@@ -1353,7 +1355,7 @@ self.BOARD21_MERGE = from => {
             const same = W2 => { const lb = W2.parts.label, lw = LP && LP.wins.get(W2.wid); return lb && sameLabel(valOf(lb.main, lw && lw.parts.label), T.wid, Pv); };
             const made = S.wins.has(cw) || copies.some(c => c.wid === cw || (c.T.wid === T.wid && c.P.by === Pv.by && c.P.t === Pv.t)) || Array.from(S.wins.values()).some(same);
             const val0 = made ? null : Pv.src === 'local' ? (T.LW ? T.LW.parts.data.val : null) : full(Pv.val, Pv.h);
-            if (val0 === undefined) { sum.held++; continue; }   // (its picture isn't here yet: the copy waits, still pending)
+            if (val0 === undefined) { sum.held++; sum.pics++; T.noPic = true; continue; }   // (its picture isn't here yet: the copy waits, still pending)
             // (its copy is there now: the version joins the window's own, so no device finds that clash again)
             J.main = Object.assign({}, J.main, { vv: vjoin(J.main.vv, Pv.vv) });
             J.pending = J.pending.filter(x => x !== Pv);
@@ -1390,7 +1392,7 @@ self.BOARD21_MERGE = from => {
           }
         }
         // (a version whose copy waits for its author, or for its author to be idle: the round is owed)
-        for (const T of targets) if (T.SW.parts.data && T.SW.parts.data.pending.length && !isLater(T.widgetId)) sum.held++;
+        for (const T of targets) if (T.SW.parts.data && T.SW.parts.data.pending.length && !isLater(T.widgetId)) { sum.held++; if (T.noPic) sum.pics++; }
         // one window only (21Sketch...): the earliest stays open
         const singles = new Map();
         for (const T of targets) if (T.t.open && isSingle(T.widgetId)) { if (!singles.has(T.widgetId)) singles.set(T.widgetId, []); singles.get(T.widgetId).push(T); }
@@ -1574,7 +1576,8 @@ self.BOARD21_MERGE = from => {
 
     // ---- the device file: this device's whole board as an all-pages backup (Import opens it), with each part's version.
     // Its pictures are named, not held (m.pic: a picture's file in Photos, see slim; without it, a stand-in name: the
-    // file's parts fingerprint doesn't depend on the names). Returns {obj, partsH, pics: the files it names}.
+    // file's parts fingerprint doesn't depend on the names). m.allPics, for Chrome: every one, whatever its size, and a
+    // window's settings that hold one have no version in the file. Returns {obj, partsH, pics: the files it names}.
     function encode(ledger0, local, m = {}) {
       const H = local.H, pages = [], goneP = [], goneW = [], canon = [], named = [];
       const pic = typeof m.pic === 'function' ? m.pic : ((s, small) => (picType(s, small ? 0 : undefined) ? '-' : ''));
@@ -1590,9 +1593,10 @@ self.BOARD21_MERGE = from => {
         if (withPins && !P.pins && W.parts.pin.val) i.pin = W.parts.pin.val;
         for (const k of WIN_PARTS) if ((withPins || (k !== 'pin' && k !== 'name')) && mw.p[k] && mw.p[k].v && !W.parts[k].skipped && kept(mw.p[k], W.parts[k])) iv[k] = mw.p[k].v;
         if (mw.p.rect && mw.p.rect.lh && W.parts.rect.h === mw.p.rect.lh) i.vh = { rect: mw.p.rect.h };   // (the place converted from another scale: still that version)
+        if (iv.conf && m.allPics && slim(W.parts.conf.val, () => '-', true, true)) delete iv.conf;
         if (iv.conf) i.config = W.parts.conf.val;
         if (iv.data) {   // (its pictures named: beside them, the fingerprint of the content with them in it)
-          const sl = slim(W.parts.data.val, pic, true, W.widgetId === IMAGES);
+          const sl = slim(W.parts.data.val, pic, true, !!m.allPics || W.widgetId === IMAGES);
           i.data = sl ? sl.val : W.parts.data.val;
           if (sl) { i.vh = Object.assign({}, i.vh, { data: W.parts.data.h }); named.push(...sl.files); }
         }
@@ -1600,7 +1604,7 @@ self.BOARD21_MERGE = from => {
         const pend = mw.p.data && mw.p.data.pending;
         if (iv.data && pend && pend.length) {
           i.pending = { data: pend.map(q => {
-            const sl = slim(q.val, pic, true, W.widgetId === IMAGES), r = sl ? sl.files : refsIn(q.val) || [];   // (one from another device may name its pictures already)
+            const sl = slim(q.val, pic, true, !!m.allPics || W.widgetId === IMAGES), r = sl ? sl.files : refsIn(q.val) || [];   // (one from another device may name its pictures already)
             named.push(...r);
             return r.length ? { v: q.v, val: sl ? sl.val : q.val, h: q.h } : { v: q.v, val: q.val };
           }) };

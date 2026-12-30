@@ -8,8 +8,8 @@ Widgets are built on their own and dropped in.
 
 - Plain HTML, CSS, JavaScript, and SVG. **No libraries, build step, or server code.**
 - Installable PWA that **works offline**
-- **Private.** Your work is stored only on your device, and in your school Google Drive if you turn on Board Sync.
-  21Board has no servers to store data and doesn't store accounts. See [Privacy](docs/PRIVACY.md).
+- **Private.** Your work is stored only on your device, and in your school Google account if Board Sync or Board in
+  Chrome is on. 21Board has no servers to store data and doesn't store accounts. See [Privacy](docs/PRIVACY.md).
 - **Online only when needed.** For updates, district apps, videos, the weather, polls, and calendar links.
 - Production: <https://boardapp.ccsd21.org>
 - Guides: the [Teacher Guide](https://tylerloch.github.io/21Board/docs/teacher-guide/),
@@ -51,7 +51,7 @@ A release is a complete set of files with one name and one fingerprint. Before e
      beside `index.html`, and keep it when you upload a release. If it's lost, only Google Calendar links stop updating.
      A release never needs it to start or update. See [Calendar](#calendar).
    - **Keep `helper/21board-helper.crx` and `helper/update.xml` on the host,** if IT installs the 21Board Helper. Chrome
-     gets it there. See [its README](helper/README.md#install).
+     gets it there. See [its README](helper/README.md#install-from-your-own-website).
    - **Leave none behind.** They're `sw.js` and the files it lists. A device saves its offline copy only when every one
      arrives, so one missing file keeps every device from working offline.
 
@@ -129,7 +129,7 @@ widget.
 | **Board history** | Undo a big change, or recover from a curious student. Settings → Classroom → **Board history…** lists earlier versions inside Settings, beside the list. Tap one to see it in a third column, with a small preview and what changed. *Go back* restores the whole board, and can be undone. *Put back* brings back one window. Undo also appears after Reset, Delete, Close all, and Import. An empty board offers *Go back to an earlier version*. Each window's menu has *Go back…*, for that window's earlier versions. |
 | **Lock** | Tap **Lock** in the Widget Picker, then choose. *Lock everything*: nothing on the board responds, but timers and videos keep going. *Widgets still work*: windows can't move, resize, or close, and widgets can still be used. Rows that erase or edit a teacher's work are grey, such as Picker's *Edit list* and Zones' *Start over*. The Calendar's marks and First/Then's cards don't change either. Either way ▦ stays put and won't open. A tap says “The board is locked.” A 🔒 sits in each top corner above ▦, in place of the screen shade's pull tab. To unlock, hold 🔒 for 2 seconds. Right after you lock, a notice shows this for 3 seconds. Tap *Cancel* on it to undo the lock. A quick tap on 🔒 shows *Hold to unlock*. On a keyboard, press Enter on 🔒, then *Unlock*. Every tab on this device locks and unlocks together. Messages show without their buttons or links. Links in Notes and window menus don't open a tab either. A video's own player can still link out. Under *Widgets still work*, a file dropped on the board asks to unlock first. *Lock everything* refuses it. |
 | **Screen shade** | A pull tab in each top corner, above ▦, pulls a shade down over the whole board. It shows the page's background, or black, with nothing on it. It follows your hand and stops only all the way down or all the way up. Let go, and it goes the way you last moved it. A tap drops it or raises it. On a keyboard, press Tab to reach a pull tab. Down or End drops it, Up or Home raises it, and Enter or Space drops it or raises it. Timers and videos keep going behind it, with sound. Nothing on the board takes a tap while it's down, and paste and drops do nothing. The pull tabs follow the Widget Picker's corners and sit below an iPad's status bar. On a locked board the padlocks take their place, and the shade stays up. A lock from another browser tab raises it. A reload keeps it down. Any other start shows the board. Each browser tab has its own. |
-| **Kiosk mode** | For a ChromeOS kiosk with no sign-in, add `?kiosk=yes` to the address. Full screen and Board Sync go away, and a red ✕ Quit follows the Settings gear. See [Kiosk mode](#kiosk-mode). |
+| **Kiosk mode** | For a ChromeOS kiosk with no sign-in, add `?kiosk=yes` to the address. Full screen, Board Sync, and Board in Chrome go away, and a red ✕ Quit follows the Settings gear. See [Kiosk mode](#kiosk-mode). |
 | **Several tabs** | 21Board tabs and windows on one computer stay in sync. |
 | **Updates** | A new version installs itself when 21Board starts, or when the board is seen again after an hour out of sight. It waits while a timer runs, a Player shows a video or slides, a dialog is open, or another 21Board tab is open. Until then, *Update now* is at the top of Settings. A board open 3 days or more says so, with *What’s new?*, *Update*, and *Later*. *What’s new?* opens the list of changes in a new tab and updates in the same tap. *Update* takes a second or two, and the board and its content stay as they are. After an update, the board says “Updated to …” once, with *What’s new?*. Settings → About shows the version in use. A 21Board app updates the same way, with *Update* in its Settings. |
 
@@ -158,6 +158,8 @@ order, each open group right after its row. Escape closes all of Settings.
   folder and how syncing is going, with *Change…* and *Unlink*; this device's name; and *Keep history copies in the
   folder*. When the board can't sync, it says what's wrong. Not in kiosk mode or the dev window. In Safari, Firefox,
   and on iPads, it says where it works. See [Board Sync](#board-sync).
+- **Board in Chrome**, with the 21Board Helper: your board on any school Chrome device you sign in to. *Turn off* stops
+  it on every one. Not in kiosk mode or the dev window. See [Board in Chrome](#board-in-chrome).
 - **Classroom**
   - **Pinned:** every pin, with Rename and Unpin. With Board Sync, on all your devices. *Recently unpinned* keeps a
     pin unpinned here for 30 days, with *Bring back*, on this device only. Shown once you pin a window.
@@ -255,7 +257,7 @@ widgets/<id>/words.js   A widget's words in English, Spanish, Russian, and Ukrai
 widgets/<id>/app/       An app's page, manifest, and icons, written by tools/apps.js, never by hand
 widgets/_template/      Starter for new widgets, not registered
 widgets/ccsd21.js       CCSD21's school years, shared by the Calendar and Weather
-helper/                 The 21Board Helper, a Chrome extension for Mini Browser. See helper/README.md.
+helper/                 The 21Board Helper, a Chrome extension for Mini Browser and Board in Chrome. See helper/README.md.
 keys.example.json       The shape of keys.json, the Google Calendar key (never in the repo). See Calendar.
 docs/WIDGET-SDK.md      How to build a widget; SDK reference; submission checklist
 docs/TRANSLATING.md     How to translate and review a widget's words
@@ -440,8 +442,8 @@ before it shows the new name.
   turns it back. It turns back by itself after 30 seconds untouched.
 - **Mini window** keeps 21Timer on top of every other window, in Chrome on Chromebooks and computers. **Show here**
   brings it back.
-- **Its own work.** Each window keeps its work on this device, apart from your board, Board Sync, Board history, and
-  backups. **Reset…** clears it. The board's *Erase everything* doesn't.
+- **Its own work.** Each window keeps its work on this device, apart from your board, Board Sync, Board in Chrome, Board
+  history, and backups. **Reset…** clears it. The board's *Erase everything* doesn't.
 - **Offline.** Once 21Board or any app has opened online, every app opens offline too.
 - **Phones and iPads.** The name ⌄, the list, and Settings stay clear of notches, cameras, and rounded corners. A Home
   Screen app also stays clear of the top and bottom edges, as the board does. It keeps its own storage and offline copy,
@@ -661,6 +663,30 @@ stays allowed after a reboot, how a file shows up before Drive has brought its c
 file written again. If it records a deleted file plus a new one, instead of a new revision, each write leaves a
 board in Drive's trash.
 
+## Board in Chrome
+
+With the **[21Board Helper](helper/README.md)**, a Chrome extension IT installs, the board is kept in Chrome Sync. It opens
+on any school Chrome device the teacher signs in to, with no set-up. The first device with a board puts it in Chrome. A
+new device takes it with no taps, and the welcome says *Looking for your board…* meanwhile. A device that has pages of
+its own says *Your board from the laptop is ready*. Nothing changes until the teacher taps *Use the laptop’s board* or
+*Add these pages*. Edits go both ways, as with Board Sync. Pictures stay on each device. So does a window with a
+picture in it. A board too big for Chrome stays on its device, and Settings says so. When Chrome is full, the copy of a
+device not used for a day makes room.
+
+**Settings › Board in Chrome** shows when this device last saved to Chrome and the latest change from another one.
+*Turn off* turns it off on every Chrome device, and each keeps its own board. *Turn on* puts the board back.
+**Settings › About** names the Helper. While a copy is in Chrome, it says *Your work is stored only on your devices and
+in your school Google account.* *Erase everything* keeps the copy in Chrome, and Settings offers it back after.
+
+**With Board Sync,** a device leaves Chrome alone, and the Drive folder keeps its board. After *Unlink*, its board goes to
+Chrome again. If another device has a board there, Settings offers that one, and nothing changes without a tap.
+
+A Chromebook that syncs only through Chrome names itself after the location IT set for it, its asset ID, or *the
+Chromebook*. A name the teacher typed stays.
+
+**For IT:** it's part of the 21Board Helper, and it starts on. [Its README](helper/README.md#board-in-chrome) has the
+settings, how to try it, and how to remove it. Until the Helper is installed, 21Board shows nothing of it.
+
 ## Kiosk mode
 
 For a ChromeOS kiosk app, where no one signs in, open 21Board with **`?kiosk=yes`**, such as
@@ -671,8 +697,8 @@ For a ChromeOS kiosk app, where no one signs in, open 21Board with **`?kiosk=yes
   21Sketch does. On ChromeOS that ends the kiosk session. An auto-launched kiosk starts 21Board again, and one
   started from **Apps** goes back to the sign-in screen. A page can close itself only if it hasn't navigated. If it
   can't, Quit says so.
-- Left out: Board Sync, since a kiosk has no Google account; the install prompt; Developer mode; and backup
-  reminders. No one is signed in to act on a reminder, and IT decides whether a kiosk keeps its data, in step 3
+- Left out: Board Sync and Board in Chrome, since a kiosk has no Google account; the install prompt; Developer mode; and
+  backup reminders. No one is signed in to act on a reminder, and IT decides whether a kiosk keeps its data, in step 3
   below. Settings says it's in kiosk mode.
 - **Import and Export** stay. ChromeOS shows its Files dialog in kiosk sessions too, so files can be saved to and
   opened from the kiosk's own storage or a USB drive. Export always uses the Save dialog, since a plain download
@@ -1166,7 +1192,8 @@ National Weather Service with saved answers from `tests/fixtures/weather/`. The 
 calendar links, Google's Calendar API, and `keys.json`. The tests never reach the real sites.
 
 The *21Board Helper* suites load the real extension in full Chromium, with stand-in websites on this computer. Without
-full Chromium or `openssl`, they say *skipped*.
+full Chromium or `openssl`, they say *skipped*. The *Board in Chrome* suites run the Helper's own bridge and store with a
+stand-in Chrome Sync that every device shares.
 
 The second *Opens maximized* suite installs 21Board as an app in a real Chrome window, on an Xvfb screen of its own,
 and in Chrome's headless mode. It needs Xvfb, the package with `xvfb-run`, and the full Chromium that `npx

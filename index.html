@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- data-build is written by tools/release.js: board.js checks that this page and it are the same build. -->
-<html lang="en" data-build="429174f9">
+<html lang="en" data-build="a7c32750">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -740,7 +740,10 @@
     .row.link-folder > .lbl { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 0 4px; min-width: 0; white-space: nowrap; }
     .row .link-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }   /* (a long folder name ends in "…") */
     .row .link-syncing { flex: none; margin-left: 2px; font-size: 12.5px; font-weight: 400; color: var(--muted); white-space: nowrap; }
-    .row .link-syncing:not(.on) { visibility: hidden; }
+    .link-syncing:not(.on) { visibility: hidden; }
+    .chan-sec .lbl { text-wrap: balance; }
+    /* Board in Chrome's (board.js section 13e): beside its heading, since its row's words can wrap. */
+    .sheet h3 .link-syncing { margin-left: 4px; font-size: 12.5px; font-weight: 400; letter-spacing: 0; text-transform: none; white-space: nowrap; }
     .row > .seg, .row > .switch, .row > .stepper, .row > .btn { flex-shrink: 0; }   /* (the text beside them wraps instead) */
     .row .hint.warn-line, .row .awake-status { color: var(--text); }
     #set-clock-fit:empty { display: none; }
@@ -839,6 +842,7 @@
     .modal-card p { color: var(--muted); font-size: 15px; line-height: 1.45; margin-bottom: 20px; }
     .modal-actions { display: flex; flex-direction: column; gap: 8px; }
     .modal-actions .btn { height: 46px; font-size: 15px; justify-content: center; }
+    .tall-btns .btn { height: auto; min-height: 46px; padding-top: 10px; padding-bottom: 10px; line-height: 1.35; text-align: center; white-space: normal; overflow-wrap: anywhere; }   /* (a device's name in a button can be long) */
     .modal-actions .choice { height: auto; min-height: 60px; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 16px; text-align: left; }
     .modal-actions .choice small { font-weight: 400; font-size: 13px; opacity: .8; white-space: normal; line-height: 1.35; }
     /* Board Sync set-up (board.js SetupUI): one window from the first step to the last, drawn at --ui like a dialog, with
@@ -1351,6 +1355,8 @@
     #welcome .wc:focus { outline: none; }
     #welcome h2 { font-size: 42px; font-weight: 750; letter-spacing: -.015em; line-height: 1.2; text-wrap: balance; margin-bottom: 20px; }
     .wl-icon { display: block; width: 76px; height: 76px; border-radius: 18px; margin-bottom: 16px; }
+    .wl-look { margin: -8px 0 22px; font-size: 17px; font-weight: 600; color: var(--title-muted); }   /* (Board in Chrome looks for this device's board) */
+    .wl-look[hidden] { display: none; }
     .wl-lang { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 28px; }
     .wl-lbl { font-size: 15px; font-weight: 600; color: var(--title-muted); }
     .wl-opts { display: flex; gap: 6px; padding: 5px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); }

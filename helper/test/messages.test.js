@@ -4,7 +4,7 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path'), vm = require('vm');
 const Rules = require('../sites/rules.js'), Sites = require('../sites/background.js');
-const one = { origin: 'https://board.example', host: 'board.example', base: '/', test: false }, WIDGET = 'https://board.example/widgets/mini-browser/index.html';
+const one = { boards: [{ origin: 'https://board.example', host: 'board.example', base: '/', keep: '' }, { origin: 'https://try.example', host: 'try.example', base: '/21Board/', keep: 'try.example:' }], test: false }, WIDGET = 'https://board.example/widgets/mini-browser/index.html';
 const settle = (ms = 10) => new Promise(r => setTimeout(r, ms));
 
 // Chrome as the background page sees it: frames by tab (id, parent, url, doc), and what it was asked to do.
@@ -42,6 +42,9 @@ test('hello is taken only from the Mini Browser right under 21Board, by Chrome�
   assert.deepEqual(await met([[0, -1, 'https://evil.example/', 'x'], [5, 0, WIDGET, 'mini']], mini()), none, 'the widget inside another page');
   assert.deepEqual(await met([[0, -1, 'https://board.example/docs/', 'top'], [5, 0, WIDGET, 'mini']], mini()), none, 'another page of 21Board’s host on top');
   assert.deepEqual(await met([BOARD[0], [5, 0, 'https://board.example/widgets/notes/index.html', 'mini']], mini()), none, 'another widget');
+  const TRY = 'https://try.example/21Board/widgets/mini-browser/index.html', tried = mini({ url: TRY, origin: 'https://try.example' });
+  assert.deepEqual(await met([BOARD[0], [5, 0, TRY, 'mini']], tried), none, 'one 21Board’s window inside the other');
+  assert.equal((await met([[0, -1, 'https://try.example/21Board/', 'top'], [5, 0, TRY, 'mini']], tried))[1], 1, 'the second address, on its own');
   for (const [what, o] of Object.entries({ 'another extension': { id: 'other' }, 'no tab': { tab: undefined }, 'the top page': { frameId: 0 }, 'a website': { origin: 'https://kids.example', url: 'https://kids.example/' }, 'another document': { documentId: 'old' }, 'no document': { documentId: undefined }, 'another port': { origin: 'https://board.example:81', url: WIDGET.replace('.example', '.example:81') } })) assert.deepEqual(await met(BOARD, mini(o)), none, what);
   for (const m of [null, 'hello', { op: 'hello' }, { b21: 'other', op: 'hello' }, { b21: 'sites', op: 7 }]) assert.deepEqual(await met(BOARD, mini(), m), none, JSON.stringify(m));
 });
@@ -143,7 +146,7 @@ test('the page and the Helper’s script in it hear only their own window', asyn
   assert.deepEqual(asked, []); s.say(small); assert.deepEqual(asked.map(m => ({ ...m })), [{ op: 'small', url: 'https://kids.example/', b21: 'sites' }]);
 
   const E = require('../../widgets/mini-browser/engine.js'), saw = [], el = { onclick: null }, frame = { setAttribute() {}, getAttribute: () => '', contentWindow: { location: { replace: u => saw.push('replace ' + u) } }, set src(u) { saw.push('src ' + u); } };
-  const W = { E, Sites: { refuses: () => '', nameOf: () => '' }, OWN: ['board.example'], SANDBOX: 'allow-scripts', t: k => k, trail: [], at: -1, frame, url: 'https://kids.example/', screen: 'site', locked: false, kiosk: false, markName: () => '', srcOf: u => u, putOut: why => saw.push('out ' + why), keep: u => saw.push('keep ' + u), show() {}, wont: n => saw.push('wont ' + n), redraw() {}, arrived() {}, left() {}, refresh() {} };
+  const W = { E, Sites: { refuses: () => '', nameOf: () => '' }, OWN: ['board.example'], SANDBOX: 'allow-scripts', t: k => k, trail: [], at: -1, frame, url: 'https://kids.example/', screen: 'site', locked: false, kiosk: false, markName: () => '', srcOf: u => u, putOut: why => saw.push('out ' + why), keep: u => saw.push('keep ' + u), show() {}, wont: n => saw.push('wont ' + n), redraw() {}, arrived() {}, left() {}, refresh() {}, went() {} };
   const p = windowOf('widgets/mini-browser/helper.js', { document: { getElementById: () => el, documentElement: doc.documentElement } }), H = p.box.B21MiniHelper(W), at = (url, o) => ({ b21helper: 1, to: 'page', op: 'at', url, step: true, same: false, tapped: true, ...o });
   p.say(at('https://evil.example/')); assert.equal(H.here, false); p.say({ b21helper: 1, to: 'page', op: 'here', never: [] }, { source: {} }); assert.equal(H.here, false, 'a website can’t say the Helper is here');
   p.say({ b21helper: 1, to: 'page', op: 'here', never: [] }); assert.equal(H.here, true); p.say(at('https://kids.example/')); assert.equal(H.now(), 'https://kids.example/');
@@ -166,7 +169,47 @@ test('service workers are off before a website’s page comes, by its name, only
 });
 
 test('early.js turns register() off only in a website window, and leaves nothing behind', () => {
-  const code = ['origin.js', 'sites/early.js'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n'), us = 'https://boardapp.ccsd21.org';
+  const code = ['origin.js', 'sites/early.js'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n'), us = 'https://boardapp.ccsd21.org', lab = 'https://tylerloch.github.io';
   const off = up => { const register = () => {}, C = function () {}; C.prototype.register = register; const g = { ServiceWorkerContainer: C, location: { ancestorOrigins: up }, DOMException, Promise }; g.self = g; vm.runInNewContext(code, g); assert.ok(!('B21' in g)); return C.prototype.register !== register; };
-  assert.deepEqual([[us, us], [], [us], ['https://evil.example', us], [us, 'https://evil.example'], [us, us, us]].map(off), [true, false, false, false, false, false]);
+  assert.deepEqual([[us, us], [], [us], ['https://evil.example', us], [us, 'https://evil.example'], [us, us, us], [lab, lab], [lab, us]].map(off), [true, false, false, false, false, false, true, false]);
+});
+
+// ---- Live sync (follow.js): what a person does goes only from a followed website to its own window, and back.
+const DEEP = BOARD.concat([[7, 6, 'https://game.example/play', 'game'], [8, 6, 'https://game.example/play?b', 'game b'], [9, 0, 'https://board.example/widgets/youtube-player/index.html', 'player'], [10, 9, 'https://docs.google.com/presentation/d/x/embed', 'deck']]);
+const site = (o = {}) => Object.assign({ id: 'helper', tab: { id: 1 }, frameId: 6, documentId: 'site', url: 'https://kids.example/', origin: 'https://kids.example' }, o);
+const act = (m, o = {}) => Object.assign({ b21: 'sites', op: 'act', m }, o), follows = w => w.did.injected.filter(o => (o.files || []).includes('sites/follow.js')).map(o => o.target.documentIds[0]);
+
+test('a website is followed only while its window asks, in every frame of it, and never a sign-in page or the never list', async () => {
+  const w = await start({ frames: { 1: DEEP.map(f => f.slice()) } });
+  await w.ask(act({ k: 'tap' }), site()); assert.equal(w.said('act').length, 0, 'nothing goes over before the window asks');
+  await w.ask({ b21: 'sites', op: 'follow', on: true, sound: 'here' }, mini()); await settle();
+  assert.deepEqual(follows(w).sort(), ['game', 'game b', 'site']);
+  await w.ask(act({ k: 'tap' }), site()); await w.ask(act({ k: 'tap' }), site({ frameId: 8, documentId: 'game b' }));
+  assert.deepEqual(w.did.sent.filter(s => s[2].op === 'act').map(s => [s[1], s[2].f]), [['mini', []], ['mini', [['https://game.example/play', 1]]]]);
+  // back in: to the website, and to the same frame inside it
+  w.did.sent.length = 0;
+  await w.ask(act({ k: 'tap' }, { f: [] }), mini()); await w.ask(act({ k: 'tap' }, { f: [['https://game.example/play', 1]] }), mini()); await w.ask(act({ k: 'tap' }, { f: [['https://elsewhere.example/', 0]] }), mini()); await settle();
+  assert.deepEqual(w.did.sent.filter(s => s[2].op === 'act').map(s => s[1]), ['site', 'game b']);
+  // a website can't ask, nor speak for a window that isn't its own
+  await w.ask({ b21: 'sites', op: 'follow', on: true, sound: 'here' }, site()); w.did.sent.length = 0;
+  await w.ask(act({ k: 'tap' }), site({ documentId: 'nobody' })); assert.equal(w.said('act').length, 0);
+  // the next page: a sign-in page and the never list aren't followed
+  w.did.injected.length = 0;
+  for (const url of ['https://accounts.google.com/in', 'https://mail.google.com/box']) await w.emit('onCommitted', nav({ url }));
+  assert.deepEqual(follows(w), []);
+  await w.emit('onCommitted', nav({ url: 'https://kids.example/3' })); assert.deepEqual(follows(w), ['site2']);
+  // off again
+  w.did.sent.length = 0; await w.ask({ b21: 'sites', op: 'follow', on: false }, mini()); await settle();
+  assert.ok(w.did.sent.some(s => s[2].op === 'follow' && s[2].on === false)); w.did.sent.length = 0;
+  await w.ask(act({ k: 'tap' }), site({ documentId: 'site2' })); assert.equal(w.said('act').length, 0);
+});
+
+test('a Player gets one thing from the Helper: its Google file is followed. No other script goes in it', async () => {
+  const w = world({ frames: { 1: DEEP.map(f => f.slice()) }, tabs: { 1: 1 } }), player = mini({ frameId: 9, documentId: 'player', url: 'https://board.example/widgets/youtube-player/index.html' });
+  await w.sites.ready; await w.ask({ b21: 'sites', op: 'hello', locked: false, kiosk: false }, player); await settle();
+  assert.deepEqual(w.did.injected.map(o => o.target.documentIds && o.target.documentIds[0]).filter(d => d === 'deck'), []);
+  await w.ask({ b21: 'sites', op: 'follow', on: true, sound: 'starter' }, player); await settle();
+  assert.deepEqual(follows(w), ['deck']); assert.ok(!w.did.injected.some(o => (o.files || []).includes('sites/frame.js')));
+  await w.ask(act({ k: 'slide', s: 'id.p' }), site({ frameId: 10, documentId: 'deck', url: 'https://docs.google.com/presentation/d/x/embed', origin: 'https://docs.google.com' }));
+  assert.deepEqual(w.did.sent.filter(s => s[2].op === 'act').map(s => s[1]), ['player']);
 });

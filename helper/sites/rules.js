@@ -40,28 +40,31 @@
   }
   const nameOf = u => u.hostname.replace(/\.+$/, '');
 
-  // one: { origin, host, base, test }, from origin.js. more: IT's neverSites.
-  function make(one) {
-    const at = url => { const u = web(url, one.test); return u && u.origin === one.origin ? u.pathname : null; };
-    const board = url => { const p = at(url); return p === one.base || p === one.base + 'index.html'; };
-    const widget = url => at(url) === one.base + 'widgets/mini-browser/index.html';
+  // b21: { boards: [{ origin, host, base }], test }, from origin.js. No two boards share an origin. more: IT's neverSites.
+  function make({ boards, test }) {
+    const HOSTS = boards.map(b => b.host), OWN = Array.from(new Set(HOSTS.concat(NEVER)));
+    const ours = origin => boards.find(b => b.origin === origin) || null;
+    const at = url => { const u = web(url, test), b = u && ours(u.origin); return b && u.pathname.startsWith(b.base) ? u.pathname.slice(b.base.length) : null; };
+    const board = url => { const p = at(url); return p === '' || p === 'index.html'; };
+    const widget = url => at(url) === 'widgets/mini-browser/index.html';
+    const player = url => at(url) === 'widgets/youtube-player/index.html';
     const never = (url, more = []) => {
-      const u = web(url, one.test);
-      return !u || [one.host].concat(NEVER, more).some(d => under(nameOf(u), d)) || u.pathname.toLowerCase().split('/').some(p => PATHS.includes(p));
+      const u = web(url, test);
+      return !u || OWN.concat(more).some(d => under(nameOf(u), d)) || u.pathname.toLowerCase().split('/').some(p => PATHS.includes(p));
     };
-    const signin = url => { const u = web(url, one.test); return !!u && SIGNIN.some(d => under(nameOf(u), d)); };
+    const signin = url => { const u = web(url, test); return !!u && SIGNIN.some(d => under(nameOf(u), d)); };
     // Whether a pop-up from the website at `site` gets a real window: only to sign in, and not from that sign-in's own pages.
     const popup = (url, site, more = []) => {
-      const u = web(url, one.test), s = web(site, one.test);
+      const u = web(url, test), s = web(site, test);
       return !!u && !never(url, more) && SIGNIN.some(d => under(nameOf(u), d) && !(s && under(nameOf(s), d)));
     };
 
-    const frame = extra => Object.assign({ resourceTypes: ['sub_frame'], topDomains: [one.host] }, extra);
-    const asked = extra => frame(Object.assign({ initiatorDomains: [one.host], excludedRequestDomains: Array.from(new Set([one.host].concat(NEVER))) }, extra));
+    const frame = extra => Object.assign({ resourceTypes: ['sub_frame'], topDomains: HOSTS }, extra);
+    const asked = extra => frame(Object.assign({ initiatorDomains: HOSTS, excludedRequestDomains: OWN }, extra));
     const drop = header => ({ type: 'modifyHeaders', responseHeaders: [{ header, operation: 'remove' }] });
     // 21Board is only ever on https. A page at its name on http, or at a name under it, would count as 21Board above. So
     // Chrome asks for https before anything leaves the device, and never falls back. Stays on with IT's switch off.
-    const safe = one.origin.startsWith('https:') ? [{ id: 4, priority: 10, action: { type: 'upgradeScheme' }, condition: { resourceTypes: ['main_frame', 'sub_frame'], requestDomains: [one.host], urlFilter: '|http://' } }] : [];
+    const safe = boards.every(b => b.origin.startsWith('https:')) ? [{ id: 4, priority: 10, action: { type: 'upgradeScheme' }, condition: { resourceTypes: ['main_frame', 'sub_frame'], requestDomains: HOSTS, urlFilter: '|http://' } }] : [];
     // The rules built into the Helper (rules.json).
     const built = () => [
       { id: 1, priority: 1, action: drop('x-frame-options'), condition: asked({ responseHeaders: [{ header: 'x-frame-options' }] }) },
@@ -83,7 +86,7 @@
       const stop = (id, asker) => ({ id, priority: 9, action: { type: 'block' }, condition: Object.assign({ resourceTypes: ['main_frame'], tabIds: [tab], excludedRequestDomains: SIGNIN.concat(went) }, asker) });
       return (from.length ? [stop(tab, { initiatorDomains: from })] : []).concat(stop(other(tab), { excludedInitiatorDomains: TOPS.concat(went) }));
     };
-    return { board, widget, never, signin, popup, built, readSettings, added, settingsIn, hold, web: url => web(url, one.test) };
+    return { ours, board, widget, player, never, signin, popup, built, readSettings, added, settingsIn, hold, web: url => web(url, test) };
   }
 
   const api = { NEVER, PATHS, SIGNIN, TOPS, other, hostOf, hosts, under, make };
