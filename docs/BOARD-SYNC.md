@@ -42,7 +42,9 @@ left alone.
 - **Pins** go through the merge as one more page, with uid `pinned-widgets` and board id 0. Its windows are the pins,
   in `pin:`, `pdata:`, and `pconf:` records. Its ledger is `link:pinned`. It never shows as a page.
 - A pinned window shows its pin's content and language. It has no records of its own for them.
-- A window's stacking order isn't a part. Changing only that is never a change.
+- A window's stacking order isn't a part. Changing only that is never a change. A page takes the order along with a
+  change, from the device whose change is the latest. A window that device hasn't heard of stays in front.
+  While someone types in a window here, the order waits for a later change.
 - `language`, `pin`, and `name` get no version while they're null and were never chosen. So a device that updates
   never stamps English over a language chosen elsewhere, and a board without pins keeps its fingerprints.
 
@@ -204,6 +206,7 @@ on the page shown flash.
   skipped. A page or window here with one, from an earlier release, gets a new id at the next round.
 - A file from a newer 21Board, with `sync.v` above this release's, isn't merged. The board shows *Update 21Board*.
 - A file with a First/Then photo the board moved is `sync.v` 5. 2026.12.25-2 would take the move for a clash.
+- A file in Chrome that names one of the teacher's own images is `sync.v` 6. 2026.12.30-1 would lose its own image to it.
 - A read gives up after 20 seconds. A file that failed is read again after 30 seconds.
 
 ## 8. What teachers see

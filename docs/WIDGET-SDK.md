@@ -368,6 +368,7 @@ A pick is a short string: an emoji, or one of the teacher's own images. Save it,
 - **An image goes with your content.** A pick is `'img:'` and 24 digits that name its bytes. When you save content or
   config with one anywhere in it, the SDK saves the image too, in a field of its own, `b21pics`. It takes the field off
   before you see the content again. So an export, a template, a pin, and Board Sync keep every image your window shows.
+  Board in Chrome doesn't carry images. A device that never had one shows 🖼️ there.
   Save an object, not a list: only an object can carry them.
 - **Your file gets only the pick.** A widget uploaded in Developer mode never learns which images a teacher has, or
   their names.

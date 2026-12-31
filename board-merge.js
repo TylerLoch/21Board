@@ -13,11 +13,14 @@
  * A device file names the pictures in windows' content by their files in the folder's Photos (picType, slim): a
  * name and the picture it stands for are one version (vh.data), and plan puts the picture back when it writes the
  * content (fill), holding the content while its picture isn't here.
+ * In Chrome (Board in Chrome, opts.bare) a file carries no picture, so there a content's fingerprint is of the content
+ * without the teacher's own images it carries (bare), the same on every device whichever it has. plan puts back the
+ * images this device has (mend), and rekey turns the ledger's fingerprints as a device moves between Chrome and a folder.
  * The code is pure (no DOM, storage or clock: time comes in opts), so tests/merge.js runs it in Node.
  * MergeUI, in board.js, shows what a merge did and undoes it.
  */
 // The release this file belongs to. board.js never runs a merge from another one.
-self.BOARD21_MERGE_BUILD = 'a7c32750';   // written by tools/release.js, never by hand
+self.BOARD21_MERGE_BUILD = 'b37e720d';   // written by tools/release.js, never by hand
 // from: board.js's own clone, sameJSON, and hash53.
 self.BOARD21_MERGE = from => {
   'use strict';
@@ -48,10 +51,11 @@ self.BOARD21_MERGE = from => {
     const NULL_PARTS = ['language', 'pin', 'name'];
     // Pinned widgets (2026.11.29-5): the pins go through the merge as one more page, with this uid and board id, whose
     // windows are the pins (pin:<widgetId>:<n>, pdata:, pconf:). It never shows and is never a page anywhere. A window
-    // that shows a pin is numbered from PIN_N. SYNC_V: the highest sync.v this release reads and writes (5 while a version
-    // in the file has a move, see MOVE; 4 while the file has one of the teacher's own images, see encode; 3 once a board
-    // in the folder has had a pin; 2, byte for byte as 2026.11.29-4, before).
-    const PIN_UID = 'pinned-widgets', PIN_B = 0, PIN_N = 1000, SYNC_V = 5;
+    // that shows a pin is numbered from PIN_N. SYNC_V: the highest sync.v this release reads and writes (6 in Chrome while a
+    // content names an image that isn't in the file, see encode; 5 while a version in the file has a move, see MOVE; 4 while
+    // the file has one of the teacher's own images, see encode; 3 once a board in the folder has had a pin; 2, byte for byte
+    // as 2026.11.29-4, before).
+    const PIN_UID = 'pinned-widgets', PIN_B = 0, PIN_N = 1000, SYNC_V = 6;
     // The teacher's own images in the Symbol Picker (board.js, MyImages) are pins of a widget no one has. They merge as any
     // pin does. A change to one is no risk, is never said, and never saves a Board history version: a window that uses an
     // image has its own copy.
@@ -102,7 +106,9 @@ self.BOARD21_MERGE = from => {
     // the vector beside the devices'. It's no change of anyone's: the version keeps who made it and when, so every device
     // that moves the same content makes the same version, and any change made without seeing the move replaces it. That
     // window's content, still with its old photos, is then moved again, as the same version everywhere. leqMove leaves it out.
+    // (prints: what such a change is flagged with, the fingerprint of the content it moved, of each kind if they differ)
     const MOVE = 'moved', unmoved = vv => { if (!(MOVE in vv)) return vv; const o = Object.assign({}, vv); delete o[MOVE]; return o; }, leqMove = (a, b) => leq(unmoved(a), b);
+    const prints = val => { const a = hj(val), b = hj(bare(val)); return a === b ? a : [a, b]; };
     const vjoin = (a, b) => { const o = Object.assign({}, a); for (const k in b) if (!(o[k] >= b[k])) o[k] = b[k]; return o; };
     const nOf = v => v.vv[v.by] || 0;
     // v is older than w: w includes it, or w includes a later change to this part by v's device. (A device's changes to
@@ -145,11 +151,60 @@ self.BOARD21_MERGE = from => {
         accentOk: o.accentOk || (k => typeof k === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(k)),   // (the board passes its own: a key of ACCENTS, 'pink' or 'teal')
         accentColorOk: o.accentColorOk || (k => typeof k === 'string' && /^(?:[a-z][a-z0-9-]{0,23}|#[0-9a-f]{6})$/.test(k)),   // (the board's: a key of ACCENTS or '#rrggbb')
         UID_RE: o.UID_RE || /^(?!(?:constructor|hasOwnProperty|isPrototypeOf|propertyIsEnumerable|toLocaleString|toString)$)[A-Za-z0-9-]{8,64}$/, PHOTO_FILE_RE: o.PHOTO_FILE_RE || /^[0-9a-f]{32}\.(jpg|png|webp)$/,
-        noPin: o.noPin || (() => false)   // (the board passes its own: a widget it never pins, a district app)
+        noPin: o.noPin || (() => false),   // (the board passes its own: a widget it never pins, a district app)
+        bare: !!o.bare   // (in Chrome: a content's and a config's fingerprint is without the images it carries, see bare)
       };
     }
-    // A part's fingerprint. A rect counts at scale 1, in whole px: rescaling a page doesn't move its windows.
+    // ---- the teacher's own images in a window's content or settings: it names each one, 'img:' and 24 hex digits, and
+    // carries its bytes in one top-level field, b21pics ({ "<24 hex>": data URL }), last, in order, as the SDK writes it.
+    // The id is the start of the SHA-256 of the bytes, so an id is one image, wherever it's found.
+    const IMG_RE = /^img:[0-9a-f]{24}$/;
+    // The content without the images it carries: the same on every device, whichever of them it has.
+    const bare = val => { if (!isObj(val) || !('b21pics' in val)) return val; const o = Object.assign({}, val); delete o.b21pics; return o; };
+    // The images it names, and of those, the ones it doesn't carry.
+    function imagesOf(val) {
+      const out = new Set(), walk = v => { if (typeof v === 'string') { if (v.length === 28 && IMG_RE.test(v)) out.add(v.slice(4)); } else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
+      if (isObj(val)) walk(bare(val));
+      return Array.from(out).sort();
+    }
+    const carries = (val, id) => isObj(val.b21pics) && (typeof val.b21pics[id] === 'string' || isRef(val.b21pics[id]));
+    const lacks = val => imagesOf(val).filter(id => !carries(val, id));
+    // The content with images added, or itself.
+    function withPics(val, add) {
+      const ids = Object.keys(add);
+      if (!ids.length) return val;
+      const all = Object.assign({}, val.b21pics, add), pics = {};
+      for (const id of Object.keys(all).sort()) pics[id] = all[id];
+      return Object.assign(bare(val) === val ? Object.assign({}, val) : bare(val), { b21pics: pics });
+    }
+    // Every image this device has, by its id: in its windows, on any page, open, closed, or just deleted, in its
+    // pins, in what the ledger keeps of a merge or a clash, in Mine, then those the caller found elsewhere (more: Board history's).
+    // It's worked out once, when a content first lacks one.
+    function poolOf(local, ledger0, more) {
+      let pool = null;
+      const learn = v => { if (isObj(v)) for (const [id, src] of Object.entries(v)) if (typeof src === 'string' && !pool.has(id)) pool.set(id, src); };
+      const fillPool = () => {
+        pool = new Map();
+        const pages = new Set(Array.from(local.pages.values()).concat(Array.from(local.byB.values())));
+        for (const P of pages) for (const W of P.all) for (const k of ['data', 'conf']) if (isObj(W.parts[k].val)) learn(W.parts[k].val.b21pics);
+        for (const M of Object.values(ledger0.mine)) for (const mw of Object.values(M.w || {})) for (const E of [mw.p.data, mw.p.conf]) {
+          for (const x of E ? [E].concat(E.pending || []) : []) { learn(isObj(x.val) && x.val.b21pics); learn(x.pics); }   // (E.val: what a merge wrote, which an old tab may have written over)
+        }
+        for (const W of local.pages.get(PIN_UID).all) if (isImage(W.wid) && isObj(W.parts.data.val)) learn({ [W.wid.slice(IMAGES.length + 1)]: W.parts.data.val.src });
+        learn(more);
+      };
+      // The images a content lacks that are here: { id: data URL }. learn: those a content that came carries.
+      const find = val => { const out = {}; for (const id of lacks(val)) { if (!pool) fillPool(); if (pool.has(id)) out[id] = pool.get(id); } return out; };
+      return { find, learn: val => { if (isObj(val) && isObj(val.b21pics)) { if (!pool) fillPool(); learn(val.b21pics); } } };
+    }
+    // A content's version in a folder also has bh, its fingerprint without its images, and pics, how many it carries. A
+    // device from Chrome has the same content without the photos: never a clash, and the one with more of them is it
+    // (joinVers). None where a picture that isn't one of those is only named: only the whole content's says.
+    const bareOf = (val, h, H) => (H.bare || !isObj(val) ? {} : { bh: !('b21pics' in val) ? h : (refsIn(bare(val)) || ['']).length ? null : hj(bare(val)), pics: isObj(val.b21pics) ? Object.keys(val.b21pics).length : 0 });
+    // A part's fingerprint. A rect counts at scale 1, in whole px: rescaling a page doesn't move its windows. (H.bare: in
+    // Chrome, a content's is without its images. The two kinds never meet: the ledger is turned, see rekey, and so is a file.)
     function partH(part, val, scale, H) {
+      if ((part === 'data' || part === 'conf') && H && H.bare) return hj(bare(val));
       if (part === 'exists') return val ? '1' : '0';
       if (part === 'photo') return val || '-';
       if (part === 'rect') { const r = H.scaleRect(val.rect, scale); return hj([Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h), val.maximized ? 1 : 0]); }
@@ -397,9 +452,42 @@ self.BOARD21_MERGE = from => {
     const newMine = (uid, b) => ({ uid, b, p: {}, w: {}, hist: { at: 0, local: false }, quiet: null, gone: null, wgone: {} });
     // A page's fingerprint: whether it changed here since.
     // (WIN_BACK: a language chosen on a page held here doesn't bring it back, and the fingerprints are 2026.11.27-1's)
-    const keepH = P => hash53(JSON.stringify([PAGE_PARTS.map(k => P.parts[k].h), sortBy(Array.from(P.wins.values()), W => W.wid).map(W => [W.wid].concat(WIN_BACK.map(k => W.parts[k].h)))]));
-    const winH = W => hash53(JSON.stringify(WIN_BACK.map(k => W.parts[k].h)));
+    // (H2: its content's fingerprints of the other kind, see rekey)
+    const backH = (W, H2) => WIN_BACK.map(k => (H2 && (k === 'data' || k === 'conf') ? partH(k, W.parts[k].val, 1, H2) : W.parts[k].h));
+    const keepH = (P, H2) => hash53(JSON.stringify([PAGE_PARTS.map(k => P.parts[k].h), sortBy(Array.from(P.wins.values()), W => W.wid).map(W => [W.wid].concat(backH(W, H2)))]));
+    const winH = (W, H2) => hash53(JSON.stringify(backH(W, H2)));
     const cloneMine = m => Object.assign({}, m, { p: Object.assign({}, m.p), w: Object.assign({}, m.w), wgone: Object.assign({}, m.wgone || {}), hist: Object.assign({}, m.hist || { at: 0, local: false }) });
+
+    // ---- between Chrome and a folder. A ledger's fingerprints of contents and settings are all of one kind: in Chrome without
+    // the images they carry (link:sync.bare), in a folder with them. A device that moves turns them once, at its first round
+    // there, before anything is compared. (local: this device's board, read for where it is now.)
+    //   Chrome to a folder with another board: the ledger starts anew (Link.decide), with nothing to turn.
+    //   Chrome to a folder with the same board: each content keeps its version, and its fingerprint is now of all it has here.
+    //     A device in the folder has the same version with its photos: the one content, see bareOf. The one here takes them.
+    //   A folder to Chrome, after Unlink: each keeps its version, and its images stop counting.
+    // A content changed here since the last round keeps a fingerprint that isn't its own, so it's still found as a change.
+    function rekey(ledger0, local) {
+      const L = own(ledger0), H = local.H, H2 = Object.assign({}, H, { bare: !H.bare });
+      for (const [uid, M0] of Object.entries(L.mine)) {
+        const P = local.pages.get(uid), M = L.mine[uid] = cloneMine(M0);
+        if (P && M.keep && M.keep === keepH(P, H2)) M.keep = keepH(P);
+        if (P && M.keepW) { M.keepW = Object.assign({}, M.keepW); for (const [wid, h] of Object.entries(M.keepW)) if (P.wins.has(wid) && h === winH(P.wins.get(wid), H2)) M.keepW[wid] = winH(P.wins.get(wid)); }
+        for (const [wid, mw0] of Object.entries(M.w)) {
+          const W = P && P.wins.get(wid), mw = M.w[wid] = Object.assign({}, mw0, { p: Object.assign({}, mw0.p) });
+          for (const k of ['data', 'conf']) {
+            const E = mw.p[k];
+            if (!E) continue;
+            const e = mw.p[k] = Object.assign({}, E), is = v => v !== undefined && partH(k, v, 1, H2) === E.h;
+            if (W && !W.parts[k].skipped && is(W.parts[k].val)) e.h = W.parts[k].h; else if (is(E.val)) e.h = partH(k, E.val, 1, H);
+            // (one waiting for its copy: in Chrome no picture is on its way, so its images are only the ones here)
+            if (E.pending) e.pending = E.pending.map(q => { const val = H.bare && isObj(q.val) && (refsIn(q.val.b21pics, false) || ['']).length ? bare(q.val) : q.val; return (refsIn(val) || ['']).length ? q : Object.assign({}, q, { val, h: partH(k, val, 1, H) }); });
+          }
+        }
+      }
+      L.sync = Object.assign({}, L.sync);
+      if (H.bare) L.sync.bare = true; else delete L.sync.bare;
+      return L;
+    }
 
     // settings, changed as set operations, so a tab with an old copy can't write its old lists over a merge's.
     // patch: { set: {key: value}, drop: [key], gone: [['add', b, at] | ['remove', b]], order: { b: [pos, uid] }, lastBoard }
@@ -464,7 +552,8 @@ self.BOARD21_MERGE = from => {
       }
       const lp = (key, val, h, rec, x) => Object.assign({ key, val, h, rev: rec ? fin(rec.rev, 0) : 0, at: rec ? fin(rec.updatedAt, null) : null,
         base: rec && typeof rec.base === 'number' ? rec.base : undefined, u: !!(rec && rec.u), m: !!(rec && rec.m), mv: (rec && rec.mv) || 0, skipped: skipped.has(key) }, x);
-      // (o.hcache, a Map the caller keeps between rounds: a record's fingerprints are worked out again only when its revision changes)
+      // (o.hcache, a Map the caller keeps between rounds: a record's fingerprints are worked out again only when its revision
+      // changes. A content's in Chrome has a name of its own there, so one is never read as the other kind.)
       const cache = o.hcache instanceof Map ? o.hcache : null, seen = cache ? new Set() : null;
       const hOf = (rec, tag, f) => {
         if (!cache || !rec) return f();
@@ -493,7 +582,7 @@ self.BOARD21_MERGE = from => {
         W.parts.name = lp(W.keys.inst, name, name ? hOf(ir, 'name', () => hj(name)) : NULL_H, ir);
         for (const [kind, r] of [['data', dr], ['conf', cr]]) {
           const val = r && r.value !== undefined ? r.value : null;
-          W.parts[kind] = lp(W.keys[kind], val, val === null ? NULL_H : hOf(r, kind, () => hj(val)), r, !r && ir.mv === 1 ? { mv: 1 } : null);   // (an image a move put in Mine has no settings: that's the move's too)
+          W.parts[kind] = lp(W.keys[kind], val, val === null ? NULL_H : hOf(r, H.bare ? kind + ' bare' : kind, () => partH(kind, val, 1, H)), r, !r && ir.mv === 1 ? { mv: 1 } : null);   // (an image a move put in Mine has no settings: that's the move's too)
         }
         return W;
       };
@@ -611,7 +700,7 @@ self.BOARD21_MERGE = from => {
         if (NULL_PARTS.includes(P.part) && P.val === null && !P.was && (!E || !E.v)) { if (!E || E.h !== NULL_H || E.rev !== P.rev) set({ h: NULL_H, rev: P.rev }); return; }
         if (!E || !E.v) { note(P.at); items.push(n => { set(withS1({ h: P.h, v: newV(P, cover, P.at, P.u)(n), rev: P.rev }, P)); touched.add(M); }); return; }
         // (its old photos moved, and nothing else: see MOVE)
-        if (P.mv && P.mv === E.h) { set(clean({ h: P.h, v: [E.v[0], sortVV(Object.assign({}, E.v[1], { [MOVE]: (E.v[1][MOVE] || 0) + 1 }))].concat(E.v.slice(2)), rev: P.rev, pending: E.pending })); return; }
+        if (P.mv && [].concat(P.mv).includes(E.h)) { set(clean({ h: P.h, v: [E.v[0], sortVV(Object.assign({}, E.v[1], { [MOVE]: (E.v[1][MOVE] || 0) + 1 }))].concat(E.v.slice(2)), rev: P.rev, pending: E.pending })); return; }
         // (a place within NEAR_PX of the version's, at scale 1: the same place, rounded another way after a rescale here)
         const near = P.part === 'rect' && E.s1 && E.h !== P.h && E.lh !== P.h && nearS1(E.s1, s1Of(P.val, P.page.scale, H));
         if (E.h === P.h || (E.lh && E.lh === P.h) || near) {   // (lh: the same place, written at this page's scale by a merge, or rescaled here)
@@ -823,7 +912,7 @@ self.BOARD21_MERGE = from => {
 
     // ---- join: the ledger and the peers' files → for each part, the versions no other includes (the later main, and
     // for content the concurrent ones pending), and where each value is.
-    function viewsOf(ledger, peers, dev) {
+    function viewsOf(ledger, peers, dev, local) {
       const pages = new Map(), dropped = (ledger.sync && ledger.sync.dropped) || {};
       // (a deletion this device has collected (gc): the other devices' files may still hold it for a while, and it isn't
       // taken back from them)
@@ -831,6 +920,8 @@ self.BOARD21_MERGE = from => {
       const pv = uid => { if (!pages.has(uid)) pages.set(uid, { exists: [], parts: {}, wins: new Map(), inPeers: false, ident: null }); return pages.get(uid); };
       const wv = (p, wid) => { if (!p.wins.has(wid)) p.wins.set(wid, { exists: [], parts: {}, ident: null }); return p.wins.get(wid); };
       const add = (o, k, v) => { (o[k] || (o[k] = [])).push(v); };
+      // (local: this device's board, for its contents without their images, see bareOf)
+      const without = (uid, wid, k, h) => { const W = (k === 'data' || k === 'conf') && local && local.pages.get(uid) && local.pages.get(uid).wins.get(wid); return W && W.parts[k].h === h ? bareOf(W.parts[k].val, h, local.H) : {}; };
       for (const [uid, M] of Object.entries(ledger.mine)) {
         const p = pv(uid);
         if (M.gone) p.exists.push(ver(M.gone.exists, { h: '0', val: false, has: true, src: 'local', cover: M.gone.cover || {} }));
@@ -848,8 +939,8 @@ self.BOARD21_MERGE = from => {
           for (const k of WIN_PARTS) {
             const E = mw.p[k];
             if (!E || !E.v) continue;
-            add(w.parts, k, ver(E.v, { h: E.h, src: 'local' }));
-            for (const q of E.pending || []) add(w.parts, k, ver(q.v, Object.assign({ h: q.h, val: q.val, has: true, src: 'pending' }, q.here ? { here: true } : {})));
+            add(w.parts, k, ver(E.v, Object.assign({ h: E.h, src: 'local' }, without(uid, wid, k, E.h))));
+            for (const q of E.pending || []) add(w.parts, k, ver(q.v, Object.assign({ h: q.h, val: q.val, has: true, src: 'pending' }, local ? bareOf(q.val, q.h, local.H) : {}, q.here ? { here: true } : {})));
           }
         }
         for (const [wid, T] of Object.entries(M.wgone || {})) wv(p, wid).exists.push(ver(T.exists, { h: '0', val: false, has: true, src: 'local', cover: T.cover || {} }));
@@ -859,7 +950,7 @@ self.BOARD21_MERGE = from => {
         for (const [uid, pp] of peer.pages) {
           if (peer.dev === dev && drop1.has(uid)) continue;
           const p = pv(uid);
-          if (peer.dev !== dev) p.inPeers = true;
+          if (peer.dev !== dev) { p.inPeers = true; (p.zs || (p.zs = new Map())).set(peer.dev, new Map(Array.from(pp.wins, ([wid, pw]) => [wid, pw.ident.z]))); }
           p.exists.push(pp.exists);
           for (const k of PAGE_PARTS) if (pp.parts[k]) add(p.parts, k, pp.parts[k]);
           for (const [wid, pw] of pp.wins) {
@@ -884,7 +975,13 @@ self.BOARD21_MERGE = from => {
       let vs = list.filter(Boolean);
       if (!vs.length) return null;
       const covers = vs.filter(v => v.cover);
+      const equal = (a, b) => a.h === b.h || (!!a.bh && a.bh === b.bh);
       const merge = (g, v) => {
+        // (one content, with more of its images on one side: that one, whoever has it, at both vectors. See bareOf)
+        if (g.h !== v.h) {
+          const top = (v.pics - g.pics || later(v, g, rank)) > 0 ? v : g;
+          return Object.assign({}, top, { vv: vjoin(g.vv, v.vv) }, g.here || v.here ? { here: true } : {});
+        }
         const top = later(v, g, rank) > 0 ? v : g, other = top === v ? g : v;
         const out = Object.assign({}, top, { vv: vjoin(g.vv, v.vv) });
         if (other.src === 'local' && top.src !== 'local') { out.src = 'local'; out.has = other.has; out.val = other.val; out.scale = other.scale; out.ref = other.ref || top.ref; }
@@ -909,7 +1006,7 @@ self.BOARD21_MERGE = from => {
           let v = v0;
           // (but never a move: this content isn't the one it moved)
           for (const u of vs) if (u !== v0 && !leqMove(u.vv, v.vv) && over(u, v0)) v = Object.assign({}, v, { vv: vjoin(v.vv, unmoved(u.vv)) });
-          const i = keep.findIndex(w => w.h === v.h);
+          const i = keep.findIndex(w => equal(w, v));
           if (i >= 0) keep[i] = merge(keep[i], v); else keep.push(v);
         }
         const same = keep.length === vs.length;
@@ -945,7 +1042,7 @@ self.BOARD21_MERGE = from => {
     }
     function join(ledger0, peers, o = {}) {
       const dev = o.dev, now = fin(o.now, 0), mode = o.mode || null, isLater = o.isLater || (() => false);
-      const views = viewsOf(ledger0, peers || [], dev);
+      const views = viewsOf(ledger0, peers || [], dev, o.local);
       // (o.photos false, in Chrome: a page's background photo is each device's own. Its entry in the ledger stays as it is.)
       if (o.photos === false) for (const p of views.values()) { delete p.parts.photo; delete p.parts.photoLook; }
       const state = { pages: new Map(), dev, mode, maxSeen: fin(ledger0.sync && ledger0.sync.maxSeen, 0), peers: [] };
@@ -962,7 +1059,7 @@ self.BOARD21_MERGE = from => {
       for (const [uid, p] of views) {
         // 'join' (a device that never synced, joining a folder with a board): for pages both have, the folder's values stay
         const rank = mode === 'join' && p.inPeers ? v => (v.by === dev && (v.src === 'local' || v.src === 'pending') ? 0 : 1) : null;
-        const S = { uid, pins: uid === PIN_UID, exists: joinVers(p.exists, 'lww', dev, rank), parts: {}, wins: new Map(), inPeers: p.inPeers };
+        const S = { uid, pins: uid === PIN_UID, exists: joinVers(p.exists, 'lww', dev, rank), parts: {}, wins: new Map(), inPeers: p.inPeers, zs: p.zs };
         if (!S.exists) continue;
         S.cover = S.exists.cover || null;
         // (and where the folder deleted the page or a window on it, this device's versions of it are its old copy, not
@@ -1062,6 +1159,26 @@ self.BOARD21_MERGE = from => {
       return out;
     }
 
+    // The images plan would put back (mend) that no window, pin, or image in Mine here has, by their ids: one the teacher
+    // deleted from Mine, say, in a window deleted on another device, then put back there. The caller may have them still, in
+    // Board history: they go to plan as opts.images.
+    function imagesWanted(state, local, ledger0) {
+      const out = new Set(), sh = shown(state), pool = poolOf(local, ledger0);
+      for (const [uid, S] of state.pages) {
+        const LP = local.pages.get(uid), on = sh.wins.get(uid) || new Set();
+        for (const [wid, SW] of S.wins) for (const k of ['data', 'conf']) {
+          const J = SW.parts[k], LW = LP && LP.wins.get(wid);
+          if (!J || !on.has(wid)) continue;
+          for (const v of (LW && LW.parts[k].h === J.main.h ? [] : [J.main]).concat(J.pending, J.also || [])) {
+            if (v.src === 'local' || !lacks(v.val).length) continue;
+            const here = pool.find(v.val);
+            for (const id of lacks(v.val)) if (!(id in here)) out.add(id);
+          }
+        }
+      }
+      return Array.from(out);
+    }
+
     // ---- plan: the writes, ledger and settings that make this device show the joined state, honoring holds; copies
     // made here; the summary for messages and Board history. Pass the same now as to stamp.
     function plan(state, local, ledger0, o = {}) {
@@ -1085,7 +1202,10 @@ self.BOARD21_MERGE = from => {
       const photos = o.photos || {}, isLater = o.isLater || (() => false), isSingle = o.isSingle || (() => false);
       // (a content's pictures from Photos, o.pics, checked against its version's fingerprint: the content, or undefined
       // while one isn't here, or isn't the one named)
-      const full = (val, h) => { const f = fill(val, o.pics); return f === undefined || (f !== val && hj(f) !== h) ? undefined : f; };
+      const full = (val, h) => { const f = fill(val, o.pics); return f === undefined || (f !== val && partH('data', f, 1, H) !== h) ? undefined : f; };
+      // The images a content names and doesn't carry, put back from this device, while its old content is still here. (Taken
+      // from Chrome, it carries none. In a folder, it may come from a device that never had them.)
+      const pool = poolOf(local, ledger0, o.images), mend = val => (isObj(val) ? withPics(val, pool.find(val)) : val);
       const nameOf = d => (typeof o.names === 'function' ? o.names(d) : o.names && o.names[d]) || '';
       // (new page ids: o.freeIds.board() from the board, which also knows the ids Board history still uses; or a list, or the first free id)
       const free = Array.isArray(o.freeIds) ? o.freeIds.slice() : [];
@@ -1111,7 +1231,12 @@ self.BOARD21_MERGE = from => {
       const setMine = (uid, m) => { if (!L.mine[uid] || !sameJSON(L.mine[uid], m)) L.mine[uid] = m; };
       const tomb = (J, cover, T0) => ({ exists: arr(J.main), cover: cover || {}, seq: T0 ? T0.seq : null, seen: T0 ? T0.seen : now });
       // The value a part's entry carries in the ledger, and the entry itself.
-      const pendOf = (J, lp) => J.pending.map(p => Object.assign({ v: arr(p), val: p.src === 'local' ? (lp ? lp.val : null) : p.val, h: p.h }, p.here || (lp && !lp.skipped && lp.h === p.h) ? { here: 1 } : {}));
+      // (pics: the images it lacks that this device has, kept beside it. Its copy may be made much later, and elsewhere, once
+      // no window here has them)
+      const pendOf = (J, lp) => J.pending.map(p => {
+        const val = p.src === 'local' ? (lp ? lp.val : null) : p.val, pics = pool.find(val);
+        return Object.assign({ v: arr(p), val, h: p.h }, p.here || (lp && !lp.skipped && lp.h === p.h) ? { here: 1 } : {}, Object.keys(pics).length ? { pics } : {});
+      });
       const entry = (J, lp, oldE, wrote, val, extra) => {
         const e = { h: J.main.h, v: arr(J.main), rev: wrote === -1 ? 0 : wrote || (lp ? lp.rev : 0) };
         if (J.pending.length) e.pending = pendOf(J, lp);
@@ -1124,6 +1249,10 @@ self.BOARD21_MERGE = from => {
           // (no entry yet: a take, or a page shown here that the ledger had no part of. What this record held is still
           // the old value a tab that hadn't seen this write may save)
           else if (!oldE && lp && !lp.skipped) e.prevH = lp.h;
+          // (a content or settings with images: its fingerprint of each kind. Only its value gives the other one, and rekey no
+          // longer has it once this device has moved between Chrome and a folder)
+          const both = lp && !lp.skipped && (lp.part === 'data' || lp.part === 'conf') ? prints(lp.val) : '';
+          if (Array.isArray(both)) e.prevHs = Array.from(new Set((e.prevHs || []).concat(both))).slice(-16);
           if (val !== undefined) e.val = clone(val === undefined ? null : val);
         } else if (!wrote && oldE && oldE.applied && oldE.h === J.main.h) for (const k of ['applied', 'prevH', 'prevHs', 'prevV', 'prevSc', 'val']) if (k in oldE) e[k] = oldE[k];   // (kept until a write based on it: see stamp)
         return Object.assign(e, extra);
@@ -1324,13 +1453,24 @@ self.BOARD21_MERGE = from => {
               const all = [J.main].concat(J.also).map(v => (v.src === 'local' ? (lp ? lp.val : null) : full(v.val, v.h)));
               if (all.includes(undefined)) { (T.held || (T.held = {})).data = true; t.data = lp ? lp.val : null; sum.held++; sum.pics++; continue; }
               const val = joinMarks(all[0], all.slice(1));
-              if (val) SW.parts.data = Object.assign({}, J, { main: Object.assign(nv(J.main.vv, now), { h: hj(val), src: 'plan', val, has: true }), took: [J.main].concat(J.also).filter(v => v.src !== 'local') });
+              if (val) SW.parts.data = Object.assign({}, J, { main: Object.assign(nv(J.main.vv, now), { h: partH('data', val, 1, H), src: 'plan', val, has: true }), took: [J.main].concat(J.also).filter(v => v.src !== 'local') });
             }
             const J2 = SW.parts[k];
             t[k] = valOf(J2.main, lp);
             if (k === 'data') {   // (its pictures put back: this device's own content if it is the same; one not here yet: this device's content stays, and the round is owed)
               const f = lp && lp.h === J2.main.h ? lp.val : full(t.data, J2.main.h);
               if (f === undefined) { (T.held || (T.held = {})).data = true; t.data = lp ? lp.val : null; sum.held++; sum.pics++; } else t.data = f;
+            }
+            // (its images put back. In Chrome that's the same version, whose fingerprint they aren't in. In a folder it's a
+            // change of this device's, as old as the one it mends, so every other device gets them)
+            if ((k === 'data' || k === 'conf') && !(T.held && T.held[k])) {
+              if (lp && lp.h === J2.main.h) t[k] = lp.val;
+              else if (J2.main.src !== 'local') {
+                const m = mend(t[k]);
+                if (m !== t[k] && !H.bare) SW.parts[k] = Object.assign({}, J2, { main: Object.assign(nv(J2.main.vv, J2.main.t), { h: partH(k, m, 1, H), src: 'plan', val: m, has: true }), took: J2.took || [J2.main] });
+                t[k] = m;
+                pool.learn(m);
+              }
             }
             if (k === 'rect') {
               const sc = J2.main.src === 'local' || J2.main.src === 'pending' ? lScale : fin(J2.main.scale, tScale);
@@ -1376,6 +1516,9 @@ self.BOARD21_MERGE = from => {
         // only for bookmarks its pin lacks.)
         for (const T of targets) {
           if (pins || !T.t.pin) continue;
+          // (its content's picture isn't here yet: its settings wait for it. A copy of them alone would take the copy's wid, and
+          // no device would then keep the content)
+          if (T.held && T.held.data) continue;
           const own = ['data', 'conf'].filter(k => T.SW.parts[k] && T.t[k] !== null && T.t[k] !== undefined && !(T.held && T.held[k]));
           if (!own.length) continue;
           const V = T.SW.parts[own[0]].main, cw = copyWid(T.wid, V);
@@ -1405,16 +1548,35 @@ self.BOARD21_MERGE = from => {
             T.SW.parts.open = { main: Object.assign(nv(J ? J.main.vv : {}, now), { h: hj(false), src: 'plan' }), pending: [], clash: false };
           }
         }
+        const movedThere = ({ SW, LW }) => SW.parts.rect && SW.parts.rect.main.src !== 'local' && LW && LW.parts.rect.h !== SW.parts.rect.main.h;
+        // Which window is in front is no change of its own: it's in no version, and nobody's file is written for it. It comes
+        // along with one. The page takes the order of the device whose change, the latest this round brings, it takes. A
+        // window that device hasn't heard of stays in front of the rest, but not of one it opened or moved. While a window here
+        // waits, one typed in, say, the order waits for a later change: the others would go over it.
+        const waits = !!LP && Array.from(LP.wins.values()).some(W2 => W2.parts.open.val && shownW.has(W2.wid) && !targets.some(T => T.wid === W2.wid));
+        if (!pins && S.zs && !waits) {
+          let from = null;
+          for (const T of targets) for (const k of WIN_PARTS) {
+            const J = T.SW.parts[k], v = J && (J.main.src === 'plan' && J.took ? J.took[0] : J.main);
+            if (v && S.zs.has(v.src) && !(T.held && T.held[k]) && (!T.LW || T.LW.parts[k].h !== v.h) && (!from || v.t > from.t || (v.t === from.t && v.src > from.src))) from = v;
+          }
+          const theirs = from && S.zs.get(from.src), open = theirs ? targets.filter(T => T.t.open) : [], at = T => (T.LW && T.LW.parts.open.val ? T.LW.z : 1e9);
+          const known = open.filter(T => theirs.has(T.wid)).sort((a, c) => theirs.get(a.wid) - theirs.get(c.wid) || at(a) - at(c)), mine = open.filter(T => !theirs.has(T.wid)).sort((a, c) => at(a) - at(c));
+          const top = T => mine.length > 0 && (!T.LW || !T.LW.parts.open.val || movedThere(T));
+          const order = known.filter(T => !top(T)).concat(mine, known.filter(top));
+          let z = 0;
+          for (const T of order) z = T.z = T.LW && T.LW.z > z ? T.LW.z : z + 1;
+        }
         // write them
         for (const T of targets) {
           const { SW, LW, mw0, t } = T, mw = { ikey: T.ikey, p: {} };
           const created = !LW;
           const ident = SW.ident || {};
           const ch = k => SW.parts[k] && !(T.held && T.held[k]) && (!LW || !sameJSON(LW.parts[k].val, t[k]));
-          const movedThere = SW.parts.rect && SW.parts.rect.main.src !== 'local' && LW && LW.parts.rect.h !== SW.parts.rect.main.h;
           const reopened = LW && t.open && !LW.parts.open.val;
           let z = LW ? LW.z : zBase + zk++;
-          if (LW && (movedThere || reopened)) z = zBase + zk++;
+          if (LW && (movedThere(T) || reopened)) z = zBase + zk++;
+          if (T.z !== undefined) z = T.z;
           if (pins) z = 0;   // (a pin is never open)
           let instRev = 0;
           // (its language, pin, or name changed)
@@ -1438,7 +1600,9 @@ self.BOARD21_MERGE = from => {
           if (pins && !isImage(T.wid) && (created || instRev || revs.data || revs.conf)) wids.add(T.wid);
           for (const k of WIN_PARTS) {
             const J = SW.parts[k];
-            if (!J) { if (mw0 && mw0.p[k]) mw.p[k] = mw0.p[k]; continue; }
+            // (a window new here whose settings aren't in the file, since they hold a picture: they're on their device, so only
+            // settings chosen here count, never this window's lack of any)
+            if (!J) { if (mw0 && mw0.p[k]) mw.p[k] = mw0.p[k]; else if (created && k === 'conf') mw.p[k] = { hold: 1, h: NULL_H }; continue; }
             // (held with no entry of its own yet: a change made here meanwhile is made on what this device shows, so it
             // doesn't include the version held back, which it never showed (no seen, unlike a photo's hold))
             if (T.held && T.held[k]) { mw.p[k] = mw0 && mw0.p[k] ? mw0.p[k] : { hold: 1, h: LW ? LW.parts[k].h : NULL_H }; continue; }
@@ -1489,8 +1653,8 @@ self.BOARD21_MERGE = from => {
           const name = pins ? normName(T.t.name) : null;
           if (name) iv.name = name;
           const instRev = put(keyOf('inst', b, ik), pins ? 'pin' : 'inst', iv);
-          const conf = c.own ? c.conf : T.t.conf, dataH = hj(c.val);
-          const dataRev = c.val === null ? 0 : put(keyOf('data', b, ik), pins ? 'pdata' : 'data', clone(c.val));
+          const val = mend(c.val), conf = mend(c.own ? c.conf : T.t.conf), dataH = partH('data', val, 1, H);
+          const dataRev = val === null ? 0 : put(keyOf('data', b, ik), pins ? 'pdata' : 'data', clone(val));
           const confRev = conf === null || conf === undefined ? 0 : put(keyOf('conf', b, ik), pins ? 'pconf' : 'conf', clone(conf));
           if (pins) wids.add(c.wid);
           // (its parts' versions are the copy's own: made by "the copy", a key from its wid that no device has (14
@@ -1502,7 +1666,7 @@ self.BOARD21_MERGE = from => {
           const mk = (h, val, rev) => Object.assign({ h, v: cv, rev }, rev > 0 ? { applied: rev, val: clone(val === undefined ? null : val) } : {});
           nm.w[c.wid] = { ikey: ik, p: {
             exists: mk('1', true, instRev), rect: Object.assign(mk(partH('rect', { rect, maximized: false }, tScale, H), null, instRev), { s1: s1Of({ rect, maximized: false }, tScale, H) }), open: pins ? mk(FALSE_H, false, instRev) : mk(TRUE_H, true, instRev),
-            label: mk(hj(label), label, instRev), conf: mk(hj(conf === undefined ? null : conf), conf, confRev), data: mk(dataH, c.val, dataRev) } };
+            label: mk(hj(label), label, instRev), conf: mk(partH('conf', conf === undefined ? null : conf, 1, H), conf, confRev), data: mk(dataH, val, dataRev) } };
           if (lang) nm.w[c.wid].p.language = mk(hj(lang), lang, instRev);   // (none for English: Rule 1)
           if (name) nm.w[c.wid].p.name = mk(hj(name), name, instRev);
           pageChanged = true;
@@ -1576,13 +1740,19 @@ self.BOARD21_MERGE = from => {
 
     // ---- the device file: this device's whole board as an all-pages backup (Import opens it), with each part's version.
     // Its pictures are named, not held (m.pic: a picture's file in Photos, see slim; without it, a stand-in name: the
-    // file's parts fingerprint doesn't depend on the names). m.allPics, for Chrome: every one, whatever its size, and a
-    // window's settings that hold one have no version in the file. Returns {obj, partsH, pics: the files it names}.
+    // file's parts fingerprint doesn't depend on the names). Returns {obj, partsH, pics: the files it names}.
+    // For Chrome (local's H.bare), no picture is in the file, nor anything of the images in Mine: each content goes without
+    // the images it carries. A picture anywhere else in a content is named, whatever its size, so its window waits on every
+    // other device. One deeper than slim looks keeps the whole window out of the file, which deletes nothing. Settings that
+    // hold one have no version in the file.
     function encode(ledger0, local, m = {}) {
-      const H = local.H, pages = [], goneP = [], goneW = [], canon = [], named = [];
+      const H = local.H, chrome = H.bare, pages = [], goneP = [], goneW = [], canon = [], named = [];
+      const lean = val => (chrome ? bare(val) : val), shows = val => chrome && /data:(?:image\/|application\/pdf)/i.test(JSON.stringify(val));
+      let lacking = false;   // (a content in it names an image it doesn't carry)
       const pic = typeof m.pic === 'function' ? m.pic : ((s, small) => (picType(s, small ? 0 : undefined) ? '-' : ''));
       // The pins: a pinned block once the ledger has a version of their page (sync.v 3), and only then a window's pin.
-      const PM = ledger0.mine[PIN_UID], PP = local.pages.get(PIN_UID), withPins = !!(PM && !PM.gone && PM.p && PM.p.exists && PM.p.exists.v && PP);
+      const PM = ledger0.mine[PIN_UID], PP = local.pages.get(PIN_UID), withPins = !!(PM && !PM.gone && PM.p && PM.p.exists && PM.p.exists.v && PP) &&
+        (!chrome || Array.from(PP.wins.keys()).concat(Object.keys(PM.wgone || {})).some(wid => !isImage(wid)));
       // A window's instance in the file, with its parts' versions (also a pin's, on the pins' page).
       const instOf = (P, W, mw, kept) => {
         const iv = { exists: mw.p.exists.v }, i = { widgetId: W.widgetId, instance: W.n, wid: W.wid, open: W.parts.open.val, maximized: W.parts.rect.val.maximized, z: W.z,
@@ -1593,22 +1763,25 @@ self.BOARD21_MERGE = from => {
         if (withPins && !P.pins && W.parts.pin.val) i.pin = W.parts.pin.val;
         for (const k of WIN_PARTS) if ((withPins || (k !== 'pin' && k !== 'name')) && mw.p[k] && mw.p[k].v && !W.parts[k].skipped && kept(mw.p[k], W.parts[k])) iv[k] = mw.p[k].v;
         if (mw.p.rect && mw.p.rect.lh && W.parts.rect.h === mw.p.rect.lh) i.vh = { rect: mw.p.rect.h };   // (the place converted from another scale: still that version)
-        if (iv.conf && m.allPics && slim(W.parts.conf.val, () => '-', true, true)) delete iv.conf;
-        if (iv.conf) i.config = W.parts.conf.val;
+        if (iv.conf && chrome && (slim(lean(W.parts.conf.val), () => '-', true, true) || shows(lean(W.parts.conf.val)))) delete iv.conf;
+        if (iv.conf) i.config = lean(W.parts.conf.val);
         if (iv.data) {   // (its pictures named: beside them, the fingerprint of the content with them in it)
-          const sl = slim(W.parts.data.val, pic, true, !!m.allPics || W.widgetId === IMAGES);
-          i.data = sl ? sl.val : W.parts.data.val;
+          const val = lean(W.parts.data.val), sl = slim(val, pic, true, chrome || W.widgetId === IMAGES);
+          i.data = sl ? sl.val : val;
+          if (shows(i.data)) return null;
           if (sl) { i.vh = Object.assign({}, i.vh, { data: W.parts.data.h }); named.push(...sl.files); }
         }
         i.v = iv;
         const pend = mw.p.data && mw.p.data.pending;
         if (iv.data && pend && pend.length) {
           i.pending = { data: pend.map(q => {
-            const sl = slim(q.val, pic, true, !!m.allPics || W.widgetId === IMAGES), r = sl ? sl.files : refsIn(q.val) || [];   // (one from another device may name its pictures already)
+            const val = lean(q.val), sl = slim(val, pic, true, chrome || W.widgetId === IMAGES), r = sl ? sl.files : refsIn(val) || [];   // (one from another device may name its pictures already)
             named.push(...r);
-            return r.length ? { v: q.v, val: sl ? sl.val : q.val, h: q.h } : { v: q.v, val: q.val };
-          }) };
+            return r.length ? { v: q.v, val: sl ? sl.val : val, h: q.h } : { v: q.v, val };
+          }).filter(q => !shows(q.val)) };
+          if (!i.pending.data.length) delete i.pending;
         }
+        lacking = lacking || (chrome && [i.data, i.config].concat(i.pending ? i.pending.data.map(q => q.val) : []).some(v => imagesOf(v).length > 0));
         return i;
       };
       // (what the parts fingerprint covers of a window: each part's fingerprint and version, not its value again. Its
@@ -1637,7 +1810,8 @@ self.BOARD21_MERGE = from => {
         for (const wid of Array.from(P.wins.keys()).sort()) {
           const W = P.wins.get(wid), mw = M.w[wid];
           if (!mw || !mw.p.exists || !mw.p.exists.v) continue;
-          instances.push(instOf(P, W, mw, kept));
+          const i = instOf(P, W, mw, kept);
+          if (i) instances.push(i);
         }
         const C = H.canvasFor(size.scale);
         let vw = C.w, vh = C.h;
@@ -1654,9 +1828,10 @@ self.BOARD21_MERGE = from => {
         const instances = [], gone = [];
         for (const wid of Array.from(PP.wins.keys()).sort()) {
           const W = PP.wins.get(wid), mw = PM.w[wid];
-          if (mw && mw.p.exists && mw.p.exists.v) instances.push(instOf(PP, W, mw, () => true));
+          const i = mw && mw.p.exists && mw.p.exists.v && !(chrome && isImage(wid)) ? instOf(PP, W, mw, () => true) : null;
+          if (i) instances.push(i);
         }
-        for (const wid of Object.keys(PM.wgone || {}).sort()) gone.push({ wid, exists: PM.wgone[wid].exists, cover: PM.wgone[wid].cover || {} });
+        for (const wid of Object.keys(PM.wgone || {}).sort()) if (!(chrome && isImage(wid))) gone.push({ wid, exists: PM.wgone[wid].exists, cover: PM.wgone[wid].cover || {} });
         pinned = { v: { exists: PM.p.exists.v }, instances, gone };
         canon.push([PIN_UID, pinned.v, instances.map(i => canonOf(PP, i)), gone]);
       }
@@ -1683,7 +1858,9 @@ self.BOARD21_MERGE = from => {
       const v3 = !!pinned || pages.some(pg => pg.instances.some(i => i.v.pin || i.v.name));
       // (5 with a move in any version, or in what a deletion covers: to 2026.12.25-2 a move is a device's change, and a clash)
       const moved = x => !!x && typeof x === 'object' && (MOVE in x || Object.values(x).some(moved));
-      obj.sync = { v: moved([canon, goneP, goneW]) ? 5 : v4 ? 4 : v3 ? 3 : 2, dev: m.dev, folder: m.folder || null, name: m.name || '', seq: m.seq || 0, write: m.write || '', at: fin(m.at, 0), merged: m.merged || {},
+      // (6 with an image named that isn't in the file, only ever in Chrome: 2026.12.30-1, which reads up to 5, would write the
+      // content without the image over its own, which has it, and take the two for a clash)
+      obj.sync = { v: lacking ? 6 : moved([canon, goneP, goneW]) ? 5 : v4 ? 4 : v3 ? 3 : 2, dev: m.dev, folder: m.folder || null, name: m.name || '', seq: m.seq || 0, write: m.write || '', at: fin(m.at, 0), merged: m.merged || {},
         gone: { pages: goneP, windows: goneW }, style, left: m.left || null, sum: '' };
       // Bookkeeping (seq, write, at, merged) and z never make a write: only the parts do.
       const partsH = hash53(JSON.stringify([m.name || '', m.folder || null, m.left || null, goneP, goneW, canon, STYLE_PARTS.filter(k => k in obj).map(k => obj[k]).concat([style])]));
@@ -1706,7 +1883,7 @@ self.BOARD21_MERGE = from => {
       // (1 to SYNC_V: one above is a newer 21Board's, merged by none of this release)
       if (!(Number.isInteger(s.v) && s.v >= 1 && s.v <= SYNC_V)) return typeof s.v === 'number' && s.v > SYNC_V ? { peer: null, skipped: [], newer: true } : null;
       // (pictures named in Photos from 2 on; the pins, and a window's pin and a pin's name, only from 3: a file that says 2
-      // is read exactly as 2026.11.29-4 reads it. 4 and 5 are read as 3 is: see encode)
+      // is read exactly as 2026.11.29-4 reads it. 4, 5, and 6 are read as 3 is: see encode)
       const v2 = s.v >= 2, v3 = s.v >= 3, HASH_RE = /^[0-9a-z]{1,16}$/;
       if (!isId(DEV_RE, s.dev)) return null;
       const skipped = [];
@@ -1726,7 +1903,9 @@ self.BOARD21_MERGE = from => {
         if (!ex) throw new Error('window');
         const pw = { wid: i.wid, ident: { widgetId: i.widgetId, n: i.instance, createdAt: fin(i.createdAt, null), z: fin(i.z, 1) }, exists: ex, parts: {}, pending: [] };
         const rv = { rect: normRect(i.rect), maximized: !!i.maximized }, label = normLabel(i.copyOf);
-        const vals = { rect: rv, open: !!i.open, label, data: i.data === undefined ? null : i.data, conf: i.config === undefined ? null : i.config, language: normLang(i.language),
+        // (from Chrome, without the images it carries: a file from 2026.12.30-1 names them, with the whole content's fingerprint)
+        const lean = val => (val === undefined ? null : H.bare ? bare(val) : val);
+        const vals = { rect: rv, open: !!i.open, label, data: lean(i.data), conf: lean(i.config), language: normLang(i.language),
           pin: pins ? null : normPin(i.pin), name: pins ? normName(i.name) : null };
         if (pins && v3 && iv.name && !vals.name) throw new Error('window');   // (a pin's name it can't read: the pin is left out)
         // (content naming its pictures: only from sync.v 2 on, and only with its fingerprint beside it)
@@ -1735,14 +1914,14 @@ self.BOARD21_MERGE = from => {
         for (const k of WIN_PARTS) {
           if (!iv[k] || ((k === 'pin' || k === 'name') && (!v3 || (k === 'pin') === pins))) continue;
           const fh = k === 'rect' && i.vh && isId(HASH_RE, i.vh.rect) ? i.vh.rect : k === 'data' ? dh : null;
-          const x = V(iv[k], { h: fh || partH(k, vals[k], sc, H), val: vals[k], scale: sc });
+          const h = fh || partH(k, vals[k], sc, H), x = V(iv[k], Object.assign({ h, val: vals[k], scale: sc }, k === 'data' || k === 'conf' ? bareOf(vals[k], h, H) : {}));
           if (x) pw.parts[k] = x;
         }
         const pend = i.pending && Array.isArray(i.pending.data) ? i.pending.data : [];
         for (const q of pend.slice(0, 50)) {
-          const qv = q && q.val !== undefined ? q.val : null, qr = v2 ? refsIn(qv) : [];
+          const qv = lean(q && q.val), qr = v2 ? refsIn(qv) : [];
           const qh = qr && qr.length ? (isId(HASH_RE, q.h) ? q.h : null) : qr ? hj(qv) : null;
-          const x = q && qh && V(q.v, { h: qh, val: qv });
+          const x = q && qh && V(q.v, Object.assign({ h: qh, val: qv }, bareOf(qv, qh, H)));
           if (x) pw.pending.push(x);
         }
         wins.set(i.wid, pw);
@@ -1787,12 +1966,14 @@ self.BOARD21_MERGE = from => {
         if (ex) {
           const pp = { uid: PIN_UID, scale: 1, exists: ex, parts: {}, wins: new Map() };
           for (const i of Array.isArray(pn.instances) ? pn.instances : []) {
+            if (H.bare && i && i.widgetId === IMAGES) continue;   // (Mine is each device's own there)
             if (i && H.noPin(i.widgetId)) { skipped.push(LEFT_OUT.pin(i.wid)); continue; }   // (a district app's: never a pin here)
             try { winIn(i, 1, true, pp.wins); } catch (err) { skipped.push(LEFT_OUT.pin(i && i.wid)); }
           }
           peer.pages.set(PIN_UID, pp);
         } else if (pn.v) skipped.push('pins');
         for (const t of Array.isArray(pn.gone) ? pn.gone : []) {
+          if (H.bare && t && isImage(t.wid)) continue;
           const x = t && isId(WID_RE, t.wid) ? V(t.exists, { h: '0', val: false, cover: cover(t.cover) }) : null;
           if (x && !(peer.pages.get(PIN_UID) && peer.pages.get(PIN_UID).wins.has(t.wid))) peer.gone.wins.set(`${PIN_UID} ${t.wid}`, { page: PIN_UID, wid: t.wid, exists: x }); else skipped.push('unpinned');
         }
@@ -1934,7 +2115,7 @@ self.BOARD21_MERGE = from => {
       return L;
     }
 
-    return { read, stamp, decode, sumText, join, shown, plan, encode, gc, includes, rebuild, photosWanted, picsWanted, ledger, records, patchSettings, joinPatches, newWid, copyWid, timerWid, ringer, ringsHere,
+    return { read, stamp, decode, sumText, join, shown, plan, encode, gc, includes, rebuild, photosWanted, picsWanted, imagesWanted, rekey, bare, prints, ledger, records, patchSettings, joinPatches, newWid, copyWid, timerWid, ringer, ringsHere,
       MOVED, isMoved, movedWid, movedData, movedConf, changedAt, movedOnto,
       partH, okV, leq, vjoin, picType, sniff, refsIn, fill, slim, PAGE_PARTS, WIN_PARTS, STYLE_PARTS, WID_RE, DEV_RE, isId, PIC_MIN, PIC_FILE_RE, PIC_EXT, LANGS, normLang,
       PIN_UID, PIN_B, PIN_N, SYNC_V, IMAGES, isImage, normPin, normName, mineKey, keyOf };

@@ -550,6 +550,7 @@ being typed in, is due again.
   the website opened later wins, and the bookmarks from both stay. One deleted meanwhile may come back. Anything else
   changed on both, such as a window moved on both, takes the later change, and Board history keeps a version from
   before it.
+- **Which window is in front** comes along with a change. Bringing one forward changes nothing elsewhere by itself.
 - **Deleting** a page or window on any device deletes it everywhere, with Undo and Board history. An edit on a
   device that hadn't seen the deletion yet brings it back, so no one's work disappears unseen. A page brought back
   on one device, by its Undo or Board history › Deleted pages › *Bring back*, comes back on the others, which say
@@ -669,9 +670,9 @@ With the **[21Board Helper](helper/README.md)**, a Chrome extension IT installs,
 on any school Chrome device the teacher signs in to, with no set-up. The first device with a board puts it in Chrome. A
 new device takes it with no taps, and the welcome says *Looking for your board…* meanwhile. A device that has pages of
 its own says *Your board from the laptop is ready*. Nothing changes until the teacher taps *Use the laptop’s board* or
-*Add these pages*. Edits go both ways, as with Board Sync. Pictures stay on each device. So does a window with a
-picture in it. A board too big for Chrome stays on its device, and Settings says so. When Chrome is full, the copy of a
-device not used for a day makes room.
+*Add these pages*. Edits go both ways, as with Board Sync. Pictures stay on each device. A window goes with its words,
+and shows 🖼️ where its image was. A Player with a picture or a PDF stays. A board too big for Chrome stays on its
+device, and Settings says so. When Chrome is full, the copy of a device not used for a day makes room.
 
 **Settings › Board in Chrome** shows when this device last saved to Chrome and the latest change from another one.
 *Turn off* turns it off on every Chrome device, and each keeps its own board. *Turn on* puts the board back.

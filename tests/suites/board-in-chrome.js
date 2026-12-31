@@ -3,7 +3,7 @@
 // Chrome Sync (tests/lib.js, chromeSync and helperDevice).
 'use strict';
 module.exports = T => {
-  const { ok, BASE, boardUp, openSettings, settingsStill, addNote, typeNote, notesText, HELPER_V, chromeSync, helperDevice, chanWaits, chanState, eventually, syncWaits, nameDevice, linkFolder, syncNow, readFolder, deliver, addWin, picOpen, picFile, drawPic, CLOCK, setClock } = T;
+  const { ok, BASE, boardUp, openSettings, settingsStill, addNote, typeNote, notesText, HELPER_V, chromeSync, helperDevice, chanWaits, chanState, eventually, syncWaits, nameDevice, linkFolder, syncNow, readFolder, deliver, addWin, frameNamed, exchange, picOpen, picFile, drawPic, CLOCK, setClock } = T;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const CROS = 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36';
   const about = async p => { await openSettings(p, ['about']); const t = await p.locator('#settings .about').innerText(); await p.keyboard.press('Escape'); await sleep(300); return t; };
@@ -29,6 +29,8 @@ module.exports = T => {
     await until(async () => (await p.evaluate(() => (window.__board21.link.sync || {}).folder)) === X, 20000);
     return X;
   };
+  // A window's content, and settings, saved as its widget would.
+  const setWin = (p, ik, data, conf) => p.evaluate(async ([ik, d, c]) => { const B = window.__board21, w = B.state.wins.get(ik), b = B.state.boardId; for (const [k, map, v, n] of [['data', B.state.data, d, 'data'], ['conf', B.state.conf, c, 'config']]) if (v) { map.set(ik, v); await B.writer.put(`${k}:${b}:${ik}`, k, v); w.post(n, { [n]: v, reason: 'remote' }); } }, [ik, data, conf || null]);
   // Settings › Board in Chrome › Turn off, answered.
   const turnOff = async p => {
     const done = p.evaluate(() => window.__board21.chan.turnOff());
@@ -603,7 +605,7 @@ module.exports = T => {
         await picOpen(A.p, picFile('Class.jpg', await drawPic(A.p, 160, 120, 'image/jpeg'), 'image/jpeg'));
         const own = await addWin(A.p, 'this-or-that', { fonts: false }), src = 'data:image/png;base64,' + (await drawPic(A.p, 60, 40)).toString('base64');
         await A.p.evaluate(async ([ik, src]) => {
-          const B = window.__board21, id = await B.images.add(src, 'Bus'), card = (word, emoji) => ({ word, emoji, picked: true });
+          const B = window.__board21, id = await B.images.add(src, 'Yellow bus'), card = (word, emoji) => ({ word, emoji, picked: true });
           const setup = { idea: 'pets', question: 'Which one?', a: card('Bus', id), b: card('Car', '🚗') }, pics = { b21pics: { [id.slice(4)]: src } };
           const data = Object.assign({ a: 0, b: 0, setup, undo: [] }, pics), conf = Object.assign({}, setup, pics);
           B.state.data.set(ik, data); B.state.conf.set(ik, conf);
@@ -614,7 +616,7 @@ module.exports = T => {
         await toChrome(A.p, hub);
         await until(async () => await hub.text(await A.p.evaluate(() => window.__board21.link.dev())), 20000);
         const text = await hub.text(await A.p.evaluate(() => window.__board21.link.dev())) || '';
-        ok(/Spelling words/.test(text) && /Which one\?/.test(text) && !/data:(image|application)|Beach/.test(text), 'no picture is in the Chrome text, whatever its size: ' + JSON.stringify((text.match(/.{60}data:(image|application).{20}|.{60}Beach/) || [''])[0]));
+        ok(/Spelling words/.test(text) && /Which one\?/.test(text) && !/data:(image|application)|Beach|Yellow bus/.test(text), 'no picture is in the Chrome text, whatever its size, nor the name of an image in Mine: ' + JSON.stringify((text.match(/.{60}data:(image|application).{20}|.{60}(Beach|Yellow bus)/) || [''])[0]));
         // A new device takes the board. Nobody touches anything, and the first device keeps every picture.
         await up(B, { welcome: true });
         await until(async () => (await uids(B.p)).length === 2 && JSON.stringify(await uids(B.p)) === JSON.stringify(await uids(A.p)), 20000);
@@ -622,7 +624,9 @@ module.exports = T => {
         await until(async () => hub.keys().includes('b21.h.' + b), 20000);
         await looks();
         ok(JSON.stringify(await kept(A.p)) === '["picture","photo"]', 'a new device takes the board, and the first keeps its picture and its background photo: ' + JSON.stringify(await kept(A.p)));
-        // Its windows with pictures never come, and it doesn't look for them round after round.
+        // Its Player never comes. Its This or That does, without the image. Nothing looks for either picture round after round.
+        const has = await B.p.evaluate(async () => { const all = await window.__board21.store.getAll(), t = (all.find(r => /^data:\d+:this-or-that/.test(r.key)) || {}).value; return [!!t && t.setup.a.word, !!t && !!t.b21pics, all.filter(r => /^(inst:\d+:youtube-player|pin:my-image)/.test(r.key)).length]; });
+        ok(JSON.stringify(has) === '["Bus",false,0]', 'the This or That comes with its words. The Player with the picture, and the image in Mine, stay on their device: ' + JSON.stringify(has));
         await B.p.evaluate(() => { const L = window.__board21.link, r = L.round; window.__rounds = 0; L.round = function (...x) { window.__rounds++; return r.apply(L, x); }; });
         await looks();
         ok(await B.p.evaluate(() => window.__rounds) === 0, 'with nothing changing, it runs no rounds: ' + await B.p.evaluate(() => window.__rounds));
@@ -640,6 +644,131 @@ module.exports = T => {
         await B.p.evaluate(() => { window.__board21.pages.remove(); });
         await B.p.locator('#modal.open .btn', { hasText: /^Delete/ }).first().click();
         ok(await until(async () => { await looks(); return (await uids(A.p)).length === 1 && (await uids(B.p)).length === 1; }, 40000), 'a page with a photo, deleted on another device, goes here too: ' + JSON.stringify([(await uids(A.p)).length, (await uids(B.p)).length]));
+      } finally { await A.close(); await B.close(); }
+    }],
+
+    ['Board in Chrome: a window goes with its words, and its photo stays where it was added. Then Board Sync brings the photo too', async browser => {
+      const hub = chromeSync(), A = await helperDevice(browser, hub, { ua: CROS, loc: 'Room 112', drive: true }), B = await helperDevice(browser, hub, { ua: CROS, drive: true });
+      const errs = []; for (const d of [A, B]) d.p.on('pageerror', e => errs.push(String(e && e.message || e)));
+      const looks = async () => { for (let i = 0; i < 4; i++) { for (const d of [A, B]) await d.p.evaluate(() => window.__board21.chan.look()); await sleep(700); } };   // (a round after each look)
+      const IDS = ['todo', 'this-or-that', 'first-then-board', 'task-timer', 'mini-browser'];
+      try {
+        await up(A);
+        const png = 'data:image/png;base64,' + (await drawPic(A.p, 120, 80, 'image/png')).toString('base64'), goat = await A.p.evaluate(s => window.__board21.images.add(s, 'Photo from the farm trip'), png), h = goat.slice(4), pics = { b21pics: { [h]: png } };
+        const setup = { idea: 'pets', question: null, a: { word: 'Goats', emoji: goat, picked: true }, b: { word: 'Horses', emoji: '🐴', picked: true } }, card = (key, label, icon) => ({ id: key, label, icon, category: 'Mine' });
+        // Each window as its widget saves it. words: what it shows of them. The image goes from Mine: each window has its own.
+        const made = {
+          todo: { data: { title: '', items: [{ id: 'a', name: 'Feed Mr. Goat', emoji: goat, done: false }, { id: 'b', name: 'Read', emoji: '📚', done: false }] }, words: ['Feed Mr. Goat', 'Read'] },
+          'this-or-that': { data: { a: 0, b: 0, setup, undo: [] }, conf: Object.assign({}, setup), words: ['Goats', 'Horses'] },
+          'first-then-board': { data: { first: card('mine-aaaa1111', 'Goat pen', goat), then: { id: 'free-play', label: 'Free choice', icon: '🧩', category: 'Reward' }, firstDone: false, thenDone: false, undo: [], day: null, recent: [], pairs: [], mine: [{ key: 'mine-aaaa1111', name: 'Goat pen', emoji: goat }] }, words: ['Goat pen', 'Free choice'] },
+          'task-timer': { data: { totalMode: 'sum', totalMinutes: 60, tasks: [['Goat visit', goat], ['Math', '✏️']].map(([name, emoji], i) => ({ emoji, name, minutes: 20 - i * 5, color: ['#4f8ef7', '#14b8a6'][i] })), activeIndex: 0, secondsLeft: 1200, running: false, endsAt: null, alarm: false }, words: ['Goat visit'] },
+          'mini-browser': { data: { bookmarks: [{ id: 'a0', url: 'https://example.org/0', name: 'Goat farm', emoji: goat }], url: '', view: null }, words: ['Goat farm'] }
+        };
+        const ik = {};
+        for (const id of IDS) {
+          ik[id] = await addWin(A.p, id, { fonts: false });
+          await setWin(A.p, ik[id], Object.assign({}, made[id].data, pics), made[id].conf && Object.assign({}, made[id].conf, pics));
+        }
+        await A.p.evaluate(id => window.__board21.images.remove(id), goat);
+        await toChrome(A.p, hub);
+        const a = await A.p.evaluate(() => window.__board21.link.dev());
+        await until(async () => /Goat farm/.test(await hub.text(a) || ''), 20000);
+        const text = await hub.text(a) || '';
+        ok(IDS.every(id => made[id].words.every(w => text.includes(w))) && !/data:image|b21pics|farm trip/.test(text), 'every window’s words are in what goes to Chrome, and no image, nor its name: ' + JSON.stringify((text.match(/.{40}(data:image|b21pics|farm trip).{20}/) || [''])[0]));
+
+        // ---- The other device: every window, with its words, and 🖼️ for the photo.
+        await up(B, { welcome: true });
+        await until(async () => (await B.p.evaluate(() => window.__board21.state.wins.size)) === IDS.length && JSON.stringify(await uids(B.p)) === JSON.stringify(await uids(A.p)), 20000);
+        const recs = p => p.evaluate(async () => Object.fromEntries((await window.__board21.store.getAll()).filter(r => /^(data|conf):/.test(r.key)).map(r => [r.key.replace(/^(\w+):\d+:([^:]+):\d+$/, '$1 $2'), r.value])));
+        const rb = await recs(B.p);
+        ok(IDS.every(id => rb['data ' + id] && !rb['data ' + id].b21pics) && rb['conf this-or-that'] && rb['conf this-or-that'].a.word === 'Goats' && !rb['conf this-or-that'].b21pics, 'the other device has all five, and This or That’s settings, without the photo: ' + JSON.stringify(Object.keys(rb)));
+        // At its smallest and on the whole board: the words and 🖼️, whole, inside the window. No image that didn't load.
+        const look = ikey => frameNamed(B.p, ikey).evaluate(() => {
+          const out = { text: document.body.innerText, pics: 0, bad: [] }, seen = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
+          for (const i of document.querySelectorAll('img')) if (seen(i) && !(i.complete && i.naturalWidth)) out.bad.push('an image didn’t load');
+          const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          for (let n; (n = w.nextNode());) {
+            if (n.data.trim() !== '🖼️' || !seen(n.parentElement)) continue;
+            const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect(); out.pics++;
+            if (b.width < 6 || b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1) out.bad.push('🖼️ at ' + [b.left, b.top, b.width, b.height].map(Math.round));
+          }
+          return out;
+        });
+        const said = [], ribbon = (p, k) => p.frameLocator(`.win[data-ikey="${k}"] iframe`).locator('#ribbon').click();   // (Mini Browser's bookmarks)
+        await ribbon(B.p, await B.p.evaluate(() => Array.from(window.__board21.state.wins.keys()).find(k => k.startsWith('mini-browser:'))));
+        for (const id of IDS) for (const full of [false, true]) {
+          const k = await B.p.evaluate(([id, full]) => { const W = window.__board21, k = Array.from(W.state.wins.keys()).find(k => k.startsWith(id + ':')), m = W.catalog().find(x => x.id === id).win; W.setMaximized(k, full); if (!full) W.setRect(k, { x: 20, y: 20, w: m.minWidth, h: m.minHeight + 40 }); return k; }, [id, full]);
+          await sleep(500);   // (a widget settles its size)
+          const v = await look(k); if (!v.pics || v.bad.length || (full && !made[id].words.every(w => v.text.includes(w)))) said.push(`${id}${full ? ' on the whole board' : ' at its smallest'}: ${v.pics} 🖼️, ${v.bad.join('; ')}, ${JSON.stringify(v.text.slice(0, 80))}`);
+          await B.p.evaluate(k => window.__board21.setMaximized(k, false), k);
+        }
+        ok(!said.length, 'each window shows 🖼️ for the photo, whole, and its words, at its smallest and on the whole board: ' + said.join(' / '));
+
+        // ---- Changed there: a To Do by hand, and the others as their widgets save (the SDK's save). Here, each change is there, and each photo.
+        const kb = await B.p.evaluate(() => Object.fromEntries(Array.from(window.__board21.state.wins.keys()).map(k => [k.split(':')[0], k])));
+        const tf = B.p.frameLocator(`.win[data-ikey="${kb.todo}"] iframe`);
+        const whole = async (d, k, on) => { await d.p.evaluate(([k, on]) => window.__board21.setMaximized(k, on), [k, on]); await sleep(400); };   // (in front, whole)
+        await whole(B, kb.todo, true); await tf.locator('#list .row:nth-child(2) .check').click(); await tf.locator('#add').click(); await B.p.keyboard.type('Pack up'); await tf.locator('#list .row:nth-child(1) .name').fill('Feed the goat'); await sleep(700); await whole(B, kb.todo, false);   // (a name's own suggestion comes 0.5 s after typing)
+        const save = (id, f, conf) => frameNamed(B.p, kb[id]).evaluate(([v, conf]) => window.Board21[conf ? 'saveConfig' : 'save'](v), [f(JSON.parse(JSON.stringify(rb[(conf ? 'conf ' : 'data ') + id]))), !!conf]);
+        await save('this-or-that', v => Object.assign(v, { a: 3 })); await save('this-or-that', v => Object.assign(v, { question: 'Which do you like?' }), true);
+        await save('first-then-board', v => Object.assign(v, { firstDone: true })); await save('task-timer', v => { v.tasks[1].name = 'Science'; return v; }); await save('mini-browser', v => { v.bookmarks.push({ id: 'a1', url: 'https://example.org/1', name: 'Maps' }); return v; });
+        await B.p.evaluate(() => { const a = document.activeElement; if (a && a.tagName === 'IFRAME') a.blur(); });
+        const here = async () => { const r = await recs(A.p), d = id => r['data ' + id] || {}; return { r, came: [d('todo').items.map(x => x.name + (x.done ? ' done' : '')).join() === 'Feed the goat,Read done,Pack up', d('this-or-that').a === 3, (r['conf this-or-that'] || {}).question === 'Which do you like?', d('first-then-board').firstDone === true, d('task-timer').tasks[1].name === 'Science', d('mini-browser').bookmarks.length === 2], photo: Object.entries(r).filter(([, v]) => JSON.stringify(v).includes(goat)).map(([k, v]) => [k, ((v.b21pics || {})[h]) === png]) }; };
+        await until(async () => { await looks(); return (await here()).came.every(Boolean); }, 40000);
+        const now = await here();
+        ok(now.came.every(Boolean) && now.photo.length === 6 && now.photo.every(x => x[1]), 'changes made there are here, and every window, and This or That’s settings, still has its photo: ' + JSON.stringify([now.came, now.r['data todo'].items.map(x => x.name + x.done), now.photo]));
+        await whole(A, ik['mini-browser'], true); await ribbon(A.p, ik['mini-browser']); await whole(A, ik['mini-browser'], false);
+        const drawn = () => Promise.all(IDS.map(id => frameNamed(A.p, ik[id]).evaluate(src => [...document.querySelectorAll('img, svg image')].filter(i => i.getClientRects().length && (i.getAttribute('src') || i.getAttribute('href')) === src && i.naturalWidth !== 0).length, png)));
+        ok(await until(async () => (await drawn()).every(n => n > 0)), 'and shows it: ' + JSON.stringify(await drawn()));
+        // ---- The item with the photo deleted here, and Go back in Board history.
+        const v1 = await A.p.evaluate(() => window.__board21.history.capture('manual', { label: 'Kept' }));
+        const ta = A.p.frameLocator(`.win[data-ikey="${ik.todo}"] iframe`), row = ta.locator('#list .row:nth-child(1)'); await whole(A, ik.todo, true); await row.locator('.name').click(); await row.locator('.more').click(); await ta.locator('#rowmenu [data-act="delete"]').click(); await whole(A, ik.todo, false);
+        const names = async (p, k) => (await p.evaluate(k => ((window.__board21.state.data.get(k) || {}).items || []).map(x => x.name).join(), k));
+        const off = await until(async () => { await looks(); return await names(B.p, kb.todo) === 'Read,Pack up'; }, 30000);
+        await A.p.evaluate(id => window.__board21.history.restore(id, {}), v1); await looks();
+        ok(off && await names(A.p, ik.todo) === 'Feed the goat,Read,Pack up' && await until(async () => { await looks(); return await names(B.p, kb.todo) === 'Feed the goat,Read,Pack up'; }, 30000) && (await here()).photo.every(x => x[1]), 'deleted here, then Go back: the item is back on both, with its photo here');
+
+        // ---- Both link a folder, the first device first. It keeps its photo, and the other gets it. Nothing is there twice.
+        await linkFolder(A.p, 'the laptop'); await deliver(A.p, B.p); await linkFolder(B.p, 'the smartboard'); await exchange(A, B); await exchange(A, B);
+        const both = await Promise.all([A, B].map(async d => { const r = await recs(d.p); return [await d.p.evaluate(() => window.__board21.state.insts.size), Object.values(r).filter(v => JSON.stringify(v).includes(goat)).map(v => (v.b21pics || {})[h] === png)]; }));
+        ok(both.every(([n, l]) => n === IDS.length && l.length === 6 && l.every(Boolean)), 'linked to one folder: both have every window once, each with its photo: ' + JSON.stringify(both));
+        ok(!errs.length, 'no page errors: ' + errs.slice(0, 3).join(' | '));
+      } finally { await A.close(); await B.close(); }
+    }],
+
+    ['Board in Chrome: a photo comes back from Board history, and a list unpinned on another device is here once', async browser => {
+      const hub = chromeSync(), A = await helperDevice(browser, hub, { ua: CROS }), B = await helperDevice(browser, hub, { ua: CROS });
+      const looks = async (n = 4) => { for (let i = 0; i < n; i++) { for (const d of [A, B]) await d.p.evaluate(() => window.__board21.chan.look()); await sleep(700); } };
+      try {
+        await up(A);
+        // A To Do with a photo, a This or That with one only in its settings, and a pinned To Do with one. None is in Mine.
+        const img = [], pics = i => ({ b21pics: { [img[i].id.slice(4)]: img[i].src } });
+        for (const i of [0, 1, 2]) { const src = 'data:image/png;base64,' + (await drawPic(A.p, 60 + i, 40)).toString('base64'); img.push({ src, id: await A.p.evaluate(s => window.__board21.images.add(s, 'Goat'), src) }); }
+        const list = emoji => ({ title: '', items: [{ id: 'a', name: 'Feed Mr. Goat', emoji, done: false }] }), cards = emoji => ({ idea: 'pets', question: null, a: { word: 'Goats', emoji, picked: true }, b: { word: 'Horses', emoji: '🐴', picked: true } });
+        const todo = await addWin(A.p, 'todo', { fonts: false }), tot = await addWin(A.p, 'this-or-that', { fonts: false }), jobs = await addWin(A.p, 'todo', { fonts: false });
+        await setWin(A.p, todo, Object.assign(list(img[0].id), pics(0)));
+        await setWin(A.p, tot, { a: 0, b: 0, setup: null, undo: [] }, Object.assign(cards(img[1].id), pics(1)));
+        await setWin(A.p, jobs, Object.assign(list(img[2].id), pics(2)));
+        const pin = await A.p.evaluate(async ([ik, ids]) => { const W = window.__board21; await W.pins.pin(ik, 'Jobs'); for (const id of ids) await W.images.remove(id); await W.history.capture('manual', { label: 'Kept' }); return W.pins.all()[0].inst.wid; }, [jobs, img.map(x => x.id)]);
+        await toChrome(A.p, hub); await up(B, { welcome: true });
+        await until(async () => (await B.p.evaluate(() => window.__board21.state.wins.size)) === 3, 20000); await looks(3);
+
+        // ---- Both photos replaced there, then put back there. Here, Board history can't be read the first time.
+        const here = () => A.p.evaluate(([a, b]) => { const S = window.__board21.state, d = S.data.get(a), c = S.conf.get(b), has = (v, e) => (/^img:/.test(e) ? !!(v.b21pics || {})[e.slice(4)] : e); return [has(d, d.items[0].emoji), has(c, c.a.emoji)].join(); }, [todo, tot]);
+        await setWin(B.p, todo, list('🐐')); await setWin(B.p, tot, null, cards('🐐'));
+        const off = await until(async () => { await looks(1); return await here() === '🐐,🐐'; }, 30000);
+        await A.p.evaluate(() => { const H = window.__board21.history, was = H.images; window.__asked = 0; H.images = async function (...x) { if (++window.__asked === 1) throw new DOMException('Timed out', 'TimeoutError'); return was.apply(this, x); }; });
+        await setWin(B.p, todo, list(img[0].id)); await setWin(B.p, tot, null, cards(img[1].id));
+        await until(async () => { await looks(1); return await here() === 'true,true'; }, 30000);
+        ok(off && await here() === 'true,true', 'a photo no window here has any more comes back from Board history, once it can be read, from a window’s content or only its settings: ' + await here());
+
+        // ---- The pin unpinned from a window on a new page there, while this device is off: the list is in that window, and nowhere else.
+        await A.p.evaluate(() => { const L = window.__board21.link; window.__round = L.round; L.round = async () => {}; });
+        await B.p.evaluate(async wid => { const W = window.__board21, wait = () => new Promise(r => setTimeout(r, 800)); await W.pages.create(); await wait(); await W.pins.open(wid); await wait(); await W.pins.unpin(Array.from(W.state.insts.entries()).find(([, i]) => i.pin === wid)[0]); }, pin);
+        await looks(3); await A.p.evaluate(() => { window.__board21.link.round = window.__round; });
+        const kept = () => A.p.evaluate(async () => { const all = await window.__board21.store.getAll(), W = window.__board21; return [W.pins.all().length, all.filter(r => /^data:\d+:todo/.test(r.key)).length, all.filter(r => r.key.startsWith('unpinned:')).length].join(); });
+        await until(async () => { await looks(1); return /^0,2/.test(await kept()); }, 30000);
+        ok(await kept() === '0,2,0', 'unpinned there from a window this device never had: that window has the list, so Recently unpinned doesn’t: ' + await kept());
       } finally { await A.close(); await B.close(); }
     }],
 
