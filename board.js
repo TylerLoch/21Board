@@ -38,8 +38,8 @@
   // sw.js) and the build, one fingerprint for every file of the release. The page carries the build as well
   // (<html data-build>), and so do the offline copy (sw.js), the board's words (board-words.js), and Board Sync's
   // merge (board-merge.js): section 15 keeps them from being mixed.
-  const BOARD_VERSION = '2026.12.30-1';
-  const BOARD_BUILD = 'daed8e97';
+  const BOARD_VERSION = '2026.12.30-2';
+  const BOARD_BUILD = 'b8ba5ddf';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -1083,7 +1083,7 @@
     // opts.undo: the Undo of a merge (u, so other devices can say so).
     put(key, type, value, opts = {}) { if (!Store.loaded) return Promise.resolve(false); this.pending.set(key, this.based(key, { type, value: clone(value), u: opts.undo ? 1 : 0 })); return this.kick(key); },
     // The board's own move of First/Then's old photos, no change of anyone's (mv, see Merge's MOVE): of, the fingerprint of
-    // the content it moved, or 1 for a new image. It stands in for what it moved: the stored record (see write), or a change
+    // the content it moved (Merge.prints), or 1 for a new image. It stands in for what it moved: the stored record (see write), or a change
     // to it still waiting here.
     move(key, type, value, of) {
       if (!Store.loaded) return Promise.resolve(false);
@@ -6076,7 +6076,7 @@
       for (const x of list) pics[of.get(x.key).slice(4)] = x.src;
       next.b21pics = Object.fromEntries(Object.keys(pics).sort().map(id => [id, pics[id]]));   // (as the SDK writes them)
       S.data.set(ikey, next);
-      Writer.move(Keys.data(S.boardId, ikey), 'data', next, hash53(JSON.stringify(d)));
+      Writer.move(Keys.data(S.boardId, ikey), 'data', next, Merge.prints(d));
       win.post('data', { data: next, reason: 'window' });
     },
     // The photos in such content, [{ key, name, src }], for the cards the widget takes (its readMine).
@@ -7743,12 +7743,14 @@
     listen() {
       if (this.listening || LAB) return;
       this.listening = true;
-      const follow = () => { this.follow(); };
+      // (soon: display-mode can tell a frame before the page has its new size. The resize then shows or hides it, so each
+      // window hears of both at once.)
+      const follow = () => { this.follow(); }, soon = () => { setTimeout(follow, 100); };
       document.addEventListener('fullscreenchange', follow);
       document.addEventListener('webkitfullscreenchange', follow);
       window.addEventListener('resize', follow);
       for (const m of FULL_MEDIA) {
-        try { if (m.addEventListener) m.addEventListener('change', follow); else if (m.addListener) m.addListener(follow); } catch (e) { /* the resize still tells */ }
+        try { if (m.addEventListener) m.addEventListener('change', soon); else if (m.addListener) m.addListener(soon); } catch (e) { /* the resize still tells */ }
       }
     },
     // Shown or hidden again if that has changed (true), or nothing (false).
@@ -9922,6 +9924,8 @@
     histBusy: false, histFailAt: 0,   // the copies are being read; when one last couldn't be (tidyPhotos)
     got: new Map(),     // photo file -> the picture read from Photos (the last few)
     badPhotos: new Map(),   // photo file -> {size, lastModified, at}: found not good as it is
+    noImage: new Set(),     // the teacher's own images Board history doesn't have (see imagesFor)
+    imageFails: 0,          // how many times in a row Board history couldn't be read for one
     slowPhotos: new Map(),  // photo file -> when its read last timed out (read again LINK_REREAD_MS later)
     tidying: null,      // while Photos is being tidied: done when it is (see tidyPhotos)
     toastAt: 0,
@@ -10510,7 +10514,9 @@
         if (was && was.size === file.size && was.lastModified === file.lastModified && (!was.bad || now - was.readAt < this.waits.reread)) return;
         let obj;
         try { obj = JSON.parse(await within(file.text(), this.waits.read)); } catch (e) { return devish || (was && was.dev) ? fail(file) : this.files.set(name, { name, size: file.size, lastModified: file.lastModified, other: true }); }
+        if (gen !== this.gen) return;   // (another folder now, or Chrome: a file is read as the place it's in has it)
         const got = await this.readDevice(obj, { name, size: file.size, lastModified: file.lastModified, readAt: now });
+        if (gen !== this.gen) return;
         if (got.other) { if (devish) return fail(file); this.files.set(name, { name, size: file.size, lastModified: file.lastModified, other: true }); return; }
         if (!got.entry) return fail(file);
         if (this.altDoor() && got.entry.peer) for (const pp of got.entry.peer.pages.values()) { delete pp.parts.photo; delete pp.parts.photoLook; }   // (each device's own there. An older labs named them)
@@ -10525,12 +10531,14 @@
     },
     // A device file's checks, for scan and for Live sync's files (Live.check), so they can never drift apart: it is a
     // device file (else {other}), this 21Board knows it (Merge.decode: {entry} with newer, from a newer 21Board), and
-    // its checksum matches (else {bad}). meta: {name, size, lastModified, readAt}, completed into the entry.
+    // its checksum matches (else {bad}). meta: {name, size, lastModified, readAt}, completed into the entry. A live file's
+    // (live) also says which kind of fingerprints it was read with (bare: Live.turn).
     async readDevice(obj, meta) {
       const s = obj && obj.format === '21board' && obj.sync && typeof obj.sync === 'object' ? obj.sync : null;
       if (!s) return { other: true };
-      Object.assign(meta, { dev: String(s.dev || ''), devName: String(s.name || '').slice(0, 60) });
-      const dec = (() => { try { return Merge.decode(obj, { UID_RE, PHOTO_FILE_RE, accentOk: accentKeyOk, accentColorOk: accentOk, noPin }); } catch (e) { console.warn('21Board: a device file couldn’t be read', e); return null; } })();
+      const bare = this.altDoor();
+      Object.assign(meta, { dev: String(s.dev || ''), devName: String(s.name || '').slice(0, 60) }, meta.live ? { bare } : {});
+      const dec = (() => { try { return Merge.decode(obj, { UID_RE, PHOTO_FILE_RE, accentOk: accentKeyOk, accentColorOk: accentOk, noPin, bare, whole: !!meta.live }); } catch (e) { console.warn('21Board: a device file couldn’t be read', e); return null; } })();
       if (dec && dec.newer) return { entry: Object.assign(meta, { newer: true }) };
       let sum = '';
       try { sum = await this.digest(new TextEncoder().encode(Merge.sumText(obj))); } catch (e) { /* no checksum: not merged */ }
@@ -10720,12 +10728,14 @@
     // (leaving: the last write to a folder this device leaves, Link.farewell. A page deleted while its Undo is offered goes
     // as deleted, or the folder left would never hear of it: Change… starts a new ledger for the next folder)
     // (In Chrome, a page's background photo and how it's shown are each device's own: treated as records that can't be
-    // read, so nothing of them is stamped, or goes in the file)
-    // (While Live sync has a pair, they do travel, by it: only the file for Chrome is made without them, chrome.)
-    local(r, now, leaving, chrome = this.apart()) {
+    // read, so nothing of them is stamped, or goes in the file. bare: and a content is the same with or without the
+    // teacher's own images it carries, which stay here too, see Merge's bare)
+    // (While Live sync has a pair, a page's photo does travel, by it: only the file for Chrome is made without it, chrome.
+    // whole: for the file that goes to the live device, which carries every image)
+    local(r, now, leaving, chrome = this.apart(), whole = false) {
       const photos = !chrome ? [] : r.recs.map(x => Keys.parse(x.key)).filter(k => k.kind === 'board').flatMap(k => [Keys.media(k.board, 'background'), Keys.media(k.board, 'background-look')]);
       return Merge.read(r.recs, { settings: r.settings, skipped: r.skipped.concat(photos), holdPages: leaving ? [] : this.undoPages(r.settings, now), undoMs: leaving ? 0 : undefined, photoKeyOf: m => BoardHistory.photoKeyOf(m),
-        scaleRect, bgColor, normalizePhotoSettings, accentOk: accentKeyOk, accentColorOk: accentOk, now, hcache: this.hcache });
+        scaleRect, bgColor, normalizePhotoSettings, accentOk: accentKeyOk, accentColorOk: accentOk, now, hcache: this.hcache, bare: this.altDoor(), whole });
     },
     // One go at a round. 'again': a record changed under it (its transaction aborted): run it again.
     async attempt(kind, gen, opts = {}) {
@@ -10743,6 +10753,7 @@
       let scanned = false;
       // (While live, a door that can't be read never holds the live peer's changes back: they merge with the door's
       // last files. A door already known to be missing isn't read again here: check looks for it.)
+      await Live.turn();
       const live = Live.filesFor(sync).length > 0;
       // (Nor does listing a Drive folder, which can take a good part of a second: while live, a round reads it every
       // LIVE_SCAN_MS, and the looks go on as ever, see check.)
@@ -10768,6 +10779,9 @@
       if (this.altDoor() && Live.on()) ledger = this.photoless(ledger);   // (Live sync brings photos, and Chrome's rounds named none)
       // Stamp: what changed here since the last round (not in take: this device's pages aren't the board's).
       const local = this.local(r, now, !!opts.left), dropHere = new Set(mode === 'take' ? [] : sync.dropHere || []);
+      // (The first round after this device moved between Chrome and a folder: the ledger's fingerprints become the other kind,
+      // see Merge.rekey. They're stored with the round, as sync.bare is, or turned again by the next one.)
+      if (!!sync.bare !== this.altDoor()) { ledger = Merge.rekey(ledger, local); sync = Object.assign({}, sync, { bare: true }); if (!this.altDoor()) delete sync.bare; }
       // (a take: only the pins' page, so every pin here joins the new board, even one it unpinned)
       const st = Merge.stamp(ledger, local, { dev: me, ctr: sync.ctr || 0, maxSeen: sync.maxSeen || 0, first: !!sync.first, now, dropHere, mode, only: mode === 'take' ? Merge.PIN_UID : undefined });
       const fixes = { writes: (st.fixes || []).map(f => Object.assign({ type: Keys.parse(f.key).kind }, f)), ifRev: this.ifRevOf(r, st.fixes || []), settings: st.settings ? stored => Merge.patchSettings(stored, st.settings) : null };
@@ -10797,20 +10811,31 @@
       if (sync.first && own) peers.push(own.peer);
       const clone = this.cloneOf(sync, me);
       if (clone) peers.push(clone.peer);
+      // (In Chrome, the live device's file there has no photo of a page, and nothing of Mine. While it's the newer of the two,
+      // its live file joins as well. Merged again, an older file changes nothing.)
+      if (this.altDoor()) for (const f of Live.filesFor(sync)) if (f.peer && f.dev !== me && files[f.dev] !== f) peers.unshift(f.peer);
       const idle = d => { const p = (sync.peers || {})[d] || {}; return !!p.left || now - (p.changedAt || 0) >= this.waits.idle; }, later = this.laterNow();
-      const state = Merge.join(ledger, peers, { dev: me, now, idle, left: d => !!((sync.peers || {})[d] || {}).left, mode, first: !!sync.first, aheadMax: LINK_AHEAD_MS, isLater: later, photos: !this.apart() });
+      const state = Merge.join(ledger, peers, { dev: me, now, idle, left: d => !!((sync.peers || {})[d] || {}).left, mode, first: !!sync.first, aheadMax: LINK_AHEAD_MS, isLater: later, photos: !this.apart(), local });
       // (A page deleted here whose Undo is still offered, and that the folder's board has but the ledger doesn't, such as
       // this device's own page in a folder it switches back to: the mode waits until that Undo is over. A held page is
       // neither stamped nor merged, and this device's own file, which may hold its latest version, is merged only in
       // the round that applies the mode.)
       if (mode && Array.from(local.pages.values()).some(P => P.held && !P.gone && state.pages.has(P.uid) && !ledger.mine[P.uid])) { this.want('full', this.waits.quiet); return; }
       this.joined = state;
-      const photos = await this.photosFor(r, state, local, merging, deadline), pics = await this.picsFor(state, local, deadline);
+      const photos = await this.photosFor(r, state, local, merging, deadline), pics = await this.picsFor(state, local, deadline), brought = await this.liveImages(state, local, ledger, deadline), images = await this.imagesFor(state, local, ledger, brought);
+      // Only this device's own changes go now. The merge waits for the next look.
+      const oursOnly = async at => {
+        if (mode) { this.want('full', this.waits.quiet); return; }
+        const done = await this.commit(gen, r, fixes, ledger, sync, false, at);
+        if (done && done !== 'again') { this.owed = true; return this.afterRound(this.afterOf(r, done), { send: true }); }
+        return done;
+      };
+      if (!images) return oursOnly(now);
       const hmax = await BoardHistory.maxBoard().catch(() => 0);
       const T = Date.now(), histFailed = new Set();
       const planOf = () => Merge.plan(state, local, ledger, { dev: me, now: T, mode, live: Twins.on, holds: this.holds(r, local), place: (uid, rect, near) => placeCopy(uid, rect, near), zTop: uid => zTop(uid),
         freeIds: this.freeIds(r, hmax), isSingle: id => !!(getWidget(id) || {}).single, isLater: later, names: this.names(), pageShown: S.board.uid,
-        photos, pics, histFailed, dropHere });
+        photos, pics, images, brought, histFailed, dropHere });
       let plan = planOf();
       // Board history keeps a version of each page first, where it must (BoardHistory.beforeMerge).
       const pages = {}, PU = Merge.PIN_UID;
@@ -10869,12 +10894,7 @@
         if (histFailed.size) plan = planOf();
       }
       // Board history may have taken seconds: someone may be using the board now.
-      if (this.gate() || this.busyChanged(r, plan)) {
-        if (mode) { this.want('full', this.waits.quiet); return; }
-        const done = await this.commit(gen, r, fixes, ledger, sync, false, T);
-        if (done && done !== 'again') { this.owed = true; return this.afterRound(this.afterOf(r, done), { send: true }); }
-        return done;
-      }
+      if (this.gate() || this.busyChanged(r, plan)) return oursOnly(T);
       // The ledger after the merge (plan.next), the peers' bookkeeping, the mode applied.
       const next = { sync, mine: Object.assign({}, plan.next.mine) };
       for (const [uid, x] of Object.entries(hist)) if (x === 'saved' && next.mine[uid]) next.mine[uid] = Object.assign({}, next.mine[uid], { hist: { at: T, local: false } });
@@ -10899,6 +10919,7 @@
       // device: the next look runs a round again. In Chrome, no picture is ever on its way: nothing waits for one)
       const chrome = this.altDoor() && !Live.open();   // (a live device sends its pictures)
       if (plan.summary.held > (chrome ? plan.summary.pics : 0) || histFailed.size || (!chrome && this.waiting.size)) this.owed = true;
+      if (mode && Live.fileList().length) this.owed = true;   // (a live device's file joins once the mode is decided: see Live.filesFor)
       for (const x of done.written) if (x.key.startsWith('media:')) { if (x.deleted) this.media.delete(x.key); else this.media.set(x.key, x); }
       if (this.waits.afterCommit === 'stop') return;   // (tests: as if 21Board closed here)
       // Show it: this tab, the other tabs, the pages deleted or brought back, the message.
@@ -11132,11 +11153,11 @@
     // in a window here (it writes a window that had the pin and has none now: Unpin from a window elsewhere; or adds one
     // whose pin has a version, null, holding the pin's content: the same, of a window this device never saw).
     unpinnedOf(r, plan, T) {
-      const out = [], H = v => hash53(JSON.stringify(v === undefined ? null : v)), NULL = H(null), mines = (plan.next && plan.next.mine) || {};
+      const out = [], H = v => Merge.partH('data', v === undefined ? null : v, 1, { bare: this.altDoor() }), NULL = H(null), mines = (plan.next && plan.next.mine) || {};
       for (const w of plan.writes) {
         const k = Keys.parse(w.key), rec = r.by.get(w.key), pin = rec && rec.value;
         if (k.kind !== 'pin' || !w.del || !pin || !pin.wid || k.widgetId === Merge.IMAGES) continue;   // (an image deleted elsewhere is gone)
-        const d = (r.by.get(Keys.pdata(k.ikey)) || {}).value, c = (r.by.get(Keys.pconf(k.ikey)) || {}).value, dh = H(d === undefined ? null : d);
+        const d = (r.by.get(Keys.pdata(k.ikey)) || {}).value, c = (r.by.get(Keys.pconf(k.ikey)) || {}).value, dh = H(d);
         const kept = plan.writes.some(x => {
           const xk = Keys.parse(x.key);
           if (xk.kind !== 'inst' || x.del || !x.value) return false;
@@ -11203,6 +11224,37 @@
         w.here = !!(LP && LP.wins.has(wid));   // (its window is on this device: it keeps what it shows)
       }
       this.awaited(live, true);
+      return out;
+    },
+    // The teacher's own images a content that comes names, and that no window here has any more (Merge.imagesWanted), from
+    // Board history: { id: data URL }. One it doesn't have is looked for once: a device that never had it asks no more. null
+    // when it couldn't be read: the merge waits, since a content once written is never looked at again. The third time in a
+    // row, the merge goes on without the image. (brought: those a live device has just brought, see liveImages)
+    async imagesFor(state, local, ledger, brought) {
+      const ids = Merge.imagesWanted(state, local, ledger).filter(id => !(brought && id in brought) && !this.noImage.has(id));
+      if (!ids.length) return {};
+      let got = {};
+      try { got = await within(BoardHistory.images(ids), this.waits.read); this.imageFails = 0; } catch (e) { return ++this.imageFails < 3 ? null : {}; }
+      for (const id of ids) if (!got[id]) this.noImage.add(id);
+      return got;
+    },
+    // In Chrome, the teacher's own images that the live device's file carries (Live sync, section 13f), and that a content
+    // here, or one on its way, names and lacks: { id: data URL }. Its id is the start of its bytes' SHA-256, and its file's
+    // name too. A big one is asked of the device by that name. One that doesn't come is asked for again at the next two
+    // rounds, and then once a minute at most, when a round runs anyway. null with no live device's file.
+    async liveImages(state, local, ledger, deadline) {
+      const files = this.altDoor() ? Live.filesFor(this.sync).filter(f => f.peer) : [], out = {};
+      if (!files.length) return null;
+      const have = Object.assign({}, ...files.map(f => f.peer.images || {}));
+      for (const id of Object.keys(have).length ? new Set(Merge.imagesLacked(local, ledger).concat(Merge.imagesWanted(state, local, ledger))) : []) {
+        const x = have[id], file = x && x.b21photo;
+        if (!x || (file && !file.startsWith(id))) continue;
+        const miss = Live.missed.get(id) || { n: 0, at: 0 };
+        if (miss.n >= 3 && Math.abs(Date.now() - miss.at) < LINK_RETRY_MS) continue;
+        const src = file ? this.picHere(file) || await this.readTimed(file, () => this.picFor(file), deadline) : MyImages.good(x) && await MyImages.idOf(x).catch(() => '') === 'img:' + id ? x : null;
+        if (MyImages.good(src)) { out[id] = src; Live.missed.delete(id); }
+        else if (Live.open()) { Live.missed.set(id, { n: miss.n + 1, at: Date.now() }); if (miss.n < 2) this.owed = true; }
+      }
       return out;
     },
     // A read from Photos with a time limit of its own (LINK_READ_MS), so one that stalls can't use up the round. One that
@@ -11322,16 +11374,17 @@
       const sync = r.sync || this.sync;
       if (!sync || sync.mode || !this.door()) return;
       if (this.altDoor() && sync.folder !== this.alt.board()) return;   // (in Chrome, only to the board in b21.b: section 13e, R5)
+      if (!!sync.bare !== this.altDoor()) return;   // (it moved between Chrome and a folder a moment ago: the next round turns the ledger first)
       const me = this.dev(), now = Date.now(), local = this.local(r, now, !!opts.left, this.altDoor()), name = this.fileName(this.wideName(me));
       const own = this.ownCheck(sync, me, name);
       const meta = { dev: me, folder: sync.folder, name: this.device().label, seq: sync.seq || 0, write: '', at: now, merged: this.mergedOf(sync, me), left: opts.left || null,
-        refs: this.byPhoto(this.refsOf(ledger)), skipped: r.skipped, allPics: this.altDoor(), generator: `21Board ${RELEASE}` };   // (the style parts: Merge.read's, from r.settings)
+        refs: this.byPhoto(this.refsOf(ledger)), skipped: r.skipped, generator: `21Board ${RELEASE}` };   // (the style parts: Merge.read's, from r.settings)
       // (the trial finds the windows' pictures the file names: picNames keeps only those)
       const want = new Set();
       this.picSeen = new Set();
       let trial;
       try { trial = Merge.encode(ledger, local, Object.assign({}, meta, { pic: (s, small) => (this.picKind(s, small) ? (want.add(s), '-') : '') })); }
-      finally { for (const s of Array.from(this.picNames.keys())) if (!this.picSeen.has(s)) this.picNames.delete(s); this.picSeen = null; }
+      finally { for (const s of Array.from(this.picNames.keys())) if (!this.picSeen.has(s) && !Live.given.has(s)) this.picNames.delete(s); this.picSeen = null; }   // (and those the live device may ask for, by the names its file has)
       const empty = !Object.values(ledger.mine || {}).length;
       if (empty && !own.exists) return;   // (only the untouched placeholder: nothing to write yet)
       if (trial.partsH === sync.partsH && own.ok && sync.file === name && !opts.left && !this.reput) { this.unstuck(); return; }   // (reput: a picture is put back)
@@ -11350,8 +11403,9 @@
         const seq = Math.max((sync.seq || 0) + 1, ((this.sync || {}).seq || 0) + 1, this.ownSeq(me) + 1, Date.now()), write = randomId(8);   // (this.sync: a live send's seq, noted since r was read)
         await this.noteSync(s => Object.assign(s, { seq, writes: (s.writes || []).concat(write).slice(-20), wseqs: (s.wseqs || []).concat(seq).slice(-20) }), gen);
         if (gen !== this.gen) return;
-        // (pictures first: no file names a picture that isn't there. In Chrome, a window's picture is named by its content
-        // and stays on this device, and no photo is named. LiveDir's are named, not written: see putPhotos.)
+        // (pictures first: no file names a picture that isn't there. In Chrome, a window goes without the teacher's own images,
+        // any other picture in it is named by its content and stays on this device, and no photo is named. LiveDir's are
+        // named, not written: see putPhotos.)
         const chrome = this.altDoor(), refs = chrome ? {} : await this.putPhotos(r, ledger, reput), names = chrome ? new Map() : await this.putPics(want, reput);
         if (chrome) for (const s of want) { const e = await this.picName(s).catch(() => null); if (e) names.set(s, e.file); }
         // #region Not words: errors no one sees
@@ -11373,7 +11427,7 @@
         await this.noteSync(s => Object.assign(s, { file: name, sum: obj.sync.sum, partsH, wroteAt: Date.now(), left: opts.left || null, refs, pics: chrome ? [] : pics }), gen);   // (what Chrome's file names isn't in any Photos: a folder linked later gets it)
         await this.noteGone(ledger, seq, gen);
         // (So that the next look doesn't read it back as news.)
-        const dec = Merge.decode(obj, { UID_RE, PHOTO_FILE_RE, accentOk: accentKeyOk, accentColorOk: accentOk, noPin });
+        const dec = Merge.decode(obj, { UID_RE, PHOTO_FILE_RE, accentOk: accentKeyOk, accentColorOk: accentOk, noPin, bare: this.altDoor() });
         this.files.set(name, Object.assign({ name, readAt: Date.now(), dev: me, devName: this.device().label, seq, at: obj.sync.at, folder: sync.folder, left: opts.left || null, write,
           merged: obj.sync.merged, peer: (dec && dec.peer) || null, refs: [], pages: 0 }, stamp || { size: -1, lastModified: -1 }));
         this.unstuck();
@@ -12442,6 +12496,22 @@
       for (const i of this.allIn(exp)) this.picRefs(i.data, (d, k, key) => { d[k] = got.get(key) || null; });
       return exp;
     },
+    // The teacher's own images with these ids (24 hex digits) that versions have, of any page, the newest first: { id: data
+    // URL }. For a merge whose content names one no window here has any more (Link.imagesFor).
+    async images(ids) {
+      const out = {}, left = new Set(ids);
+      if (!this.enabled()) return out;
+      const at = [];
+      for (const m of ((await this.tx(['meta'], 'readonly', (o, set) => { const q = o.meta.getAll(); q.onsuccess = () => set(q.result); })) || []).filter(m => m.pics || m.imgs).sort((a, b) => b.at - a.at)) {
+        if (!left.size) break;
+        const body = await this.tx(['body'], 'readonly', (o, set) => { const q = o.body.get(m.id); q.onsuccess = () => set(q.result); });
+        for (const i of this.allIn(body && body.exp)) for (const v of [i.data, i.config]) {
+          for (const [id, x] of Object.entries((v && v.b21pics) || {})) if (left.has(id)) { left.delete(id); at.push([id, x]); }
+        }
+      }
+      for (const [id, x] of at) { const p = x && x.b21pic ? await this.getPhoto(x.b21pic) : null, src = p ? p.data : x; if (MyImages.good(src)) out[id] = src; }
+      return out;
+    },
     async getPhoto(key) { return key ? this.tx(['photo'], 'readonly', (o, set) => { const g = o.photo.get(key); g.onsuccess = () => set(g.result || null); }) : null; },
     // Go back… shows while a version has this window (by wid, §4.18), or, for a pinned window, any window of its pin.
     hasWindow(ikey) {
@@ -12790,7 +12860,7 @@
       if (bytes > HIST.maxBody || ((kind === 'auto' || kind === 'open') && bytes > HIST.maxAuto)) { this.status = 'too-big'; return null; }
       const uid = here ? S.board.uid : exp.board.uid, name = here ? S.board.name : exp.board.name;
       const meta = { v: 1, id: `${b}:${String(at).padStart(13, '0')}:${TAB_ID}`, b, at, kind, reason: opts.reason || null, label: exp.snapshot.label, ...(exp.snapshot.why ? { why: exp.snapshot.why } : {}),
-        sig, uid: uid || null, name, bytes, photo: photoKey, ...(picKeys.length ? { pics: picKeys } : {}), thumb: this.thumbOf(exp), wins: ui.en(() => this.winsOf(exp)),
+        sig, uid: uid || null, name, bytes, photo: photoKey, ...(picKeys.length ? { pics: picKeys } : {}), ...(this.allIn(exp).some(i => i.config && i.config.b21pics) ? { imgs: true } : {}), thumb: this.thumbOf(exp), wins: ui.en(() => this.winsOf(exp)),
         target: opts.target || null,   // going back: the time gone back to (labels are written when shown)
         beforeBig: false,
         keepUntil: kind === 'before' || kind === 'restored' ? at + HIST.safetyKeep : 0, manual: kind === 'manual', folder: null, tab: TAB_ID };
@@ -13943,8 +14013,9 @@
   //   here → Helper   { b21x: 1, id, op, … }      Helper → here   { b21x: 1, re: id, … }, and { b21x: 1, ev: 'ready' | 'changed' }
   // With no Helper nothing answers, and nothing here shows or is written. Never in kiosk mode or the dev window.
   // Chrome's copy is one more door for Link's rounds (Link.alt): ChannelDir looks like a folder whose files are the
-  // devices' files in Chrome. Pictures stay on each device: a window's is named, whatever its size (Merge.encode, allPics),
-  // and a page's photo is each device's own (Link.local). Chan holds the rules:
+  // devices' files in Chrome. Pictures stay on each device: a window goes without the teacher's own images it shows, one with
+  // any other picture stays too (Merge.encode), and a page's photo is each device's own (Link.local). With Live sync (13f),
+  // all of them reach the live device, by its own file, and never Chrome. Chan holds the rules:
   //   R2  a brand-new device takes the board in Chrome, with no taps. So does any whose one page is empty (blank)
   //   R3  a device writes nothing to Chrome until it has seen a board there, or 10 minutes have passed (pastGuard)
   //   R4  past that, with no board in Chrome, a device whose board isn't blank puts it there
@@ -14575,6 +14646,8 @@
     files: new Map(),   // 'live:<dev>' -> the peer's latest device file, as Link.readDevice read it (merged through Link.allFiles)
     wants: new Map(),   // background photos asked of the peer, by file name: {promise, done, fail, timer}
     named: new Map(),   // a background photo's name in Photos, by BoardHistory.photoKeyOf (nameRefs: hashed once, not at every offer)
+    given: new Set(),   // the windows' pictures the last file sent names: the peer may ask for one (Link.picNames keeps their names)
+    missed: new Map(),  // the teacher's own images asked of the peer that didn't come, by their ids: {n, at} (Link.liveImages)
     stats: { sent: 0, got: 0, refused: 0 },
     lastText: '', sent: null, out: null, next: null, fileN: 0, strikes: 0, newer: null,
     lostAt: 0, saidLost: false, graceT: 0, retryT: 0, askT: 0, beatT: 0,
@@ -14614,8 +14687,19 @@
     // unless it's Live sync's first meeting, so a live file can never decide which board a folder gets, or combine two.
     filesFor(s) {
       if (!s) return [];
-      if (s.mode) return s.want === 'live-first' ? this.fileList() : [];
-      return s.folder ? this.fileList().filter(f => f.folder === s.folder) : [];
+      const list = this.fileList().filter(f => f.newer || f.bare === Link.altDoor());   // (read as the door here has them: see turn)
+      if (s.mode) return s.want === 'live-first' ? list : [];
+      return s.folder ? list.filter(f => f.folder === s.folder) : [];
+    },
+    // A device in Chrome keeps fingerprints without the images (section 13b, Link.local), and one in a folder, or with
+    // neither, with them. Its door may come or go while a live file is here: the file is read again, for the door there is now.
+    async turn() {
+      for (const [k, f] of Array.from(this.files)) {
+        const bare = Link.altDoor();
+        if (f.newer || f.bare === bare || !f.text) continue;
+        const got = await Link.readDevice(JSON.parse(f.text), { name: f.name, size: f.size, lastModified: f.lastModified, readAt: f.readAt, live: true, text: f.text });
+        if (this.files.get(k) === f && got.entry) this.files.set(k, got.entry);
+      }
     },
     // Photos from the peer while live (Link.readPhoto tries a folder's first).
     photos() { return this.open() ? [LivePhotos] : []; },
@@ -15267,16 +15351,18 @@
       const c = this.conn;
       if (!this.held || !c || !c.proven || this.state !== 'live' || opts.left || this.leaving) return;
       const sync = after.sync || Link.sync;
-      if (!sync || sync.mode || !sync.folder) return;
-      const me = Link.dev(), now = Date.now(), local = Link.local(after, now);
+      if (!sync || sync.mode || !sync.folder || !!sync.bare !== Link.altDoor()) return;   // (bare: this device just moved between Chrome and another door. The next round turns the ledger first)
+      const me = Link.dev(), now = Date.now(), local = Link.local(after, now, false, Link.apart(), true);
       const meta = { dev: me, folder: sync.folder, name: Link.device().label, seq: 0, write: '', at: now, merged: Link.mergedOf(sync, me), left: null,
-        refs: Link.byPhoto(await this.nameRefs(after)), skipped: after.skipped, generator: `21Board ${RELEASE}`, boardH: true };
-      // (windows' pictures are named as a Drive file names them, never sent inside it: the peer asks for one it lacks)
-      const want = new Set();
-      Merge.encode(after.ledger, local, Object.assign({}, meta, { pic: s => (Link.picKind(s) ? (want.add(s), '-') : '') }));
+        refs: Link.byPhoto(await this.nameRefs(after)), skipped: after.skipped, generator: `21Board ${RELEASE}`, whole: true };
+      // (windows' pictures are named as a Drive file names them, never sent inside it: the peer asks for one it lacks. A
+      // small one, as an image from the Symbol Picker can be, goes in the file.)
+      const want = new Set(), big = s => s.length >= Merge.PIC_MIN && Link.picKind(s);
+      Merge.encode(after.ledger, local, Object.assign({}, meta, { pic: s => (big(s) ? (want.add(s), '-') : '') }));
       const names = new Map();
       for (const s of want) { const e = await Link.picName(s); if (e) names.set(s, e.file); }
       meta.pic = s => names.get(s) || '';
+      this.given = want;
       const { obj, partsH, boardH } = Merge.encode(after.ledger, local, meta);
       if (this.sent && this.sent.partsH === partsH && this.sent.conn === c.id) return;
       // (what the other device just sent, merged here with nothing new: it hears so once changes rest, not after each one)
@@ -15370,7 +15456,7 @@
     async check(text, opts = {}) {
       let obj;
       try { obj = JSON.parse(text); } catch (e) { return 'parse'; }
-      const s = (obj && obj.sync) || {}, meta = { name: 'live:' + String(s.dev || '').slice(0, 24), size: text.length, lastModified: 0, readAt: Date.now(), live: true };
+      const s = (obj && obj.sync) || {}, meta = { name: 'live:' + String(s.dev || '').slice(0, 24), size: text.length, lastModified: 0, readAt: Date.now(), live: true, text };
       const got = await Link.readDevice(obj, meta);
       if (!got.entry) return 'sum';
       const f = got.entry;
@@ -15543,6 +15629,7 @@
       this.closeConn(this.conn); this.closeConn(this.trial); this.conn = this.trial = null; this.wantsGone();
       this.closeSocket(); this.closeCard();
       this.role = null; this.typed = null; this.typedRaw = null; this.met = this.mineMet = this.theirsMet = false; this.sent = null; this.saidLost = false; this.big = false;
+      this.given = new Set(); this.missed.clear();
       if (forget) { this.pair = null; this.files.clear(); LiveDir.files.clear(); this.savePair(); }
       this.setState(state);
       this.letGo();

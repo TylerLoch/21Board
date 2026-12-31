@@ -1,6 +1,6 @@
 /*
  * Checks tools/changed.js: what a push changed, and the suites it needs. Two made-up commits, with no git, and no
- * browser. And the issue a failed morning opens (tools/morning.js). tests/quick.js runs it.
+ * browser. And the issue a failed morning opens (tools/morning.js), and how a log is read. tests/quick.js runs it.
  *
  *   node tests/changed.js
  */
@@ -62,5 +62,23 @@ is(report([job('Quick checks', 'success', 17), job('Part 1', 'success', 500), { 
 const bad = report([job('Quick checks', 'success', 17), job('Part 1', 'failure', 1198, [{ suite: 'Dice', check: 'rolls *six* for @tyler' }, { suite: 'Dice', check: 'lands' }]), job('Part 2', 'cancelled', null)], 'https://x', new Map([['Dice', [1]]]));
 is([bad.ok, /^2 of 1,217 checks failed this morning\./.test(bad.text), /\*\*Dice\*\* This one also failed 1 time in the last 30 days\./.test(bad.text), bad.text.includes('rolls \\*six\\* for @\u200btyler'), bad.text.includes('Stopped before the end: Part 2.'), bad.text.includes('[See the run](https://x)')], [false, true, true, true, true, true], 'a morning that failed: how many, where, and how often');
 
-console.log(`${passed} passed, ${failed} failed`);
-process.exit(failed ? 1 : 0);
+const dark = report([job('Part 1', 'success', 500), job('Part 6', 'failure', null)], 'https://x');
+is([dark.ok, /^The morning test failed\./.test(dark.text), dark.text.includes('Couldn’t read what failed: Part 6.'), /before the end/.test(dark.text)], [false, true, true, false], 'a part that failed, with a log it can’t read: no guess that it stopped');
+
+// A part's log, with a made-up gh: an older one, which has no such flag, and one that prints no terminal codes without it.
+(async () => {
+  const fs = require('fs'), os = require('os'), path = require('path'), { jobLog } = require('../tools/flakes.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'b21-gh-')), PATH = process.env.PATH, FLAG = '--allow-escape-sequences';
+  const gh = body => fs.writeFileSync(path.join(dir, 'gh'), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+  try {
+    process.env.PATH = dir + path.delimiter + PATH;
+    gh(`case "$*" in *${FLAG}*) echo "unknown flag: ${FLAG}" >&2; exit 1;; esac; echo "log of $2"`);
+    is(await jobLog('a/b', 7), 'log of repos/a/b/actions/jobs/7/logs\n', 'a log, from an older gh');
+    gh(`case "$*" in *${FLAG}*) echo "log of $2";; *) echo "gh: the response contains terminal escape sequences; pass ${FLAG} to output it anyway" >&2; exit 1;; esac`);
+    is(await jobLog('a/b', 7), 'log of repos/a/b/actions/jobs/7/logs\n', 'a log, from a gh that wants the flag');
+    gh('echo "gh: Not Found (HTTP 404)" >&2; exit 1');
+    is(await jobLog('a/b', 7), null, 'a log GitHub no longer has');
+  } finally { process.env.PATH = PATH; fs.unlinkSync(path.join(dir, 'gh')); fs.rmdirSync(dir); }
+  console.log(`${passed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+})();

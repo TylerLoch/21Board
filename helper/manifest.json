@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "21Board Helper",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "For 21Board, CCSD21's smartboard app. Websites that refuse a window open in 21Board. Your board opens on any school Chromebook.",
   "minimum_chrome_version": "141",
   "icons": {

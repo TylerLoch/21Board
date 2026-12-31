@@ -24,6 +24,22 @@ module.exports = T => {
     ok(r.status === 0 && m && +m[2] === 0 && +m[1] > 0, `tests/docs.js: ${m ? `${m[1]} passed, ${m[2]} failed` : 'no result'}${!m ? ': ' + String(r.stderr || '').split('\n').slice(0, 4).join(' ') : ''}`);
   }],
 
+  ['Windows: the loading circle turns while a window loads, and stops once it’s open', async (browser) => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await ctx.newPage();
+    await page.goto(BASE); await boardUp(page);
+    // What never stops moving in a window: [the element, ::before or ::after, its animation's name].
+    const endless = ik => page.evaluate(ik => document.getAnimations().filter(a => a.playState === 'running' && a.effect.getComputedTiming().iterations === Infinity && a.effect.target.closest(`.win[data-ikey="${ik}"]`)).map(a => `${a.effect.target.className} ${a.effect.pseudoElement || ''} ${a.animationName}`), ik);
+    let go; const held = new Promise(r => { go = r; });
+    await page.route('**/widgets/timer/index.html*', async r => { await held; await r.continue(); });   // (a Timer that takes its time)
+    const slow = page.evaluate(() => window.__board21.openWidget('timer')), note = await addWin(page, 'notes');
+    const t = 'timer:1', wait = await endless(t);
+    ok(wait.length === 1 && /win-loading ::after spin/.test(wait[0]), `a window that’s loading shows the circle turn (${wait.join(', ')})`);
+    go(); await slow;
+    const done = await eventually(async () => !(await endless(t)).length && !(await endless(note)).length, 8000);
+    ok(done, `once a window is open, nothing in it turns (${(await endless(t)).concat(await endless(note)).join(', ') || 'nothing'})`);
+    await ctx.close();
+  }],
+
   ['Windows, data and multi-tab sync', async (browser) => {
   const wins = page => page.evaluate(() => Object.fromEntries(Array.from(window.__board21.state.wins.values()).sort((a,b)=>a.ikey<b.ikey?-1:1).map(w => [w.ikey, Object.assign({}, w.disp)])));
   const inst = (page, ik) => page.evaluate(ik => window.__board21.state.insts.get(ik), ik);

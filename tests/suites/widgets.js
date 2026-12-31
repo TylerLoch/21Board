@@ -3306,13 +3306,13 @@ module.exports = T => {
     // where it was. A delete and pasted words go in too, and a space still presses the button that has the keyboard.
     await touch('.mine-edit'); const c = await card();
     await p.keyboard.type('Snack'); await touch('#card-pic'); await S('.b21ep-cell').first().waitFor({ timeout: 5000 }); await p.keyboard.press('Escape'); await S('.b21ep').waitFor({ state: 'detached' });
-    await p.keyboard.type(' time'); const d = await card();
+    await p.keyboard.type('y time'); const d = await card();   // (from a letter: the picture's button has the keyboard again, and takes a space as a press)
     await touch('#card-cancel'); await touch('.mine-edit');
     await p.keyboard.press('Backspace'); const e = await card();
     await touch('#card-cancel'); await touch('.mine-edit');
     await p.evaluate(() => navigator.clipboard.writeText('Quiet reading')); await p.keyboard.press('Control+V'); await p.waitForTimeout(200); const f = await card();
     await touch('#card-cancel'); await touch('.mine-edit'); await touch('#card-name'); const g = await card();
-    ok(!c.in && c.ring && c.name === 'Story time' && d.name.replace(/\s+/g, ' ') === 'Snack time' && e.name === '' && f.name === 'Quiet reading' && g.in && g.name === 'Story time', `a card's pencil waits too: a letter, a delete, or a paste goes in its name, and a tap on it brings the keyboard (${JSON.stringify([c, d, e, f, g])})`);
+    ok(!c.in && c.ring && c.name === 'Story time' && d.name.replace(/\s+/g, ' ') === 'Snacky time' && e.name === '' && f.name === 'Quiet reading' && g.in && g.name === 'Story time', `a card's pencil waits too: a letter, a delete, or a paste goes in its name, and a tap on it brings the keyboard (${JSON.stringify([c, d, e, f, g])})`);
 
     // ---- An image's name in the picker, from its pencil on Mine, the same way.
     await touch('#card-pic'); await S('.b21ep-tab[data-tab="mine"]').tap(); await S('.b21ep-edit').tap();

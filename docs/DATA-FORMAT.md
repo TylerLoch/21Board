@@ -271,6 +271,7 @@ fingerprints and versions of the board's parts, never the board's values:
   folder: "f7q2m9x0c1d4", folderName: "21Board",   // the folder's id (made by the first device, taken by the others: the smaller wins), and its name ("": the board in Chrome, whose id is b21.b's)
   dir: <FileSystemDirectoryHandle>,                // where the browser can store one (linking the same folder again carries on)
   mode: null, first: false, linkAt,                // a folder just linked: 'wait' until the first look decides 'seed' | 'join' | 'take' | 'carry'; first: that round deletes nothing anywhere
+  bare: true,                                      // the board in Chrome only: the fingerprints of contents and settings here are without the images they carry (below)
   chanWant: null | "take" | "join" | "blank",      // what the teacher tapped on Board in Chrome's offer, or "blank", a new device's take, until the round that decides. Only on a device that has used Board in Chrome
   other, switched, goneThere, keptThere,           // a take from another folder, for set-up's last step: that folder's name, and the pages shown here that it has as deleted (and how many others)
   dropHere: null | ["<page uid>"],                 // after a take's round: this device's own page that was shown then, removed here (only) once another page is shown
@@ -294,19 +295,21 @@ fingerprints and versions of the board's parts, never the board's values:
 A part's entry may also hold:
 
 - `pending`: content versions kept beside the main one, with their values, until a copy is made. One this device
-  showed has `here: 1`, which never goes in a file. A deletion made here covers it.
+  showed has `here: 1`, which never goes in a file. A deletion made here covers it. `pics` holds the images
+  the content names but doesn't carry, if this device has them. It never goes in a file either.
 - `applied`, `prevH`, `prevV`, and `val`: what a merge wrote to it, the fingerprint and version it had before, and
   the value written. They are kept until a change based on that write is written, and kept by a later merge that
   writes another part of the same record (see "Keeping several open copies in sync").
 - `prevHs`: when merges wrote the part again before any change here was based on them, the fingerprints it had in
-  between, all of them old values. `prevH`/`prevV` stay the first.
+  between, all of them old values. `prevH`/`prevV` stay the first. For a value with images it also has both
+  fingerprints, the one in Chrome and the one in a folder.
 - `prevSc`: for a place a merge converted to a new page scale, the scale it was at, so the old place written back
   by a tab that hadn't seen it is known by its fingerprint there.
 - `lh`: a place written at this page's scale from another's, or rescaled here. Not a move.
 - `s1`: a place's version at scale 1, unrounded. A place rescaled here that rounds to another whole pixel is the
   same place if it is within half a pixel of it.
 - For the photo, `ref` and `put` (its file in `Photos/`) or `hold` (a photo not here yet). A window's content can have
-  `hold` too, while its picture isn't here.
+  `hold` too, while its picture isn't here. So can its settings, while they stay on another device.
 
 `keep` (on a page) is a fingerprint of the page as shown here when it was deleted elsewhere while shown here and
 this device had no entry of its own for it. Only an edit made here brings it back. Beside it, `keepW` (`{ "<wid>": fingerprint }`) holds each window on that page that was
@@ -502,7 +505,7 @@ it since the last round goes in the file with no version.
 A device file is merged only if:
 
 - it parses;
-- `sync.v` is 1, 2, 3, 4, or 5. A newer one shows *Update 21Board*. From 2026.11.18-15 every device file is 2, since it may
+- `sync.v` is 1, 2, 3, 4, 5, or 6. A newer one shows *Update 21Board*. From 2026.11.18-15 every device file is 2, since it may
   name pictures in `Photos/`. An earlier release merges only 1, so it shows *Update 21Board*, merges nothing from
   such a file, and never tidies `Photos/` meanwhile. 21Board still reads files from earlier releases, pictures and
   all. From 2026.11.29-5 a file is 3 once the board has had a pin in that folder, and stays 3 there. Otherwise it is
@@ -511,14 +514,16 @@ A device file is merged only if:
   `b21pics`, or deleted from Mine. It's read as a 3 is. An earlier release drops an image from This or That, Task
   Timer, or First/Then's My cards when that window changes there, so it must not merge such a file. From 2026.12.25-3 a
   file is 5 while a version in it has a move (`moved`, see "Comparing versions", above). It's read as a 3 is too.
-  2026.12.25-2 would take the move for a device's change, and a change of its own for a clash. A device on 2026.11.29-4
+  2026.12.25-2 would take the move for a device's change, and a change of its own for a clash. From 2026.12.30-2 a file in
+  Chrome is 6 while a content names one of the teacher's own images, which it never carries there. It's read as a 3 is.
+  2026.12.30-1 would write that content over its own, image and all. A file in a folder is never 6. A device on 2026.11.29-4
   or earlier shows **Update 21Board** once the board in the folder has a pin, one on 2026.12.25-1 or earlier once it has
   one of the teacher's own images, and one on 2026.12.25-2 once a First/Then photo has moved. Until it updates, it takes
   nothing from the newer devices: not the pins, and not their pages or windows. Its own changes still reach them, since
   they merge its file as before. What it types in a window pinned elsewhere shows there as a copy beside it. It removes
   nothing it can't read: no tidying of `Photos/`, no tombstone collected, no file deleted. So nothing is lost, and it
   takes everything once it updates. A device file is no backup of pins or images for an older release: it can't read a 3,
-  a 4, or a 5 file at all;
+  4, 5, or 6 file at all;
 - its parts have the expected shapes, ids too (a malformed page or window is skipped, never taken for a deletion);
 - its checksum matches (a file cut short, or mixing old and new bytes, can still parse);
 - its `seq` isn't older than the one merged from that device.
@@ -553,7 +558,8 @@ shows. A window new to this device waits, whole, for its picture. Settings says 
 good is read again 30 seconds later, or once its size or date changes.
 
 A teacher's own images (*The teacher's own images*, below) are files here whatever their size: every one in Mine, and
-every one in a window's `b21pics`. An image in a window's settings stays in the device file, except in Chrome.
+every one in a window's `b21pics`. An image in a window's settings stays in the device file. In Chrome, no image is in
+the file.
 
 `tidy`: a picture that no device file and no Board history copy in the folder names (Google Drive's own copies,
 `<fingerprint> (1).jpg`, never are) is deleted when its date is over 7 days old and this device has found it so on two
@@ -600,8 +606,12 @@ window's picture goes by its `Photos/` name: `want` asks for it, and the other d
 bytes, chunked as a file is, or `none`, one at a time. A `pic` is taken only when it was asked for, and only up to
 12 MB. At most two files and two pictures arrive at once.
 
-A file goes at each change, with no wait. `h` in its header is a fingerprint of the board alone. A device whose board has
-the same one after merging sends no file back until changes rest for 1.5 s.
+The file is as one in a folder, from a device in Chrome too: every image, picture, and background photo is in it or
+named, Mine too, and its `sync.v` is never 6. `vh.data` is the fingerprint of the whole content. Where a content has
+images in `b21pics` and names another picture too, `vh.bare` is its fingerprint without them, for a reader in Chrome.
+
+A file goes at each change, with no wait. `h` in its header is a fingerprint of the board alone, without the images. A
+device whose board has the same one after merging sends no file back until changes rest for 1.5 s.
 
 A window's moves go over a second channel, `21board-now`, with no order and no resends. The guest opens it once the
 proof is done, if both `hello`s say `now: 1`. A message is under 600 characters:
@@ -698,10 +708,29 @@ file is the same file Board Sync writes to a Drive folder, gzipped, in base64, i
 `<dev>` is the device key from `link:state`. Chrome allows 100 KB and 512 items in all, and 8 KB an item. A device
 file over 20 KB gzipped isn't written.
 
-**Pictures** aren't kept in Chrome. Every picture and PDF in a window's content is named, as in a folder, but whatever its
-size. Window settings that hold an image aren't in the file. Nor is a page's background photo, or how it's shown: each
-device has its own. A window whose picture isn't on a device doesn't open there, and one already there keeps what it has.
-Live sync sends both to the other device, so with a pair, photos follow there, and never go in the file for Chrome.
+**Pictures** aren't kept in Chrome.
+
+- **The teacher's own images.** A window's content and settings go without `b21pics`. They still name each image, so a
+  device without it shows 🖼️ there. Images in Mine, their names, and their deletions aren't in the file.
+- **Any other picture or PDF** in a window's content is named, as in a folder, but whatever its size. A window whose
+  picture isn't on a device doesn't open there, and one already there keeps what it has. A picture deeper in the content
+  than a field of a field keeps the whole window out of the file. Settings with a picture aren't in the file.
+  They stay on their device.
+- **A page's background photo,** and how it's shown, aren't in the file. Each device has its own.
+
+Live sync brings all of them to the live device, by its own file. They stay there after, and never go in the file for
+Chrome.
+
+**One version, one fingerprint.** In Chrome, the fingerprint of a content or of settings leaves `b21pics` out. So a version
+has the same one on every device, with or without the images. A file from 2026.12.30-1, which names them, reads the same.
+In a folder, the fingerprint is of the whole content, as always, and the files are too.
+
+A device that moves between the two turns its ledger's fingerprints at its first round there, and `link:sync.bare` says
+which kind they are. Linking a folder with another board starts a new ledger instead. *The teacher's own images*, below,
+has how a device keeps its own.
+
+A live device's file is read the same way, whichever kind its writer keeps. An image it carries, for a content here that
+names it and lacks it, is written once, as the same version. So nobody has a change to send.
 
 **When Chrome is full,** a device makes room for its own file. It removes the files of devices that left, then those not
 saved for a day, oldest first, and only as many as it needs. It never removes a file with anything it lacks. A device
@@ -1319,6 +1348,17 @@ one is deleted from Mine, and wherever its content goes. The schedule a To Do fo
 each image once, whatever its size, and leaves `b21pics` out when it measures how much a window holds. When Board Sync
 joins a Mini Browser's bookmarks from two devices, their images come along.
 
+**A device keeps the images it has** (from 2026.12.30-2). Through Chrome, a content comes without them. So a merge puts back
+each image it names, from this device, before it writes it: from any window here, open or closed, on any page or in a pin,
+then Mine, then Board history. Copies, joined bookmarks, and a page that comes back get theirs the same way. While Board
+history can't be read, the merge waits, for two looks at most.
+
+In a folder, a content can name an image it doesn't have too, from a device that got the board through Chrome. A device
+that has the image puts it back as a change of its own, so every device gets it. Two contents in a folder that differ only
+in their images are one content, and the one with more of them stays. So neither makes a copy.
+
+A live device's images come too, through Live sync, for a content that has the same version on both (*Pictures*, above).
+
 An older release that opens such content from a file shows an emoji, or the pick's letters and digits, in its place. It
 drops `b21pics` when that window is changed there. In This or That, Task Timer, and First/Then's My cards it drops the
 pick too. A tab still on 2026.12.25-1 beside one on this release does the same. A First/Then photo it drops stays in
@@ -1350,6 +1390,7 @@ with the board's records and never exported. Three object stores:
         | "merge" | "undo" | "join" | "take" | "pin",
   label, why: { code, values },                                                       // why: see "Labels" below
   sig, uid, name, bytes, photo: "<key>" | null | "gone", pics: ["pic-…"],             // only with pictures
+  imgs: true,                                                                         // only when a window's settings carry images
   thumb: { bg, pattern, shape, vw, vh, wins: [[ikey, x, y, w, h], …] },              // open windows, back to front
   wins: { "<ikey>": [open, createdAt, dataHash, confHash, dataLength, excerpt, maximized, wid, [pinWid, pinName]] },   // the last for a pinned window
   beforeBig, keepUntil, manual, manualLabel, folder, tab,
@@ -1615,7 +1656,7 @@ that window and merges the rest, never taking the skip as a deletion, and its ti
 
 `b21photo` is the picture's file in `Photos/`, the object's only key. A device file or history copy that names one
 is `formatVersion: 2`. One that names none stays 1, as every export is. Every device file's `sync.v` is 2, 3, 4,
-or 5. In a device file, a name counts only as a plain fingerprint with `vh.data` beside it. Otherwise the window is
+5, or 6. In a device file, a name counts only as a plain fingerprint with `vh.data` beside it. Otherwise the window is
 skipped.
 Opened with Import, or with *Go back* in Board history, each picture comes from this device if it has it, or from
 `Photos/`. One that can't be read in time leaves its field empty (`null`), and 21Board says so. An earlier release
