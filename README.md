@@ -160,8 +160,8 @@ order, each open group right after its row. Escape closes all of Settings.
   and on iPads, it says where it works. See [Board Sync](#board-sync).
 - **Board in Chrome**, with the 21Board Helper: your board on any school Chrome device you sign in to. *Turn off* stops
   it on every one. Not in kiosk mode or the dev window. See [Board in Chrome](#board-in-chrome).
-- **Live sync:** changes show on two devices as you make them. With Board Sync on, devices on one folder go live by
-  themselves, and a switch turns it off. Otherwise, *Show code* on one and *Enter code* on the other. Once live, it
+- **Live sync:** changes show on two devices as you make them. With Board Sync or Board in Chrome, your devices go live
+  by themselves, and a switch turns it off. Otherwise, *Show code* on one and *Enter code* on the other. Once live, it
   shows the other device's name. Not in kiosk mode or the dev window. See [Live sync](#live-sync).
 - **Classroom**
   - **Pinned:** every pin, with Rename and Unpin. With Board Sync, on all your devices. *Recently unpinned* keeps a
@@ -682,6 +682,8 @@ device, and Settings says so. When Chrome is full, the copy of a device not used
 **Settings › About** names the Helper. While a copy is in Chrome, it says *Your work is stored only on your devices and
 in your school Google account.* *Erase everything* keeps the copy in Chrome, and Settings offers it back after.
 
+**Two devices open at once** go live by themselves, and then pictures cross too. See [Live sync](#live-sync).
+
 **With Board Sync,** a device leaves Chrome alone, and the Drive folder keeps its board. After *Unlink*, its board goes to
 Chrome again. If another device has a board there, Settings offers that one, and nothing changes without a tap.
 
@@ -744,10 +746,10 @@ and taps, and a deck's slides. Without the Helper, the address, Refresh, and Zoo
 
 21Sketch and 21DocCam share only their window. The Noise Meter listens on the device where you start it.
 
-**With Board Sync on,** two devices on the same folder go live by themselves, with no code. They come back by themselves
-after a reload, a sleep, or a Wi-Fi drop. Going live takes one trip through Google Drive, about 10 seconds to a minute.
-A short Wi-Fi drop heals in a few seconds. To connect an iPad, turn off the *Live sync* switch on the other device in
-Settings, then use a code.
+**With Board Sync or Board in Chrome,** two devices on the same board go live by themselves, with no code. They come back
+by themselves after a reload, a sleep, or a Wi-Fi drop. Going live takes one trip through Google Drive, about 10 seconds
+to a minute, or one through Chrome. A short Wi-Fi drop heals in a few seconds. To connect an iPad, turn off the *Live
+sync* switch on the other device in Settings, then use a code.
 
 **Connect with a code:** on one device, Settings → **Live sync** → *Show code*. On the other, tap *Enter code*, type the
 code, and tap *Connect*. A 4K smartboard that shows the code asks first: "Connect the laptop?" Tap *Allow*.
@@ -778,17 +780,21 @@ mode or the dev window. Pictures, background photos, and every picture added to 
   id>].json`, about 600 bytes. It holds the device's name, a public key, whether it's open, and, while it waits for
   another device, one code for that device. Never the board. About one write an hour on a school day, none while
   live or alone, and 12 an hour at most. Board Sync doesn't run a round for it.
+- **With Board in Chrome.** With no folder, that small file is kept in Chrome Sync, through the 21Board Helper, under 1 KB
+  a device. Never the board. The same limits hold, and the board's own saves go first. The Helper's status page lists it
+  as *21Board live […].json*, on *Another board*. *Turn off* removes it. A pause by IT ends live sync.
 - **Codes and guesses.** A device tries a code only when another device wrote it for that device, and never the same
   code twice. Expect about 0.1 wrong codes per device a day, and 3 at most. For 80 devices behind one address, that's
   about 0.3% of the guesses the matching service allows a day.
 - **Who can go live.** Only a device that can change the Board Sync folder. It can already change the board there.
-  A device that can only view the folder can't go live, and one removed from the folder can't work out new keys.
+  A device that can only view the folder can't go live, and one removed from the folder can't work out new keys. With
+  Board in Chrome, only a device signed in to Chrome as the same teacher.
 - **The labs build.** List its origin in the matching service's `ALLOWED_ORIGINS`, or every device shows "Not live"
   with "Live sync works on the school network."
 - **The data.** The board goes device to device over a WebRTC data channel, encrypted with DTLS. Both devices prove the
-  second half of the code to each other with SPAKE2, bound to the DTLS fingerprints. Devices on one folder prove a key
-  only the two of them can work out, also bound to the fingerprints. The matching service and the rest of the network
-  can't read or join it. Nothing is stored online.
+  second half of the code to each other with SPAKE2, bound to the DTLS fingerprints. Devices on one folder, or one board
+  in Chrome, prove a key only the two of them can work out, also bound to the fingerprints. The matching service and the
+  rest of the network can't read or join it. Nothing is stored online.
 - **Network paths.** UDP between the two devices on the school network, on ports the browser picks. The Chrome
   policy `WebRtcUdpPortRange` sets the range, for sites that firewall UDP between networks. No STUN or TURN
   servers, and nothing over the Internet (`iceServers: []`, as in 21Cast). Chrome hides local IP addresses behind

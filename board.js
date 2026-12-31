@@ -39,7 +39,7 @@
   // (<html data-build>), and so do the offline copy (sw.js), the board's words (board-words.js), and Board Sync's
   // merge (board-merge.js): section 15 keeps them from being mixed.
   const BOARD_VERSION = '2026.12.30-2';
-  const BOARD_BUILD = 'b8ba5ddf';
+  const BOARD_BUILD = '44c77dbd';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -8001,7 +8001,7 @@
     const ratio = freeShape() ? (Zoom.vw || 16) / (Zoom.vh + Edge.t + Edge.b || 9) : 16 / 9;
     const preview = `<span class="bg-mini" id="bg-preview" style="aspect-ratio:${ratio.toFixed(4)};background-color:${color || 'var(--board-bg)'}">${photoShown
       ? `<span class="ph" style="background-size:${im.fit === 'whole' ? 'contain' : 'cover'};background-position:${photoPosition(im)};--fade:${im.fade}"></span>` : ''}</span>`;
-    const content = `<div class="bg-block" id="bg-block"><div class="hint bg-scope">${photoShown && Link.apart() && Link.shared() ? ui.html('settings.scope.device') : pageScope()}</div>
+    const content = `<div class="bg-block" id="bg-block"><div class="hint bg-scope">${photoShown && Link.apart() && Link.shared() && !(Live.started && Live.autoMode()) ? ui.html('settings.scope.device') : pageScope()}</div>
       <div class="swatches" role="radiogroup" aria-label="${esc(ui('look.bg.title'))}">
         <button class="swatch auto${auto ? ' on' : ''}" ${radio(auto)} data-act="bg" data-val="" title="${esc(ui('look.bg.matchThemeTip'))}" aria-label="${esc(ui('look.bg.matchThemeTip'))}">${sunMoon}${tick(auto)}</button>
         ${BG_LIGHT.map(swatch).join('')}<span class="break"></span>${BG_DARK.map(swatch).join('')}
@@ -8884,7 +8884,7 @@
         case 'photo-show': BoardPhoto.update({ on: true }); this.render(); break;
         case 'photo-fit': BoardPhoto.update({ fit: val }); this.render(); break;
         case 'photo-remove': {
-          const yes = await dialog({ title: ui('photo.remove.ask'), message: (Link.dir || Live.on() ? ui('photo.remove.textSynced') : ui('photo.remove.text')) + ' ' + (BoardHistory.enabled() ? ui('photo.remove.backupsHistory') : ui('photo.remove.backups')), actions: [{ label: ui('photo.remove.yes'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] });
+          const yes = await dialog({ title: ui('photo.remove.ask'), message: (Link.dir || Live.on() || (Live.started && Live.autoMode()) ? ui('photo.remove.textSynced') : ui('photo.remove.text')) + ' ' + (BoardHistory.enabled() ? ui('photo.remove.backupsHistory') : ui('photo.remove.backups')), actions: [{ label: ui('photo.remove.yes'), value: true, kind: 'danger' }, { label: ui('common.cancel'), value: false }] });
           if (yes) {
             const m = BoardPhoto.media(), look = BoardPhoto.settings();
             await BoardPhoto.remove(); this.render();
@@ -10311,6 +10311,7 @@
     async link(h) {
       this.leaving = true;   // (from the farewell write until the mode is noted: see switching)
       try {
+        if (!this.dir && this.alt) await Live.leaveFolder(this.alt).catch(() => {});   // (the folder finds this device's others from now on: its live file in Chrome goes, 13f)
         if (this.dir && this.sync && !this.sync.mode && this.ready()) {
           let same = false;
           try { same = typeof h.isSameEntry === 'function' && await h.isSameEntry(this.dir); } catch (e) { /* not comparable */ }
@@ -10433,6 +10434,7 @@
     // that decides, which may run in another tab (the one that holds Live sync's link, too).
     async useAlt(d, want) {
       if (this.dir || (d === this.alt && !want)) { this.alt = d || null; return; }   // (a Drive folder comes first: nothing of its changes)
+      const was = this.alt;
       this.gen++;
       this.stopTimers();
       this.alt = d || null; this.perm = this.alt ? 'granted' : 'none';
@@ -10445,6 +10447,9 @@
         const same = !want && this.sync && !this.sync.mode && this.sync.folder && this.sync.folder === this.alt.board();
         if (!same) { this.device(); await this.locked(() => this.noteSync(s => Object.assign(s, { dev: this.dev(), mode: 'wait', first: true, linkAt: Date.now(), left: null, want: null, take: null, chanWant: want || s.chanWant || null }))); }
       }
+      if (was && !this.alt) await Live.leaveFolder(was).catch(() => {});   // (turned off, paused, or another board there: Live sync leaves with it, 13f)
+      else if (!was) Live.leftDir = null;   // (Chrome's again, as after Turn on)
+      Live.autoBeat();
       this.redraw(true);
       if (this.door()) await this.check(true);
     },
@@ -11570,7 +11575,7 @@
         await this.commit(this.gen, r, { writes: [] }, { sync: next, mine: (after || before).mine }, next, false);
       }
       if (sync.file) await this.tidyOwn(sync.file, this.dev(), r.ledger);
-      if (this.altDoor()) return;   // (no note and no Photos there)
+      if (this.altDoor()) { await Live.tidy(); return; }   // (no note and no Photos there. Live files 60 days old go, as below)
       // (the note about the files, once a session and then once a day: one an earlier release wrote is written again)
       if (!folder) return;
       await Live.tidy();   // (other devices' live files 60 days old)
@@ -14114,6 +14119,16 @@
       return Object.entries((this.got && this.got.heads) || {}).filter(([, h]) => h && b && h.b === b.id && LINK_FILE_RE.test(h.n || '')).map(([dev, h]) => Object.assign({ dev }, h));
     },
     others() { return this.heads().filter(h => h.dev !== Link.dev()).sort((a, b) => (b.t || 0) - (a.t || 0)); },
+    // Live sync's live files (section 13f), one an open device, kept as a device's file is, so the Helper needs nothing new:
+    // under a key of its own, made from its device's (which never starts with l), and for a board id of its own, "live" and
+    // the board's. Their names aren't a device file's either. So heads, others, and room, here and in every release, leave them alone.
+    // lives: { dev: whose, key, n, t, s, b } of each one of this board (all: of any board).
+    liveKey: dev => ('l' + hash53('21board-live ' + dev)).padEnd(12, '0'),
+    liveBoard: id => ('live' + id).slice(0, 40),
+    lives(all) {
+      const b = this.liveBoard(ChannelDir.board());
+      return Object.entries((this.got && this.got.heads) || {}).map(([key, h]) => Object.assign({}, h, { dev: (LiveMath.LIVE_NAME.exec((h && h.n) || '') || [])[1], key })).filter(h => h.dev && h.key === this.liveKey(h.dev) && (all || h.b === b));
+    },
 
     // ---- the bridge
     ask(op, extra = {}) {
@@ -14128,7 +14143,7 @@
       if (e.source !== window || e.origin !== location.origin || !m || typeof m !== 'object' || m.b21x !== 1) return;
       if ('re' in m) { const f = this.asks.get(m.re); if (f) { this.asks.delete(m.re); f(m); } return; }
       if (m.ev === 'ready') this.hello();
-      else if (m.ev === 'changed' && this.ext) this.soon(200);
+      else if (m.ev === 'changed' && this.ext) { this.soon(200); Live.arrived(m.keys); }
     },
     async hello() {
       const h = await this.ask('hello');
@@ -14193,6 +14208,7 @@
         this.settle = null;
         if (!b && this.pastGuard(true)) await this.ask('board', { board: st.board, name: null, by: Link.dev() });   // R9 (Link's own check writes this device's file again)
         if (!Link.alt) await Link.useAlt(ChannelDir); else Link.check(true);
+        Live.autoBeat();   // (its second's check, now that Chrome answers: after Turn on, say)
         return this.redraw();
       }
       if (b && heads.length) {
@@ -14349,7 +14365,8 @@
           : row(st.from ? ui.html('chrome.offer', { name: st.from }) : ui.html('chrome.offerAnother'), '', btn('chan-show', 'chrome.show', ' primary'))) + '</div>';
     }
   };
-  // Chrome Sync as a folder, for Link's rounds: the files of the board in b21.b, one per device, from the Helper.
+  // Chrome Sync as a folder, for Link's rounds: the files of the board in b21.b, one per device, from the Helper. And its
+  // live files, for Live sync (Chan.lives). Rounds pass over those, as they do in a Drive folder.
   // #region Not words: errors no one sees
   // Link logs each one, and turns it into a code (codeOf) for say's words.
   const chanErr = (text, name, need = 0) => Object.assign(new Error(text), { name, need });
@@ -14361,33 +14378,54 @@
       if (got.timeout) throw chanErr('Chrome isn’t answering', 'NotReadableError');
       if (got.b) Chan.got = got;
       for (const h of Chan.heads()) if (h.b === this.board()) yield [h.n, this.fileOf(h)];
+      for (const h of Chan.lives()) yield [h.n, this.fileOf(h)];
     },
     fileOf(h) {
       return { kind: 'file', name: h.n, getFile: async () => ({ size: +h.s || 0, lastModified: +h.t || 0, name: h.n, text: async () => {
-        const r = await Chan.ask('get', { dev: h.dev });
+        const r = await Chan.ask('get', { dev: h.key || h.dev });
         if (typeof r.text !== 'string') throw chanErr('Still arriving', 'NotReadableError');
         return r.text;
       } }) };
     },
     async getFileHandle(name, opts = {}) {
-      const find = () => { const h = Chan.heads().find(x => x.n === name); if (!h) throw chanErr('Not in Chrome', 'NotFoundError'); return this.fileOf(h); };
+      const find = () => { const h = Chan.heads().concat(Chan.lives()).find(x => x.n === name); if (!h) throw chanErr('Not in Chrome', 'NotFoundError'); return this.fileOf(h); };
       if (!opts.create) return find();
       let text = '';
       return { kind: 'file', name, getFile: async () => find().getFile(), createWritable: async () => ({ write: async t => { text += String(t); }, close: () => this.put(name, text), abort: async () => {} }) };
     },
     // A device file goes to Chrome gzipped (the Helper keeps it in chunks), only this device's, only to its own board (R5).
+    // So does its live file.
+    head(name, text, bytes) {
+      const live = LiveMath.LIVE_NAME.test(name);
+      let s = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      return { dev: live ? Chan.liveKey(Link.dev()) : Link.dev(), n: name, s: text.length, gz: btoa(s), seq: live ? 0 : (Link.sync || {}).seq || 0, at: Date.now(), b: live ? Chan.liveBoard(this.board()) : this.board() };
+    },
     async put(name, text) {
+      if (Chan.paused()) throw chanErr('Paused', 'NotReadableError');
       const big = () => Object.assign(new Error('Too big for Chrome'), { code: 'big' });
       const bytes = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
       if (bytes.length > CHAN_FILE_MAX) throw big();
-      let s = '';
-      for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-      const r = await Chan.ask('put', { dev: Link.dev(), n: name, s: text.length, gz: btoa(s), seq: (Link.sync || {}).seq || 0, at: Date.now(), b: this.board() });
-      if (r.ok) { Chan.sayFirst(); Chan.ask('list').then(g => { if (!g.timeout && !g.paused) { Chan.got = g; Chan.redraw(); } }); return; }
+      const r = await Chan.ask('put', this.head(name, text, bytes));
+      if (r.ok) { if (!LiveMath.LIVE_NAME.test(name)) Chan.sayFirst(); Chan.ask('list').then(g => { if (!g.timeout && !g.paused) { Chan.got = g; Chan.redraw(); } }); return; }
       if (r.big) throw big();
       throw chanErr('Chrome didn’t take it: ' + Object.keys(r).filter(k => k !== 'b21x' && k !== 're').join(), r.full ? 'QuotaExceededError' : 'NotReadableError', r.need);
     },
-    async removeEntry() {},   // (R9)
+    // As the page closes, the live file goes with nothing awaited: gzip that holds the text as it is, and the message heard
+    // by the bridge within this call. (One posted waits its turn, and the page is gone by then.)
+    putNow(name, text) {
+      const d = new TextEncoder().encode(text), n = d.length, le = (v, k) => Array.from({ length: k }, (_, i) => v >>> 8 * i & 255);
+      let c = ~0;
+      for (const x of d) { c ^= x; for (let k = 0; k < 8; k++) c = c >>> 1 ^ (c & 1 ? 0xedb88320 : 0); }
+      const bytes = Uint8Array.from([31, 139, 8, 0, 0, 0, 0, 0, 0, 255, 1, ...le(n, 2), ...le(~n, 2), ...d, ...le(~c, 4), ...le(n, 4)]);
+      window.dispatchEvent(new MessageEvent('message', { data: Object.assign(this.head(name, text, bytes), { b21x: 1, id: Chan.next++, op: 'put' }), origin: location.origin, source: window }));
+    },
+    async removeEntry(name) {   // (a live file only: R9)
+      const m = LiveMath.LIVE_NAME.exec(name);
+      if (!m) return;
+      const r = Chan.paused() ? {} : await Chan.ask('drop', { devs: [Chan.liveKey(m[1])] });
+      if (!r.ok) throw chanErr('Chrome didn’t remove it', 'NotReadableError');
+    },
     async getDirectoryHandle() { throw chanErr('No folders in Chrome', 'NotFoundError'); },
     // Link's trouble in Chrome's words (Link.altSay), never the folder's.
     say(code) { return ui({ big: 'chrome.big', full: 'chrome.full', broken: 'sync.stuck.chrome' }[code] || 'chrome.missing'); }
@@ -14654,11 +14692,11 @@
     big: false,         // this device's file is too big to send (Board Sync's limit): the row says so
     card: null, cardKind: null,
     waits: { quiet: LIVE_QUIET_MS, typing: LIVE_TYPING_MS, near: LIVE_NEAR_MS, scan: LIVE_SCAN_MS, answerIn: 1500, grace: 20000, retry: 5000, gone: 15000, ping: 5000, ask: 60000, hold: 15 * 60e3, apart: 15 * 60e3, trial: 15000,
-      // through the folder (design 4.6): looks (waiting and visible, visible, hidden), a live file read again anyway, fresh,
+      // through the folder (design 4.6): looks (visible, waiting and visible, visible in Chrome, hidden), the least time from a write to Chrome to the next but one, a live file read again anyway, fresh,
       // refresh, the holds, the linger, the answer and server reply waits, crossed starts, a drop's guest after a wake, a
       // failed dial's knock, the write gap and cap, the rateLimited pause, unreachable marks, a knocker's socket reopen,
       // keep (then tidied), and how long a try shows Connecting
-      look: 5000, lookFast: 2000, lookHidden: 60000, reread: 60000, fresh: 12 * 36e5, refresh: 11 * 36e5, newcomer: 3 * 60e3, dropHold: 13 * 60e3,
+      look: 5000, lookFast: 2000, lookChrome: 10000, twoChrome: 60000, lookHidden: 60000, reread: 60000, fresh: 12 * 36e5, refresh: 11 * 36e5, newcomer: 3 * 60e3, dropHold: 13 * 60e3,
       linger: 60000, answer: 10000, reply: 5000, crossed: 60000, guestWait: 20000, again: 60000, writeGap: 5000, cap: 12, pause: 10 * 60e3,
       unreach: 5 * 60e3, unreachLong: 36e5, reopen: 15000, keep: 60 * 864e5, trying: 60000 },   // (tests shorten them. hold: a guest tries as long as the host keeps its code, apart. trial: a connection that hasn't said who it is by then is let go)
     math: LiveMath,
@@ -14673,9 +14711,9 @@
     fast() { return this.open() || (!this.held && !!this.remote && this.remote.state === 'live'); },
     // Live, or it was a moment ago: the Wi-Fi dropped, or the other device reloads, and it may come right back.
     near() { return this.fast() || (this.goneAt > 0 && performance.now() - this.goneAt < this.waits.near); },
-    // Edits stay held (Edits). With no folder, nothing else brings this board to the other device, so for as long as it
-    // takes. With one, an edit goes to the folder as before once the connection is gone for good.
-    holds() { return this.near() || (this.goneAt > 0 && !Link.dir); },
+    // Edits stay held (Edits). With no folder or board in Chrome, nothing else brings this board to the other device, so for
+    // as long as it takes. With one, an edit goes there as before once the connection is gone for good.
+    holds() { return this.near() || (this.goneAt > 0 && !Link.dir && !Link.altDoor()); },
     goneAt: 0,   // when live ended without anyone ending it (performance.now), or 0
     // Every device in from is the live peer: a merge of live changes only (Board history's pace, BoardHistory.beforeMerge).
     only(from) { const devs = new Set(this.fileList().map(f => f.dev)); return !!(from && from.length && from.every(d => devs.has(d))); },
@@ -15637,8 +15675,8 @@
     // Erase everything (Link.forget): the store is cleared; this forgets in memory.
     forget() { if (this.started) { this.end('off'); this.goneAt = 0; } this.pair = null; this.files.clear(); LiveDir.files.clear(); this.stats = { sent: 0, got: 0, refused: 0 }; this.letGo(); },
 
-    // ---- through the folder (labs): with Board Sync on and the switch on, each open device writes
-    // its own live file in the folder's root, and the device that knocks hosts. A knock is a code this device holds for one
+    // ---- through the folder, or Chrome (labs): with Board Sync on, or Board in Chrome with no folder, and the switch on, each
+    // open device writes its own live file in that place (place), and the device that knocks hosts. A knock is a code this device holds for one
     // peer, with a seed; the pair key K needs that peer's private key too, so only it can dial. No typing. An auto pair
     // lives in this page's memory only: never saved, never resumed, and a new key pair at every start.
     auto: true,          // link:live.auto: the switch (missing means on)
@@ -15659,19 +15697,23 @@
     pending: null,       // a loss event while live or healing: {kind, at}, acted on if the link then drops
     lossAt: 0, pausedTo: 0, netRetryAt: 0, reopenAt: 0, netFail: false, tryAt: 0, healUntil: 0, askedAt: 0,
     lookAt: 0, looking: null, lookPosted: 0, lookAsked: 0, lastTick: 0, autoT: 0, wokeAt: 0, hiddenAt: 0, leftDir: null, viewOnly: null,
+    arriveT: 0, lookAgain: false,   // (Chrome said that something came: arrived)
     wRun: null, wNext: null, wLast: -1e9, wTimes: [], wCapT: 0, wFailAt: -1e9, wFailT: 0, wLeaving: false, wroteDial: true, wroteAt: 0, copies: [],
-    trips: [],           // the last 20 Drive trips measured (seen − at, ms): their median goes to the console
+    trips: [],           // the last 20 trips measured, through Drive or Chrome (seen − at, ms): their median goes to the console
 
+    // Where the live files are: Board Sync's Drive folder, or Chrome's copy of this board (ChannelDir, 13e) with no folder.
+    // One place at a time.
+    place() { return Link.dir || (Link.altDoor() && Chan.on() ? ChannelDir : null); },
     // The folder can only be viewed (Board Sync's note says so, or a write here was refused): no live file, no switch.
     // viewOnly: the folder a write was refused in, until another is linked.
     readOnly() { return (!!this.viewOnly && this.viewOnly === Link.dir) || !!(Link.trouble && Link.trouble.code === 'readonly'); },
-    // The switch shows where a Drive folder is linked and this device can write it (Board in Chrome alone, the iPad: no).
-    switchShown() { return !!Link.supported && !!Link.dir && !this.readOnly(); },
+    // The switch shows where there's a place for the live files, and this device can write there (the iPad: no).
+    switchShown() { const d = this.place(); return !!d && (d === ChannelDir || !!Link.supported) && !this.readOnly(); },
     autoMode() { return this.auto && this.switchShown(); },
-    // Auto runs with the switch on, a joined Drive folder, and its permission.
+    // Auto runs with the switch on, a joined Drive folder, and its permission. Or on the board in Chrome.
     autoWanted() {
-      const s = Link.sync;
-      return this.started && this.autoMode() && Link.perm === 'granted' && Link.door() === Link.dir && Link.dir !== this.leftDir && !!s && !s.mode && !!s.folder;
+      const s = Link.sync, d = this.place();
+      return this.started && this.autoMode() && !!d && Link.perm === 'granted' && Link.door() === d && d !== this.leftDir && !!s && !s.mode && !!s.folder && (d !== ChannelDir || s.folder === d.board());
     },
     loss() { this.lossAt = performance.now(); },   // a knock seen before this is never dialed (design 2.3)
     today() { return new Date().toDateString(); },
@@ -15711,13 +15753,14 @@
       const now = Date.now();
       if (this.lastTick && now - this.lastTick > LINK_SLEPT_MS) this.event('wake');   // (the page stood still: the device slept)
       this.lastTick = now;
-      if (!Link.dir) this.leftDir = null;
+      if (this.leftDir !== this.place()) this.leftDir = null;
       const want = this.autoWanted();
       if (!this.held) {
         if (!want) return;
         if (navigator.locks && navigator.locks.request) this.claim();
         // (a front tab that doesn't hold the link: the holder, hidden, still looks at this tab's pace)
-        if (document.visibilityState === 'visible' && this.chan && now - this.lookPosted >= this.waits.look) { this.lookPosted = now; try { this.chan.postMessage({ op: 'look' }); } catch (e) { /* closed */ } }
+        // (in Chrome, it hears of a change itself: arrived)
+        if (document.visibilityState === 'visible' && Link.dir && this.chan && now - this.lookPosted >= this.waits.look) { this.lookPosted = now; try { this.chan.postMessage({ op: 'look' }); } catch (e) { /* closed */ } }
         return;
       }
       if (want && !this.autoRun) { if (!(this.conn && this.pair && !this.pair.auto)) this.autoStart().catch(e => { console.warn('21Board: Live sync couldn’t start', e); this.autoRun = false; }); return; }
@@ -15737,11 +15780,11 @@
       if (mono >= this.lookAt && !this.looking) this.look().catch(e => console.warn('21Board: Live sync couldn’t look at the folder', e));
       else this.decide();
     },
-    // The second's check runs while Board Sync has a folder here, or auto still runs. With no folder there's nothing to look
-    // at, so it rests until one is linked (Link.applyRecord calls this).
+    // The second's check runs while Board Sync has a folder here, or Chrome this board, or auto still runs. With neither
+    // there's nothing to look at, so it rests until one comes (Link.applyRecord and useAlt, and each look at Chrome, call this).
     autoBeat() {
       if (!this.started) return;
-      const on = !!Link.dir || this.autoRun;
+      const on = !!this.place() || this.autoRun;
       if (on && !this.autoT) this.autoT = setInterval(() => { this.autoCheck(); this.autoBeat(); }, 1000);
       else if (!on && this.autoT) { clearInterval(this.autoT); this.autoT = 0; this.lastTick = 0; }   // (resting isn't sleeping: no wake after)
     },
@@ -15768,7 +15811,7 @@
     async autoStart() {
       if (this.autoRun) return;
       this.autoRun = true;
-      const gen = ++this.autoGen, me = Link.dev(), dir = Link.dir;
+      const gen = ++this.autoGen, me = Link.dev(), dir = this.place();
       if (this.pair && !this.pair.auto) this.end('off', true);   // (the switch is the mode: a manual pair is forgotten quietly)
       this.keys = null; this.peers.clear(); this.reads.clear(); this.seen.clear(); this.due.clear(); this.knock = null; this.dialing = null; this.dropInfo = null; this.byes.clear(); this.pending = null;
       this.firstLook = false; this.startPending = true; this.netFail = false; this.netRetryAt = 0; this.wroteAt = 0; this.wLeaving = false; this.loss();
@@ -15799,17 +15842,17 @@
       this.refresh();
     },
     // Unlink, Change folder, Erase everything, or the switch off: bye 'off' if live, the live file deleted, the auto pair
-    // dropped. No left mark: Board Sync marks the device through its own file (design 5.3).
-    async leaveFolder() {
-      if (!this.started || !Link.dir) return;
-      const dir = Link.dir;
+    // dropped. No left mark: Board Sync marks the device through its own file (design 5.3). In Chrome, also Board in Chrome's
+    // Turn off, on any device, a folder linked, another board there, or IT's pause (dir: the place left, while it lasts).
+    async leaveFolder(dir = this.place()) {
+      if (!this.started || !dir) return;
       if (!this.held) {   // (another tab holds the link: it leaves, then this one makes sure the file's gone)
         if (this.chan) try { this.chan.postMessage({ op: 'leave' }); } catch (e) { /* closed */ }
         await sleep(300);
         try { await dir.removeEntry(LIVE_FILE_NAME(Link.dev())); } catch (e) { /* gone already */ }
         return;
       }
-      this.leftDir = dir; this.viewOnly = null; this.wFailAt = -1e9;   // (a refused or failed write was about this folder)
+      this.leftDir = dir === this.place() ? dir : null; this.viewOnly = null; this.wFailAt = -1e9;   // (a refused or failed write was about this folder)
       if (this.conn && this.pair && this.pair.auto) { this.send({ op: 'bye', why: 'off' }); await sleep(150); }
       this.autoStop(true); this.over();
       await this.removeLive(dir);
@@ -15827,18 +15870,28 @@
       this.autoCheck();
     },
 
-    // ---- looking at the folder: the folder's root listed, each live file stat'ed, and read when it changed
+    // ---- looking at the folder, or at Chrome: the folder's root listed, each live file stat'ed, and read when it changed
     look() {
       if (this.looking) return this.looking;
+      this.lookAgain = false;
       this.looking = this.lookNow().finally(() => {
         this.looking = null;
         const waiting = !this.conn && Array.from(this.peers.values()).some(p => this.looksOpen(p));
-        this.lookAt = performance.now() + (document.visibilityState !== 'visible' ? this.waits.lookHidden : waiting ? this.waits.lookFast : this.waits.look);
+        this.lookAt = this.lookAgain ? 0 : performance.now() + (document.visibilityState !== 'visible' ? this.waits.lookHidden : !Link.dir ? this.waits.lookChrome : waiting ? this.waits.lookFast : this.waits.look);
       });
       return this.looking;
     },
+    // Chrome Sync brought something (Chan.hear), by its keys: a look at once, but for what this device wrote.
+    arrived(keys) {
+      if (!this.autoRun || !this.held || Link.dir) return;
+      const own = [Link.dev(), Chan.liveKey(Link.dev())];
+      if (Array.isArray(keys) && !keys.some(k => { const m = /^b21\.[hc]\.([0-9a-z]{12})/.exec(k); return m && !own.includes(m[1]); })) return;
+      if (this.looking) { this.lookAgain = true; return; }
+      clearTimeout(this.arriveT);
+      this.arriveT = setTimeout(() => { if (this.autoRun && !this.conn) this.look().catch(() => {}); }, 100);
+    },
     async lookNow() {
-      const dir = Link.dir, gen = this.autoGen, me = Link.dev();
+      const dir = this.place(), gen = this.autoGen, me = Link.dev();
       if (!this.autoRun || !this.keys || !dir) return;
       const found = new Map(), copies = [];
       let unscanned = false;
@@ -15852,6 +15905,8 @@
       } catch (e) { return; }
       if (gen !== this.autoGen) return;
       this.copies = copies;
+      // (its own is gone from Chrome, as when Board in Chrome went off and on before this device heard: written again)
+      if (dir === ChannelDir && this.wroteAt && !this.wRun && !Chan.lives().some(h => h.dev === me)) this.writeLive();
       const now = Date.now(), best = new Map();
       for (const [name, h] of found) {
         let f, was = this.reads.get(name);
@@ -15861,7 +15916,7 @@
           if (f.size <= 4096) { try { const t = await within(f.text(), 3000); JSON.parse(t); read = true; rec = LiveMath.liveRecord(t, name, me); } catch (e) { rec = null; } }
           // (a file Drive is still bringing, half there, or one it can't give just now: its last record stands, read again next look)
           if (!read && f.size <= 4096 && was && was.rec) was = { size: -1, lm: -1, readAt: now, rec: was.rec };
-          else was = { size: f.size, lm: f.lastModified, readAt: now, rec };
+          else was = { size: f.size, lm: f.lastModified, readAt: read || dir !== ChannelDir ? now : 0, rec };   // (in Chrome, the rest of it may come a moment later: read again at the next look)
           this.reads.set(name, was);
         }
         if (!was) continue;
@@ -15872,7 +15927,7 @@
       if (gen !== this.autoGen) return;
       for (const [dev, rec] of best) {
         let p = this.peers.get(dev);
-        if (p && p.rec && !this.newerRec(rec, p.rec)) continue;
+        if (p && p.rec && (dir === ChannelDir ? p.ver === `${rec.pub}:${rec.n}` : !this.newerRec(rec, p.rec))) continue;   // (Chrome has one, the latest. Drive may have a copy too)
         const newKey = !p || !p.rec || p.rec.pub !== rec.pub;
         if (!p) { p = { dev, rec: null, ver: '', seenAt: 0, kd: null, fresh: false }; this.peers.set(dev, p); }
         p.rec = rec; p.ver = `${rec.pub}:${rec.n}`; p.seenAt = 0; p.kd = null;
@@ -15900,7 +15955,9 @@
         if (p.fresh) {
           p.fresh = false;
           const k = p.rec.knock, waits = k && k.for === me && !!p.kd && p.kd.pid === k.pid && Date.now() < k.until && !this.tried.has(k.pid);   // (a knock made for my old key never counts)
-          if (!this.usable(p) && !waits && p.rec.dial !== false && !this.conn) this.due.set(p.dev, { at: Date.now() + (me < p.dev || this.wrongToday() >= 3 ? 0 : this.waits.crossed), why: 'new' });
+          // (in Chrome, one that knocked another device won't knock this one soon: nothing to wait for, whether the other is open or not)
+          const elsewhere = dir === ChannelDir && !!k && k.for !== me;
+          if (!this.usable(p) && !waits && p.rec.dial !== false && !this.conn) this.due.set(p.dev, { at: Date.now() + (me < p.dev || elsewhere || this.wrongToday() >= 3 ? 0 : this.waits.crossed), why: 'new' });
         }
       }
       this.firstLook = true;
@@ -15911,7 +15968,7 @@
       if (!(ms >= 0) || ms > 36e5) return;
       this.trips.push(ms); if (this.trips.length > 20) this.trips.shift();
       const t = this.trips.slice().sort((a, b) => a - b), mid = t[Math.floor(t.length / 2)];
-      console.info(`21Board: Live sync’s Drive trip, median of ${t.length}: ${(mid / 1000).toFixed(1)} s`);
+      console.info(`21Board: Live sync’s trip through ${Link.dir ? 'Drive' : 'Chrome'}, median of ${t.length}: ${(mid / 1000).toFixed(1)} s`);
     },
 
     // ---- who knocks, who dials (design 3.2), after each look and each second
@@ -15943,12 +16000,16 @@
         return;
       }
       // 3. knocks that are due, a retry after a failed dial last. '*': the top candidate (not: but that one).
-      if (this.knock) return;
-      const due = Array.from(this.due.entries()).filter(([, x]) => x.at <= now).sort((a, b) => (a[1].why === 'again') - (b[1].why === 'again') || a[1].at - b[1].at);
+      // (In Chrome, a device that has just opened is free, and the one this device knocked may not be: it may be live with a
+      // third, or gone. So the new one is knocked in its place.)
+      const instead = this.knock && this.knock.for;
+      if (instead && (Link.dir || this.knock.pending)) return;
+      const due = Array.from(this.due.entries()).filter(([key, x]) => x.at <= now && (!instead || (x.why === 'new' && key !== instead))).sort((a, b) => (a[1].why === 'again') - (b[1].why === 'again') || a[1].at - b[1].at);
       for (const [key, x] of due) {
         this.due.delete(key);
         const p = key[0] === '*' ? this.topCandidate(x.not) : this.peers.get(key);
         if (!p || !this.canKnock(p)) continue;
+        if (instead) this.dropKnock(false);
         const drop = this.dropInfo && Date.now() - this.dropInfo.at < this.waits.dropHold;
         this.knockFor(p.dev, x.why === 'drop' || drop ? this.waits.dropHold : this.waits.newcomer);
         return;
@@ -16212,6 +16273,7 @@
       this.wNext = true;
       if (this.wRun) return this.wRun;
       this.wRun = (async () => {
+        await null;   // (a run that has to wait ends before its first write: not within this call, or wRun would never be null again)
         try {
           while (this.wNext && this.autoRun && !this.wLeaving) {
             const hold = this.wFailAt + this.waits.again - performance.now();
@@ -16224,9 +16286,17 @@
               clearTimeout(this.wCapT); this.wCapT = setTimeout(() => this.writeLive(), this.wTimes[0] + 36e5 - performance.now() + 50);
               break;
             }
+            const dir = this.place();
+            if (!dir) { this.wNext = false; break; }
+            // (Chrome: the Helper takes 6 saves a minute from this device, and the board's come first. So two a minute at most
+            // are this file's, and none while a save of the board waits for its next try, as when Chrome is full. A board too
+            // big for Chrome waits for nothing there, and going live is how it reaches the other device.)
+            if (dir === ChannelDir) {
+              const two = this.wTimes.slice(-2), rest = Link.unsent && (Link.failed || {}).code !== 'big' ? this.waits.again : two.length > 1 ? two[0] + this.waits.twoChrome - performance.now() : 0;
+              if (rest > 0) { clearTimeout(this.wCapT); this.wCapT = setTimeout(() => this.writeLive(), rest + 50); break; }
+            }
             this.wNext = false;
-            const dir = Link.dir, rec = this.recordFor();
-            if (!dir) break;
+            const rec = this.recordFor();
             rec.n = ++this.myN;
             try {
               await Link.writeFile(LIVE_FILE_NAME(rec.dev), JSON.stringify(rec), dir);
@@ -16245,11 +16315,13 @@
     },
     // pagehide: the record says closed, best effort, at once.
     closeWrite() {
-      if (!this.autoRun || !this.held || !this.keys || !Link.dir || this.wLeaving || !this.wroteAt) return;
+      const dir = this.place();
+      if (!this.autoRun || !this.held || !this.keys || !dir || this.wLeaving || !this.wroteAt) return;
       try {
         const rec = this.recordFor({ open: false, knock: null });
         rec.n = ++this.myN;
-        Link.writeFile(LIVE_FILE_NAME(rec.dev), JSON.stringify(rec), Link.dir).catch(() => {});
+        if (dir === ChannelDir) dir.putNow(LIVE_FILE_NAME(rec.dev), JSON.stringify(rec));
+        else Link.writeFile(LIVE_FILE_NAME(rec.dev), JSON.stringify(rec), dir).catch(() => {});
       } catch (e) { /* the page is going */ }
     },
     // The live file deleted: pending writes dropped, one under way waited for. If the delete fails: open false, pub null.
@@ -16266,8 +16338,13 @@
     },
     // The daily tidy (Link.daily): another device's live file 60 days old, unchanged since it was read, is deleted.
     async tidy() {
-      const dir = Link.dir, me = Link.dev();
+      const dir = this.place(), me = Link.dev();
       if (!dir) return;
+      if (dir === ChannelDir) {   // (of any board: one from before this board came to Chrome, too)
+        const old = Chan.lives(true).filter(h => h.dev !== me && Date.now() - num(h.t, Infinity) >= this.waits.keep);
+        if (old.length) await Chan.ask('drop', { devs: old.map(h => h.key) });
+        return;
+      }
       try {
         for await (const [name, h] of dir.entries()) {
           const m = h.kind === 'file' && LiveMath.LIVE_NAME.exec(name);
@@ -16344,7 +16421,7 @@
     // ---- Settings › Live sync (after Board Sync)
     settings() {
       if (!this.supported() || !this.started) return '';
-      // (Board Sync on, in a folder this device can write: the switch. On, auto alone; off, the manual row under it)
+      // (Board Sync on, in a folder this device can write, or Board in Chrome: the switch. On, auto alone; off, the manual row under it)
       const sw = this.switchShown();
       if (sw && this.auto) return this.autoSettings('');
       const btn = (act, label, primary) => `<button class="btn small${primary ? ' primary' : ''}" data-act="${act}">${label}</button>`;
@@ -16454,6 +16531,7 @@
       // Through the folder: the switch, the folder, and the lock looked at each second (autoBeat); the network back, and the
       // page shown.
       this.autoBeat();
+      window.addEventListener('pageshow', e => { if (e.persisted && this.autoRun && this.held) this.writeLive(); });   // (back from the browser's cache: open again)
       window.addEventListener('online', () => this.event('online'));
       document.addEventListener('visibilitychange', () => this.event(document.visibilityState === 'hidden' ? 'hidden' : 'visible'));
     },

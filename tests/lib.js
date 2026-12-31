@@ -2091,6 +2091,8 @@ function chromeSync(opts = {}) {
     release() { const keys = Array.from(hub.heldKeys); hub.held = false; hub.heldKeys.clear(); if (keys.length) hub.tell({ b21ev: 'changed', keys }); },
     async setPolicy(p) { Object.assign(hub.policy, p); for (const d of hub.devs) { await d.store.clearOnce(); d.tell({ b21ev: 'ready' }); } },
     keys: () => Array.from(area.items.keys()).filter(k => k.startsWith('b21.')).sort(),
+    // (heads: of the devices' files, never of Live sync's live files beside them)
+    heads: () => hub.keys().filter(k => /^b21\.h\./.test(k) && !/^21Board live /.test((hub.item(k) || {}).n || '')),
     item: k => area.items.get(k),
     // A device's file as the Helper gives it back (null: none, or not whole).
     text: async dev => { const r = await hub.reader.run('get', { dev }); return r.text || null; }

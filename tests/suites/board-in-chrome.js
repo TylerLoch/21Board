@@ -25,7 +25,7 @@ module.exports = T => {
   // The board on p goes to Chrome (it seeds) and is applied there. Returns its id.
   const toChrome = async (p, hub) => {
     await p.evaluate(() => { const C = window.__board21.chan; C.waits.fresh = 0; C.look(); });
-    await until(async () => (await chanState(p)).state === 'live' && hub.keys().some(k => /^b21\.h\./.test(k)), 20000);
+    await until(async () => (await chanState(p)).state === 'live' && hub.heads().length > 0, 20000);
     const X = (await chanState(p)).board;
     await until(async () => (await p.evaluate(() => (window.__board21.link.sync || {}).folder)) === X, 20000);
     return X;
@@ -41,7 +41,7 @@ module.exports = T => {
   // The board id in each device file in Chrome, and b21.b's.
   const chromeIds = async hub => {
     const out = [];
-    for (const k of hub.keys().filter(x => /^b21\.h\./.test(x))) { const t = await hub.text(k.slice(6)); if (t) out.push(JSON.parse(t).sync.folder); }
+    for (const k of hub.heads()) { const t = await hub.text(k.slice(6)); if (t) out.push(JSON.parse(t).sync.folder); }
     return { b: (hub.item('b21.b') || {}).id || null, files: out };
   };
   // ---- For the suites with Live sync, at the end (labs).
@@ -120,7 +120,7 @@ module.exports = T => {
         ok(!hub.keys().includes('b21.b'), 'a clock put a day ahead doesn’t end the guard: ' + JSON.stringify(hub.keys()));
         await setClock(A.p, -864e5);
         await A.p.evaluate(() => { window.__board21.chan.waits.fresh = 1000; window.__board21.chan.look(); });
-        await until(async () => hub.keys().includes('b21.b') && hub.keys().some(k => /^b21\.h\./.test(k)));
+        await until(async () => hub.keys().includes('b21.b') && hub.heads().length > 0);
         ok(hub.keys().includes('b21.b'), 'R4: past the guard, the first device seeds b21.b, also with its clock put a day back');
         await setClock(A.p, 0);
         const sA = await chanState(A.p);
@@ -128,7 +128,7 @@ module.exports = T => {
         await until(async () => /Your board now opens on any school Chrome device\./.test(await toasts(A.p)));
         ok(/Your board now opens on any school Chrome device\./.test(await toasts(A.p)), 'the first-time message');
         // Device things never travel.
-        const head = hub.keys().find(k => /^b21\.h\./.test(k));
+        const head = hub.heads()[0];
         const text = await hub.text(head.slice(6));
         ok(text && /"format":"21board"/.test(text.replace(/\s/g, '')), 'the Chrome text is a device file');
         ok(text && !/"(locked|welcome|lastBackupAt|activeBoard|devMode)"/.test(text), 'no device things in the Chrome text');
@@ -173,7 +173,7 @@ module.exports = T => {
         await up(A);
         await addNote(A.p, 'From the laptop');
         await A.p.evaluate(() => window.__board21.chan.look());
-        await until(async () => hub.keys().includes('b21.b') && hub.keys().some(k => /^b21\.h\./.test(k)));
+        await until(async () => hub.keys().includes('b21.b') && hub.heads().length > 0);
         // About and Erase on a live device.
         const a = await about(A.p);
         ok(/Your work is stored only on your devices and in your school Google account\./.test(a), 'About on a live device has the promise line: ' + JSON.stringify(a));
@@ -230,7 +230,7 @@ module.exports = T => {
         const pagesBefore = (await uids(A.p)).length;
         await chanText(A.p);
         await A.p.click('#settings [data-act="chan-on"]');
-        await until(async () => hub.keys().includes('b21.b') && !hub.keys().includes('b21.off') && hub.keys().some(k => /^b21\.h\./.test(k)));
+        await until(async () => hub.keys().includes('b21.b') && !hub.keys().includes('b21.off') && hub.heads().length > 0);
         ok(!hub.keys().includes('b21.off') && hub.keys().includes('b21.b'), 'Turn on seeds again');
         ok((await chanState(A.p)).state === 'live' && (await uids(A.p)).length === pagesBefore, 'carry, no doubled pages');
         await closeSettings(A.p);
@@ -264,7 +264,7 @@ module.exports = T => {
     ['Board in Chrome: a file still arriving, two devices seed at once, everything gone with no off, and its own file kept', async browser => {
       const hub = chromeSync();
       const A = await helperDevice(browser, hub, { ua: CROS }), B = await helperDevice(browser, hub, { ua: CROS });
-      const heads = () => hub.keys().filter(k => /^b21\.h\./.test(k));
+      const heads = () => hub.heads();
       let D = null;
       try {
         // Two devices with boards of their own seed at once: one b21.b wins, the other stops, removes its items, and offers.
@@ -335,7 +335,7 @@ module.exports = T => {
         await up(A);
         await addNote(A.p, 'Spelling words');
         await A.p.evaluate(() => { window.__board21.chan.waits.fresh = 500; window.__board21.chan.look(); });
-        await until(async () => hub.keys().includes('b21.b') && hub.keys().some(k => /^b21\.h\./.test(k)), 20000);
+        await until(async () => hub.keys().includes('b21.b') && hub.heads().length > 0, 20000);
         await up(B, { welcome: true });
         await B.p.evaluate(() => window.__board21.chan.look());
         await until(async () => (await notesText(B.p)).includes('Spelling words') && (await chanState(B.p)).state === 'live', 20000);
@@ -394,7 +394,7 @@ module.exports = T => {
         await up(A);
         await addNote(A.p, 'Mine on A');
         await A.p.evaluate(() => { const C = window.__board21.chan; C.waits.fresh = 0; C.look(); });
-        await until(async () => (await chanState(A.p)).state === 'live' && hub.keys().some(k => /^b21\.h\./.test(k)), 20000);
+        await until(async () => (await chanState(A.p)).state === 'live' && hub.heads().length > 0, 20000);
         const X = (await chanState(A.p)).board;
         await until(async () => (await A.p.evaluate(() => (window.__board21.link.sync || {}).folder)) === X, 20000);
         // A doesn't look for a while. Chrome empties, and B, with pages of its own, seeds a board of its own.
@@ -444,7 +444,7 @@ module.exports = T => {
         await up(A);
         await addNote(A.p, 'Spelling words');
         await A.p.evaluate(() => { window.__board21.chan.waits.fresh = 500; window.__board21.chan.look(); });
-        await until(async () => hub.keys().some(k => /^b21\.h\./.test(k)), 20000);
+        await until(async () => hub.heads().length > 0, 20000);
         const a = await A.p.evaluate(() => window.__board21.link.dev());
         ok(/^21Board \(Room 112\) /.test((hub.item('b21.h.' + a) || {}).n || ''), 'a Chromebook with a location IT set names itself after it: ' + JSON.stringify(hub.item('b21.h.' + a)));
         await up(B, { welcome: true });
@@ -479,7 +479,7 @@ module.exports = T => {
         await up(A);
         await addNote(A.p, 'Spelling words');
         await A.p.evaluate(() => { window.__board21.chan.waits.fresh = 0; window.__board21.chan.look(); });
-        await until(async () => (await chanState(A.p)).state === 'live' && hub.keys().some(k => /^b21\.h\./.test(k)), 20000);
+        await until(async () => (await chanState(A.p)).state === 'live' && hub.heads().length > 0, 20000);
         await sleep(1500);   // (the round after the first write)
         // A round that doesn't finish, for an error in 21Board: never "Saved". Once: Settings alone says so. Twice in a row:
         // the note and one message too. All of it goes by itself once a round works.
@@ -579,7 +579,7 @@ module.exports = T => {
         try {
           await up(E); await addNote(E.p, 'Field trip');
           const X = await toChrome(E.p, h);
-          if (F) { await up(F, { welcome: true }); ok(await until(async () => (await notesText(F.p)).includes('Field trip'), 20000), what + 'the second one takes the board from Chrome'); await until(async () => h.keys().filter(k => /^b21\.h\./.test(k)).length === 2, 20000); }
+          if (F) { await up(F, { welcome: true }); ok(await until(async () => (await notesText(F.p)).includes('Field trip'), 20000), what + 'the second one takes the board from Chrome'); await until(async () => h.heads().length === 2, 20000); }
           await linkFolder(E.p);
           ok(await E.p.evaluate(() => { const L = window.__board21.link; return !!L.dir && L.door() === L.dir && !L.altDoor() && L.ready(); }), what + 'the folder comes first');
           await sleep(1500);   // (what was on its way to Chrome)
@@ -645,8 +645,11 @@ module.exports = T => {
         await B.p.evaluate(() => { const L = window.__board21.link, r = L.round; window.__rounds = 0; L.round = function (...x) { window.__rounds++; return r.apply(L, x); }; });
         await looks();
         ok(await B.p.evaluate(() => window.__rounds) === 0, 'with nothing changing, it runs no rounds: ' + await B.p.evaluate(() => window.__rounds));
-        // A background photo is this device's alone. Adding or removing one here changes no other device, and the words say so.
-        await go(B.p, 'Math'); await addPhoto(B, 'Forest.jpg'); await looks();
+        // A background photo is this device's alone, but Live sync brings it when two devices are open. So with its switch on,
+        // the words say all devices. Off, adding or removing one here changes no other device, and they say so.
+        await go(B.p, 'Math'); await addPhoto(B, 'Forest.jpg');
+        await openSettings(B.p, ['bg']); const on = await B.p.locator('#bg-block .bg-scope').innerText(); await closeSettings(B.p); await liveSwitch(B.p, false); await looks();
+        ok(on === 'This page, on all your devices.', 'with Live sync’s switch on, Background says all devices: ' + JSON.stringify(on));
         await openSettings(B.p, ['bg']);
         const scope = await B.p.locator('#bg-block .bg-scope').innerText();
         await B.p.click('#settings [data-act="photo-remove"]'); await B.p.waitForSelector('#modal.open');
@@ -927,7 +930,7 @@ module.exports = T => {
         await liveWaits(A.p);
         await addNote(A.p, 'Spelling words');
         await A.p.evaluate(() => { const C = window.__board21.chan; C.waits.fresh = 0; C.look(); });
-        await until(async () => (await chanState(A.p)).state === 'live' && hub.keys().some(k => /^b21\.h\./.test(k)), 20000);
+        await until(async () => (await chanState(A.p)).state === 'live' && hub.heads().length > 0, 20000);
         const X = (await chanState(A.p)).board;
         await until(async () => (await A.p.evaluate(() => (window.__board21.link.sync || {}).folder)) === X, 20000);
         // The one door: Drive's folder, else Chrome's copy, else LiveDir. Drive and Chrome need perm granted, LiveDir doesn't.
@@ -950,6 +953,7 @@ module.exports = T => {
         // Chrome + Live: a board in Chrome stays. The smartboard, with pages and no board, adds its pages to it.
         S = await liveDev(browser, 'the smartboard', errors, server);
         await addNote(S.p, 'Morning work');
+        await liveSwitch(A.p, false);   // (Live sync's switch off on the Chromebook, so it pairs with a code)
         await pairLive(S, A);
         ok(!await S.p.locator('#modal.open').count() && !await A.p.locator('#modal.open').count(), 'no Two boards: the board in Chrome stays');
         await until(async () => (await notesText(S.p)).includes('Spelling words') && (await notesText(A.p)).includes('Morning work'), 20000);
@@ -1147,6 +1151,7 @@ module.exports = T => {
         await toChrome(A.p, hub);
         S = await liveDev(browser, 'the smartboard', errors, server);
         await addNote(S.p, 'Morning work');
+        await liveSwitch(A.p, false);   // (Live sync's switch off on the Chromebook, so it pairs with a code)
         await pairLive(S, A);
         ok(await until(async () => (await notesText(S.p)).includes('Spelling words') && (await notesText(A.p)).includes('Morning work'), 20000), 'DR-3: live sync on Chrome’s door');
         const run = A.store.run, devA = await A.p.evaluate(() => window.__board21.link.dev());
@@ -1201,7 +1206,7 @@ module.exports = T => {
       const errors = [], server = matchServer({ codes: ['K7QX', 'ACDE'] }), hub = chromeSync(), A = await cbook(browser, hub, server, errors, 'the Chromebook');
       const photo = p => p.evaluate(() => (window.__board21.state.media.get('background') || {}).name || ''), pic = p => p.evaluate(() => Array.from(window.__board21.state.data.values()).some(d => d && d.picture && /^data:image/.test(JSON.stringify(d.picture).match(/data:image[^"]{0,40}/) || '')));
       const addPhoto = async (d, name) => { await d.p.setInputFiles('#photo-input', { name, mimeType: 'image/jpeg', buffer: await drawPic(d.p, 900, 600, 'image/jpeg') }); await until(async () => await photo(d.p) === name); };
-      const inChrome = async () => { const out = []; for (const k of hub.keys().filter(x => /^b21\.h\./.test(x))) out.push(await hub.text(k.slice(6)) || ''); return out; };
+      const inChrome = async () => { const out = []; for (const k of hub.heads()) out.push(await hub.text(k.slice(6)) || ''); return out; };
       let S = null, B = null;
       try {
         await up(A); await liveWaits(A.p);
@@ -1211,6 +1216,7 @@ module.exports = T => {
         await addPhoto(A, 'Beach.jpg');
         await toChrome(A.p, hub);
         S = await liveDev(browser, 'the smartboard', errors, server);   // (blank: it takes the Chromebook's board)
+        await liveSwitch(A.p, false);   // (Live sync's switch off on the Chromebook, so it pairs with a code)
         await pairLive(S, A);
         ok(await until(async () => await photo(S.p) === 'Beach.jpg' && await pic(S.p), 20000), 'the smartboard gets the page’s photo and the Player’s picture, live: ' + JSON.stringify([await photo(S.p), await pic(S.p)]));
         // A second Chromebook takes the board from Chrome, with neither. Both live devices keep theirs.
@@ -1241,7 +1247,7 @@ module.exports = T => {
       const A = await cbook(browser, hub, server, errors, 'the laptop'), B = await cbook(browser, hub, server, errors, 'Room 20 Chromebook');
       const photo = p => p.evaluate(() => (window.__board21.state.media.get('background') || {}).name || '');
       const looks = async (n = 4) => { for (let i = 0; i < n; i++) { for (const d of [A, B]) await d.p.evaluate(() => window.__board21.chan.look()); await sleep(700); } };   // (a round after each look)
-      const texts = async () => { const out = []; for (const k of hub.keys().filter(x => /^b21\.h\./.test(x))) out.push(await hub.text(k.slice(6)) || ''); return out; };
+      const texts = async () => { const out = []; for (const k of hub.heads()) out.push(await hub.text(k.slice(6)) || ''); return out; };
       try {
         await up(A); await liveWaits(A.p);
         await addNote(A.p, 'Spelling words');
@@ -1262,6 +1268,7 @@ module.exports = T => {
         await addWin(A.p, 'youtube-player', { fonts: false }); await picOpen(A.p, picFile('Class.jpg', await drawPic(A.p, 160, 120, 'image/jpeg'), 'image/jpeg'));
         await A.p.setInputFiles('#photo-input', { name: 'Beach.jpg', mimeType: 'image/jpeg', buffer: await drawPic(A.p, 900, 600, 'image/jpeg') }); await until(async () => await photo(A.p) === 'Beach.jpg');
         await toChrome(A.p, hub);
+        await liveSwitch(A.p, false);   // (Live sync's switch off, so they pair with a code, once the board has gone through Chrome alone)
         const a = await A.p.evaluate(() => window.__board21.link.dev());
         await until(async () => /Goat farm/.test(await hub.text(a) || ''), 20000);
         await up(B, { welcome: true }); await liveWaits(B.p);
@@ -1277,6 +1284,7 @@ module.exports = T => {
         const v0 = await vers(B.p), named = Object.keys(v0).filter(w => IDS.some(x => w.startsWith(x + '@')));
         ok(Object.keys(full).every(n => /^0 of/.test(before.out[n])) && !before.player && !before.mine && !await photo(B.p), 'through Chrome alone, the second Chromebook has the words and none of the images: ' + JSON.stringify(before));
         // ---- Live.
+        await liveSwitch(B.p, false);
         await pairLive(A, B);
         ok(await until(async () => isFull(await kept(B.p)) && await photo(B.p) === 'Beach.jpg', 20000), 'live, it has every image, in content and settings, the Player’s picture, the page’s photo, and Mine: ' + JSON.stringify([await kept(B.p), await photo(B.p)]));
         const list = await B.p.evaluate(() => Array.from(window.__board21.state.wins.keys()).find(k => k.startsWith('todo:')));
@@ -1324,7 +1332,7 @@ module.exports = T => {
           await addNote(S.p, 'Book club'); await linkFolder(S.p);
           const Y = await S.p.evaluate(() => window.__board21.link.sync.folder);
           const [host, guest] = order.startsWith('the smartboard') ? [S, A] : [A, S];
-          await liveSwitch(S.p, false);   // (Live sync's switch off on the smartboard on a folder, so it pairs with a code)
+          for (const d of [S, A]) await liveSwitch(d.p, false);   // (Live sync's switch off on both, so they pair with a code)
           await pairLive(host, guest, { wait: false });
           ok(await until(async () => (await cardText(guest.p)).includes(want), 10000), `T2, ${order}: the device that typed the code says why: ${await cardText(guest.p)}`);
           ok(await until(async () => (await cardText(host.p)).includes(want), 10000), `T1, ${order}: the device that showed the code says why too: ${await cardText(host.p)}`);

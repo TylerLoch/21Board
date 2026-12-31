@@ -575,10 +575,10 @@ names that is missing from `Photos/` is put again at the next round. Other files
 
 ```js
 { v: 1,
-  auto: true | false,                              // labs: the Live sync switch, with Board Sync on. Missing means on.
+  auto: true | false,                              // labs: the Live sync switch, with Board Sync or Board in Chrome on. Missing means on.
   met: { "<device id>": <when last live with it> },   // labs: up to 8, newest first. A device's first time shows "Live with …."
   wrong: { day: "Tue Dec 08 2026", n: 0 },         // labs: wrong codes today, by this device's own count. At 3, it stops dialing until the next date.
-  pair: null | {                                   // a pair made with a code. A pair made through the folder is never saved.
+  pair: null | {                                   // a pair made with a code. A pair made through the folder or Chrome is never saved.
     dev: "m2k8c0x1q9a3", name: "the smartboard",   // the other device's key and name
     board: "f7q2m9x0c1d4",                         // the board id both share (link:sync.folder)
     key: "<base64url>",                            // the 32-byte pair key from the code's proof. Never leaves the two devices.
@@ -589,7 +589,7 @@ names that is missing from `Photos/` is put again at the next round. Other files
 ```
 
 `v` stays 1. Stop, Forget, and Erase everything set `pair` to null. Turning the switch on forgets it too, since the
-switch is the mode with Board Sync on. A device with no folder still keeps `link:sync` and its
+switch is the mode with Board Sync or Board in Chrome on. A device with no folder still keeps `link:sync` and its
 ledger. Live sync uses Board Sync's rounds. The other device's file joins every round, whether the board syncs
 through a Drive folder, Board in Chrome, or neither. With neither, this device's own file is kept in memory in place
 of a folder. The other device's file lives only in memory, and it names its pictures as a folder file does, by their
@@ -657,11 +657,25 @@ Change folder, Erase everything, and the switch off delete it. A device reads an
 marked left. A file 60 days old is deleted by the daily tidy, only if it hasn't changed since it was read. A
 `(1)` copy is Google Drive's. The newest version counts, and its owner deletes its own copies.
 
+**In Chrome** (labs), with Board in Chrome on and no Drive folder, the same record is kept in Chrome Sync. It goes through
+the Helper's `put`, as a device file does, under its file's name and two ids of its own:
+
+- **Its key** is `l` and a fingerprint of `21board-live <device id>`, 12 characters in all. A device's own key never
+  starts with `l`. A reader takes a record only when its key fits the device id in its name.
+- **Its board id** is `live` and the board's id. So every release leaves it alone: it's on no board of theirs, and its name
+  isn't a device file's.
+
+A device looks as soon as the Helper says that something came, and every 10 seconds. It writes two a minute at most, and
+none while a save of the board waits for its next try. A device whose record is gone writes it again. As the page closes,
+the record says `open: false`. *Turn off* on any device, a folder linked, another board in Chrome, *Erase everything*, and
+the switch off delete it. While IT pauses Board in Chrome, nothing is read or written, and live sync ends. A record 60 days
+old goes, whichever board it's for.
+
 The pair key of a pair made this way is `HKDF-SHA256(ECDH(my private key, their pub) ‖ seed, salt: the board id,
 info: "21board-live/1 auto|<lower device id>|<higher device id>")`. `pid` and `room` come from it as a remembered
-pair's do. Only the two devices a knock names can work it out, and only while they can read the folder. The private
-key never leaves the page and is never saved. The public keys and seeds are in the folder, and the proof is the
-remembered pair's: both nonces and both DTLS fingerprints, under the key.
+pair's do. Only the two devices a knock names can work it out, and only while they can read the folder, or the board in
+Chrome. The private key never leaves the page and is never saved. The public keys and seeds are in that place, and the
+proof is the remembered pair's: both nonces and both DTLS fingerprints, under the key.
 
 ### `link:chan` (this device only)
 
@@ -702,6 +716,7 @@ file is the same file Board Sync writes to a Drive folder, gzipped, in base64, i
 | `b21.off` | While the teacher has it off: `{ at, by }`. Nothing else is kept then. The Helper deletes any other item that arrives. |
 | `b21.h.<dev>` | A device file's head: `{ f: 1, n, s, t, c, k, gz, seq, at, b }`. `n` its file name, `s` its size, `t` when written, `c` its chunks, `k` its hash, `gz` its gzipped size, `b` its board. |
 | `b21.c.<dev>.<i>` | Chunk `i` of the gzip, in base64, 8,100 characters at most |
+| `b21.h.l…`, `b21.c.l….0` | labs: a live file, one an open device (*Live files*, above) |
 | `b21.p.<pid>` | A panel's device key: `{ id, at }`. The Helper has it ready. 21Board doesn't write one yet. |
 | `b21.ping.<rid>` | The Helper's status page's ping: `{ at, n }` |
 

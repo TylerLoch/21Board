@@ -23,7 +23,7 @@
  * MergeUI, in board.js, shows what a merge did and undoes it.
  */
 // The release this file belongs to. board.js never runs a merge from another one.
-self.BOARD21_MERGE_BUILD = 'b8ba5ddf';   // written by tools/release.js, never by hand
+self.BOARD21_MERGE_BUILD = '44c77dbd';   // written by tools/release.js, never by hand
 // from: board.js's own clone, sameJSON, and hash53.
 self.BOARD21_MERGE = from => {
   'use strict';
