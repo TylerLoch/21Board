@@ -20,7 +20,7 @@
  * MergeUI, in board.js, shows what a merge did and undoes it.
  */
 // The release this file belongs to. board.js never runs a merge from another one.
-self.BOARD21_MERGE_BUILD = 'a55aaa59';   // written by tools/release.js, never by hand
+self.BOARD21_MERGE_BUILD = 'b37e720d';   // written by tools/release.js, never by hand
 // from: board.js's own clone, sameJSON, and hash53.
 self.BOARD21_MERGE = from => {
   'use strict';
@@ -1249,6 +1249,10 @@ self.BOARD21_MERGE = from => {
           // (no entry yet: a take, or a page shown here that the ledger had no part of. What this record held is still
           // the old value a tab that hadn't seen this write may save)
           else if (!oldE && lp && !lp.skipped) e.prevH = lp.h;
+          // (a content or settings with images: its fingerprint of each kind. Only its value gives the other one, and rekey no
+          // longer has it once this device has moved between Chrome and a folder)
+          const both = lp && !lp.skipped && (lp.part === 'data' || lp.part === 'conf') ? prints(lp.val) : '';
+          if (Array.isArray(both)) e.prevHs = Array.from(new Set((e.prevHs || []).concat(both))).slice(-16);
           if (val !== undefined) e.val = clone(val === undefined ? null : val);
         } else if (!wrote && oldE && oldE.applied && oldE.h === J.main.h) for (const k of ['applied', 'prevH', 'prevHs', 'prevV', 'prevSc', 'val']) if (k in oldE) e[k] = oldE[k];   // (kept until a write based on it: see stamp)
         return Object.assign(e, extra);
@@ -1547,8 +1551,10 @@ self.BOARD21_MERGE = from => {
         const movedThere = ({ SW, LW }) => SW.parts.rect && SW.parts.rect.main.src !== 'local' && LW && LW.parts.rect.h !== SW.parts.rect.main.h;
         // Which window is in front is no change of its own: it's in no version, and nobody's file is written for it. It comes
         // along with one. The page takes the order of the device whose change, the latest this round brings, it takes. A
-        // window that device hasn't heard of stays in front of the rest, but not of one it opened or moved.
-        if (!pins && S.zs) {
+        // window that device hasn't heard of stays in front of the rest, but not of one it opened or moved. While a window here
+        // waits, one typed in, say, the order waits for a later change: the others would go over it.
+        const waits = !!LP && Array.from(LP.wins.values()).some(W2 => W2.parts.open.val && shownW.has(W2.wid) && !targets.some(T => T.wid === W2.wid));
+        if (!pins && S.zs && !waits) {
           let from = null;
           for (const T of targets) for (const k of WIN_PARTS) {
             const J = T.SW.parts[k], v = J && (J.main.src === 'plan' && J.took ? J.took[0] : J.main);
@@ -1594,7 +1600,9 @@ self.BOARD21_MERGE = from => {
           if (pins && !isImage(T.wid) && (created || instRev || revs.data || revs.conf)) wids.add(T.wid);
           for (const k of WIN_PARTS) {
             const J = SW.parts[k];
-            if (!J) { if (mw0 && mw0.p[k]) mw.p[k] = mw0.p[k]; continue; }
+            // (a window new here whose settings aren't in the file, since they hold a picture: they're on their device, so only
+            // settings chosen here count, never this window's lack of any)
+            if (!J) { if (mw0 && mw0.p[k]) mw.p[k] = mw0.p[k]; else if (created && k === 'conf') mw.p[k] = { hold: 1, h: NULL_H }; continue; }
             // (held with no entry of its own yet: a change made here meanwhile is made on what this device shows, so it
             // doesn't include the version held back, which it never showed (no seen, unlike a photo's hold))
             if (T.held && T.held[k]) { mw.p[k] = mw0 && mw0.p[k] ? mw0.p[k] : { hold: 1, h: LW ? LW.parts[k].h : NULL_H }; continue; }

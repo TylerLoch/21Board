@@ -1794,9 +1794,6 @@ module.exports = T => {
       await note.locator('body').waitFor(); await sleep(500);
       await H.tab.evaluate(() => window.__board21.setMaximized('notes:1', true)); await sleep(500);
       await note.locator('html').evaluate(() => { window.__got = []; Board21.on('resize', i => window.__got.push(i)); });
-      // (Something moves on the page meanwhile, so Chrome tells the full screen and the new size in one frame. On a still
-      // page it can tell the full screen a frame sooner, and the clock then comes before the size.)
-      await H.tab.evaluate(() => { document.body.appendChild(document.createElement('i')).animate({ opacity: [1, 0.9] }, { duration: 500, iterations: Infinity }); });
       const info = i => `${i.width}×${i.height} zoom ${i.zoom} corners ${i.corners ? [i.corners.left, i.corners.right, i.corners.height].join('/') : '-'}`;
       const got = async () => { const m = (await note.locator('html').evaluate(() => window.__got.splice(0))).map(info).join(' then '), now = info(await H.tab.evaluate(() => window.__board21.state.wins.get('notes:1').info())); return { one: m === now, text: `${m} (now ${now})` }; };
       await H.state(H.tab, 'fullscreen'); await sleep(1000); const gIn = await got();   // (time for a second message: one is the check)

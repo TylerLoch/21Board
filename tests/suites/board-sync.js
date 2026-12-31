@@ -2174,9 +2174,8 @@ module.exports = T => {
     const mv = (await winList(A.p)).find(x => x.wid === w1);
     await A.p.evaluate(([ik, r]) => window.__board21.setRect(ik, Object.assign({}, r, { x: r.x + 120 })), [await ikOf(A.p, w1), mv.rect]); await A.p.waitForTimeout(400);
     await syncNow(A.p); await deliver(A.p, B.p); await syncNow(B.p);
-    // (Their order comes along with them, so the smartboard's own numbers can start over: what counts is what's under them.)
-    const zB = await B.p.evaluate(([a, b]) => { const all = Array.from(window.__board21.state.insts.values()).filter(i => i.open), z = w => (all.find(i => i.wid === w) || {}).z; return [z(a), z(b), Math.max(...all.filter(i => i.wid !== a && i.wid !== b).map(i => i.z))]; }, [tmWid, w1]);
-    ok(zB[0] > zB[2] && zB[1] > zB[2], `a Timer opened on the laptop and a window moved there show on top on the smartboard (${zB[0]}, ${zB[1]} over ${zB[2]})`);
+    const zB = await B.p.evaluate(([a, b]) => { const z = w => { for (const i of window.__board21.state.insts.values()) if (i.wid === w) return i.z; return null; }; return [z(a), z(b)]; }, [tmWid, w1]);
+    ok(zB[0] > zTopB && zB[1] > zTopB, `a Timer opened on the laptop and a window moved there show on top on the smartboard (${zB.join(', ')} over ${zTopB})`);
     // (the note fills the board, so its copy has no free spot)
     const big = await A.p.evaluate(ik => { const W = window.__board21, v = W.boundsRect(); W.setRect(ik, { x: v.x, y: v.y, w: v.w, h: v.h }); return W.state.insts.get(ik).rect; }, await ikOf(A.p, w1));
     await A.p.waitForTimeout(400); await exchange(A, B);

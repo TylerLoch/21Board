@@ -292,20 +292,21 @@ fingerprints and versions of the board's parts, never the board's values:
 A part's entry may also hold:
 
 - `pending`: content versions kept beside the main one, with their values, until a copy is made. One this device
-  showed has `here: 1`, which never goes in a file. A deletion made here covers it. `pics` holds the teacher's own images
-  the content names without them, while this device has them. It never goes in a file either.
+  showed has `here: 1`, which never goes in a file. A deletion made here covers it. `pics` holds the images
+  the content names but doesn't carry, if this device has them. It never goes in a file either.
 - `applied`, `prevH`, `prevV`, and `val`: what a merge wrote to it, the fingerprint and version it had before, and
   the value written. They are kept until a change based on that write is written, and kept by a later merge that
   writes another part of the same record (see "Keeping several open copies in sync").
 - `prevHs`: when merges wrote the part again before any change here was based on them, the fingerprints it had in
-  between, all of them old values. `prevH`/`prevV` stay the first.
+  between, all of them old values. `prevH`/`prevV` stay the first. For a value with images it also has both
+  fingerprints, the one in Chrome and the one in a folder.
 - `prevSc`: for a place a merge converted to a new page scale, the scale it was at, so the old place written back
   by a tab that hadn't seen it is known by its fingerprint there.
 - `lh`: a place written at this page's scale from another's, or rescaled here. Not a move.
 - `s1`: a place's version at scale 1, unrounded. A place rescaled here that rounds to another whole pixel is the
   same place if it is within half a pixel of it.
 - For the photo, `ref` and `put` (its file in `Photos/`) or `hold` (a photo not here yet). A window's content can have
-  `hold` too, while its picture isn't here.
+  `hold` too, while its picture isn't here. So can its settings, while they stay on another device.
 
 `keep` (on a page) is a fingerprint of the page as shown here when it was deleted elsewhere while shown here and
 this device had no entry of its own for it. Only an edit made here brings it back. Beside it, `keepW` (`{ "<wid>": fingerprint }`) holds each window on that page that was
@@ -616,6 +617,7 @@ file over 20 KB gzipped isn't written.
 - **Any other picture or PDF** in a window's content is named, as in a folder, but whatever its size. A window whose
   picture isn't on a device doesn't open there, and one already there keeps what it has. A picture deeper in the content
   than a field of a field keeps the whole window out of the file. Settings with a picture aren't in the file.
+  They stay on their device.
 - **A page's background photo,** and how it's shown, aren't in the file. Each device has its own.
 
 **One version, one fingerprint.** In Chrome, the fingerprint of a content or of settings leaves `b21pics` out. So a version
@@ -1244,7 +1246,8 @@ joins a Mini Browser's bookmarks from two devices, their images come along.
 
 **A device keeps the images it has** (from 2026.12.30-2). Through Chrome, a content comes without them. So a merge puts back
 each image it names, from this device, before it writes it: from any window here, open or closed, on any page or in a pin,
-then Mine, then Board history. Copies, joined bookmarks, and a page that comes back get theirs the same way.
+then Mine, then Board history. Copies, joined bookmarks, and a page that comes back get theirs the same way. While Board
+history can't be read, the merge waits, for two looks at most.
 
 In a folder, a content can name an image it doesn't have too, from a device that got the board through Chrome. A device
 that has the image puts it back as a change of its own, so every device gets it. Two contents in a folder that differ only
@@ -1281,6 +1284,7 @@ with the board's records and never exported. Three object stores:
         | "merge" | "undo" | "join" | "take" | "pin",
   label, why: { code, values },                                                       // why: see "Labels" below
   sig, uid, name, bytes, photo: "<key>" | null | "gone", pics: ["pic-…"],             // only with pictures
+  imgs: true,                                                                         // only when a window's settings carry images
   thumb: { bg, pattern, shape, vw, vh, wins: [[ikey, x, y, w, h], …] },              // open windows, back to front
   wins: { "<ikey>": [open, createdAt, dataHash, confHash, dataLength, excerpt, maximized, wid, [pinWid, pinName]] },   // the last for a pinned window
   beforeBig, keepUntil, manual, manualLabel, folder, tab,
@@ -1546,7 +1550,7 @@ that window and merges the rest, never taking the skip as a deletion, and its ti
 
 `b21photo` is the picture's file in `Photos/`, the object's only key. A device file or history copy that names one
 is `formatVersion: 2`. One that names none stays 1, as every export is. Every device file's `sync.v` is 2, 3, 4,
-or 5. In a device file, a name counts only as a plain fingerprint with `vh.data` beside it. Otherwise the window is
+5, or 6. In a device file, a name counts only as a plain fingerprint with `vh.data` beside it. Otherwise the window is
 skipped.
 Opened with Import, or with *Go back* in Board history, each picture comes from this device if it has it, or from
 `Photos/`. One that can't be read in time leaves its field empty (`null`), and 21Board says so. An earlier release

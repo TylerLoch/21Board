@@ -1455,7 +1455,7 @@ function rules() {
     // rescale and z only aren't changes
     const w0 = A.writes + B.writes;
     const iv = A.winVal(b, ik); iv.z = 55; A.put(`inst:${b}:${ik}`, 'inst', iv); sync(3);
-    ok(A.writes + B.writes === w0 && B.winVal(bOf(B, uid), ikOf(B, uid, wid)).z !== 55, 'z alone isn’t a change: no write, and another device’s z is never taken');
+    ok(A.writes + B.writes === w0 && B.winVal(bOf(B, uid), ikOf(B, uid, wid)).z !== 55, 'z alone isn’t a change: no write, and another device’s z isn’t taken by itself');
   });
   block(() => {
     // the windows' order comes along with a change, of anything, and a window the other device hasn't heard of stays in front
@@ -1474,6 +1474,11 @@ function rules() {
     const lateIk = B.addWindow(bOf(B, uid), W.NOTES), late = B.winVal(bOf(B, uid), lateIk).wid; front(B, late, 400); NOW += 2000;
     const newIk = A.addWindow(b, W.NOTES), fresh = A.winVal(b, newIk).wid; front(A, fresh, 95); sync(1); const seen = orderOf(B); sync(4);
     ok(seen.includes(late) && seen.indexOf(fresh) > seen.indexOf(late), `one opened there shows in front of one it hadn’t heard of (${seen.join(' ')})`);
+    // The one in front on both is typed in on A. B has the rest in another order, and changes one meanwhile.
+    const all = orderOf(A), top = all.pop(); all.reverse().concat(top).forEach((w, i) => front(B, w, 500 + i)); NOW += 2000; B.type(bOf(B, uid), ikOf(B, uid, all[0]));
+    A.busy.add(`${b}:${ikOf(A, uid, top)}`); B.round(); A.deliver(B); A.round(); const during = orderOf(A).pop(), came = same(dataOf(A, uid, all[0]), dataOf(B, uid, all[0]));
+    A.busy.clear(); NOW += MIN; A.type(b, ikOf(A, uid, top)); sync(4);
+    ok(came && during === top && [A, B].every(d => orderOf(d).pop() === top), `a window typed in stays in front while a change to another comes, and after (${during} | ${[A, B].map(d => orderOf(d).join(' ')).join(' | ')})`);
   });
   block(() => {
     // timer: later wins (no copy), Board history summary says risky
@@ -3446,7 +3451,7 @@ function chromeImages() {
       const b1 = bOf(B, uid), recs = Array.from(B.recs.entries()).filter(([k]) => +k.split(':')[1] === b1); B.delPage(b1); NOW += UNDO + 5000; sync(4); const away = !bOf(A, uid);
       NOW += DAY; for (const [k, r] of recs) B.put(k, r.type, r.value); B.patch({ gone: [['remove', b1]], order: B.orderNow([b1]) }); NOW += 1000; sync(4);
       ok(away && say(A, uid, wid) === `Feed Mr. Goat ${from ? '' : 'no '}photo, Read`, `a page deleted there and brought back a day later: the same (${say(A, uid, wid)})`);
-      ok(!/Farm trip|my-image/.test(texts(P.folder)), 'Mine stays on its device, and so does each image’s name');
+      if (from === 'Mine') ok(!/Farm trip|my-image/.test(texts(P.folder)), 'Mine stays on its device, and so does each image’s name');
     }
   });
   block(() => {
@@ -3459,19 +3464,27 @@ function chromeImages() {
     ok(has(A) === 'm1+,m2+,m3' && has(B) === 'm1,m2,m3+' && !copiesOfD(A).length, `bookmarks from both, each device with its own images (${has(A)} / ${has(B)})`);
   });
   block(() => {
-    // A picture outside b21pics keeps its window here, as before, wherever it is in the content. So does one in a window's settings
-    // keep them. The file says sync.v 6 while it names an image it doesn't carry: 2026.12.30-1 would lose its own.
+    // A picture outside b21pics keeps its window here, as before, wherever it is in the content. Settings with a picture
+    // stay here too. The file says sync.v 6 while it names an image it doesn't carry: 2026.12.30-1 would lose its own.
     const P = start(), { A, B, b, uid, sync, folder } = P, v6 = fileOf(A).sync.v;
     const w = [{ text: 'A picture', picture: { src: big } }, { text: 'Deep', rows: [{ cell: [imgs[1]] }] }, { text: 'Fine' }].map(v => { const ik = A.addWindow(b, W.NOTES); A.put(`data:${b}:${ik}`, 'data', v); return A.winVal(b, ik).wid; });
-    A.put(`conf:${b}:${ikOf(A, uid, w[2])}`, 'conf', { bg: [imgs[2]] }); NOW += 1000; sync();
+    A.put(`conf:${b}:${ikOf(A, uid, w[2])}`, 'conf', { bg: [imgs[2]] }); NOW += 1000; sync(4);
     const here = w.map(x => (dataOf(B, uid, x) || {}).text || '-').join(), kept = w.map(x => (dataOf(A, uid, x) || {}).text).join();
     ok(here === '-,-,Fine' && kept === 'A picture,Deep,Fine' && !/data:image/.test(texts(folder)) && !B.recs.has(`conf:${bOf(B, uid)}:${ikOf(B, uid, w[2])}`), `any other picture stays, with its window (${here})`);
+    ok(((A.recs.get(`conf:${b}:${ikOf(A, uid, w[2])}`) || {}).value || { bg: [] }).bg[0] === imgs[2] && quiet(P), 'settings with a picture stay on their device, and nobody writes again');
     ok(v6 === 6 && Merge28.decode(fileOf(A), H).newer && fileOf(start(2, false).A).sync.v === 4, `sync.v 6 in Chrome, which no older release merges, and 4 in a folder (${v6})`);
     // A file from 2026.12.30-1 names each image, with the fingerprint of the whole content. It reads the same.
     const f = clone(fileOf(A)), i = f.pages ? f.pages.concat(f).flatMap(x => x.instances || []).find(x => x.widgetId === TODO) : f.instances.find(x => x.widgetId === TODO);
     i.data = Object.assign({}, i.data, { b21pics: { [h[0]]: { b21photo: 'a'.repeat(32) + '.webp' } } }); i.vh = { data: 'abc123' }; f.sync.v = 4;
     const at = x => Array.from(Merge.decode(x, HC()).peer.pages.values()).flatMap(p => Array.from(p.wins.values())).find(x => x.ident.widgetId === TODO).parts.data, one = at(f), two = at(fileOf(A));
     ok(one.h === two.h && same(one.val, two.val), 'a file from 2026.12.30-1 that names its images is the same content');
+  });
+  block(() => {
+    // A merge writes B's change to the list. A then moves to a folder, and an old tab there saves the list it still showed.
+    const P = start(), { A, B, b, uid, wid } = P, key = `data:${b}:${ikOf(A, uid, wid)}`, was = clone(A.recs.get(key));
+    change(B, uid, wid, x => { x[0].text = 'Feed the goat'; }); B.round(); A.deliver(B); A.round(); const merged = say(A, uid, wid);
+    A.linkTo(new Folder(P.folder.name)); A.round(); A.put(key, 'data', was.value, { base: was.rev, quiet: true }); NOW += 1000; A.round();
+    ok(merged === 'Feed the goat photo, Read' && say(A, uid, wid) === merged && todos(A, uid) === 1, `an old tab saves the list from before a merge, once this device is in a folder: the merged list stays, with no copy (${say(A, uid, wid)}, ${todos(A, uid)})`);
   });
   block(() => {
     // From Chrome to the folder the other uses, in each order, with nothing else changed: one list on both, with its photo.

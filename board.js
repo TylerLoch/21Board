@@ -39,7 +39,7 @@
   // (<html data-build>), and so do the offline copy (sw.js), the board's words (board-words.js), and Board Sync's
   // merge (board-merge.js): section 15 keeps them from being mixed.
   const BOARD_VERSION = '2026.12.30-2';
-  const BOARD_BUILD = 'a55aaa59';
+  const BOARD_BUILD = 'b37e720d';
   const RELEASE = `${BOARD_VERSION} (${BOARD_BUILD})`;   // what Settings → About shows, to read out to IT
   const pageBuild = () => LAB ? BOARD_BUILD : document.documentElement.dataset.build || '';   // (the dev window's page has none)
   const wordsBuild = () => self.BOARD21_WORDS_BUILD || '';   // board-words.js's, which tools/release.js writes too
@@ -7274,12 +7274,14 @@
     listen() {
       if (this.listening || LAB) return;
       this.listening = true;
-      const follow = () => { this.follow(); };
+      // (soon: display-mode can tell a frame before the page has its new size. The resize then shows or hides it, so each
+      // window hears of both at once.)
+      const follow = () => { this.follow(); }, soon = () => { setTimeout(follow, 100); };
       document.addEventListener('fullscreenchange', follow);
       document.addEventListener('webkitfullscreenchange', follow);
       window.addEventListener('resize', follow);
       for (const m of FULL_MEDIA) {
-        try { if (m.addEventListener) m.addEventListener('change', follow); else if (m.addListener) m.addListener(follow); } catch (e) { /* the resize still tells */ }
+        try { if (m.addEventListener) m.addEventListener('change', soon); else if (m.addListener) m.addListener(soon); } catch (e) { /* the resize still tells */ }
       }
     },
     // Shown or hidden again if that has changed (true), or nothing (false).
@@ -9446,6 +9448,7 @@
     got: new Map(),     // photo file -> the picture read from Photos (the last few)
     badPhotos: new Map(),   // photo file -> {size, lastModified, at}: found not good as it is
     noImage: new Set(),     // the teacher's own images Board history doesn't have (see imagesFor)
+    imageFails: 0,          // how many times in a row Board history couldn't be read for one
     slowPhotos: new Map(),  // photo file -> when its read last timed out (read again LINK_REREAD_MS later)
     tidying: null,      // while Photos is being tidied: done when it is (see tidyPhotos)
     toastAt: 0,
@@ -10285,6 +10288,14 @@
       // the round that applies the mode.)
       if (mode && Array.from(local.pages.values()).some(P => P.held && !P.gone && state.pages.has(P.uid) && !ledger.mine[P.uid])) { this.want('full', this.waits.quiet); return; }
       const photos = await this.photosFor(r, state, local, merging, deadline), pics = await this.picsFor(state, local, deadline), images = await this.imagesFor(state, local, ledger);
+      // Only this device's own changes go now. The merge waits for the next look.
+      const oursOnly = async at => {
+        if (mode) { this.want('full', this.waits.quiet); return; }
+        const done = await this.commit(gen, r, fixes, ledger, sync, false, at);
+        if (done && done !== 'again') { this.owed = true; return this.afterRound(this.afterOf(r, done), { send: true }); }
+        return done;
+      };
+      if (!images) return oursOnly(now);
       const hmax = await BoardHistory.maxBoard().catch(() => 0);
       const T = Date.now(), histFailed = new Set();
       const planOf = () => Merge.plan(state, local, ledger, { dev: me, now: T, mode, holds: this.holds(r, local), place: (uid, rect, near) => placeCopy(uid, rect, near), zTop: uid => zTop(uid),
@@ -10344,12 +10355,7 @@
         if (histFailed.size) plan = planOf();
       }
       // Board history may have taken seconds: someone may be using the board now.
-      if (this.gate() || this.busyChanged(r, plan)) {
-        if (mode) { this.want('full', this.waits.quiet); return; }
-        const done = await this.commit(gen, r, fixes, ledger, sync, false, T);
-        if (done && done !== 'again') { this.owed = true; return this.afterRound(this.afterOf(r, done), { send: true }); }
-        return done;
-      }
+      if (this.gate() || this.busyChanged(r, plan)) return oursOnly(T);
       // The ledger after the merge (plan.next), the peers' bookkeeping, the mode applied.
       const next = { sync, mine: Object.assign({}, plan.next.mine) };
       for (const [uid, x] of Object.entries(hist)) if (x === 'saved' && next.mine[uid]) next.mine[uid] = Object.assign({}, next.mine[uid], { hist: { at: T, local: false } });
@@ -10579,11 +10585,11 @@
     // in a window here (it writes a window that had the pin and has none now: Unpin from a window elsewhere; or adds one
     // whose pin has a version, null, holding the pin's content: the same, of a window this device never saw).
     unpinnedOf(r, plan, T) {
-      const out = [], H = v => hash53(JSON.stringify(v === undefined ? null : v)), NULL = H(null), mines = (plan.next && plan.next.mine) || {};
+      const out = [], H = v => Merge.partH('data', v === undefined ? null : v, 1, { bare: this.altDoor() }), NULL = H(null), mines = (plan.next && plan.next.mine) || {};
       for (const w of plan.writes) {
         const k = Keys.parse(w.key), rec = r.by.get(w.key), pin = rec && rec.value;
         if (k.kind !== 'pin' || !w.del || !pin || !pin.wid || k.widgetId === Merge.IMAGES) continue;   // (an image deleted elsewhere is gone)
-        const d = (r.by.get(Keys.pdata(k.ikey)) || {}).value, c = (r.by.get(Keys.pconf(k.ikey)) || {}).value, dh = H(d === undefined ? null : d);
+        const d = (r.by.get(Keys.pdata(k.ikey)) || {}).value, c = (r.by.get(Keys.pconf(k.ikey)) || {}).value, dh = H(d);
         const kept = plan.writes.some(x => {
           const xk = Keys.parse(x.key);
           if (xk.kind !== 'inst' || x.del || !x.value) return false;
@@ -10653,12 +10659,14 @@
       return out;
     },
     // The teacher's own images a content that comes names, and that no window here has any more (Merge.imagesWanted), from
-    // Board history: { id: data URL }. One it doesn't have is looked for once: a device that never had it asks no more.
+    // Board history: { id: data URL }. One it doesn't have is looked for once: a device that never had it asks no more. null
+    // when it couldn't be read: the merge waits, since a content once written is never looked at again. The third time in a
+    // row, the merge goes on without the image.
     async imagesFor(state, local, ledger) {
       const ids = Merge.imagesWanted(state, local, ledger).filter(id => !this.noImage.has(id));
       if (!ids.length) return {};
       let got = {};
-      try { got = await within(BoardHistory.images(ids), this.waits.read); } catch (e) { return {}; }   // (looked for again at the next round that needs it)
+      try { got = await within(BoardHistory.images(ids), this.waits.read); this.imageFails = 0; } catch (e) { return ++this.imageFails < 3 ? null : {}; }
       for (const id of ids) if (!got[id]) this.noImage.add(id);
       return got;
     },
@@ -11899,7 +11907,7 @@
       const out = {}, left = new Set(ids);
       if (!this.enabled()) return out;
       const at = [];
-      for (const m of ((await this.tx(['meta'], 'readonly', (o, set) => { const q = o.meta.getAll(); q.onsuccess = () => set(q.result); })) || []).filter(m => m.pics).sort((a, b) => b.at - a.at)) {
+      for (const m of ((await this.tx(['meta'], 'readonly', (o, set) => { const q = o.meta.getAll(); q.onsuccess = () => set(q.result); })) || []).filter(m => m.pics || m.imgs).sort((a, b) => b.at - a.at)) {
         if (!left.size) break;
         const body = await this.tx(['body'], 'readonly', (o, set) => { const q = o.body.get(m.id); q.onsuccess = () => set(q.result); });
         for (const i of this.allIn(body && body.exp)) for (const v of [i.data, i.config]) {
@@ -12257,7 +12265,7 @@
       if (bytes > HIST.maxBody || ((kind === 'auto' || kind === 'open') && bytes > HIST.maxAuto)) { this.status = 'too-big'; return null; }
       const uid = here ? S.board.uid : exp.board.uid, name = here ? S.board.name : exp.board.name;
       const meta = { v: 1, id: `${b}:${String(at).padStart(13, '0')}:${TAB_ID}`, b, at, kind, reason: opts.reason || null, label: exp.snapshot.label, ...(exp.snapshot.why ? { why: exp.snapshot.why } : {}),
-        sig, uid: uid || null, name, bytes, photo: photoKey, ...(picKeys.length ? { pics: picKeys } : {}), thumb: this.thumbOf(exp), wins: ui.en(() => this.winsOf(exp)),
+        sig, uid: uid || null, name, bytes, photo: photoKey, ...(picKeys.length ? { pics: picKeys } : {}), ...(this.allIn(exp).some(i => i.config && i.config.b21pics) ? { imgs: true } : {}), thumb: this.thumbOf(exp), wins: ui.en(() => this.winsOf(exp)),
         target: opts.target || null,   // going back: the time gone back to (labels are written when shown)
         beforeBig: false,
         keepUntil: kind === 'before' || kind === 'restored' ? at + HIST.safetyKeep : 0, manual: kind === 'manual', folder: null, tab: TAB_ID };

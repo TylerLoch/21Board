@@ -29,6 +29,8 @@ module.exports = T => {
     await until(async () => (await p.evaluate(() => (window.__board21.link.sync || {}).folder)) === X, 20000);
     return X;
   };
+  // A window's content, and settings, saved as its widget would.
+  const setWin = (p, ik, data, conf) => p.evaluate(async ([ik, d, c]) => { const B = window.__board21, w = B.state.wins.get(ik), b = B.state.boardId; for (const [k, map, v, n] of [['data', B.state.data, d, 'data'], ['conf', B.state.conf, c, 'config']]) if (v) { map.set(ik, v); await B.writer.put(`${k}:${b}:${ik}`, k, v); w.post(n, { [n]: v, reason: 'remote' }); } }, [ik, data, conf || null]);
   // Settings › Board in Chrome › Turn off, answered.
   const turnOff = async p => {
     const done = p.evaluate(() => window.__board21.chan.turnOff());
@@ -665,7 +667,7 @@ module.exports = T => {
         const ik = {};
         for (const id of IDS) {
           ik[id] = await addWin(A.p, id, { fonts: false });
-          await A.p.evaluate(async ([ik, d, c]) => { const B = window.__board21, w = B.state.wins.get(ik), b = B.state.boardId; for (const [k, map, v, n] of [['data', B.state.data, d, 'data'], ['conf', B.state.conf, c, 'config']]) if (v) { map.set(ik, v); await B.writer.put(`${k}:${b}:${ik}`, k, v); w.post(n, { [n]: v, reason: 'remote' }); } }, [ik[id], Object.assign({}, made[id].data, pics), made[id].conf ? Object.assign({}, made[id].conf, pics) : null]);
+          await setWin(A.p, ik[id], Object.assign({}, made[id].data, pics), made[id].conf && Object.assign({}, made[id].conf, pics));
         }
         await A.p.evaluate(id => window.__board21.images.remove(id), goat);
         await toChrome(A.p, hub);
@@ -731,6 +733,42 @@ module.exports = T => {
         const both = await Promise.all([A, B].map(async d => { const r = await recs(d.p); return [await d.p.evaluate(() => window.__board21.state.insts.size), Object.values(r).filter(v => JSON.stringify(v).includes(goat)).map(v => (v.b21pics || {})[h] === png)]; }));
         ok(both.every(([n, l]) => n === IDS.length && l.length === 6 && l.every(Boolean)), 'linked to one folder: both have every window once, each with its photo: ' + JSON.stringify(both));
         ok(!errs.length, 'no page errors: ' + errs.slice(0, 3).join(' | '));
+      } finally { await A.close(); await B.close(); }
+    }],
+
+    ['Board in Chrome: a photo comes back from Board history, and a list unpinned on another device is here once', async browser => {
+      const hub = chromeSync(), A = await helperDevice(browser, hub, { ua: CROS }), B = await helperDevice(browser, hub, { ua: CROS });
+      const looks = async (n = 4) => { for (let i = 0; i < n; i++) { for (const d of [A, B]) await d.p.evaluate(() => window.__board21.chan.look()); await sleep(700); } };
+      try {
+        await up(A);
+        // A To Do with a photo, a This or That with one only in its settings, and a pinned To Do with one. None is in Mine.
+        const img = [], pics = i => ({ b21pics: { [img[i].id.slice(4)]: img[i].src } });
+        for (const i of [0, 1, 2]) { const src = 'data:image/png;base64,' + (await drawPic(A.p, 60 + i, 40)).toString('base64'); img.push({ src, id: await A.p.evaluate(s => window.__board21.images.add(s, 'Goat'), src) }); }
+        const list = emoji => ({ title: '', items: [{ id: 'a', name: 'Feed Mr. Goat', emoji, done: false }] }), cards = emoji => ({ idea: 'pets', question: null, a: { word: 'Goats', emoji, picked: true }, b: { word: 'Horses', emoji: '🐴', picked: true } });
+        const todo = await addWin(A.p, 'todo', { fonts: false }), tot = await addWin(A.p, 'this-or-that', { fonts: false }), jobs = await addWin(A.p, 'todo', { fonts: false });
+        await setWin(A.p, todo, Object.assign(list(img[0].id), pics(0)));
+        await setWin(A.p, tot, { a: 0, b: 0, setup: null, undo: [] }, Object.assign(cards(img[1].id), pics(1)));
+        await setWin(A.p, jobs, Object.assign(list(img[2].id), pics(2)));
+        const pin = await A.p.evaluate(async ([ik, ids]) => { const W = window.__board21; await W.pins.pin(ik, 'Jobs'); for (const id of ids) await W.images.remove(id); await W.history.capture('manual', { label: 'Kept' }); return W.pins.all()[0].inst.wid; }, [jobs, img.map(x => x.id)]);
+        await toChrome(A.p, hub); await up(B, { welcome: true });
+        await until(async () => (await B.p.evaluate(() => window.__board21.state.wins.size)) === 3, 20000); await looks(3);
+
+        // ---- Both photos replaced there, then put back there. Here, Board history can't be read the first time.
+        const here = () => A.p.evaluate(([a, b]) => { const S = window.__board21.state, d = S.data.get(a), c = S.conf.get(b), has = (v, e) => (/^img:/.test(e) ? !!(v.b21pics || {})[e.slice(4)] : e); return [has(d, d.items[0].emoji), has(c, c.a.emoji)].join(); }, [todo, tot]);
+        await setWin(B.p, todo, list('🐐')); await setWin(B.p, tot, null, cards('🐐'));
+        const off = await until(async () => { await looks(1); return await here() === '🐐,🐐'; }, 30000);
+        await A.p.evaluate(() => { const H = window.__board21.history, was = H.images; window.__asked = 0; H.images = async function (...x) { if (++window.__asked === 1) throw new DOMException('Timed out', 'TimeoutError'); return was.apply(this, x); }; });
+        await setWin(B.p, todo, list(img[0].id)); await setWin(B.p, tot, null, cards(img[1].id));
+        await until(async () => { await looks(1); return await here() === 'true,true'; }, 30000);
+        ok(off && await here() === 'true,true', 'a photo no window here has any more comes back from Board history, once it can be read, from a window’s content or only its settings: ' + await here());
+
+        // ---- The pin unpinned from a window on a new page there, while this device is off: the list is in that window, and nowhere else.
+        await A.p.evaluate(() => { const L = window.__board21.link; window.__round = L.round; L.round = async () => {}; });
+        await B.p.evaluate(async wid => { const W = window.__board21, wait = () => new Promise(r => setTimeout(r, 800)); await W.pages.create(); await wait(); await W.pins.open(wid); await wait(); await W.pins.unpin(Array.from(W.state.insts.entries()).find(([, i]) => i.pin === wid)[0]); }, pin);
+        await looks(3); await A.p.evaluate(() => { window.__board21.link.round = window.__round; });
+        const kept = () => A.p.evaluate(async () => { const all = await window.__board21.store.getAll(), W = window.__board21; return [W.pins.all().length, all.filter(r => /^data:\d+:todo/.test(r.key)).length, all.filter(r => r.key.startsWith('unpinned:')).length].join(); });
+        await until(async () => { await looks(1); return /^0,2/.test(await kept()); }, 30000);
+        ok(await kept() === '0,2,0', 'unpinned there from a window this device never had: that window has the list, so Recently unpinned doesn’t: ' + await kept());
       } finally { await A.close(); await B.close(); }
     }],
 
