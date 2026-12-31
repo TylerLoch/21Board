@@ -389,11 +389,12 @@ module.exports = T => {
     await word.fill('Rice and beans'); await A.p.waitForTimeout(900);
     ok(!(await data(B, b[0])).includes('beans'), 'typed in again, it’s held again');
     // news waits for the edit, and costs no rounds meanwhile
-    await F(B, b[0]).locator('#face .card[data-side="b"] .tap').click(); await A.p.waitForTimeout(900);
+    // (counted from the vote: one round left from the typing, one as the vote comes, and one a second later, then none)
     await A.p.evaluate(() => { const L = window.__board21.link, f = L.attempt; window.__n = 0; L.attempt = function () { window.__n++; return f.apply(this, arguments); }; });
-    await A.p.waitForTimeout(3000);   // (it was a round a second)
+    await F(B, b[0]).locator('#face .card[data-side="b"] .tap').click();
+    await A.p.waitForTimeout(5000);   // (long enough to tell: it was a round a second, so 5 or more)
     const rounds = await A.p.evaluate(() => window.__n);
-    ok(rounds <= 1, `a vote waits for the open edit: ${rounds} rounds in 3 s`);
+    ok(rounds >= 1 && rounds <= 3, `a vote waits for the open edit: ${rounds} rounds in 5 s`);
     await F(A, a[0]).locator('#done').click();
     ok(await eventually(async () => (await data(B, b[0])).includes('beans') && await data(A, a[0]) === await data(B, b[0]), 2500), 'and both agree at Done');
     // a move that comes after the drag was called off: the second channel has no order
